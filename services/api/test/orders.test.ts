@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { notificationOutbox, orders, pushSubscriptions } from "../src/db/schema";
+import { customerAddresses, customerProfiles, merchantRatings, notificationOutbox, orders, pushSubscriptions, users } from "../src/db/schema";
 import { MAX_ATTEMPTS, processOutbox, type PushResult, type PushSender } from "../src/modules/notifications/service";
 import {
   createOrder,
@@ -31,7 +31,7 @@ let pausedId: string;
 
 type Body = Record<string, unknown>;
 const req = (
-  method: "GET" | "POST" | "PUT" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   opts: { token?: string; payload?: Body; headers?: Record<string, string> } = {},
 ) =>
@@ -750,7 +750,7 @@ describe("«Lo más pedido» en el menú público", () => {
   const ageAllOrders = () =>
     ctx.db
       .update(orders)
-      .set({ createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) })
+      .set({ createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000) })
       .where(eq(orders.merchantId, merchantId));
 
   // Los pedidos de los tests anteriores quedan fuera de la ventana: se arranca de cero.
@@ -773,8 +773,75 @@ describe("«Lo más pedido» en el menú público", () => {
     expect(await popular()).toEqual([cokeId]);
   });
 
-  it("los pedidos de hace más de 30 días no cuentan", async () => {
+  it("los pedidos de hace más de 14 días no cuentan", async () => {
     await ageAllOrders();
     expect(await popular()).toEqual([]);
+  });
+});
+
+describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
+  /** Cliente propio, para no tocar al comprador de los demás tests. */
+  const newCustomer = async () => {
+    const { token, userId } = await ctx.tokenFor();
+    await ctx.db.insert(users).values({ id: userId });
+    await ctx.db.insert(customerProfiles).values({ userId, displayName: "Carla Ruiz", phone: "3491 444-000" });
+    return { token, userId };
+  };
+  const orderAs = (token: string, body: Body) =>
+    req("POST", "/v1/public/orders", { token, payload: body, headers: { "idempotency-key": newKey() } });
+  const deleteMe = (token: string) => req("DELETE", "/v1/customer/me", { token });
+
+  it("con un pedido en curso no se puede; terminado, se borra todo y el pedido queda sin datos personales", async () => {
+    const { token, userId } = await newCustomer();
+    const address = await req("POST", "/v1/customer/me/addresses", {
+      token,
+      payload: { label: "HOME", line: "Belgrano 456", notes: "Timbre B", location: { lat: -29.23, lng: -61.77 } },
+    });
+    expect(address.statusCode).toBe(201);
+
+    const placed = await orderAs(
+      token,
+      pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456", notes: "Timbre B" }, notes: "Sin sal" }),
+    );
+    expect(placed.statusCode).toBe(201);
+    const orderId = placed.json().order.id as string;
+
+    const blocked = await deleteMe(token);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.details.reason).toBe("ACTIVE_ORDERS");
+
+    await ctx.db.update(orders).set({ status: "DELIVERED" }).where(eq(orders.id, orderId));
+    await ctx.db.insert(merchantRatings).values({ orderId, orderCode: "P-TEST", merchantId, customerUserId: userId, stars: 4, comment: "Todo rico, Carla" });
+
+    expect((await deleteMe(token)).statusCode).toBe(204);
+
+    const [order] = await ctx.db.select().from(orders).where(eq(orders.id, orderId));
+    expect(order).toMatchObject({
+      customerUserId: null,
+      customerName: "Cuenta eliminada",
+      customerPhone: "",
+      deliveryAddressLine: "Dirección eliminada",
+      deliveryAddressNotes: null,
+      notes: null,
+      totalMinor: placed.json().order.totalMinor,
+    });
+    expect(await ctx.db.select().from(users).where(eq(users.id, userId))).toEqual([]);
+    expect(await ctx.db.select().from(customerProfiles).where(eq(customerProfiles.userId, userId))).toEqual([]);
+    expect(await ctx.db.select().from(customerAddresses).where(eq(customerAddresses.userId, userId))).toEqual([]);
+    const [rating] = await ctx.db.select().from(merchantRatings).where(eq(merchantRatings.orderId, orderId));
+    expect(rating).toMatchObject({ stars: 4, comment: null });
+  });
+
+  it("las cuentas del equipo de Pedilo, de comercios o de repartidores se dan de baja por soporte", async () => {
+    const adminRes = await deleteMe(admin);
+    expect(adminRes.statusCode).toBe(409);
+    expect(adminRes.json().error.details.reason).toBe("ACCOUNT_HAS_ROLES");
+    const ownerRes = await deleteMe(owner);
+    expect(ownerRes.statusCode).toBe(409);
+    expect(ownerRes.json().error.details.reason).toBe("ACCOUNT_HAS_ROLES");
+  });
+
+  it("sin sesión → 401", async () => {
+    expect((await req("DELETE", "/v1/customer/me")).statusCode).toBe(401);
   });
 });

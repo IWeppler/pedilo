@@ -105,6 +105,7 @@ function Routes() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="address" options={MODAL} />
           <Stack.Screen name="address-edit" options={MODAL} />
+          <Stack.Screen name="delete-account" options={MODAL} />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
       </Stack>

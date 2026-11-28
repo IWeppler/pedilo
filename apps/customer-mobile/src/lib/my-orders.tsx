@@ -31,6 +31,8 @@ interface MyOrdersContextValue {
   merge: (orders: SavedOrder[]) => void;
   tokenFor: (orderId: string) => string | undefined;
   setContact: (contact: CustomerContact) => void;
+  /** Olvida pedidos y datos de contacto guardados en el teléfono (al eliminar la cuenta). */
+  forgetAll: () => void;
 }
 
 const ORDERS_KEY = "pedilo.orders";
@@ -77,9 +79,16 @@ export function MyOrdersProvider({ children }: { children: ReactNode }) {
     kv.set(CONTACT_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
+  const forgetAll = useCallback(() => {
+    setOrders([]);
+    setContactState(EMPTY_CONTACT);
+    kv.remove(ORDERS_KEY).catch(() => {});
+    kv.remove(CONTACT_KEY).catch(() => {});
+  }, []);
+
   const value = useMemo<MyOrdersContextValue>(
-    () => ({ orders, contact, save, merge, setContact, tokenFor: (id) => orders.find((o) => o.id === id)?.token }),
-    [orders, contact, save, merge, setContact],
+    () => ({ orders, contact, save, merge, setContact, forgetAll, tokenFor: (id) => orders.find((o) => o.id === id)?.token }),
+    [orders, contact, save, merge, setContact, forgetAll],
   );
   return <MyOrdersContext value={value}>{children}</MyOrdersContext>;
 }

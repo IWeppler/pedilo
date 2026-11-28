@@ -301,3 +301,9 @@ async function finish(
 ) {
   await db.update(notificationOutbox).set(values).where(eq(notificationOutbox.id, id));
 }
+
+/** Cuenta del cliente borrada: sus celulares dejan de recibir avisos de esos pedidos. */
+export async function forgetCustomerPushTokens(tx: DbOrTx, orderIds: string[]): Promise<void> {
+  if (orderIds.length === 0) return;
+  await tx.delete(customerPushTokens).where(inArray(customerPushTokens.orderId, orderIds));
+}

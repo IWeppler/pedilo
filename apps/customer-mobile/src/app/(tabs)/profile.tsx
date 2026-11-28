@@ -51,7 +51,8 @@ export default function ProfileScreen() {
         </Group>
 
         <Group>
-          <Item icon="logout" label="Salir" onPress={() => void signOut()} last />
+          <Item icon="logout" label="Salir" onPress={() => void signOut()} />
+          <Item icon="trash" label="Eliminar cuenta" onPress={() => router.push("/delete-account")} last />
         </Group>
       </ScrollView>
     </SafeAreaView>

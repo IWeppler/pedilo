@@ -140,6 +140,8 @@ export interface Config {
     panelUrl: string;
   } | null;
   media: { driver: "local"; dir: string } | { driver: "supabase"; url: string; secretKey: string; bucket: string };
+  /** Administración de Supabase Auth (borrar usuarios): con SUPABASE_URL y SUPABASE_SECRET_KEY. */
+  supabaseAdmin: { url: string; secretKey: string } | null;
 }
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
@@ -218,6 +220,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       env.MEDIA_STORAGE === "supabase"
         ? { driver: "supabase", url: env.SUPABASE_URL!.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY!, bucket: env.SUPABASE_STORAGE_BUCKET }
         : { driver: "local", dir: env.MEDIA_LOCAL_DIR },
+    supabaseAdmin:
+      env.SUPABASE_URL && env.SUPABASE_SECRET_KEY ? { url: env.SUPABASE_URL.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY } : null,
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((o) => o.trim())
       .filter(Boolean),

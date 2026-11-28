@@ -1134,3 +1134,25 @@ export async function reviewCourier(
   const [row] = await db.select().from(courierProfiles).where(eq(courierProfiles.id, courierId));
   return { ...toCourierDto(row!), userId: row!.userId, lastSeenAt: row!.lastSeenAt?.toISOString() ?? null };
 }
+
+/** Cuenta del cliente borrada: los repartos de sus pedidos pierden nombre, teléfono y dirección. */
+export async function anonymizeDeliveriesForOrders(tx: DbOrTx, orderIds: string[], placeholders: { name: string; address: string }): Promise<void> {
+  if (orderIds.length === 0) return;
+  await tx
+    .update(deliveries)
+    .set({
+      recipientName: placeholders.name,
+      recipientPhone: "",
+      dropoffAddress: placeholders.address,
+      dropoffNotes: null,
+      dropoffLat: null,
+      dropoffLng: null,
+    })
+    .where(inArray(deliveries.orderId, orderIds));
+}
+
+/** Si el usuario es repartidor (tiene perfil, aprobado o no). */
+export async function hasCourierProfile(db: DbOrTx, userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: courierProfiles.id }).from(courierProfiles).where(eq(courierProfiles.userId, userId)).limit(1);
+  return Boolean(row);
+}

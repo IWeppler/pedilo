@@ -95,3 +95,8 @@ export async function listMerchantRatings(db: Db, merchantId: string, userId: st
     recent: all.slice(0, limit).map((r) => ({ id: r.id, orderCode: r.orderCode, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })),
   };
 }
+
+/** Cuenta borrada: sus calificaciones siguen contando para el promedio, sin el comentario. */
+export async function clearCustomerComments(tx: DbOrTx, userId: string): Promise<void> {
+  await tx.update(merchantRatings).set({ comment: null }).where(eq(merchantRatings.customerUserId, userId));
+}

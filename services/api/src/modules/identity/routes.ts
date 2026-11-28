@@ -2,8 +2,9 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
-import { errorResponses, notFound } from "../../lib/errors";
+import { errorResponseSchema, errorResponses, notFound } from "../../lib/errors";
 import { nameSchema } from "../../lib/schemas";
+import { type AccountDeletionConfig, deleteCustomerAccount } from "./account-deletion";
 import { authOf, requireAuth } from "./auth-plugin";
 import { addCustomerAddress, deleteCustomerAddress, getCustomerProfile, saveCustomerProfile, updateCustomerAddress } from "./service";
 
@@ -50,7 +51,7 @@ const phoneSchema = z
 
 const security = [{ bearerAuth: [] }];
 
-export const identityRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: AccountDeletionConfig }> = async (app, { db, accountDeletion }) => {
   app.get(
     "/me",
     {
@@ -149,6 +150,26 @@ export const identityRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
     async (request, reply) => {
       await deleteCustomerAddress(db, authOf(request), request.params.addressId);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.delete(
+    "/customer/me",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["customers"],
+        summary: "Eliminar mi cuenta",
+        description:
+          "Borra el usuario, el perfil y las direcciones, y el acceso en Supabase Auth. Los pedidos quedan para el comercio sin datos personales. 409 con `reason` ACTIVE_ORDERS (pedido en curso) o ACCOUNT_HAS_ROLES (cuenta de comercio, repartidor o admin). 503 con AUTH_DELETE_FAILED si la base quedó limpia pero falló Supabase: se puede reintentar.",
+        security,
+        response: { 204: z.null(), ...errorResponses, 503: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const auth = authOf(request);
+      await deleteCustomerAccount(db, auth, { userId: auth.userId, requestId: request.id }, accountDeletion);
       return reply.code(204).send(null);
     },
   );

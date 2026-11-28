@@ -31,6 +31,7 @@ import { onDeliveryStatusChange } from "./modules/deliveries/service";
 import { applyDeliveryEvent } from "./modules/orders/service";
 import { geographyRoutes } from "./modules/geography/routes";
 import { authPlugin } from "./modules/identity/auth-plugin";
+import { type AccountDeletionConfig, LOCAL_ACCOUNT_DELETION } from "./modules/identity/account-deletion";
 import { identityRoutes } from "./modules/identity/routes";
 import { menuRoutes } from "./modules/menu/routes";
 import { merchantRoutes } from "./modules/merchants/routes";
@@ -55,6 +56,8 @@ export interface AppDeps {
   tokenVerifier: TokenVerifier;
   /** Pagos con tarjeta (ADR 0021). Ausente = apagados. Los tests pasan un proveedor falso. */
   payments?: { ctx: PaymentsContext; webhookSecret: string | null; panelUrl: string } | null;
+  /** Eliminar la cuenta del cliente. Ausente = solo la base (desarrollo y tests). */
+  accountDeletion?: AccountDeletionConfig;
 }
 
 export const API_VERSION = "0.1.0";
@@ -63,7 +66,7 @@ export const API_VERSION = "0.1.0";
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -157,7 +160,11 @@ export async function buildApp({ config, db, tokenVerifier, payments = null }: A
       .send(bytes);
   });
 
-  await app.register(identityRoutes, { prefix: "/v1", db });
+  await app.register(identityRoutes, {
+    prefix: "/v1",
+    db,
+    accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION,
+  });
   await app.register(geographyRoutes, { prefix: "/v1", db });
   await app.register(catalogRoutes, { prefix: "/v1", db });
   await app.register(merchantRoutes, { prefix: "/v1", db });

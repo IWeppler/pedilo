@@ -1278,3 +1278,9 @@ export const approveMerchant = (db: Db, merchantId: string, actor: Actor) =>
 
 export const rejectMerchant = (db: Db, merchantId: string, reason: string, actor: Actor) =>
   review(db, merchantId, MerchantStatus.REJECTED, reason, actor);
+
+/** Si el usuario es miembro de algún comercio. */
+export async function hasMerchantMembership(db: DbOrTx, userId: string): Promise<boolean> {
+  const [row] = await db.select({ userId: merchantMembers.userId }).from(merchantMembers).where(eq(merchantMembers.userId, userId)).limit(1);
+  return Boolean(row);
+}

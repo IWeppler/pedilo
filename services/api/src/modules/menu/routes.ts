@@ -194,7 +194,7 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
             rating: publicRatingSchema,
             popularProductIds: z
               .array(z.string().uuid())
-              .describe("«Lo más pedido»: productos en más pedidos completados de los últimos 30 días, de más a menos (mínimo 3 pedidos cada uno)"),
+              .describe("«Lo más pedido»: productos en más pedidos completados de los últimos 14 días, de más a menos (mínimo 3 pedidos cada uno)"),
           }),
           404: errorResponses[404],
         },

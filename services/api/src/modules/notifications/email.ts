@@ -265,3 +265,8 @@ async function finish(
 ) {
   await db.update(emailOutbox).set(values).where(eq(emailOutbox.id, id));
 }
+
+/** Cuenta del cliente borrada: los emails que todavía no salieron ya no se mandan. */
+export async function dropPendingCustomerEmails(tx: DbOrTx, userId: string): Promise<void> {
+  await tx.delete(emailOutbox).where(and(eq(emailOutbox.userId, userId), eq(emailOutbox.status, "PENDING")));
+}

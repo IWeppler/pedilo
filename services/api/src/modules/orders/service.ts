@@ -1387,11 +1387,11 @@ export async function getRatableOrder(db: DbOrTx, orderId: string, userId: strin
 }
 
 /** Ventana, tope y mínimo de «Lo más pedido» (menú público). */
-export const POPULAR_PRODUCTS = { days: 30, limit: 6, minOrders: 3 } as const;
+export const POPULAR_PRODUCTS = { days: 14, limit: 6, minOrders: 3 } as const;
 
 /**
  * «Lo más pedido» de un comercio: sus productos en más pedidos completados (entregados o retirados)
- * de los últimos 30 días. Cuenta pedidos, no unidades, para que un pedido grande no mande; con
+ * de los últimos 14 días (hoja Decisiones del backlog). Cuenta pedidos, no unidades, para que un pedido grande no mande; con
  * menos de 3 pedidos un producto no entra (con pocos datos el ranking no dice nada). Solo ids:
  * quien llama los cruza con el menú, que ya filtra lo inactivo.
  */
@@ -1415,4 +1415,44 @@ export async function popularProductIds(db: DbOrTx, merchantId: string, now = ne
     .orderBy(desc(orderCount), asc(orderItems.productId))
     .limit(POPULAR_PRODUCTS.limit);
   return rows.map((r) => r.productId!);
+}
+
+/** Pedidos del cliente que siguen en curso: mientras haya alguno, no puede borrar su cuenta. */
+const ACTIVE_FOR_CUSTOMER: OrderStatus[] = (Object.values(OrderStatus) as OrderStatus[]).filter(
+  (s) => !isOrderFinal(s) && s !== OrderStatus.DRAFT && s !== OrderStatus.QUOTED,
+);
+
+export async function countActiveCustomerOrders(db: DbOrTx, userId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(orders)
+    .where(and(eq(orders.customerUserId, userId), inArray(orders.status, ACTIVE_FOR_CUSTOMER)));
+  return row?.n ?? 0;
+}
+
+/** Texto que reemplaza los datos personales de un pedido cuando el cliente borra su cuenta. */
+export const DELETED_CUSTOMER_NAME = "Cuenta eliminada";
+export const DELETED_ADDRESS = "Dirección eliminada";
+
+/**
+ * Cuenta borrada: sus pedidos quedan para el comercio y la contabilidad (montos, productos,
+ * comisión), sin nombre, teléfono, dirección ni notas, y desvinculados del usuario. Devuelve los ids.
+ */
+export async function anonymizeCustomerOrders(tx: DbOrTx, userId: string): Promise<string[]> {
+  const rows = await tx
+    .update(orders)
+    .set({
+      customerUserId: null,
+      customerName: DELETED_CUSTOMER_NAME,
+      customerPhone: "",
+      // El check pide una dirección en los envíos: queda el texto genérico.
+      deliveryAddressLine: sql`CASE WHEN ${orders.fulfillmentType} = 'DELIVERY' THEN ${DELETED_ADDRESS} ELSE NULL END`,
+      deliveryAddressNotes: null,
+      deliveryLat: null,
+      deliveryLng: null,
+      notes: null,
+    })
+    .where(eq(orders.customerUserId, userId))
+    .returning({ id: orders.id });
+  return rows.map((r) => r.id);
 }

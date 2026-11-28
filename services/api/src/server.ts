@@ -15,6 +15,7 @@ import { expireOverdueOrders, expireUnpaidOrders } from "./modules/orders/servic
 import { createMercadoPagoGateway } from "./modules/payments/gateway";
 import { type PaymentsContext, processRefunds } from "./modules/payments/service";
 import { createSecretBox } from "./lib/secret-box";
+import { deleteAuthUser } from "./lib/supabase-admin";
 
 const config = loadConfig();
 const { db, close } = createDb(config.databaseUrl, config.dbPoolMax);
@@ -34,7 +35,14 @@ const app = await buildApp({
   db,
   tokenVerifier,
   payments: paymentsCtx && mp ? { ctx: paymentsCtx, webhookSecret: mp.webhookSecret, panelUrl: mp.panelUrl } : null,
+  accountDeletion: {
+    authInSupabase: config.auth.mode === "supabase",
+    deleteAuthUser: config.supabaseAdmin ? (userId) => deleteAuthUser(config.supabaseAdmin!, userId) : null,
+  },
 });
+if (config.auth.mode === "supabase" && !config.supabaseAdmin) {
+  app.log.warn("Sin SUPABASE_SECRET_KEY: los clientes no pueden eliminar su cuenta desde la app.");
+}
 if (!mp) app.log.warn("Mercado Pago sin configurar (MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY): sin pago con tarjeta.");
 else app.log.info({ testMode: mp.testMode, webhook: mp.notificationUrl !== null }, "Mercado Pago habilitado");
 

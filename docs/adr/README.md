@@ -39,6 +39,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0033](0033-comision-plana-3.md) | Comisión plana del 3% | Aceptada |
 | [0034](0034-direcciones-del-cliente.md) | Varias direcciones del cliente y «¿Desde dónde pedís?» | Aceptada |
 | [0035](0035-carrito-y-perfil-del-comercio.md) | Carrito y perfil del comercio: «Lo más pedido», sugerencias y agregar con el «+» | Aceptada |
+| [0036](0036-eliminar-cuenta-del-cliente.md) | Eliminar la cuenta del cliente | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 
