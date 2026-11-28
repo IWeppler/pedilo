@@ -31,7 +31,7 @@ import type { OrderLimits } from "../../config";
 import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyRequests } from "../../lib/errors";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
-import { enqueueOrderPlaced, saveCustomerPushToken } from "../notifications/service";
+import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken } from "../notifications/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { accrueOrderCommission, quoteOrderCommission } from "../billing/service";
 import {
@@ -42,18 +42,21 @@ import {
   getCustomerDeliveryInfo,
   getDeliveriesForOrders,
   lastDeliveryChange,
+  orderIdsPickedUpByCourier,
   requestDelivery,
 } from "../deliveries/service";
 import {
   findApprovedMerchantBySlug,
   getBranchSummary,
   getMerchantAccess,
+  activeStrikes,
   getMerchantNames,
   getTransferDetails,
   type PublicBranchDto,
 } from "../merchants/service";
 import { redeemPromotion, resolveOrderPromotion, reverseOrderPromotion } from "../promotions/service";
 import {
+  LeakCheckAnswer,
   type OrderActorType,
   orderEvents,
   type OrderEventRow,
@@ -93,6 +96,12 @@ export interface OrderDto {
   cashPaysWithMinor: number | null;
   /** El cliente confirmó ser mayor de 18 (pedido con productos +18). */
   ageConfirmed: boolean;
+  /**
+   * Control de fugas (ADR 0038): solo si el comercio canceló o rechazó. `askableUntil` = hasta cuándo
+   * el cliente puede contestar si se lo entregaron igual (null si ya contestó o pasó el plazo).
+   * El comercio no lo ve.
+   */
+  leakCheck: { answer: LeakCheckAnswer | null; askableUntil: string | null } | null;
   items: Array<{
     id: string;
     productName: string;
@@ -209,8 +218,27 @@ function toOrderDto(
             capApplied: o.commissionDetail?.capApplied ?? false,
           }
         : null,
+    leakCheck: leakCheckOf(o, events.filter((e) => e.orderId === o.id)),
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
+  };
+}
+
+/** Control de fugas (ADR 0038): cuánto esperar para preguntar y hasta cuándo se puede contestar. */
+export const LEAK_CHECK = { delayMinutes: 60, windowDays: 7 } as const;
+
+/** El evento en que el comercio canceló o rechazó el pedido, si lo hubo. */
+function merchantCancelEvent(events: OrderEventRow[]): OrderEventRow | undefined {
+  return events.find((e) => e.actorType === "MERCHANT" && (e.toStatus === OrderStatus.REJECTED || e.toStatus === OrderStatus.CANCELLED));
+}
+
+function leakCheckOf(o: OrderRow, events: OrderEventRow[], now = new Date()): OrderDto["leakCheck"] {
+  const cancel = merchantCancelEvent(events);
+  if (!cancel) return null;
+  const until = new Date(cancel.createdAt.getTime() + LEAK_CHECK.windowDays * 24 * 60 * 60 * 1000);
+  return {
+    answer: o.leakCheckAnswer,
+    askableUntil: o.leakCheckAnswer === null && until > now ? until.toISOString() : null,
   };
 }
 
@@ -929,6 +957,19 @@ export async function transitionMerchantOrder(
       throw conflict("Ese cambio de estado no es válido ahora", { reason: "INVALID_TRANSITION", status: row.status, to });
     }
     if (action.needsReason && !reason?.trim()) throw badRequest("Indicá el motivo (lo ve el cliente)", { field: "reason" });
+    if (to === OrderStatus.CANCELLED) {
+      // Control de fugas (ADR 0038): pasados unos minutos de aceptado, solo cancela Pedilo.
+      const [accepted] = await tx
+        .select({ createdAt: orderEvents.createdAt })
+        .from(orderEvents)
+        .where(and(eq(orderEvents.orderId, row.id), eq(orderEvents.toStatus, OrderStatus.ACCEPTED)))
+        .limit(1);
+      if (accepted && Date.now() - accepted.createdAt.getTime() > MERCHANT_CANCEL_WINDOW_MINUTES * 60_000) {
+        throw conflict(`Pasaron más de ${MERCHANT_CANCEL_WINDOW_MINUTES} minutos desde que lo aceptaste: para cancelarlo, escribinos`, {
+          reason: "CANCEL_WINDOW_CLOSED",
+        });
+      }
+    }
     if (BY_COURIER.includes(to)) {
       const delivery = (await getDeliveriesForOrders(tx, [row.id])).get(row.id);
       if (delivery) {
@@ -1002,6 +1043,22 @@ async function applyTransition(
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
   }
   await enqueueStatusEmail(tx, row, to, actor, refundDigital);
+  // Control de fugas (ADR 0038): un rato después, se le pregunta al cliente si se lo entregaron igual.
+  if (actor.actorType === "MERCHANT" && (to === OrderStatus.REJECTED || to === OrderStatus.CANCELLED) && row.status !== OrderStatus.PENDING_PAYMENT) {
+    await enqueueNotification(tx, {
+      kind: "LEAK_CHECK",
+      audience: "CUSTOMER",
+      merchantId: row.merchantId,
+      orderId: row.id,
+      payload: {
+        title: "¿Te llegó tu pedido igual?",
+        body: `${row.merchantName} canceló el pedido ${row.code}. Contanos si te lo entregaron de todas formas.`,
+        url: `/order/${row.id}`,
+        tag: `leak-check-${row.id}`,
+      },
+      sendAt: new Date(at.getTime() + LEAK_CHECK.delayMinutes * 60 * 1000),
+    });
+  }
   return updated!;
 }
 
@@ -1500,4 +1557,232 @@ function deliveryNotesFor(row: OrderRow): string | null {
       : null;
   const age = row.ageConfirmed ? "Tiene productos +18: pedí el DNI al entregar" : null;
   return [row.deliveryAddressNotes, change, age].filter(Boolean).join(" · ") || null;
+}
+
+// ---------------------------------------------------------------------------
+// Control de fugas (ADR 0038)
+// ---------------------------------------------------------------------------
+
+/** El cliente contesta si el comercio le entregó igual el pedido que canceló o rechazó. */
+export async function answerLeakCheck(
+  db: Db,
+  orderId: string,
+  token: string | undefined,
+  secret: string,
+  delivered: boolean,
+  now = new Date(),
+): Promise<{ answer: LeakCheckAnswer }> {
+  assertTrackingToken(secret, orderId, token);
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
+    if (!row) throw notFound("Pedido");
+    const events = await tx.select().from(orderEvents).where(eq(orderEvents.orderId, orderId));
+    const check = leakCheckOf(row, events, now);
+    if (!check) throw conflict("Este pedido no lo canceló el comercio", { reason: "LEAK_CHECK_NOT_APPLICABLE" });
+    if (check.answer !== null) throw conflict("Ya nos contaste qué pasó con este pedido", { reason: "LEAK_CHECK_ANSWERED" });
+    if (check.askableUntil === null) throw conflict("Pasó el plazo para contarnos", { reason: "LEAK_CHECK_CLOSED" });
+    const answer = delivered ? LeakCheckAnswer.DELIVERED : LeakCheckAnswer.NOT_DELIVERED;
+    await tx.update(orders).set({ leakCheckAnswer: answer, leakCheckAnsweredAt: now }).where(eq(orders.id, orderId));
+    return { answer };
+  });
+}
+
+/** Umbrales del aviso al admin (backlog 18.1). La tasa se mira desde 10 pedidos para no alarmar con 1 de 3. */
+export const CANCELLATION_ALERT = { ratePct: 10, minOrdersForRate: 10, perWeek: 3 } as const;
+
+export interface CancellationMetricsDto {
+  merchant: { id: string; name: string };
+  /** Pedidos que le llegaron (pasaron a «nuevo») en el período. */
+  receivedOrders: number;
+  /** Rechazados o cancelados por el comercio en el período. */
+  merchantCancellations: number;
+  cancellationRatePct: number | null;
+  /** Rechazados o cancelados por el comercio en los últimos 7 días. */
+  lastWeekCancellations: number;
+  /** Clientes que dijeron que se lo entregaron igual. */
+  possibleLeaks: number;
+  /** Advertencias por cancelaciones vigentes (0 a 3). */
+  strikes: number;
+  /** Para revisar: tasa sobre el umbral, 3 o más en una semana, alguna posible fuga o un patrón sospechoso. */
+  flagged: boolean;
+}
+
+/** El mismo cliente con 2 o más pedidos cancelados por el mismo comercio (backlog 18.3). */
+export interface RepeatPairDto {
+  merchant: { id: string; name: string };
+  customerName: string;
+  customerPhone: string;
+  cancellations: number;
+  codes: string[];
+}
+
+/** Pedido cancelado por el comercio que igual retiró o entregó un repartidor (backlog 18.3). */
+export interface CancelledAfterPickupDto {
+  orderId: string;
+  code: string;
+  merchant: { id: string; name: string };
+  cancelledAt: string;
+}
+
+export interface PossibleLeakDto {
+  orderId: string;
+  code: string;
+  merchant: { id: string; name: string };
+  totalMinor: number;
+  cancelledAt: string;
+  cancelReason: string | null;
+  answeredAt: string;
+}
+
+/** Tasa de cancelación por comercio y pedidos marcados como posible fuga (backlog 18.1 y 18.2). */
+export async function cancellationReport(
+  db: DbOrTx,
+  days: number,
+  now = new Date(),
+): Promise<{
+  merchants: CancellationMetricsDto[];
+  possibleLeaks: PossibleLeakDto[];
+  repeatPairs: RepeatPairDto[];
+  cancelledAfterPickup: CancelledAfterPickupDto[];
+}> {
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const events = await db
+    .select({
+      orderId: orderEvents.orderId,
+      toStatus: orderEvents.toStatus,
+      actorType: orderEvents.actorType,
+      createdAt: orderEvents.createdAt,
+      merchantId: orders.merchantId,
+      code: orders.code,
+      customerUserId: orders.customerUserId,
+      customerName: orders.customerName,
+      customerPhone: orders.customerPhone,
+    })
+    .from(orderEvents)
+    .innerJoin(orders, eq(orders.id, orderEvents.orderId))
+    .where(
+      and(
+        gte(orderEvents.createdAt, since),
+        inArray(orderEvents.toStatus, [OrderStatus.PLACED, OrderStatus.REJECTED, OrderStatus.CANCELLED]),
+      ),
+    );
+  const leaks = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.leakCheckAnswer, LeakCheckAnswer.DELIVERED), gte(orders.leakCheckAnsweredAt, since)));
+
+  const cancels = events.filter(
+    (e) => e.actorType === "MERCHANT" && (e.toStatus === OrderStatus.REJECTED || e.toStatus === OrderStatus.CANCELLED),
+  );
+  const ids = [...new Set([...events.map((e) => e.merchantId), ...leaks.map((l) => l.merchantId)])];
+  const [names, strikes, pickedUp] = await Promise.all([
+    getMerchantNames(db, ids),
+    activeStrikes(db, ids, now),
+    orderIdsPickedUpByCourier(db, [...new Set(cancels.map((c) => c.orderId))]),
+  ]);
+  const merchantRef = (id: string) => ({ id, name: names.get(id) ?? "—" });
+
+  // Patrones (18.3): el mismo cliente con 2 o más cancelaciones del mismo comercio. Las cuentas son
+  // obligatorias (ADR 0026); un pedido viejo sin cuenta se agrupa por teléfono.
+  const pairs = new Map<string, typeof cancels>();
+  for (const c of cancels) {
+    if (!c.customerUserId && !c.customerPhone) continue;
+    const key = `${c.merchantId}|${c.customerUserId ?? c.customerPhone}`;
+    pairs.set(key, [...(pairs.get(key) ?? []), c]);
+  }
+  const repeatPairs = [...pairs.values()]
+    .filter((list) => new Set(list.map((c) => c.orderId)).size >= 2)
+    .map((list): RepeatPairDto => {
+      const last = list[list.length - 1]!;
+      return {
+        merchant: merchantRef(last.merchantId),
+        customerName: last.customerName,
+        customerPhone: last.customerPhone,
+        cancellations: new Set(list.map((c) => c.orderId)).size,
+        codes: [...new Set(list.map((c) => c.code))],
+      };
+    })
+    .sort((a, b) => b.cancellations - a.cancellations);
+  const cancelledAfterPickup = cancels
+    .filter((c) => pickedUp.has(c.orderId))
+    .map((c): CancelledAfterPickupDto => ({ orderId: c.orderId, code: c.code, merchant: merchantRef(c.merchantId), cancelledAt: c.createdAt.toISOString() }))
+    .sort((a, b) => b.cancelledAt.localeCompare(a.cancelledAt));
+  const withPattern = new Set([...repeatPairs.map((p) => p.merchant.id), ...cancelledAfterPickup.map((p) => p.merchant.id)]);
+
+  const merchants = ids
+    .map((id): CancellationMetricsDto => {
+      const mine = events.filter((e) => e.merchantId === id);
+      const received = new Set(mine.filter((e) => e.toStatus === OrderStatus.PLACED).map((e) => e.orderId)).size;
+      const myCancels = cancels.filter((e) => e.merchantId === id);
+      const lastWeek = myCancels.filter((e) => e.createdAt >= weekAgo).length;
+      const possibleLeaks = leaks.filter((l) => l.merchantId === id).length;
+      const rate = received > 0 ? Math.round((myCancels.length / received) * 1000) / 10 : null;
+      return {
+        merchant: merchantRef(id),
+        receivedOrders: received,
+        merchantCancellations: myCancels.length,
+        cancellationRatePct: rate,
+        lastWeekCancellations: lastWeek,
+        possibleLeaks,
+        strikes: strikes.get(id)?.length ?? 0,
+        flagged:
+          (rate !== null && received >= CANCELLATION_ALERT.minOrdersForRate && rate > CANCELLATION_ALERT.ratePct) ||
+          lastWeek >= CANCELLATION_ALERT.perWeek ||
+          possibleLeaks > 0 ||
+          withPattern.has(id),
+      };
+    })
+    .sort((a, b) => Number(b.flagged) - Number(a.flagged) || (b.cancellationRatePct ?? -1) - (a.cancellationRatePct ?? -1));
+
+  const leakEvents = leaks.length
+    ? await db.select().from(orderEvents).where(inArray(orderEvents.orderId, leaks.map((l) => l.id)))
+    : [];
+  const possibleLeaks = leaks
+    .map((l): PossibleLeakDto => {
+      const cancel = merchantCancelEvent(leakEvents.filter((e) => e.orderId === l.id));
+      return {
+        orderId: l.id,
+        code: l.code,
+        merchant: { id: l.merchantId, name: names.get(l.merchantId) ?? l.merchantName },
+        totalMinor: l.totalMinor,
+        cancelledAt: (cancel?.createdAt ?? l.updatedAt).toISOString(),
+        cancelReason: cancel?.reason ?? l.statusReason,
+        answeredAt: l.leakCheckAnsweredAt!.toISOString(),
+      };
+    })
+    .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt));
+
+  return { merchants, possibleLeaks, repeatPairs, cancelledAfterPickup };
+}
+
+/** Minutos desde que acepta en los que el comercio todavía puede cancelar solo (ADR 0038). */
+export const MERCHANT_CANCEL_WINDOW_MINUTES = 5;
+
+/**
+ * Pedilo cancela un pedido en curso a pedido del comercio, pasado el plazo (ADR 0038). Se busca por
+ * comercio y código; cuenta como cancelación del comercio (tasa y pregunta al cliente).
+ */
+export async function cancelOrderByAdmin(
+  db: Db,
+  input: { merchantId: string; code: string; reason: string },
+  actorUserId: string,
+): Promise<OrderDto> {
+  const code = input.code.trim().toUpperCase();
+  const id = await db.transaction(async (tx) => {
+    const candidates = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.merchantId, input.merchantId), eq(orders.code, code)))
+      .for("update");
+    const open = candidates.filter((o) => canTransitionOrder(o.status, OrderStatus.CANCELLED, o.fulfillmentType));
+    if (open.length === 0) throw notFound("Pedido en curso con ese código");
+    if (open.length > 1) throw conflict("Hay más de un pedido en curso con ese código", { reason: "AMBIGUOUS_CODE" });
+    const row = open[0]!;
+    const reason = `Cancelado por Pedilo a pedido del comercio: ${input.reason.trim()}`;
+    await cancelDeliveriesForOrder(tx, row.id, reason);
+    await applyTransition(tx, row, OrderStatus.CANCELLED, { actorType: "MERCHANT", actorUserId, reason });
+    return row.id;
+  });
+  return loadOrder(db, id);
 }

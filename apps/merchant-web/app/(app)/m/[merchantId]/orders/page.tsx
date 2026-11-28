@@ -103,6 +103,13 @@ async function Orders({
   );
 }
 
+/** Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). */
+const CANCEL_WINDOW_MS = 5 * 60 * 1000;
+function cancelWindowClosed(o: Order): boolean {
+  const accepted = o.events.find((e) => e.toStatus === "ACCEPTED");
+  return Boolean(accepted) && Date.now() - new Date(accepted!.createdAt).getTime() > CANCEL_WINDOW_MS;
+}
+
 const BY_COURIER: string[] = [
   "PICKED_UP_BY_COURIER",
   "DELIVERED",
@@ -274,13 +281,18 @@ function OrderCard({
           <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
         )}
         {!final && <DispatchPanel merchantId={merchantId} order={o} />}
+        {!final && cancelWindowClosed(o) && (
+          <p className="text-xs text-muted-foreground">
+            Pasaron más de 5 minutos desde que lo aceptaste: si tenés que cancelarlo, escribinos con el código del pedido.
+          </p>
+        )}
         <div className="flex flex-wrap items-start gap-2">
           <OrderActions
             merchantId={merchantId}
             orderId={o.id}
             // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
             actions={merchantOrderActions(o.status, o.fulfillmentType).filter(
-              (a) => !o.dispatch || !BY_COURIER.includes(a.to),
+              (a) => (!o.dispatch || !BY_COURIER.includes(a.to)) && (a.to !== "CANCELLED" || !cancelWindowClosed(o)),
             )}
           />
           {o.paymentStatus === "PENDING" &&

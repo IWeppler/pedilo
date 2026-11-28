@@ -39,6 +39,7 @@ import {
   merchantMembers,
   type MerchantRow,
   merchants,
+  merchantStrikes,
 } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -131,6 +132,14 @@ export interface BranchClosureDto {
 export interface MerchantDetailDto extends MerchantDto {
   branches: BranchDto[];
   onboarding: { ready: boolean; problems: OnboardingProblem[] };
+  /** Advertencias por cancelaciones vigentes (ADR 0038), de la más vieja a la más nueva. */
+  strikes: StrikeDto[];
+}
+
+export interface StrikeDto {
+  level: number;
+  reason: string;
+  createdAt: string;
 }
 
 export interface MyMerchantDto extends MerchantDto {
@@ -398,7 +407,8 @@ async function loadDetail(db: DbOrTx, merchant: MerchantRow): Promise<MerchantDe
       activeZonesCount: b.zones.filter((z) => z.active).length,
     })),
   );
-  return { ...toMerchantDto(merchant), branches: branchDtos, onboarding: { ready: problems.length === 0, problems } };
+  const strikes = (await activeStrikes(db, [merchant.id])).get(merchant.id) ?? [];
+  return { ...toMerchantDto(merchant), branches: branchDtos, onboarding: { ready: problems.length === 0, problems }, strikes };
 }
 
 export async function listMyMerchants(db: Db, userId: string): Promise<MyMerchantDto[]> {
@@ -1160,7 +1170,12 @@ export async function listApprovedMerchantsInCity(
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,
     });
   }
-  return result.sort((a, b) => Number(b.openNow) - Number(a.openNow) || a.displayName.localeCompare(b.displayName, "es"));
+  // Con dos advertencias por cancelaciones o más, el comercio baja en la lista (ADR 0038).
+  const strikes = await activeStrikes(db, result.map((m) => m.id), now);
+  const demoted = (id: string) => Number((strikes.get(id)?.length ?? 0) >= 2);
+  return result.sort(
+    (a, b) => Number(b.openNow) - Number(a.openNow) || demoted(a.id) - demoted(b.id) || a.displayName.localeCompare(b.displayName, "es"),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1289,4 +1304,67 @@ export const rejectMerchant = (db: Db, merchantId: string, reason: string, actor
 export async function hasMerchantMembership(db: DbOrTx, userId: string): Promise<boolean> {
   const [row] = await db.select({ userId: merchantMembers.userId }).from(merchantMembers).where(eq(merchantMembers.userId, userId)).limit(1);
   return Boolean(row);
+}
+
+// ---------------------------------------------------------------------------
+// Advertencias por cancelaciones (control de fugas, ADR 0038)
+// ---------------------------------------------------------------------------
+
+/** Cuánto dura vigente una advertencia. */
+export const STRIKE_WINDOW_DAYS = 90;
+
+/** Advertencias vigentes por comercio (últimos `STRIKE_WINDOW_DAYS` días), de la más vieja a la más nueva. */
+export async function activeStrikes(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Map<string, StrikeDto[]>> {
+  if (merchantIds.length === 0) return new Map();
+  const since = new Date(now.getTime() - STRIKE_WINDOW_DAYS * 86_400_000);
+  const rows = await db
+    .select()
+    .from(merchantStrikes)
+    .where(and(inArray(merchantStrikes.merchantId, merchantIds), gte(merchantStrikes.createdAt, since)))
+    .orderBy(asc(merchantStrikes.createdAt));
+  const out = new Map<string, StrikeDto[]>();
+  for (const r of rows) {
+    const list = out.get(r.merchantId) ?? [];
+    list.push({ level: r.level, reason: r.reason, createdAt: r.createdAt.toISOString() });
+    out.set(r.merchantId, list);
+  }
+  return out;
+}
+
+/**
+ * El admin registra una advertencia por cancelaciones (backlog 18.4). El nivel es la cantidad vigente:
+ * 1 aviso en el panel, 2 baja en la lista de la app, 3 pausa del local (queda suspendido; el admin
+ * lo reactiva).
+ */
+export async function addCancellationStrike(
+  db: Db,
+  merchantId: string,
+  reason: string,
+  actor: Actor,
+  now = new Date(),
+): Promise<{ level: number; suspended: boolean }> {
+  return db.transaction(async (tx) => {
+    const [merchant] = await tx.select().from(merchants).where(eq(merchants.id, merchantId)).for("update");
+    if (!merchant) throw notFound("Comercio");
+    if (merchant.status !== MerchantStatus.APPROVED) {
+      throw conflict("Solo se advierte a comercios aprobados", { reason: "INVALID_STATUS", status: merchant.status });
+    }
+    const current = (await activeStrikes(tx, [merchantId], now)).get(merchantId)?.length ?? 0;
+    const level = Math.min(3, current + 1);
+    await tx.insert(merchantStrikes).values({ merchantId, level, reason: reason.trim(), createdByUserId: actor.userId, createdAt: now });
+    await recordAudit(tx, actor, { action: "merchant.strike", entityType: "merchant", entityId: merchantId, after: { level, reason: reason.trim() } });
+    const suspended = level >= 3;
+    if (suspended) {
+      const why = `Local pausado por cancelaciones: ${reason.trim()}`;
+      await tx.update(merchants).set({ status: MerchantStatus.SUSPENDED, rejectionReason: why }).where(eq(merchants.id, merchantId));
+      await recordAudit(tx, actor, {
+        action: "merchant.suspend",
+        entityType: "merchant",
+        entityId: merchantId,
+        before: { status: merchant.status },
+        after: { status: MerchantStatus.SUSPENDED, reason: why },
+      });
+    }
+    return { level, suspended };
+  });
 }

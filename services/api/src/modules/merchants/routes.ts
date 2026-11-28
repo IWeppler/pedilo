@@ -26,6 +26,7 @@ import {
   registerMerchant,
   rejectMerchant,
   setMerchantSuspended,
+  addCancellationStrike,
   replaceBranchHours,
   submitMerchant,
   updateBranch,
@@ -127,6 +128,9 @@ const onboardingSchema = z.object({
 const merchantDetailSchema = merchantSchema.extend({
   branches: z.array(branchSchema),
   onboarding: onboardingSchema,
+  strikes: z
+    .array(z.object({ level: z.number().int(), reason: z.string(), createdAt: z.string() }))
+    .describe("Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado"),
 });
 
 const ownerSchema = z.object({ id: z.uuid(), email: z.string().nullable(), phone: z.string().nullable() }).nullable();
@@ -671,6 +675,24 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => approveMerchant(db, request.params.id, actorOf(request)),
+  );
+
+  app.post(
+    "/admin/merchants/:id/strikes",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Advertir a un comercio por cancelaciones (control de fugas)",
+        description:
+          "El nivel es la cantidad de advertencias de los últimos 90 días: 1 aviso en el panel, 2 baja en la lista de la app, 3 pausa del local (queda suspendido). El motivo lo ve el comercio (ADR 0038).",
+        security,
+        params: idParamsSchema,
+        body: z.object({ reason: z.string().trim().min(5).max(300) }),
+        response: { 200: z.object({ level: z.number().int(), suspended: z.boolean() }), ...errorResponses },
+      },
+    },
+    (request) => addCancellationStrike(db, request.params.id, request.body.reason, actorOf(request)),
   );
 
   app.post(

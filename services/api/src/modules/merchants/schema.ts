@@ -218,6 +218,29 @@ export const deliveryZones = pgTable(
   ],
 );
 
+/**
+ * Advertencias por cancelaciones (control de fugas, ADR 0038). Las registra el admin; el nivel es la
+ * cantidad vigente: 1 aviso, 2 baja en la lista de la app, 3 pausa del local.
+ */
+export const merchantStrikes = pgTable(
+  "merchant_strikes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    level: smallint("level").notNull(),
+    reason: text("reason").notNull(),
+    createdByUserId: uuid("created_by_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("merchant_strikes_merchant_idx").on(t.merchantId, t.createdAt),
+    check("merchant_strikes_level_check", sql`${t.level} BETWEEN 1 AND 3`),
+  ],
+);
+
+export type MerchantStrikeRow = typeof merchantStrikes.$inferSelect;
 export type MerchantRow = typeof merchants.$inferSelect;
 export type BranchRow = typeof branches.$inferSelect;
 export type BusinessHoursRow = typeof businessHours.$inferSelect;

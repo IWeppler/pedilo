@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, notificationOutbox, orders, products, pushSubscriptions, users } from "../src/db/schema";
+import { branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, notificationOutbox, orderEvents, orders, products, pushSubscriptions, users } from "../src/db/schema";
 import { MAX_ATTEMPTS, processOutbox, type PushResult, type PushSender } from "../src/modules/notifications/service";
 import {
   createOrder,
@@ -905,5 +905,115 @@ describe("reglas del checkout (ADR 0037)", () => {
       await ctx.db.update(deliveryZones).set({ maxDistanceM: null }).where(eq(deliveryZones.id, zoneId));
       await ctx.db.update(branches).set({ lat: branchBefore!.lat, lng: branchBefore!.lng }).where(eq(branches.id, branchId));
     }
+  });
+});
+
+describe("control de fugas (ADR 0038)", () => {
+  const reject = (id: string) =>
+    req("POST", `/v1/merchants/${merchantId}/orders/${id}/transition`, { token: owner, payload: { to: "REJECTED", reason: "Sin stock" } });
+  const answer = (id: string, token: string, delivered: boolean) =>
+    req("POST", `/v1/public/orders/${id}/leak-check`, { headers: { "x-order-token": token }, payload: { delivered } });
+
+  it("si el comercio rechaza, se le pregunta al cliente un rato después y puede contestar una sola vez", async () => {
+    const placed = (await placeOrder(pickupBody())).json();
+    const { id } = placed.order as { id: string };
+    const token = placed.trackingToken as string;
+
+    // Antes de que el comercio cancele, no aplica.
+    expect((await answer(id, token, true)).json().error.details.reason).toBe("LEAK_CHECK_NOT_APPLICABLE");
+
+    expect((await reject(id)).statusCode).toBe(200);
+    const [push] = await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, id), eq(notificationOutbox.kind, "LEAK_CHECK")));
+    expect(push).toMatchObject({ audience: "CUSTOMER", status: "PENDING" });
+    // Programado para dentro de una hora, no enseguida.
+    expect(push!.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + 50 * 60 * 1000);
+
+    const tracked = (await req("GET", `/v1/public/orders/${id}`, { headers: { "x-order-token": token } })).json();
+    expect(tracked.leakCheck).toMatchObject({ answer: null, askableUntil: expect.any(String) });
+
+    // El comercio no ve la pregunta ni la respuesta.
+    const merchantList = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=done`, { token: owner })).json() as Array<Record<string, unknown>>;
+    expect(merchantList.find((o) => o.id === id)).not.toHaveProperty("leakCheck");
+
+    expect((await answer(id, "x".repeat(43), true)).statusCode).toBe(404);
+    const ok = await answer(id, token, true);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ answer: "DELIVERED" });
+    expect((await answer(id, token, false)).json().error.details.reason).toBe("LEAK_CHECK_ANSWERED");
+
+    const report = (await req("GET", "/v1/admin/cancellations", { token: admin })).json();
+    expect(report.possibleLeaks.map((l: { orderId: string }) => l.orderId)).toContain(id);
+    const mine = report.merchants.find((m: { merchant: { id: string } }) => m.merchant.id === merchantId);
+    expect(mine).toMatchObject({ possibleLeaks: 1, flagged: true });
+    expect(mine.merchantCancellations).toBeGreaterThanOrEqual(1);
+    expect(mine.receivedOrders).toBeGreaterThanOrEqual(mine.merchantCancellations);
+  });
+
+  it("si cancela el cliente, no se pregunta nada", async () => {
+    const placed = (await placeOrder(pickupBody())).json();
+    await req("POST", `/v1/public/orders/${placed.order.id}/cancel`, { headers: { "x-order-token": placed.trackingToken }, payload: {} });
+    const rows = await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, placed.order.id), eq(notificationOutbox.kind, "LEAK_CHECK")));
+    expect(rows).toEqual([]);
+  });
+
+  it("el reporte es solo para el admin", async () => {
+    expect((await req("GET", "/v1/admin/cancellations", { token: owner })).statusCode).toBe(403);
+  });
+});
+
+describe("control de fugas: plazo para cancelar, patrones y advertencias (ADR 0038)", () => {
+  const transition = (id: string, to: string, reason?: string) =>
+    req("POST", `/v1/merchants/${merchantId}/orders/${id}/transition`, { token: owner, payload: { to, ...(reason && { reason }) } });
+
+  it("pasados 5 minutos de aceptado, el comercio no cancela: lo hace Pedilo por código", async () => {
+    const placed = (await placeOrder(pickupBody())).json();
+    const { id, code } = placed.order as { id: string; code: string };
+    expect((await transition(id, "ACCEPTED")).statusCode).toBe(200);
+    await ctx.db
+      .update(orderEvents)
+      .set({ createdAt: new Date(Date.now() - 6 * 60 * 1000) })
+      .where(and(eq(orderEvents.orderId, id), eq(orderEvents.toStatus, "ACCEPTED")));
+
+    const blocked = await transition(id, "CANCELLED", "Se rompió el horno");
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.details.reason).toBe("CANCEL_WINDOW_CLOSED");
+
+    expect((await req("POST", "/v1/admin/orders/cancel", { token: owner, payload: { merchantId, code, reason: "Se rompió el horno" } })).statusCode).toBe(403);
+    const cancelled = await req("POST", "/v1/admin/orders/cancel", { token: admin, payload: { merchantId, code, reason: "Se rompió el horno" } });
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json()).toMatchObject({ status: "CANCELLED", statusReason: "Cancelado por Pedilo a pedido del comercio: Se rompió el horno" });
+    // Cuenta como cancelación del comercio: también se le pregunta al cliente.
+    const pushes = await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, id), eq(notificationOutbox.kind, "LEAK_CHECK")));
+    expect(pushes).toHaveLength(1);
+  });
+
+  it("marca al mismo cliente con 2 o más cancelaciones del mismo comercio", async () => {
+    for (let i = 0; i < 2; i++) {
+      const placed = (await placeOrder(pickupBody())).json();
+      expect((await transition(placed.order.id, "REJECTED", "Sin stock")).statusCode).toBe(200);
+    }
+    const report = (await req("GET", "/v1/admin/cancellations", { token: admin })).json();
+    const pair = report.repeatPairs.find((p: { merchant: { id: string } }) => p.merchant.id === merchantId);
+    expect(pair).toMatchObject({ customerName: "Ana Gómez" });
+    expect(pair.cancellations).toBeGreaterThanOrEqual(2);
+    expect(report.cancelledAfterPickup).toEqual([]);
+  });
+
+  it("advertencias: 1 aviso, 2 baja en la lista, 3 pausa el local", async () => {
+    const strike = () => req("POST", `/v1/admin/merchants/${merchantId}/strikes`, { token: admin, payload: { reason: "Muchas cancelaciones esta semana" } });
+    expect((await req("POST", `/v1/admin/merchants/${merchantId}/strikes`, { token: owner, payload: { reason: "Muchas cancelaciones" } })).statusCode).toBe(403);
+
+    expect((await strike()).json()).toEqual({ level: 1, suspended: false });
+    const detail = (await req("GET", `/v1/merchants/${merchantId}`, { token: owner })).json();
+    expect(detail.strikes).toEqual([{ level: 1, reason: "Muchas cancelaciones esta semana", createdAt: expect.any(String) }]);
+
+    expect((await strike()).json()).toEqual({ level: 2, suspended: false });
+    const report = (await req("GET", "/v1/admin/cancellations", { token: admin })).json();
+    expect(report.merchants.find((m: { merchant: { id: string } }) => m.merchant.id === merchantId).strikes).toBe(2);
+
+    expect((await strike()).json()).toEqual({ level: 3, suspended: true });
+    expect((await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).statusCode).toBe(404);
+    // Pausado, ya no se lo puede advertir más.
+    expect((await strike()).json().error.details.reason).toBe("INVALID_STATUS");
   });
 });

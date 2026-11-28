@@ -2198,6 +2198,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -2507,6 +2513,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             /** @enum {string} */
                             role: "OWNER" | "OPERATOR";
                         };
@@ -2743,6 +2755,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -2978,6 +2996,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -3205,6 +3229,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -3415,6 +3445,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -3640,6 +3676,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -5532,6 +5574,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             owner: {
                                 /** Format: uuid */
                                 id: string;
@@ -5763,12 +5811,158 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             owner: {
                                 /** Format: uuid */
                                 id: string;
                                 email: string | null;
                                 phone: string | null;
                             } | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/merchants/{id}/strikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Advertir a un comercio por cancelaciones (control de fugas)
+         * @description El nivel es la cantidad de advertencias de los últimos 90 días: 1 aviso en el panel, 2 baja en la lista de la app, 3 pausa del local (queda suspendido). El motivo lo ve el comercio (ADR 0038).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            level: number;
+                            suspended: boolean;
                         };
                     };
                 };
@@ -6001,6 +6195,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             owner: {
                                 /** Format: uuid */
                                 id: string;
@@ -6230,6 +6430,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             owner: {
                                 /** Format: uuid */
                                 id: string;
@@ -6465,6 +6671,12 @@ export interface paths {
                                     branchId?: string;
                                 }[];
                             };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
                             owner: {
                                 /** Format: uuid */
                                 id: string;
@@ -14333,6 +14545,12 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
+                            leakCheck: {
+                                answer: ("DELIVERED" | "NOT_DELIVERED") | null;
+                                /** @description Hasta cuándo puede contestar; null si ya contestó o pasó el plazo */
+                                askableUntil: string | null;
+                            } | null;
                             tracking: {
                                 status: string;
                                 /** @description Dáselo al repartidor al recibir el pedido */
@@ -14713,6 +14931,571 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/orders/{orderId}/leak-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ¿Te entregaron el pedido igual? (control de fugas)
+         * @description Solo en pedidos que el comercio canceló o rechazó, una vez y dentro de los 7 días (ADR 0038). 409 con `reason` LEAK_CHECK_NOT_APPLICABLE, LEAK_CHECK_ANSWERED o LEAK_CHECK_CLOSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token de seguimiento del pedido */
+                    "x-order-token": string;
+                };
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description true = se lo entregaron igual (posible fuga) */
+                        delivered: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            answer: "DELIVERED" | "NOT_DELIVERED";
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cancelaciones por comercio y posibles fugas (control de fugas)
+         * @description Tasa de pedidos rechazados o cancelados por el comercio y pedidos que el cliente dijo que le entregaron igual (ADR 0038). `flagged`: tasa mayor al 10% con 10 pedidos o más, 3 o más en una semana, o alguna posible fuga.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            merchants: {
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                receivedOrders: number;
+                                merchantCancellations: number;
+                                cancellationRatePct: number | null;
+                                lastWeekCancellations: number;
+                                possibleLeaks: number;
+                                /** @description Advertencias por cancelaciones vigentes (0 a 3) */
+                                strikes: number;
+                                flagged: boolean;
+                            }[];
+                            possibleLeaks: {
+                                /** Format: uuid */
+                                orderId: string;
+                                code: string;
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                totalMinor: number;
+                                cancelledAt: string;
+                                cancelReason: string | null;
+                                answeredAt: string;
+                            }[];
+                            /** @description El mismo cliente con 2 o más pedidos cancelados por el mismo comercio en el período */
+                            repeatPairs: {
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                customerName: string;
+                                customerPhone: string;
+                                cancellations: number;
+                                codes: string[];
+                            }[];
+                            /** @description Pedidos cancelados por el comercio que igual retiró o entregó un repartidor */
+                            cancelledAfterPickup: {
+                                /** Format: uuid */
+                                orderId: string;
+                                code: string;
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                cancelledAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar un pedido en curso a pedido del comercio
+         * @description Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). Se busca por comercio y código. Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        merchantId: string;
+                        code: string;
+                        /** @description Lo ve el cliente */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            merchant: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            };
+                            branch: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                address: string;
+                            };
+                            /** @enum {string} */
+                            status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                            statusReason: string | null;
+                            /** @enum {string} */
+                            fulfillmentType: "PICKUP" | "DELIVERY";
+                            /** @enum {string} */
+                            paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER";
+                            paymentStatus: string;
+                            customer: {
+                                name: string;
+                                phone: string;
+                            };
+                            delivery: {
+                                zoneName: string;
+                                addressLine: string;
+                                addressNotes: string | null;
+                                /** @description Punto que marcó el cliente en el mapa (ADR 0023) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
+                            } | null;
+                            notes: string | null;
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                productName: string;
+                                variantName: string | null;
+                                unitPriceMinor: number;
+                                quantity: number;
+                                totalMinor: number;
+                                notes: string | null;
+                                options: {
+                                    groupName: string;
+                                    name: string;
+                                    quantity: number;
+                                    priceDeltaMinor: number;
+                                }[];
+                            }[];
+                            subtotalMinor: number;
+                            /** @description Descuento de una promo del comercio (ADR 0030) */
+                            discountMinor: number;
+                            promotion: {
+                                title: string;
+                                /** @description «20% off» */
+                                label: string;
+                                /** @description Código del cupón, si fue uno */
+                                code: string | null;
+                            } | null;
+                            deliveryFeeMinor: number;
+                            /** @description subtotal − descuento + envío */
+                            totalMinor: number;
+                            events: {
+                                fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
+                                /** @enum {string} */
+                                toStatus: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                actorType: "CUSTOMER" | "MERCHANT" | "SYSTEM";
+                                reason: string | null;
+                                createdAt: string;
+                            }[];
+                            /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
+                            acceptDeadlineAt: string | null;
+                            /** @description Cuándo el comercio lo vio por primera vez */
+                            acknowledgedAt: string | null;
+                            /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
+                            scheduledFor: string | null;
+                            /** @description Datos para transferir (solo con pago por transferencia) */
+                            transfer: {
+                                alias: string | null;
+                                cbu: string | null;
+                                holder: string;
+                            } | null;
+                            /** @description Cuándo el comercio confirmó el cobro o la transferencia */
+                            paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
+                            createdAt: string;
+                            updatedAt: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;

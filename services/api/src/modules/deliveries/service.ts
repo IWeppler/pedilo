@@ -1156,3 +1156,22 @@ export async function hasCourierProfile(db: DbOrTx, userId: string): Promise<boo
   const [row] = await db.select({ id: courierProfiles.id }).from(courierProfiles).where(eq(courierProfiles.userId, userId)).limit(1);
   return Boolean(row);
 }
+
+/**
+ * De estos pedidos, los que un repartidor retiró o entregó (control de fugas, ADR 0038): un pedido
+ * cancelado por el comercio que igual salió con repartidor es sospechoso.
+ */
+export async function orderIdsPickedUpByCourier(db: DbOrTx, orderIds: string[]): Promise<Set<string>> {
+  if (orderIds.length === 0) return new Set();
+  const rows = await db
+    .select({ orderId: deliveries.orderId })
+    .from(deliveries)
+    .innerJoin(deliveryEvents, eq(deliveryEvents.deliveryId, deliveries.id))
+    .where(
+      and(
+        inArray(deliveries.orderId, orderIds),
+        inArray(deliveryEvents.toStatus, [DeliveryStatus.PICKED_UP, DeliveryStatus.DELIVERED]),
+      ),
+    );
+  return new Set(rows.map((r) => r.orderId!).filter(Boolean));
+}

@@ -16,6 +16,7 @@ import { commissionLabel } from "@/lib/categories";
 
 import { BillingCard } from "./billing-card";
 import { ReviewActions } from "./review-actions";
+import { CancelOrderCard, StrikesCard } from "./leak-actions";
 import { SuspensionActions } from "./suspension-actions";
 
 export default function MerchantReviewPage({ params }: PageProps<"/merchants/[id]">) {
@@ -162,6 +163,11 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
       ))}
 
       <BillingCard merchantId={merchant.id} billing={billing} />
+
+      {(merchant.status === "APPROVED" || merchant.status === "SUSPENDED") && (
+        <StrikesCard merchantId={merchant.id} strikes={merchant.strikes} approved={merchant.status === "APPROVED"} />
+      )}
+      {(merchant.status === "APPROVED" || merchant.status === "SUSPENDED") && <CancelOrderCard merchantId={merchant.id} />}
 
       {(merchant.status === "APPROVED" || merchant.status === "SUSPENDED") && (
         <SuspensionActions merchantId={merchant.id} status={merchant.status} reason={merchant.rejectionReason} />

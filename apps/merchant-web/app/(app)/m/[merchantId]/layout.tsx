@@ -6,6 +6,7 @@ import { MerchantNav, type NavKey } from "@/components/merchant-nav";
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
 import { NAVBAR_TITLE_ID } from "@/components/page-header";
 import { SidebarFrame, SidebarProvider, SidebarToggle } from "@/components/sidebar";
+import { StrikesNotice } from "@/components/strikes-notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentUser, getMyMerchant } from "@/lib/api";
@@ -40,6 +41,9 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
             </header>
             <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 md:px-8">
               <AlertBanner />
+              <Suspense fallback={null}>
+                <Strikes params={params} />
+              </Suspense>
               {children}
             </main>
           </div>
@@ -47,6 +51,11 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
       </SidebarProvider>
     </OrderAlertsProvider>
   );
+}
+
+async function Strikes({ params }: { params: Params }) {
+  const { merchantId } = await params;
+  return <StrikesNotice merchantId={merchantId} />;
 }
 
 async function Sidebar({ params }: { params: Params }) {

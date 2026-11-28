@@ -6,10 +6,13 @@ import type { OrderLimits } from "../../config";
 import type { Db } from "../../db/client";
 import { AppError, badRequest, ErrorCode, errorResponses } from "../../lib/errors";
 import { ratingsForOrders } from "../ratings/service";
-import { authOf, requireAuth } from "../identity/auth-plugin";
+import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getCustomerProfile } from "../identity/service";
 import {
   acknowledgeMerchantOrders,
+  answerLeakCheck,
+  cancellationReport,
+  cancelOrderByAdmin,
   cancelOrderByCustomer,
   confirmMerchantPayment,
   createOrder,
@@ -151,8 +154,17 @@ const merchantOrderWithDeliverySchema = merchantOrderSchema.extend({
   dispatch: deliverySchema.nullable().describe("Reparto con repartidor de Pedilo (ADR 0014), si se pidió"),
 });
 
+const leakCheckSchema = z
+  .object({
+    answer: z.enum(["DELIVERED", "NOT_DELIVERED"]).nullable(),
+    askableUntil: z.string().nullable().describe("Hasta cuándo puede contestar; null si ya contestó o pasó el plazo"),
+  })
+  .nullable()
+  .describe("Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido");
+
 /** Lo que ve el cliente: el pedido y, si va con repartidor de Pedilo, su PIN y quién lo lleva. */
 const customerOrderSchema = orderSchema.extend({
+  leakCheck: leakCheckSchema,
   tracking: z
     .object({
       status: z.string(),
@@ -398,6 +410,106 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         return { ...o, rating, ratableUntil: rating === null && until && until > now ? until.toISOString() : null };
       });
     },
+  );
+
+  app.post(
+    "/public/orders/:orderId/leak-check",
+    {
+      config: { rateLimit: trackLimit },
+      schema: {
+        tags: ["orders"],
+        summary: "¿Te entregaron el pedido igual? (control de fugas)",
+        description:
+          "Solo en pedidos que el comercio canceló o rechazó, una vez y dentro de los 7 días (ADR 0038). " +
+          "409 con `reason` LEAK_CHECK_NOT_APPLICABLE, LEAK_CHECK_ANSWERED o LEAK_CHECK_CLOSED.",
+        headers: tokenHeaders,
+        params: orderParams,
+        body: z.object({ delivered: z.boolean().describe("true = se lo entregaron igual (posible fuga)") }),
+        response: { 200: z.object({ answer: z.enum(["DELIVERED", "NOT_DELIVERED"]) }), ...errorResponses },
+      },
+    },
+    (request) => answerLeakCheck(db, request.params.orderId, request.headers["x-order-token"], orderTokenSecret, request.body.delivered),
+  );
+
+  app.get(
+    "/admin/cancellations",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["orders"],
+        summary: "Cancelaciones por comercio y posibles fugas (control de fugas)",
+        description:
+          "Tasa de pedidos rechazados o cancelados por el comercio y pedidos que el cliente dijo que le entregaron igual (ADR 0038). " +
+          "`flagged`: tasa mayor al 10% con 10 pedidos o más, 3 o más en una semana, o alguna posible fuga.",
+        security,
+        querystring: z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }),
+        response: {
+          200: z.object({
+            merchants: z.array(
+              z.object({
+                merchant: z.object({ id: z.uuid(), name: z.string() }),
+                receivedOrders: z.number().int(),
+                merchantCancellations: z.number().int(),
+                cancellationRatePct: z.number().nullable(),
+                lastWeekCancellations: z.number().int(),
+                possibleLeaks: z.number().int(),
+                strikes: z.number().int().describe("Advertencias por cancelaciones vigentes (0 a 3)"),
+                flagged: z.boolean(),
+              }),
+            ),
+            possibleLeaks: z.array(
+              z.object({
+                orderId: z.uuid(),
+                code: z.string(),
+                merchant: z.object({ id: z.uuid(), name: z.string() }),
+                totalMinor: z.number().int(),
+                cancelledAt: z.string(),
+                cancelReason: z.string().nullable(),
+                answeredAt: z.string(),
+              }),
+            ),
+            repeatPairs: z
+              .array(
+                z.object({
+                  merchant: z.object({ id: z.uuid(), name: z.string() }),
+                  customerName: z.string(),
+                  customerPhone: z.string(),
+                  cancellations: z.number().int(),
+                  codes: z.array(z.string()),
+                }),
+              )
+              .describe("El mismo cliente con 2 o más pedidos cancelados por el mismo comercio en el período"),
+            cancelledAfterPickup: z
+              .array(z.object({ orderId: z.uuid(), code: z.string(), merchant: z.object({ id: z.uuid(), name: z.string() }), cancelledAt: z.string() }))
+              .describe("Pedidos cancelados por el comercio que igual retiró o entregó un repartidor"),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => cancellationReport(db, request.query.days),
+  );
+
+  app.post(
+    "/admin/orders/cancel",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["orders"],
+        summary: "Cancelar un pedido en curso a pedido del comercio",
+        description:
+          "Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). Se busca por comercio y código. " +
+          "Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.",
+        security,
+        body: z.object({
+          merchantId: z.uuid(),
+          code: z.string().trim().min(3).max(12),
+          reason: z.string().trim().min(5).max(300).describe("Lo ve el cliente"),
+        }),
+        response: { 200: orderSchema, ...errorResponses },
+      },
+    },
+    async (request) => forCustomer(await cancelOrderByAdmin(db, request.body, authOf(request).userId)),
   );
 
   app.post(

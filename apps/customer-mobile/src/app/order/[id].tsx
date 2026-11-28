@@ -19,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
 import { ClaimSection } from "@/components/claim-section";
+import { LeakCheckCard } from "@/components/leak-check-card";
 import { RatingCard } from "@/components/rating-card";
 import { CourierMap } from "@/components/courier-map";
 import { describeSlot } from "@/components/slot-picker";
@@ -336,6 +337,15 @@ export default function OrderScreen() {
         {cancelError && <Text style={{ color: t.danger, textAlign: "center" }}>{cancelError}</Text>}
         {mine && (mine.rating !== null || mine.ratableUntil !== null) && (
           <RatingCard orderId={o.id} merchantName={o.merchant.name} rated={mine.rating} initialStars={rate ? Number(rate) : undefined} />
+        )}
+        {o.leakCheck && (
+          <LeakCheckCard
+            orderId={o.id}
+            token={token}
+            merchantName={o.merchant.name}
+            answer={o.leakCheck.answer}
+            askable={o.leakCheck.askableUntil !== null && new Date(o.leakCheck.askableUntil) > new Date()}
+          />
         )}
         <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
         {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}

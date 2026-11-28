@@ -51,6 +51,12 @@ export const orders = pgTable(
     cashPaysWithMinor: integer("cash_pays_with_minor"),
     /** El cliente confirmó ser mayor de 18 (pedido con productos +18, ADR 0037). */
     ageConfirmed: boolean("age_confirmed").notNull().default(false),
+    /**
+     * Control de fugas (ADR 0038): si el comercio canceló o rechazó, el cliente contesta si se lo
+     * entregaron igual. DELIVERED = posible fuga para el admin.
+     */
+    leakCheckAnswer: text("leak_check_answer").$type<LeakCheckAnswer>(),
+    leakCheckAnsweredAt: timestamp("leak_check_answered_at", { withTimezone: true }),
 
     subtotalMinor: integer("subtotal_minor").notNull(),
     deliveryFeeMinor: integer("delivery_fee_minor").notNull(),
@@ -104,6 +110,7 @@ export const orders = pgTable(
     index("orders_accept_deadline_idx").on(t.acceptDeadlineAt).where(sql`${t.status} = 'PLACED'`),
     // Cupos por franja de los pedidos programados.
     index("orders_branch_slot_idx").on(t.branchId, t.scheduledFor).where(sql`${t.scheduledFor} IS NOT NULL`),
+    check("orders_leak_check_answer_check", sql`${t.leakCheckAnswer} IS NULL OR ${t.leakCheckAnswer} IN ('DELIVERED', 'NOT_DELIVERED')`),
     check("orders_payment_method_check", sql`${t.paymentMethod} IN ('CASH', 'TRANSFER', 'MERCADO_PAGO')`),
     check("orders_transfer_details_check", sql`${t.paymentMethod} <> 'TRANSFER' OR ${t.transferDetails} IS NOT NULL`),
     check("orders_fulfillment_check", sql`${t.fulfillmentType} IN ('PICKUP', 'DELIVERY')`),
@@ -121,6 +128,9 @@ export const orders = pgTable(
     ),
   ],
 );
+
+export const LeakCheckAnswer = { DELIVERED: "DELIVERED", NOT_DELIVERED: "NOT_DELIVERED" } as const;
+export type LeakCheckAnswer = (typeof LeakCheckAnswer)[keyof typeof LeakCheckAnswer];
 
 export interface TransferDetails {
   alias: string | null;

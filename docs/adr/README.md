@@ -41,6 +41,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0035](0035-carrito-y-perfil-del-comercio.md) | Carrito y perfil del comercio: «Lo más pedido», sugerencias y agregar con el «+» | Aceptada |
 | [0036](0036-eliminar-cuenta-del-cliente.md) | Eliminar la cuenta del cliente | Aceptada |
 | [0037](0037-reglas-del-checkout-zona-efectivo-mayores.md) | Reglas del checkout: zona por distancia, «¿Con cuánto pagás?» y +18 | Aceptada |
+| [0038](0038-control-de-fugas.md) | Control de fugas: tasa de cancelación, pregunta al cliente, patrones y advertencias | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

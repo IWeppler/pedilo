@@ -112,9 +112,12 @@ export async function enqueueNotification(
     merchantId: string;
     orderId: string;
     payload: PushPayload;
+    /** Mandarlo recién a esta hora (por defecto, ya). */
+    sendAt?: Date;
   },
 ): Promise<void> {
-  await tx.insert(notificationOutbox).values(n);
+  const { sendAt, ...row } = n;
+  await tx.insert(notificationOutbox).values({ ...row, ...(sendAt && { nextAttemptAt: sendAt }) });
 }
 
 /**

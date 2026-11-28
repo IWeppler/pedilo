@@ -37,6 +37,8 @@ export const NotificationKind = {
   CLAIM_UPDATE: "CLAIM_UPDATE",
   /** Oferta de reparto nueva (o con mejor pago) para un repartidor. */
   DELIVERY_OFFERED: "DELIVERY_OFFERED",
+  /** Control de fugas (ADR 0038): al cliente, un rato después de que el comercio canceló. */
+  LEAK_CHECK: "LEAK_CHECK",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

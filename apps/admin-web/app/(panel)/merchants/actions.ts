@@ -54,3 +54,34 @@ export async function rejectMerchant(id: string, _prev: FormState, formData: For
   revalidatePath("/merchants");
   redirect("/merchants?status=PENDING_REVIEW");
 }
+
+/** Advertencia por cancelaciones (ADR 0038). La tercera pausa el local. */
+export async function strikeMerchant(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const values = formValues(formData);
+  try {
+    await adminCall((api) =>
+      api.POST("/v1/admin/merchants/{id}/strikes", { params: { path: { id } }, body: { reason: text(formData, "reason") } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, values);
+  }
+  revalidatePath(`/merchants/${id}`);
+  revalidatePath("/cancellations");
+  return { saved: true };
+}
+
+/** Pedilo cancela un pedido en curso a pedido del comercio, por código (ADR 0038). */
+export async function cancelMerchantOrder(merchantId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const values = formValues(formData);
+  try {
+    await adminCall((api) =>
+      api.POST("/v1/admin/orders/cancel", {
+        body: { merchantId, code: text(formData, "code"), reason: text(formData, "reason") },
+      }),
+    );
+  } catch (err) {
+    return errorToFormState(err, values);
+  }
+  revalidatePath("/cancellations");
+  return { saved: true };
+}
