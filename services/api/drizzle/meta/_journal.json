@@ -218,6 +218,13 @@
       "when": 1795871813415,
       "tag": "0030_customer_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795899929449,
+      "tag": "0031_checkout_rules",
+      "breakpoints": true
     }
   ]
 }

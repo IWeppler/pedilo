@@ -37,6 +37,8 @@ export const products = pgTable(
     description: text("description"),
     /** Precio si no tiene variantes (centavos). Con variantes, manda el precio de la variante. */
     priceMinor: integer("price_minor").notNull(),
+    /** Solo para mayores de 18 (alcohol): aviso en el producto y confirmación al pedir (ADR 0037). */
+    ageRestricted: boolean("age_restricted").notNull().default(false),
     /** Pausado = visible pero no se puede pedir (US-203). */
     available: boolean("available").notNull().default(true),
     /** Archivado = no aparece en el menú público. Los productos no se borran. */

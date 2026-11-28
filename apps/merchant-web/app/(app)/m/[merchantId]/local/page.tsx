@@ -135,6 +135,7 @@ async function Local({ params, searchParams }: Pick<Props, "params" | "searchPar
                       </span>
                       <span className="text-muted-foreground">
                         Envío {formatARS(z.feeMinor)} · Mínimo {formatARS(z.minOrderMinor)}
+                        {z.maxDistanceM !== null && ` · Hasta ${(z.maxDistanceM / 1000).toLocaleString("es-AR")} km`}
                       </span>
                       {z.description && <span className="text-xs text-muted-foreground">{z.description}</span>}
                     </div>

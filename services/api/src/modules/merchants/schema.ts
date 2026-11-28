@@ -191,8 +191,9 @@ export const branchClosures = pgTable(
 );
 
 /**
- * Zonas de envío simples: nombre + descripción (barrios incluidos), tarifa fija y pedido mínimo.
- * Polígonos/radios quedan como decisión abierta (SPEC §17).
+ * Zonas de envío: nombre + descripción (barrios incluidos), tarifa fija y pedido mínimo. Con
+ * `maxDistanceM`, la zona cubre hasta esa distancia en línea recta desde la sucursal y el pedido se
+ * valida contra el punto de entrega (ADR 0037). Sin radio, el cliente la elige de la lista.
  */
 export const deliveryZones = pgTable(
   "delivery_zones",
@@ -205,12 +206,15 @@ export const deliveryZones = pgTable(
     description: text("description"),
     feeMinor: integer("fee_minor").notNull(),
     minOrderMinor: integer("min_order_minor").notNull().default(0),
+    /** Hasta qué distancia (metros, en línea recta desde la sucursal) llega la zona; null = sin radio. */
+    maxDistanceM: integer("max_distance_m"),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },
   (t) => [
     index("delivery_zones_branch_idx").on(t.branchId),
     check("delivery_zones_amounts_check", sql`${t.feeMinor} >= 0 AND ${t.minOrderMinor} >= 0`),
+    check("delivery_zones_distance_check", sql`${t.maxDistanceM} IS NULL OR ${t.maxDistanceM} > 0`),
   ],
 );
 

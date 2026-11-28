@@ -165,6 +165,12 @@ function ProductDetail({
             <Text style={[styles.title, { color: t.text }]}>{product.name}</Text>
             <Text style={[styles.basePrice, { color: t.text }]}>{basePrice}</Text>
             {product.description && <Text style={[styles.description, { color: t.muted }]}>{product.description}</Text>}
+            {product.ageRestricted && (
+              <View style={styles.ageNote}>
+                <Badge label="+18" />
+                <Text style={[styles.description, { color: t.muted, flex: 1 }]}>Solo para mayores de 18. Al recibirlo te pueden pedir el DNI.</Text>
+              </View>
+            )}
             {!product.available && <Badge label="Sin stock por ahora" tone="danger" />}
 
             {product.variants.length > 0 && (
@@ -486,6 +492,7 @@ const styles = StyleSheet.create({
   sheet: { padding: space.lg, paddingTop: space.xl, gap: space.sm },
   title: { fontFamily: font.display, fontSize: 28, lineHeight: 31, fontWeight: "800", letterSpacing: -0.5 },
   basePrice: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },
+  ageNote: { flexDirection: "row", alignItems: "center", gap: space.sm },
   description: { fontSize: 15, lineHeight: 21 },
 
   group: { marginTop: space.lg, gap: space.sm },

@@ -185,6 +185,11 @@ function OrderCard({
           <p className="text-xs text-muted-foreground">
             {PAYMENT_LABELS[o.paymentMethod]} · {paymentStatusLabel(o)}
           </p>
+          {o.paymentMethod === "CASH" && o.cashPaysWithMinor !== null && o.cashPaysWithMinor > o.totalMinor && (
+            <p className="text-xs font-medium">
+              Paga con {formatARS(o.cashPaysWithMinor)} · vuelto {formatARS(o.cashPaysWithMinor - o.totalMinor)}
+            </p>
+          )}
         </div>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
@@ -237,6 +242,9 @@ function OrderCard({
             </li>
           ))}
         </ul>
+        {o.ageConfirmed && (
+          <p className="font-medium">Tiene productos para mayores de 18: pedí el DNI al entregar.</p>
+        )}
         {o.notes && (
           <p className="italic text-muted-foreground">
             Nota del cliente: «{o.notes}»

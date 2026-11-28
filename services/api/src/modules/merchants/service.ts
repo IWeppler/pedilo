@@ -96,6 +96,8 @@ export interface DeliveryZoneDto {
   description: string | null;
   feeMinor: number;
   minOrderMinor: number;
+  /** Hasta qué distancia (metros) desde la sucursal llega; null = sin radio (ADR 0037). */
+  maxDistanceM: number | null;
   active: boolean;
 }
 
@@ -183,6 +185,7 @@ function toZoneDto(z: DeliveryZoneRow): DeliveryZoneDto {
     description: z.description,
     feeMinor: z.feeMinor,
     minOrderMinor: z.minOrderMinor,
+    maxDistanceM: z.maxDistanceM,
     active: z.active,
   };
 }
@@ -266,6 +269,7 @@ export interface ZoneInput {
   description?: string | null | undefined;
   feeMinor: number;
   minOrderMinor?: number | undefined;
+  maxDistanceM?: number | null | undefined;
   active?: boolean | undefined;
 }
 
@@ -858,6 +862,7 @@ export async function createZone(
         description: input.description ?? null,
         feeMinor: input.feeMinor,
         ...(input.minOrderMinor !== undefined && { minOrderMinor: input.minOrderMinor }),
+        ...(input.maxDistanceM !== undefined && { maxDistanceM: input.maxDistanceM }),
         ...(input.active !== undefined && { active: input.active }),
       })
       .returning();
@@ -893,6 +898,7 @@ export async function updateZone(
         ...(input.description !== undefined && { description: input.description }),
         ...(input.feeMinor !== undefined && { feeMinor: input.feeMinor }),
         ...(input.minOrderMinor !== undefined && { minOrderMinor: input.minOrderMinor }),
+        ...(input.maxDistanceM !== undefined && { maxDistanceM: input.maxDistanceM }),
         ...(input.active !== undefined && { active: input.active }),
       })
       .where(eq(deliveryZones.id, zoneId))
@@ -982,7 +988,7 @@ export interface PublicBranchDto {
   closures: Array<{ startsOn: string; endsOn: string; reason: string }>;
   /** Pedidos programados. Las franjas disponibles salen de GET .../slots. */
   scheduling: SchedulingDto;
-  zones: Array<Pick<DeliveryZoneDto, "id" | "name" | "description" | "feeMinor" | "minOrderMinor">>;
+  zones: Array<Pick<DeliveryZoneDto, "id" | "name" | "description" | "feeMinor" | "minOrderMinor" | "maxDistanceM">>;
 }
 
 export interface PublicMerchantDto {
@@ -1037,7 +1043,7 @@ function toPublicBranch(b: BranchDto, now: Date): PublicBranchDto {
     scheduling: b.scheduling,
     zones: b.zones
       .filter((z) => z.active)
-      .map(({ id, name, description, feeMinor, minOrderMinor }) => ({ id, name, description, feeMinor, minOrderMinor })),
+      .map(({ id, name, description, feeMinor, minOrderMinor, maxDistanceM }) => ({ id, name, description, feeMinor, minOrderMinor, maxDistanceM })),
   };
 }
 

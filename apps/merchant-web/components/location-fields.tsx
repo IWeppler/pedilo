@@ -3,6 +3,7 @@ import type { Branch, City } from "@pedilo/api-client";
 import { FormField, fieldA11y } from "@/components/form-field";
 import { NativeSelect } from "@/components/native-select";
 import { Input } from "@/components/ui/input";
+import { formatCoords } from "@/lib/location";
 
 /**
  * Dónde está el comercio y cómo entrega. Por detrás es la única sucursal del comercio (la API
@@ -13,9 +14,12 @@ export function LocationFields({
   branch,
   values,
   errors,
+  withCoords = false,
 }: {
   cities: City[];
   branch?: Branch;
+  /** Mostrar el campo de coordenadas (página «Local y entregas»; el registro no lo pide). */
+  withCoords?: boolean;
   /** Lo que mandó el usuario, si el form volvió con errores. */
   values?: Record<string, string>;
   errors: Record<string, string | undefined>;
@@ -59,6 +63,22 @@ export function LocationFields({
           placeholder="Frente a la plaza, portón verde"
         />
       </FormField>
+
+      {withCoords && (
+        <FormField
+          id="coords"
+          label="Ubicación en el mapa (opcional)"
+          error={errors.coords}
+          hint="En Google Maps, tocá tu local y copiá los números que aparecen (latitud, longitud). Hace falta para cobrar el envío por distancia."
+        >
+          <Input
+            {...fieldA11y("coords", errors.coords, true)}
+            defaultValue={value("coords", branch ? formatCoords(branch) : "")}
+            inputMode="decimal"
+            placeholder="-29.230512, -61.769834"
+          />
+        </FormField>
+      )}
 
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">Formas de entrega</legend>

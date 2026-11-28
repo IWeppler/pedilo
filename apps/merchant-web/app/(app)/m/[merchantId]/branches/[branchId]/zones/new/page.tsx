@@ -25,7 +25,8 @@ export default function NewZonePage({ params }: Props) {
 async function NewZone({ params }: { params: Props["params"] }) {
   const { merchantId, branchId } = await params;
   const merchant = await getMyMerchant(merchantId);
-  if (!merchant.branches.some((b) => b.id === branchId)) notFound();
+  const branch = merchant.branches.find((b) => b.id === branchId);
+  if (!branch) notFound();
   const locked = operationsLocked(merchant.status);
   if (locked) {
     return (
@@ -38,6 +39,7 @@ async function NewZone({ params }: { params: Props["params"] }) {
     <ZoneForm
       action={createZone.bind(null, merchantId, branchId)}
       cancelHref={`/m/${merchantId}/local#zonas`}
+      hasLocation={branch.lat !== null && branch.lng !== null}
     />
   );
 }

@@ -51,7 +51,7 @@ export function LocationForm({
 
       <input type="hidden" name="name" value={merchantName} />
 
-      <LocationFields cities={cities} branch={branch} values={v} errors={err} />
+      <LocationFields cities={cities} branch={branch} values={v} errors={err} withCoords />
 
       <FormField id="phone" label="Teléfono del local (opcional)" error={err.phone} hint="Si es distinto del de contacto.">
         <Input {...fieldA11y("phone", err.phone)} type="tel" defaultValue={value("phone", branch?.phone ?? "")} maxLength={30} />

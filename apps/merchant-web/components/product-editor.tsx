@@ -45,6 +45,8 @@ interface Draft {
   categoryId: string;
   price: string;
   available: boolean;
+  /** Solo mayores de 18 (alcohol, ADR 0037). */
+  ageRestricted: boolean;
   active: boolean;
   variants: VariantRow[];
   groups: GroupRow[];
@@ -59,6 +61,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
       categoryId: "",
       price: "",
       available: true,
+      ageRestricted: false,
       active: true,
       variants: [],
       groups: [],
@@ -71,6 +74,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
     categoryId: p.categoryId ?? "",
     price: minorToPesosInput(p.priceMinor),
     available: p.available,
+    ageRestricted: p.ageRestricted,
     active: p.active,
     variants: p.variants.map((v) => ({ key: v.id, id: v.id, name: v.name, price: minorToPesosInput(v.priceMinor), available: v.available })),
     groups: p.modifierGroups.map((g) => ({
@@ -110,6 +114,7 @@ function toBody(d: Draft): { body?: ProductBody; error?: string } {
     // Con variantes el precio del producto no se usa: se guarda el de la primera variante como referencia.
     priceMinor: hasVariants ? 0 : num(money("Precio", d.price, true)),
     available: d.available,
+    ageRestricted: d.ageRestricted,
     active: d.active,
     variants: d.variants.map((v) => ({
       ...(v.id && { id: v.id }),
@@ -270,6 +275,10 @@ export function ProductEditor({
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} className="size-4 accent-primary" />
               Disponible (si lo destildás, queda pausado)
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={draft.ageRestricted} onChange={(e) => set({ ageRestricted: e.target.checked })} className="size-4 accent-primary" />
+              Solo mayores de 18 (bebidas con alcohol)
             </label>
             {product && (
               <label className="flex items-center gap-2">

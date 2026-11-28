@@ -8,8 +8,10 @@ import {
   ACTIVE_COURIER_STATUSES,
   DeliveryStatus,
   distanceMeters,
+  formatARS,
   isSchedulableSlot,
   MAX_DROPOFF_DISTANCE_M,
+  zonesForDropoff,
   orderStatusForDeliveryStatus,
   type OpeningRange,
   parseTime,
@@ -87,6 +89,10 @@ export interface OrderDto {
     location: { lat: number; lng: number } | null;
   } | null;
   notes: string | null;
+  /** Efectivo: con cuánto paga el cliente (para el vuelto); null = no lo dijo (ADR 0037). */
+  cashPaysWithMinor: number | null;
+  /** El cliente confirmó ser mayor de 18 (pedido con productos +18). */
+  ageConfirmed: boolean;
   items: Array<{
     id: string;
     productName: string;
@@ -155,6 +161,8 @@ function toOrderDto(
           }
         : null,
     notes: o.notes,
+    cashPaysWithMinor: o.cashPaysWithMinor,
+    ageConfirmed: o.ageConfirmed,
     items: items
       .filter((i) => i.orderId === o.id)
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -290,6 +298,10 @@ export interface CreateOrderInput {
   couponCode?: string | null | undefined;
   /** Efectivo por defecto. */
   paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO" | undefined;
+  /** Efectivo: con cuánto paga, para el vuelto (ADR 0037). Tiene que cubrir el total. */
+  cashPaysWithMinor?: number | null | undefined;
+  /** El cliente confirma ser mayor de 18; obligatorio si el pedido tiene productos +18 (ADR 0037). */
+  ageConfirmed?: boolean | undefined;
   /** Inicio de la franja (ISO). Sin esto, lo antes posible. */
   scheduledFor?: string | undefined;
   items: Array<{
@@ -381,9 +393,24 @@ export async function createOrder(
     if (pin && branch.lat !== null && branch.lng !== null && distanceMeters(pin, { lat: branch.lat, lng: branch.lng }) > MAX_DROPOFF_DISTANCE_M) {
       throw badRequest("El punto marcado en el mapa queda demasiado lejos del comercio", { field: "deliveryAddress.location" });
     }
+    // Zonas con radio (ADR 0037): la elegida tiene que llegar hasta el punto de entrega.
+    const branchPoint = branch.lat !== null && branch.lng !== null ? { lat: branch.lat, lng: branch.lng } : null;
+    const reach = zonesForDropoff(branch.zones, branchPoint, pin ?? null);
+    if (reach.needsLocation) {
+      throw conflict("Marcá tu dirección en el mapa para calcular el envío", { reason: "LOCATION_REQUIRED" });
+    }
+    if (!reach.covering.some((z) => z.id === zone!.id)) {
+      throw conflict("Tu dirección queda fuera de esa zona de envío", {
+        reason: reach.covering.length > 0 ? "WRONG_ZONE" : "OUT_OF_ZONE",
+        zoneIds: reach.covering.map((z) => z.id),
+      });
+    }
   }
 
   const lines = await priceLines(db, merchant.id, input.items);
+  if (lines.some((l) => l.ageRestricted) && input.ageConfirmed !== true) {
+    throw conflict("Este pedido tiene productos para mayores de 18: confirmá tu edad", { reason: "AGE_CONFIRMATION_REQUIRED" });
+  }
 
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);
   const deliveryFeeMinor = zone?.feeMinor ?? 0;
@@ -405,6 +432,9 @@ export async function createOrder(
   });
   const discountMinor = promo?.discountMinor ?? 0;
   const totalMinor = subtotalMinor - discountMinor + deliveryFeeMinor;
+  if (paymentMethod === PaymentMethod.CASH && input.cashPaysWithMinor != null && input.cashPaysWithMinor < totalMinor) {
+    throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
+  }
 
   // Comisión con el plan y el pricing de este momento: queda congelada en el pedido. La paga el
   // comercio sobre lo que cobra: subtotal menos su descuento (SPEC §6.2, base comisionable).
@@ -458,6 +488,8 @@ export async function createOrder(
           deliveryLat: zone ? (input.deliveryAddress?.location?.lat ?? null) : null,
           deliveryLng: zone ? (input.deliveryAddress?.location?.lng ?? null) : null,
           notes: input.notes?.trim() || null,
+          cashPaysWithMinor: paymentMethod === PaymentMethod.CASH ? (input.cashPaysWithMinor ?? null) : null,
+          ageConfirmed: input.ageConfirmed === true,
           subtotalMinor,
           discountMinor,
           promotionId: promo?.promotionId ?? null,
@@ -476,7 +508,7 @@ export async function createOrder(
       if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null);
 
       for (const [i, line] of lines.entries()) {
-        const { options, ...rest } = line;
+        const { options, ageRestricted: _ageRestricted, ...rest } = line;
         const [item] = await tx.insert(orderItems).values({ orderId: id, ...rest, sortOrder: i }).returning({ id: orderItems.id });
         if (options.length) await tx.insert(orderItemOptions).values(options.map((o) => ({ orderItemId: item!.id, ...o })));
       }
@@ -547,6 +579,7 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
       totalMinor: result.unitPriceMinor * item.quantity,
       notes: item.notes?.trim() || null,
       options,
+      ageRestricted: product.ageRestricted,
     };
   });
 }
@@ -1063,7 +1096,8 @@ export async function requestOrderDelivery(
         dropoff: {
           area: row.deliveryZoneName ?? "—",
           address: row.deliveryAddressLine,
-          notes: row.deliveryAddressNotes,
+          // El repartidor ve en las indicaciones el vuelto que tiene que llevar y si debe pedir DNI (ADR 0037).
+          notes: deliveryNotesFor(row),
           location: row.deliveryLat !== null && row.deliveryLng !== null ? { lat: row.deliveryLat, lng: row.deliveryLng } : null,
         },
         recipient: { name: row.customerName, phone: row.customerPhone },
@@ -1455,4 +1489,15 @@ export async function anonymizeCustomerOrders(tx: DbOrTx, userId: string): Promi
     .where(eq(orders.customerUserId, userId))
     .returning({ id: orders.id });
   return rows.map((r) => r.id);
+}
+
+/** Indicaciones del reparto: las del cliente, el vuelto que hay que llevar y el aviso de +18 (ADR 0037). */
+function deliveryNotesFor(row: OrderRow): string | null {
+  const cashPending = row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING;
+  const change =
+    cashPending && row.cashPaysWithMinor !== null && row.cashPaysWithMinor > row.totalMinor
+      ? `Paga con ${formatARS(row.cashPaysWithMinor)}: llevá ${formatARS(row.cashPaysWithMinor - row.totalMinor)} de vuelto`
+      : null;
+  const age = row.ageConfirmed ? "Tiene productos +18: pedí el DNI al entregar" : null;
+  return [row.deliveryAddressNotes, change, age].filter(Boolean).join(" · ") || null;
 }

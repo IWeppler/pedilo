@@ -17,6 +17,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { merchantCall, merchantUpload } from "@/lib/api";
+import { parseCoords } from "@/lib/location";
 
 /** Campo opcional que el usuario puede vaciar: ausente → no se toca; vacío → null. */
 function nullableText(formData: FormData, key: string): string | null | undefined {
@@ -85,7 +86,10 @@ export async function submitForReview(merchantId: string): Promise<FormState> {
 // --- Local (por detrás, la única sucursal del comercio) ---
 
 function branchBody(formData: FormData) {
+  // El campo solo está en «Local y entregas»; sin él no se toca la ubicación.
+  const coords = formData.has("coords") ? parseCoords(text(formData, "coords")) : undefined;
   return {
+    ...(coords !== undefined && { lat: coords?.lat ?? null, lng: coords?.lng ?? null }),
     name: text(formData, "name"),
     cityId: text(formData, "cityId"),
     addressLine: text(formData, "addressLine"),
@@ -120,6 +124,9 @@ export async function updateBranch(
   formData: FormData,
 ): Promise<FormState> {
   const values = formValues(formData);
+  if (formData.has("coords") && parseCoords(text(formData, "coords")) === undefined) {
+    return { values, fieldErrors: { coords: "Pegá latitud y longitud separadas por coma, como las copia Google Maps." } };
+  }
   try {
     await merchantCall((api) =>
       api.PATCH("/v1/merchants/{merchantId}/branches/{branchId}", {
@@ -318,7 +325,16 @@ function zoneBody(formData: FormData) {
     description: nullableText(formData, "description"),
     feeMinor: optionalMoney(formData, "fee") ?? Number.NaN,
     minOrderMinor: optionalMoney(formData, "minOrder") ?? 0,
+    maxDistanceM: kmToMeters(text(formData, "radiusKm")),
   };
+}
+
+/** Radio de la zona en km («2,5») → metros; vacío = sin radio (ADR 0037). */
+function kmToMeters(raw: string): number | null {
+  const s = raw.trim().replace(",", ".");
+  if (!s) return null;
+  const km = Number(s);
+  return Number.isFinite(km) ? Math.round(km * 1000) : Number.NaN;
 }
 
 /** Los montos llegan en pesos; la API valida enteros en centavos. Errores de monto → campo del form. */
@@ -326,6 +342,7 @@ function moneyFieldErrors(state: FormState): FormState {
   const fe = { ...state.fieldErrors };
   if (fe.feeMinor) fe.fee = "Monto inválido";
   if (fe.minOrderMinor) fe.minOrder = "Monto inválido";
+  if (fe.maxDistanceM) fe.radiusKm = "Entre 0,1 y 30 km, o vacío";
   return { ...state, fieldErrors: fe };
 }
 

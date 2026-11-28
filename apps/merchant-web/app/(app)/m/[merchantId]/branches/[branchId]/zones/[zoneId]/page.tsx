@@ -25,7 +25,8 @@ export default function EditZonePage({ params }: Props) {
 async function EditZone({ params }: { params: Props["params"] }) {
   const { merchantId, branchId, zoneId } = await params;
   const merchant = await getMyMerchant(merchantId);
-  const zone = merchant.branches.find((b) => b.id === branchId)?.zones.find((z) => z.id === zoneId);
+  const branch = merchant.branches.find((b) => b.id === branchId);
+  const zone = branch?.zones.find((z) => z.id === zoneId);
   if (!zone) notFound();
   const locked = operationsLocked(merchant.status);
   if (locked) {
@@ -40,6 +41,7 @@ async function EditZone({ params }: { params: Props["params"] }) {
       action={updateZone.bind(null, merchantId, branchId, zoneId)}
       zone={zone}
       cancelHref={`/m/${merchantId}/local#zonas`}
+      hasLocation={branch?.lat != null && branch.lng != null}
     />
   );
 }

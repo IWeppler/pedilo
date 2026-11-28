@@ -87,6 +87,8 @@ const orderSchema = z.object({
     .nullable()
     .describe("Datos para transferir (solo con pago por transferencia)"),
   paymentConfirmedAt: z.string().nullable().describe("Cuándo el comercio confirmó el cobro o la transferencia"),
+  cashPaysWithMinor: z.number().int().nullable().describe("Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"),
+  ageConfirmed: z.boolean().describe("El cliente confirmó ser mayor de 18 (pedido con productos +18)"),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -193,6 +195,18 @@ const createOrderBody = z.object({
     .enum(["CASH", "TRANSFER", "MERCADO_PAGO"])
     .optional()
     .describe("Efectivo por defecto. MERCADO_PAGO: el pedido queda esperando el pago con tarjeta (ADR 0021)"),
+  cashPaysWithMinor: z
+    .number()
+    .int()
+    .min(1)
+    .max(100_000_000)
+    .nullable()
+    .optional()
+    .describe("Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037)"),
+  ageConfirmed: z
+    .boolean()
+    .optional()
+    .describe("Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta"),
   scheduledFor: z.iso
     .datetime({ offset: true })
     .optional()

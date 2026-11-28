@@ -5034,6 +5034,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -5044,6 +5057,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -5945,6 +5959,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -5955,6 +5982,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -6687,6 +6715,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -6697,6 +6738,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -7430,6 +7472,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -7440,6 +7495,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -8116,6 +8172,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -8126,6 +8195,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -8799,6 +8869,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -8809,6 +8892,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -9473,6 +9557,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -9483,6 +9580,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -10119,6 +10217,19 @@
                             "maximum": 9007199254740991,
                             "description": "Pedido mínimo en centavos"
                           },
+                          "maxDistanceM": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                          },
                           "active": {
                             "type": "boolean"
                           }
@@ -10129,6 +10240,7 @@
                           "description",
                           "feeMinor",
                           "minOrderMinor",
+                          "maxDistanceM",
                           "active"
                         ],
                         "additionalProperties": false
@@ -10706,6 +10818,19 @@
                             "maximum": 9007199254740991,
                             "description": "Pedido mínimo en centavos"
                           },
+                          "maxDistanceM": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                          },
                           "active": {
                             "type": "boolean"
                           }
@@ -10716,6 +10841,7 @@
                           "description",
                           "feeMinor",
                           "minOrderMinor",
+                          "maxDistanceM",
                           "active"
                         ],
                         "additionalProperties": false
@@ -11212,6 +11338,19 @@
                             "maximum": 9007199254740991,
                             "description": "Pedido mínimo en centavos"
                           },
+                          "maxDistanceM": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                          },
                           "active": {
                             "type": "boolean"
                           }
@@ -11222,6 +11361,7 @@
                           "description",
                           "feeMinor",
                           "minOrderMinor",
+                          "maxDistanceM",
                           "active"
                         ],
                         "additionalProperties": false
@@ -11692,6 +11832,19 @@
                             "maximum": 9007199254740991,
                             "description": "Pedido mínimo en centavos"
                           },
+                          "maxDistanceM": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                          },
                           "active": {
                             "type": "boolean"
                           }
@@ -11702,6 +11855,7 @@
                           "description",
                           "feeMinor",
                           "minOrderMinor",
+                          "maxDistanceM",
                           "active"
                         ],
                         "additionalProperties": false
@@ -12206,6 +12360,19 @@
                             "maximum": 9007199254740991,
                             "description": "Pedido mínimo en centavos"
                           },
+                          "maxDistanceM": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                          },
                           "active": {
                             "type": "boolean"
                           }
@@ -12216,6 +12383,7 @@
                           "description",
                           "feeMinor",
                           "minOrderMinor",
+                          "maxDistanceM",
                           "active"
                         ],
                         "additionalProperties": false
@@ -12522,6 +12690,19 @@
                     "minimum": 0,
                     "maximum": 10000000
                   },
+                  "maxDistanceM": {
+                    "description": "Radio en metros desde la sucursal (100 m a 30 km); null = sin radio, el cliente elige la zona",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 100,
+                        "maximum": 30000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "active": {
                     "type": "boolean"
                   }
@@ -12595,6 +12776,19 @@
                       "maximum": 9007199254740991,
                       "description": "Pedido mínimo en centavos"
                     },
+                    "maxDistanceM": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                    },
                     "active": {
                       "type": "boolean"
                     }
@@ -12605,6 +12799,7 @@
                     "description",
                     "feeMinor",
                     "minOrderMinor",
+                    "maxDistanceM",
                     "active"
                   ],
                   "additionalProperties": false
@@ -12859,6 +13054,19 @@
                     "minimum": 0,
                     "maximum": 10000000
                   },
+                  "maxDistanceM": {
+                    "description": "Radio en metros desde la sucursal (100 m a 30 km); null = sin radio, el cliente elige la zona",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 100,
+                        "maximum": 30000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "active": {
                     "type": "boolean"
                   }
@@ -12938,6 +13146,19 @@
                       "maximum": 9007199254740991,
                       "description": "Pedido mínimo en centavos"
                     },
+                    "maxDistanceM": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                    },
                     "active": {
                       "type": "boolean"
                     }
@@ -12948,6 +13169,7 @@
                     "description",
                     "feeMinor",
                     "minOrderMinor",
+                    "maxDistanceM",
                     "active"
                   ],
                   "additionalProperties": false
@@ -14497,6 +14719,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -14507,6 +14742,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -15206,6 +15442,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -15216,6 +15465,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -15936,6 +16186,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -15946,6 +16209,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -16645,6 +16909,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -16655,6 +16932,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -17374,6 +17652,19 @@
                                   "maximum": 9007199254740991,
                                   "description": "Pedido mínimo en centavos"
                                 },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
                                 "active": {
                                   "type": "boolean"
                                 }
@@ -17384,6 +17675,7 @@
                                 "description",
                                 "feeMinor",
                                 "minOrderMinor",
+                                "maxDistanceM",
                                 "active"
                               ],
                               "additionalProperties": false
@@ -18034,6 +18326,19 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "maxDistanceM": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Radio en metros desde la sucursal; null = sin radio (ADR 0037)"
                                     }
                                   },
                                   "required": [
@@ -18041,7 +18346,8 @@
                                     "name",
                                     "description",
                                     "feeMinor",
-                                    "minOrderMinor"
+                                    "minOrderMinor",
+                                    "maxDistanceM"
                                   ],
                                   "additionalProperties": false
                                 }
@@ -18160,6 +18466,10 @@
                                 "available": {
                                   "type": "boolean",
                                   "description": "false = pausado: se ve pero no se puede pedir"
+                                },
+                                "ageRestricted": {
+                                  "type": "boolean",
+                                  "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
                                 },
                                 "imageUrl": {
                                   "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
@@ -18280,6 +18590,7 @@
                                 "priceMinor",
                                 "fromPriceMinor",
                                 "available",
+                                "ageRestricted",
                                 "imageUrl",
                                 "variants",
                                 "modifierGroups"
@@ -18584,6 +18895,10 @@
                             "type": "boolean",
                             "description": "false = pausado: se ve pero no se puede pedir"
                           },
+                          "ageRestricted": {
+                            "type": "boolean",
+                            "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                          },
                           "imageUrl": {
                             "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                             "type": [
@@ -18718,6 +19033,7 @@
                           "priceMinor",
                           "fromPriceMinor",
                           "available",
+                          "ageRestricted",
                           "imageUrl",
                           "variants",
                           "modifierGroups",
@@ -19605,6 +19921,10 @@
                   "available": {
                     "type": "boolean"
                   },
+                  "ageRestricted": {
+                    "description": "Solo mayores de 18 (alcohol)",
+                    "type": "boolean"
+                  },
                   "active": {
                     "type": "boolean"
                   },
@@ -19806,6 +20126,10 @@
                       "type": "boolean",
                       "description": "false = pausado: se ve pero no se puede pedir"
                     },
+                    "ageRestricted": {
+                      "type": "boolean",
+                      "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                    },
                     "imageUrl": {
                       "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                       "type": [
@@ -19940,6 +20264,7 @@
                     "priceMinor",
                     "fromPriceMinor",
                     "available",
+                    "ageRestricted",
                     "imageUrl",
                     "variants",
                     "modifierGroups",
@@ -20224,6 +20549,10 @@
                   "available": {
                     "type": "boolean"
                   },
+                  "ageRestricted": {
+                    "description": "Solo mayores de 18 (alcohol)",
+                    "type": "boolean"
+                  },
                   "active": {
                     "type": "boolean"
                   },
@@ -20435,6 +20764,10 @@
                       "type": "boolean",
                       "description": "false = pausado: se ve pero no se puede pedir"
                     },
+                    "ageRestricted": {
+                      "type": "boolean",
+                      "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                    },
                     "imageUrl": {
                       "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                       "type": [
@@ -20569,6 +20902,7 @@
                     "priceMinor",
                     "fromPriceMinor",
                     "available",
+                    "ageRestricted",
                     "imageUrl",
                     "variants",
                     "modifierGroups",
@@ -20884,6 +21218,10 @@
                       "type": "boolean",
                       "description": "false = pausado: se ve pero no se puede pedir"
                     },
+                    "ageRestricted": {
+                      "type": "boolean",
+                      "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                    },
                     "imageUrl": {
                       "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                       "type": [
@@ -21018,6 +21356,7 @@
                     "priceMinor",
                     "fromPriceMinor",
                     "available",
+                    "ageRestricted",
                     "imageUrl",
                     "variants",
                     "modifierGroups",
@@ -21330,6 +21669,10 @@
                       "type": "boolean",
                       "description": "false = pausado: se ve pero no se puede pedir"
                     },
+                    "ageRestricted": {
+                      "type": "boolean",
+                      "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                    },
                     "imageUrl": {
                       "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                       "type": [
@@ -21464,6 +21807,7 @@
                     "priceMinor",
                     "fromPriceMinor",
                     "available",
+                    "ageRestricted",
                     "imageUrl",
                     "variants",
                     "modifierGroups",
@@ -21796,6 +22140,10 @@
                       "type": "boolean",
                       "description": "false = pausado: se ve pero no se puede pedir"
                     },
+                    "ageRestricted": {
+                      "type": "boolean",
+                      "description": "Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"
+                    },
                     "imageUrl": {
                       "description": "Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local",
                       "type": [
@@ -21930,6 +22278,7 @@
                     "priceMinor",
                     "fromPriceMinor",
                     "available",
+                    "ageRestricted",
                     "imageUrl",
                     "variants",
                     "modifierGroups",
@@ -37394,6 +37743,23 @@
                       "MERCADO_PAGO"
                     ]
                   },
+                  "cashPaysWithMinor": {
+                    "description": "Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ageConfirmed": {
+                    "description": "Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta",
+                    "type": "boolean"
+                  },
                   "scheduledFor": {
                     "description": "Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible",
                     "type": "string",
@@ -37969,6 +38335,23 @@
                             "null"
                           ]
                         },
+                        "cashPaysWithMinor": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                        },
+                        "ageConfirmed": {
+                          "type": "boolean",
+                          "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -38001,6 +38384,8 @@
                         "scheduledFor",
                         "transfer",
                         "paymentConfirmedAt",
+                        "cashPaysWithMinor",
+                        "ageConfirmed",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -38832,6 +39217,23 @@
                         "null"
                       ]
                     },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -38959,6 +39361,8 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
                     "createdAt",
                     "updatedAt",
                     "tracking"
@@ -39123,6 +39527,23 @@
                       "TRANSFER",
                       "MERCADO_PAGO"
                     ]
+                  },
+                  "cashPaysWithMinor": {
+                    "description": "Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ageConfirmed": {
+                    "description": "Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta",
+                    "type": "boolean"
                   },
                   "scheduledFor": {
                     "description": "Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible",
@@ -40619,6 +41040,23 @@
                         "null"
                       ]
                     },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -40651,6 +41089,8 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -41370,6 +41810,23 @@
                           "null"
                         ]
                       },
+                      "cashPaysWithMinor": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                      },
+                      "ageConfirmed": {
+                        "type": "boolean",
+                        "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                      },
                       "createdAt": {
                         "type": "string"
                       },
@@ -41771,6 +42228,8 @@
                       "scheduledFor",
                       "transfer",
                       "paymentConfirmedAt",
+                      "cashPaysWithMinor",
+                      "ageConfirmed",
                       "createdAt",
                       "updatedAt",
                       "commission",
@@ -42535,6 +42994,23 @@
                         "null"
                       ]
                     },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -42621,6 +43097,8 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
                     "createdAt",
                     "updatedAt",
                     "commission"
@@ -43337,6 +43815,23 @@
                         "null"
                       ]
                     },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -43423,6 +43918,8 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
                     "createdAt",
                     "updatedAt",
                     "commission"
@@ -44174,6 +44671,23 @@
                         "null"
                       ]
                     },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -44575,6 +45089,8 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
                     "createdAt",
                     "updatedAt",
                     "commission",

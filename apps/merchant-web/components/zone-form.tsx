@@ -15,10 +15,13 @@ export function ZoneForm({
   action,
   zone,
   cancelHref,
+  hasLocation,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   zone?: DeliveryZone;
   cancelHref: string;
+  /** Si el local tiene ubicación: sin ella el radio no se puede medir. */
+  hasLocation: boolean;
 }) {
   const [state, formAction] = useActionState(action, initialFormState);
   const v = state.values;
@@ -65,6 +68,24 @@ export function ZoneForm({
           />
         </FormField>
       </div>
+
+      <FormField
+        id="radiusKm"
+        label="Hasta cuántos km desde el local (opcional)"
+        error={err.radiusKm}
+        hint={
+          hasLocation
+            ? "Con un radio, la app elige la zona según dónde marcó el cliente su casa y no deja pedir desde más lejos. Vacío: el cliente elige la zona de la lista."
+            : "Para usar un radio, primero cargá la ubicación del local en el mapa (arriba, en los datos del local)."
+        }
+      >
+        <Input
+          {...fieldA11y("radiusKm", err.radiusKm, true)}
+          inputMode="decimal"
+          defaultValue={value("radiusKm", zone?.maxDistanceM ? String(zone.maxDistanceM / 1000).replace(".", ",") : "")}
+          placeholder="2,5"
+        />
+      </FormField>
 
       {zone && (
         <label className="flex items-center gap-2 text-sm">

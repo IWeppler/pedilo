@@ -78,6 +78,7 @@ export function ProductTile({
       <View style={styles.prices}>
         <Text style={[styles.price, { color: offer !== null ? t.accent : t.text }]}>{price}</Text>
         {offer !== null && <Text style={[styles.was, { color: t.muted }]}>{formatARSWhole(base)}</Text>}
+        {p.ageRestricted && <Text style={[styles.was, { color: t.muted, textDecorationLine: "none" }]}>+18</Text>}
       </View>
     </Pressable>
   );

@@ -497,6 +497,7 @@ function ProductCard({
               {conditional.minSubtotalMinor > 0 ? ` desde ${formatARSWhole(conditional.minSubtotalMinor)}` : ""}
             </Text>
           )}
+          {p.ageRestricted && <Badge label="+18" />}
           {!p.available && <Badge label="Sin stock" tone="danger" />}
         </View>
       </View>

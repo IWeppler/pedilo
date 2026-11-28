@@ -89,6 +89,7 @@ const zoneSchema = z.object({
   description: z.string().nullable(),
   feeMinor: z.number().int().describe("Tarifa de envío en centavos"),
   minOrderMinor: z.number().int().describe("Pedido mínimo en centavos"),
+  maxDistanceM: z.number().int().nullable().describe("Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"),
   active: z.boolean(),
 });
 
@@ -191,6 +192,14 @@ const zoneBody = z.object({
   description: z.string().trim().max(300).nullable().optional().describe("Barrios o calles que cubre"),
   feeMinor: amountSchema,
   minOrderMinor: amountSchema.optional(),
+  maxDistanceM: z
+    .number()
+    .int()
+    .min(100)
+    .max(30_000)
+    .nullable()
+    .optional()
+    .describe("Radio en metros desde la sucursal (100 m a 30 km); null = sin radio, el cliente elige la zona"),
   active: z.boolean().optional(),
 });
 

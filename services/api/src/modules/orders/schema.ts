@@ -1,6 +1,6 @@
 import type { CommissionResult, FulfillmentType, MerchantCategory, OrderStatus, PaymentMethod, PaymentStatus, PlanCode } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
-import { check, doublePrecision, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, doublePrecision, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -47,6 +47,10 @@ export const orders = pgTable(
     deliveryLat: doublePrecision("delivery_lat"),
     deliveryLng: doublePrecision("delivery_lng"),
     notes: text("notes"),
+    /** Efectivo: con cuánto paga el cliente, para que lleven el vuelto; null = no lo dijo (ADR 0037). */
+    cashPaysWithMinor: integer("cash_pays_with_minor"),
+    /** El cliente confirmó ser mayor de 18 (pedido con productos +18, ADR 0037). */
+    ageConfirmed: boolean("age_confirmed").notNull().default(false),
 
     subtotalMinor: integer("subtotal_minor").notNull(),
     deliveryFeeMinor: integer("delivery_fee_minor").notNull(),

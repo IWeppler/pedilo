@@ -2176,6 +2176,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -2483,6 +2485,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -2717,6 +2721,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -2950,6 +2956,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -3175,6 +3183,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -3383,6 +3393,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -3606,6 +3618,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -3821,6 +3835,8 @@ export interface paths {
                                 feeMinor: number;
                                 /** @description Pedido mínimo en centavos */
                                 minOrderMinor: number;
+                                /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                maxDistanceM: number | null;
                                 active: boolean;
                             }[];
                             /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -4031,6 +4047,8 @@ export interface paths {
                                 feeMinor: number;
                                 /** @description Pedido mínimo en centavos */
                                 minOrderMinor: number;
+                                /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                maxDistanceM: number | null;
                                 active: boolean;
                             }[];
                             /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -4227,6 +4245,8 @@ export interface paths {
                                 feeMinor: number;
                                 /** @description Pedido mínimo en centavos */
                                 minOrderMinor: number;
+                                /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                maxDistanceM: number | null;
                                 active: boolean;
                             }[];
                             /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -4409,6 +4429,8 @@ export interface paths {
                                 feeMinor: number;
                                 /** @description Pedido mínimo en centavos */
                                 minOrderMinor: number;
+                                /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                maxDistanceM: number | null;
                                 active: boolean;
                             }[];
                             /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -4599,6 +4621,8 @@ export interface paths {
                                 feeMinor: number;
                                 /** @description Pedido mínimo en centavos */
                                 minOrderMinor: number;
+                                /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                maxDistanceM: number | null;
                                 active: boolean;
                             }[];
                             /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -4739,6 +4763,8 @@ export interface paths {
                         description?: string | null;
                         feeMinor: number;
                         minOrderMinor?: number;
+                        /** @description Radio en metros desde la sucursal (100 m a 30 km); null = sin radio, el cliente elige la zona */
+                        maxDistanceM?: number | null;
                         active?: boolean;
                     };
                 };
@@ -4759,6 +4785,8 @@ export interface paths {
                             feeMinor: number;
                             /** @description Pedido mínimo en centavos */
                             minOrderMinor: number;
+                            /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                            maxDistanceM: number | null;
                             active: boolean;
                         };
                     };
@@ -4894,6 +4922,8 @@ export interface paths {
                         description?: string | null;
                         feeMinor?: number;
                         minOrderMinor?: number;
+                        /** @description Radio en metros desde la sucursal (100 m a 30 km); null = sin radio, el cliente elige la zona */
+                        maxDistanceM?: number | null;
                         active?: boolean;
                     };
                 };
@@ -4914,6 +4944,8 @@ export interface paths {
                             feeMinor: number;
                             /** @description Pedido mínimo en centavos */
                             minOrderMinor: number;
+                            /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                            maxDistanceM: number | null;
                             active: boolean;
                         };
                     };
@@ -5478,6 +5510,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -5707,6 +5741,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -5943,6 +5979,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -6170,6 +6208,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -6403,6 +6443,8 @@ export interface paths {
                                     feeMinor: number;
                                     /** @description Pedido mínimo en centavos */
                                     minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
                                     active: boolean;
                                 }[];
                                 /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
@@ -6622,6 +6664,8 @@ export interface paths {
                                         description: string | null;
                                         feeMinor: number;
                                         minOrderMinor: number;
+                                        /** @description Radio en metros desde la sucursal; null = sin radio (ADR 0037) */
+                                        maxDistanceM: number | null;
                                     }[];
                                 }[];
                             };
@@ -6641,6 +6685,8 @@ export interface paths {
                                     fromPriceMinor: number;
                                     /** @description false = pausado: se ve pero no se puede pedir */
                                     available: boolean;
+                                    /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                                    ageRestricted: boolean;
                                     /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                                     imageUrl: string | null;
                                     variants: {
@@ -6762,6 +6808,8 @@ export interface paths {
                                 fromPriceMinor: number;
                                 /** @description false = pausado: se ve pero no se puede pedir */
                                 available: boolean;
+                                /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                                ageRestricted: boolean;
                                 /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                                 imageUrl: string | null;
                                 variants: {
@@ -7213,6 +7261,8 @@ export interface paths {
                         /** @description Precio si no tiene variantes; con variantes manda el de la variante */
                         priceMinor: number;
                         available?: boolean;
+                        /** @description Solo mayores de 18 (alcohol) */
+                        ageRestricted?: boolean;
                         active?: boolean;
                         sortOrder?: number;
                         variants: {
@@ -7261,6 +7311,8 @@ export interface paths {
                             fromPriceMinor: number;
                             /** @description false = pausado: se ve pero no se puede pedir */
                             available: boolean;
+                            /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                            ageRestricted: boolean;
                             /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                             imageUrl: string | null;
                             variants: {
@@ -7424,6 +7476,8 @@ export interface paths {
                         /** @description Precio si no tiene variantes; con variantes manda el de la variante */
                         priceMinor: number;
                         available?: boolean;
+                        /** @description Solo mayores de 18 (alcohol) */
+                        ageRestricted?: boolean;
                         active?: boolean;
                         sortOrder?: number;
                         variants: {
@@ -7472,6 +7526,8 @@ export interface paths {
                             fromPriceMinor: number;
                             /** @description false = pausado: se ve pero no se puede pedir */
                             available: boolean;
+                            /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                            ageRestricted: boolean;
                             /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                             imageUrl: string | null;
                             variants: {
@@ -7645,6 +7701,8 @@ export interface paths {
                             fromPriceMinor: number;
                             /** @description false = pausado: se ve pero no se puede pedir */
                             available: boolean;
+                            /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                            ageRestricted: boolean;
                             /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                             imageUrl: string | null;
                             variants: {
@@ -7801,6 +7859,8 @@ export interface paths {
                             fromPriceMinor: number;
                             /** @description false = pausado: se ve pero no se puede pedir */
                             available: boolean;
+                            /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                            ageRestricted: boolean;
                             /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                             imageUrl: string | null;
                             variants: {
@@ -7980,6 +8040,8 @@ export interface paths {
                             fromPriceMinor: number;
                             /** @description false = pausado: se ve pero no se puede pedir */
                             available: boolean;
+                            /** @description Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037) */
+                            ageRestricted: boolean;
                             /** @description Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local */
                             imageUrl: string | null;
                             variants: {
@@ -13847,6 +13909,10 @@ export interface paths {
                          * @enum {string}
                          */
                         paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO";
+                        /** @description Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037) */
+                        cashPaysWithMinor?: number | null;
+                        /** @description Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta */
+                        ageConfirmed?: boolean;
                         /**
                          * Format: date-time
                          * @description Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible
@@ -13966,6 +14032,10 @@ export interface paths {
                                 } | null;
                                 /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                                 paymentConfirmedAt: string | null;
+                                /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                                cashPaysWithMinor: number | null;
+                                /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                                ageConfirmed: boolean;
                                 createdAt: string;
                                 updatedAt: string;
                             };
@@ -14257,6 +14327,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                             tracking: {
@@ -14352,6 +14426,10 @@ export interface paths {
                          * @enum {string}
                          */
                         paymentMethod?: "CASH" | "TRANSFER" | "MERCADO_PAGO";
+                        /** @description Efectivo: con cuánto paga (centavos), para que lleven el vuelto. 400 si no cubre el total (ADR 0037) */
+                        cashPaysWithMinor?: number | null;
+                        /** @description Confirma ser mayor de 18. 409 AGE_CONFIRMATION_REQUIRED si el pedido tiene productos +18 y falta */
+                        ageConfirmed?: boolean;
                         /**
                          * Format: date-time
                          * @description Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible
@@ -14906,6 +14984,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                         };
@@ -15127,6 +15209,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
@@ -15434,6 +15520,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
@@ -15669,6 +15759,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
@@ -15915,6 +16009,10 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
                             /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */

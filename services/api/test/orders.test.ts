@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { customerAddresses, customerProfiles, merchantRatings, notificationOutbox, orders, pushSubscriptions, users } from "../src/db/schema";
+import { branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, notificationOutbox, orders, products, pushSubscriptions, users } from "../src/db/schema";
 import { MAX_ATTEMPTS, processOutbox, type PushResult, type PushSender } from "../src/modules/notifications/service";
 import {
   createOrder,
@@ -843,5 +843,67 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
 
   it("sin sesión → 401", async () => {
     expect((await req("DELETE", "/v1/customer/me")).statusCode).toBe(401);
+  });
+});
+
+describe("reglas del checkout (ADR 0037)", () => {
+  const onlyCoke = (over: Body = {}) => pickupBody({ items: [{ productId: cokeId, modifiers: [], quantity: 1 }], ...over });
+
+  it("+18: sin confirmar la edad no se puede pedir; confirmada, queda en el pedido", async () => {
+    await ctx.db.update(products).set({ ageRestricted: true }).where(eq(products.id, cokeId));
+    try {
+      const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).json();
+      const coke = menu.sections.flatMap((s: { products: Array<{ id: string; ageRestricted: boolean }> }) => s.products).find((p: { id: string }) => p.id === cokeId);
+      expect(coke.ageRestricted).toBe(true);
+
+      const blocked = await placeOrder(onlyCoke());
+      expect(blocked.statusCode).toBe(409);
+      expect(blocked.json().error.details.reason).toBe("AGE_CONFIRMATION_REQUIRED");
+
+      const ok = await placeOrder(onlyCoke({ ageConfirmed: true }));
+      expect(ok.statusCode).toBe(201);
+      expect(ok.json().order.ageConfirmed).toBe(true);
+    } finally {
+      await ctx.db.update(products).set({ ageRestricted: false }).where(eq(products.id, cokeId));
+    }
+  });
+
+  it("«¿Con cuánto pagás?»: tiene que cubrir el total y queda en el pedido", async () => {
+    const short = await placeOrder(onlyCoke({ cashPaysWithMinor: 100 }));
+    expect(short.statusCode).toBe(400);
+    expect(short.json().error.details.field).toBe("cashPaysWithMinor");
+
+    const ok = await placeOrder(onlyCoke({ cashPaysWithMinor: 10_000_000 }));
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json().order.cashPaysWithMinor).toBe(10_000_000);
+  });
+
+  it("zonas con radio: piden el punto en el mapa y rechazan direcciones fuera de alcance", async () => {
+    const [branchBefore] = await ctx.db.select().from(branches).where(eq(branches.id, branchId));
+    await ctx.db.update(branches).set({ lat: -29.23, lng: -61.77 }).where(eq(branches.id, branchId));
+    const patch = await req("PATCH", `/v1/merchants/${merchantId}/branches/${branchId}/zones/${zoneId}`, {
+      token: owner,
+      payload: { maxDistanceM: 2000 },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json().maxDistanceM).toBe(2000);
+    try {
+      const delivery = (location?: { lat: number; lng: number }) =>
+        // El pedido completo supera el mínimo de la zona.
+        pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456", ...(location && { location }) } });
+
+      const noPin = await placeOrder(delivery());
+      expect(noPin.statusCode).toBe(409);
+      expect(noPin.json().error.details.reason).toBe("LOCATION_REQUIRED");
+
+      const far = await placeOrder(delivery({ lat: -29.19, lng: -61.77 }));
+      expect(far.statusCode).toBe(409);
+      expect(far.json().error.details.reason).toBe("OUT_OF_ZONE");
+
+      expect((await placeOrder(delivery({ lat: -29.22, lng: -61.77 }))).statusCode).toBe(201);
+    } finally {
+      await ctx.db.update(deliveryZones).set({ maxDistanceM: null }).where(eq(deliveryZones.id, zoneId));
+      await ctx.db.update(branches).set({ lat: branchBefore!.lat, lng: branchBefore!.lng }).where(eq(branches.id, branchId));
+    }
   });
 });

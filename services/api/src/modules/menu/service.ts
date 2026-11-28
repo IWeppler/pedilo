@@ -64,6 +64,8 @@ export interface ProductDto {
   /** Precio "desde" para listados (variante disponible más barata o precio del producto). */
   fromPriceMinor: number;
   available: boolean;
+  /** Solo mayores de 18 (alcohol, ADR 0037). */
+  ageRestricted: boolean;
   active: boolean;
   sortOrder: number;
   /** Foto del producto (ADR 0017). Relativa a la API en modo local. */
@@ -138,6 +140,7 @@ function assemble(
       priceMinor: p.priceMinor,
       fromPriceMinor: fromPriceMinor({ priceMinor: p.priceMinor, variants: vs }),
       available: p.available,
+      ageRestricted: p.ageRestricted,
       active: p.active,
       sortOrder: p.sortOrder,
       imageUrl: mediaUrl(p.imagePath),
@@ -376,6 +379,7 @@ export interface ProductInput {
   categoryId?: string | null | undefined;
   priceMinor: number;
   available?: boolean | undefined;
+  ageRestricted?: boolean | undefined;
   active?: boolean | undefined;
   sortOrder?: number | undefined;
   variants: VariantInput[];
@@ -506,6 +510,7 @@ export async function createProduct(db: Db, merchantId: string, input: ProductIn
         categoryId: input.categoryId ?? null,
         priceMinor: input.priceMinor,
         ...(input.available !== undefined && { available: input.available }),
+        ...(input.ageRestricted !== undefined && { ageRestricted: input.ageRestricted }),
         ...(input.active !== undefined && { active: input.active }),
         ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       })
@@ -540,6 +545,7 @@ export async function replaceProduct(
         categoryId: input.categoryId ?? null,
         priceMinor: input.priceMinor,
         available: input.available ?? before.available,
+        ageRestricted: input.ageRestricted ?? before.ageRestricted,
         active: input.active ?? before.active,
         sortOrder: input.sortOrder ?? before.sortOrder,
       })

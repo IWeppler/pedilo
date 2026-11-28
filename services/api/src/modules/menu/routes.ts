@@ -56,6 +56,7 @@ const productFields = {
   priceMinor: z.number().int(),
   fromPriceMinor: z.number().int().describe("Precio desde: variante disponible más barata o precio del producto"),
   available: z.boolean().describe("false = pausado: se ve pero no se puede pedir"),
+  ageRestricted: z.boolean().describe("Solo mayores de 18 (alcohol): aviso y confirmación al pedir (ADR 0037)"),
   imageUrl: z.string().nullable().describe("Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local"),
   variants: z.array(variantSchema),
   modifierGroups: z.array(modifierGroupSchema),
@@ -112,6 +113,7 @@ const publicMenuSchema = z.object({
             description: z.string().nullable(),
             feeMinor: z.number().int(),
             minOrderMinor: z.number().int(),
+            maxDistanceM: z.number().int().nullable().describe("Radio en metros desde la sucursal; null = sin radio (ADR 0037)"),
           }),
         ),
       }),
@@ -135,6 +137,7 @@ const productBody = z.object({
   categoryId: z.uuid().nullable().optional().describe("Categoría global de producto (opcional)"),
   priceMinor: priceSchema.describe("Precio si no tiene variantes; con variantes manda el de la variante"),
   available: z.boolean().optional(),
+  ageRestricted: z.boolean().optional().describe("Solo mayores de 18 (alcohol)"),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   variants: z

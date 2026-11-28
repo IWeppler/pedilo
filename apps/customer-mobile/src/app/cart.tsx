@@ -5,6 +5,7 @@ import {
   FAR_FROM_ADDRESS_METERS,
   formatARSWhole,
   type LatLng,
+  zonesForDropoff,
 } from "@pedilo/domain";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -50,10 +51,28 @@ const REASON_MESSAGES: Record<string, string> = {
   COUPON_NOT_APPLICABLE: "Este cupón no aplica a los productos de tu pedido.",
   PICKUP_NOT_AVAILABLE: "El comercio no acepta retiro en el local.",
   DELIVERY_NOT_AVAILABLE: "El comercio no hace envíos.",
+  LOCATION_REQUIRED: "Marcá tu dirección en el mapa para calcular el envío.",
+  OUT_OF_ZONE: "Tu dirección queda fuera de la zona de envío del comercio.",
+  WRONG_ZONE: "Tu dirección queda en otra zona de envío. Revisá el costo y confirmá de nuevo.",
+  AGE_CONFIRMATION_REQUIRED: "Confirmá que sos mayor de 18 para pedir estos productos.",
 };
 
+/** Billetes para sugerir con cuánto pagar (en pesos). */
+const BILLS = [1_000, 2_000, 5_000, 10_000, 20_000];
+
+/** Montos redondos que cubren el total, para «¿Con cuánto pagás?»: hasta tres. */
+function cashSuggestions(totalMinor: number): number[] {
+  const out = new Set<number>();
+  for (const bill of BILLS) {
+    const step = bill * 100;
+    const v = Math.ceil(totalMinor / step) * step;
+    if (v > totalMinor) out.add(v);
+  }
+  return [...out].sort((a, b) => a - b).slice(0, 3);
+}
+
 type PayMethod = "CASH" | "TRANSFER" | "MERCADO_PAGO";
-type Row = "zone" | "when" | "pay" | "coupon" | "note";
+type Row = "zone" | "when" | "pay" | "cash" | "coupon" | "note";
 
 const PAYMENT: Record<PayMethod, { icon: IconName; label: string; detail: string }> = {
   CASH: { icon: "cash", label: "Efectivo", detail: "" },
@@ -90,6 +109,11 @@ export default function CartScreen() {
   // Cupón (ADR 0030): lo que escribe y el que ya aplicó (el que se cotiza y se manda).
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<string | null>(null);
+  // Efectivo (ADR 0037): con cuánto paga; "exact" = justo (sigue al total si cambia).
+  const [cashChoice, setCashChoice] = useState<number | "exact" | null>(null);
+  const [cashCustom, setCashCustom] = useState("");
+  // Productos +18 (ADR 0037): confirmación de edad.
+  const [ageOk, setAgeOk] = useState(false);
   // Qué fila de «Entrega y pago» está abierta. `undefined`: todavía no tocó ninguna (se abre sola la que falta).
   const [open, setOpen] = useState<Row | null | undefined>(undefined);
 
@@ -101,7 +125,13 @@ export default function CartScreen() {
     payWith ?? (payments?.cash === false ? (payments.transfer ? "TRANSFER" : payments.card ? "MERCADO_PAGO" : "CASH") : "CASH");
   const slots = useBranchSlots(cart?.merchantSlug ?? "", branch?.id, canSchedule && timing === "LATER");
   const mode = fulfillment ?? (branch?.acceptsPickup ? "PICKUP" : branch?.acceptsDelivery ? "DELIVERY" : null);
-  const zone = branch?.zones.find((z) => z.id === zoneId) ?? branch?.zones[0];
+  // Zonas con radio (ADR 0037): solo valen las que llegan hasta el punto marcado.
+  const branchPoint = branch && branch.lat !== null && branch.lng !== null ? { lat: branch.lat, lng: branch.lng } : null;
+  const reach = zonesForDropoff(branch?.zones ?? [], branchPoint, address?.location ?? null);
+  const zoneChoices = reach.covering;
+  const zone = zoneChoices.find((z) => z.id === zoneId) ?? zoneChoices[0];
+  const needsPin = mode === "DELIVERY" && Boolean(address) && reach.needsLocation;
+  const outOfZone = mode === "DELIVERY" && Boolean(address) && !reach.needsLocation && (branch?.zones.length ?? 0) > 0 && zoneChoices.length === 0;
   const deliveryFee = mode === "DELIVERY" ? (zone?.feeMinor ?? 0) : 0;
   const validPin = address?.location ?? null;
   const belowMinimum = mode === "DELIVERY" && zone ? subtotalMinor < zone.minOrderMinor : false;
@@ -171,6 +201,8 @@ export default function CartScreen() {
             notes: notes.trim() || null,
             ...(couponUsable && { couponCode: coupon }),
             paymentMethod,
+            ...(cashPaysWith !== null && !cashShort && { cashPaysWithMinor: cashPaysWith }),
+            ...(ageRestricted && { ageConfirmed: ageOk }),
             ...(timing === "LATER" && slot && { scheduledFor: slot }),
             items: cart!.lines.map((l) => ({
               productId: l.productId,
@@ -207,7 +239,7 @@ export default function CartScreen() {
       } else if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
         const fields = Object.keys(fieldErrors(err));
         const labels = fields.map((f) =>
-          f.startsWith("customer.phone") ? "teléfono" : f.startsWith("customer.name") ? "nombre" : f.startsWith("deliveryAddress") ? "dirección" : f,
+          f.startsWith("cashPaysWithMinor") ? "con cuánto pagás" : f.startsWith("customer.phone") ? "teléfono" : f.startsWith("customer.name") ? "nombre" : f.startsWith("deliveryAddress") ? "dirección" : f,
         );
         setError(`Revisá: ${[...new Set(labels)].join(", ")}.`);
       } else if (err instanceof ApiError) {
@@ -244,6 +276,10 @@ export default function CartScreen() {
   const total = quote.data ? quote.data.totalMinor : subtotalMinor + deliveryFee;
   const missing = !profile.data || (mode === "DELIVERY" && !address) || !mode;
   const timingOk = timing === "LATER" ? Boolean(slot) : Boolean(branch?.openNow);
+  const productsById = new Map((menu.data?.sections ?? []).flatMap((s) => s.products).map((p) => [p.id, p]));
+  const ageRestricted = cart.lines.some((l) => productsById.get(l.productId)?.ageRestricted);
+  const cashPaysWith = paymentMethod !== "CASH" || cashChoice === null ? null : cashChoice === "exact" ? total : cashChoice;
+  const cashShort = cashPaysWith !== null && cashPaysWith < total;
   const hasDelivery = Boolean(branch?.acceptsDelivery && branch.zones.length > 0);
   const prepMinutes = menu.data?.merchant.prepMinutes ?? null;
   const eta =
@@ -269,7 +305,8 @@ export default function CartScreen() {
   };
   const openProduct = (p: PublicProduct) =>
     router.push({ pathname: "/product/[slug]/[productId]", params: { slug: cart.merchantSlug, productId: p.id } });
-  const canSubmit = !missing && !belowMinimum && timingOk && !submit.isPending;
+  const canSubmit =
+    !missing && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending;
   // Por qué no se puede confirmar todavía, en una línea pegada al botón (null mientras carga el perfil).
   const blocker = !branch
     ? null
@@ -277,7 +314,11 @@ export default function CartScreen() {
       ? "El comercio no está tomando pedidos por ahora."
       : mode === "DELIVERY" && !address
         ? "Agregá la dirección de entrega."
-        : belowMinimum && zone
+        : needsPin
+          ? "Marcá tu dirección en el mapa para calcular el envío."
+          : outOfZone
+            ? "Tu dirección queda fuera de la zona de envío."
+            : belowMinimum && zone
           ? `Te faltan ${formatARSWhole(zone.minOrderMinor - subtotalMinor)} para el mínimo de envío.`
           : timing === "LATER" && !slot
             ? "Elegí un horario."
@@ -285,7 +326,11 @@ export default function CartScreen() {
               ? canSchedule
                 ? "El comercio está cerrado ahora. Programá el pedido."
                 : "El comercio está cerrado ahora."
-              : null;
+              : ageRestricted && !ageOk
+                ? "Confirmá que sos mayor de 18."
+                : cashShort
+                  ? "Con ese monto no llegás al total: elegí otro."
+                  : null;
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
@@ -418,18 +463,48 @@ export default function CartScreen() {
                     />
                   ))}
 
-                {mode === "DELIVERY" && zone && (
+                {needsPin && address && (
+                  <DetailRow
+                    icon="delivery"
+                    title="Marcá tu casa en el mapa"
+                    detail="Lo necesitamos para calcular el envío"
+                    detailTone="danger"
+                    action="Marcar"
+                    actionLabel="Marcar la dirección en el mapa"
+                    onAction={() => router.push({ pathname: "/address-edit", params: { id: address.id } })}
+                  />
+                )}
+
+                {outOfZone && (
+                  <DetailRow
+                    icon="delivery"
+                    title="Tu dirección queda fuera de la zona de envío"
+                    detail={branch.acceptsPickup ? "Elegí otra dirección o retiralo en el local" : "Elegí otra dirección"}
+                    detailTone="danger"
+                    action="Cambiar"
+                    actionLabel="Cambiar desde dónde pedís"
+                    onAction={() => router.push("/address")}
+                  >
+                    {branch.acceptsPickup && (
+                      <Pressable accessibilityRole="button" onPress={() => setFulfillment("PICKUP")} hitSlop={8} style={styles.inlineAction}>
+                        <Text style={[styles.rowAction, { color: t.text }]}>Retirar en el local, sin costo</Text>
+                      </Pressable>
+                    )}
+                  </DetailRow>
+                )}
+
+                {mode === "DELIVERY" && zone && !needsPin && (
                   <DetailRow
                     icon="delivery"
                     title={`Envío ${zone.feeMinor === 0 ? "gratis" : formatARSWhole(zone.feeMinor)}`}
                     detail={[branch.zones.length > 1 ? zone.name : null, zone.description].filter(Boolean).join(" · ") || null}
-                    action={branch.zones.length > 1 ? "Cambiar" : undefined}
+                    action={zoneChoices.length > 1 ? "Cambiar" : undefined}
                     actionLabel="Cambiar zona de envío"
                     expanded={expanded === "zone"}
                     onAction={() => toggle("zone")}
                   >
                     {expanded === "zone" &&
-                      branch.zones.map((z) => (
+                      zoneChoices.map((z) => (
                         <OptionRow
                           key={z.id}
                           label={z.name}
@@ -513,6 +588,92 @@ export default function CartScreen() {
                       />
                     ))}
                 </DetailRow>
+
+                {paymentMethod === "CASH" && (
+                  <DetailRow
+                    icon="cash"
+                    title={cashPaysWith === null ? "¿Con cuánto pagás?" : `Pagás con ${formatARSWhole(cashPaysWith)}`}
+                    detail={
+                      cashShort
+                        ? "No alcanza para el total: elegí otro monto"
+                        : cashPaysWith === null
+                          ? "Opcional: así te llevan el vuelto"
+                          : cashPaysWith === total
+                            ? "Justo, sin vuelto"
+                            : `Vuelto ${formatARSWhole(cashPaysWith - total)}`
+                    }
+                    detailTone={cashShort ? "danger" : undefined}
+                    action={cashPaysWith === null ? "Elegir" : "Cambiar"}
+                    actionLabel="Con cuánto pagás en efectivo"
+                    expanded={expanded === "cash"}
+                    onAction={() => toggle("cash")}
+                  >
+                    {expanded === "cash" && (
+                      <>
+                        <View style={styles.chipRow}>
+                          {[{ key: "exact", label: "Justo", value: "exact" as const }, ...cashSuggestions(total).map((v) => ({ key: String(v), label: formatARSWhole(v), value: v }))].map(
+                            (c) => {
+                              const selected = cashChoice === c.value;
+                              return (
+                                <Pressable
+                                  key={c.key}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ checked: selected }}
+                                  onPress={() => {
+                                    setCashChoice(c.value);
+                                    toggle(null);
+                                  }}
+                                  style={[styles.chip, { backgroundColor: selected ? t.primary : t.background }]}
+                                >
+                                  <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{c.label}</Text>
+                                </Pressable>
+                              );
+                            },
+                          )}
+                        </View>
+                        <View style={styles.couponRow}>
+                          <TextInput
+                            value={cashCustom}
+                            onChangeText={setCashCustom}
+                            placeholder="Otro monto"
+                            placeholderTextColor={t.muted}
+                            accessibilityLabel="Otro monto en pesos"
+                            keyboardType="number-pad"
+                            returnKeyType="done"
+                            style={[styles.input, { flex: 1, backgroundColor: t.background, color: t.text }]}
+                          />
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={!cashCustom.replace(/\D/g, "")}
+                            onPress={() => {
+                              setCashChoice(Number(cashCustom.replace(/\D/g, "")) * 100);
+                              toggle(null);
+                            }}
+                            style={[styles.couponApply, { backgroundColor: t.primary, opacity: cashCustom.replace(/\D/g, "") ? 1 : 0.4 }]}
+                          >
+                            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Usar</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
+                  </DetailRow>
+                )}
+
+                {ageRestricted && (
+                  <DetailRow icon="warning" title="Productos para mayores de 18" detail="Al recibirlo te pueden pedir el DNI.">
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: ageOk }}
+                      onPress={() => setAgeOk((v) => !v)}
+                      style={styles.checkRow}
+                    >
+                      <View style={[styles.checkBox, { borderColor: ageOk ? t.primary : t.border, backgroundColor: ageOk ? t.primary : t.background }]}>
+                        {ageOk && <Icon name="check" size={14} color={t.primaryText} />}
+                      </View>
+                      <Text style={[styles.infoText, { color: t.text, flex: 1 }]}>Confirmo que soy mayor de 18 años</Text>
+                    </Pressable>
+                  </DetailRow>
+                )}
 
                 <DetailRow
                   icon="ticket"
@@ -920,6 +1081,12 @@ const styles = StyleSheet.create({
   rowAction: { fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   option: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
   noteInput: { minHeight: 72, textAlignVertical: "top" },
+  inlineAction: { alignSelf: "flex-start", paddingVertical: 2 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  chip: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 8 },
+  chipText: { fontSize: 14, fontWeight: "700" },
+  checkRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.xs },
+  checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 
   emptyIcon: { width: 88, height: 88, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   emptyTitle: { fontFamily: font.display, fontSize: 20, fontWeight: "700" },
