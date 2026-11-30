@@ -17,7 +17,7 @@ import {
   parseTime,
   validateSchedule,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, gte, inArray, like, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { AppError, badRequest, conflict, ErrorCode, forbidden, notFound } from "../../lib/errors";
@@ -1201,8 +1201,12 @@ export async function listMerchantsForAdmin(db: Db, status?: MerchantStatus): Pr
     .select()
     .from(merchants)
     .where(filter)
-    // En revisión: el más antiguo primero (cola). El resto: lo más reciente primero.
-    .orderBy(status === MerchantStatus.PENDING_REVIEW ? asc(merchants.submittedAt) : desc(merchants.updatedAt));
+    // En revisión primero, el más antiguo arriba (cola). El resto: lo más reciente primero.
+    .orderBy(
+      sql`case when ${merchants.status} = ${MerchantStatus.PENDING_REVIEW} then 0 else 1 end`,
+      sql`case when ${merchants.status} = ${MerchantStatus.PENDING_REVIEW} then ${merchants.submittedAt} end asc`,
+      desc(merchants.updatedAt),
+    );
   const ids = rows.map((r) => r.id);
   const [owners, branchRows] = await Promise.all([
     ownersOf(db, ids),

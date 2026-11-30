@@ -217,6 +217,170 @@ describe("secciones y productos (comercio en borrador)", () => {
   });
 });
 
+describe("catálogo en tabla: masivas, precio rápido y duplicar (ADR 0040)", () => {
+  const simple = (name: string) => ({ name, priceMinor: 100000, variants: [], modifierGroups: [] });
+  let a: string;
+  let b: string;
+  let sectionId: string;
+
+  beforeAll(async () => {
+    sectionId = (await req("POST", `${menuUrl()}/sections`, owner, { name: "Kiosco" })).json().id;
+    a = (await req("POST", `${menuUrl()}/products`, owner, simple("Alfajor"))).json().id;
+    b = (await req("POST", `${menuUrl()}/products`, owner, simple("Chicle"))).json().id;
+  });
+
+  const find = async (id: string) =>
+    (await req("GET", menuUrl(), owner)).json().products.find((p: { id: string }) => p.id === id);
+
+  it("pausa, mueve, elimina (archiva) y restaura varios a la vez", async () => {
+    const bulk = (payload: Body) => req("POST", `${menuUrl()}/products/bulk`, owner, payload);
+    expect((await bulk({ productIds: [a, b], action: "pause" })).json()).toEqual({ updated: 2 });
+    expect(await find(a)).toMatchObject({ available: false });
+    await bulk({ productIds: [a, b], action: "move", sectionId });
+    expect(await find(b)).toMatchObject({ sectionId, available: false });
+    await bulk({ productIds: [a], action: "archive" });
+    expect(await find(a)).toMatchObject({ active: false });
+    await bulk({ productIds: [a, b], action: "restore" });
+    await bulk({ productIds: [a, b], action: "resume" });
+    await bulk({ productIds: [a, b], action: "move", sectionId: null });
+    expect(await find(a)).toMatchObject({ active: true, available: true, sectionId: null });
+  });
+
+  it("todo o nada: un id ajeno o una sección ajena no cambian nada", async () => {
+    const res = await req("POST", `${menuUrl()}/products/bulk`, owner, { productIds: [a, crypto.randomUUID()], action: "pause" });
+    expect(res.statusCode).toBe(404);
+    expect(await find(a)).toMatchObject({ available: true });
+    const badSection = await req("POST", `${menuUrl()}/products/bulk`, owner, {
+      productIds: [a],
+      action: "move",
+      sectionId: crypto.randomUUID(),
+    });
+    expect(badSection.statusCode).toBe(400);
+    expect((await req("POST", `${menuUrl()}/products/bulk`, stranger, { productIds: [a], action: "pause" })).statusCode).toBe(404);
+  });
+
+  it("precio rápido: solo sin variantes", async () => {
+    const res = await req("PATCH", `${menuUrl()}/products/${a}/price`, owner, { priceMinor: 150000 });
+    expect(res.json()).toMatchObject({ priceMinor: 150000, fromPriceMinor: 150000 });
+    const withVariants = (await req("POST", `${menuUrl()}/products`, owner, pizzaBody({ name: "Napolitana" }))).json().id;
+    expect((await req("PATCH", `${menuUrl()}/products/${withVariants}/price`, owner, { priceMinor: 1 })).statusCode).toBe(400);
+  });
+
+  it("duplica con variantes y opciones nuevas, sin foto", async () => {
+    const source = (await req("POST", `${menuUrl()}/products`, owner, pizzaBody({ name: "Fugazzeta", sectionId }))).json();
+    const res = await req("POST", `${menuUrl()}/products/${source.id}/duplicate`, owner);
+    expect(res.statusCode).toBe(201);
+    const copy = res.json();
+    expect(copy).toMatchObject({ name: "Fugazzeta (copia)", sectionId, priceMinor: source.priceMinor, imageUrl: null });
+    expect(copy.variants.map((v: { name: string }) => v.name)).toEqual(["Chica", "Grande"]);
+    expect(copy.modifierGroups[0].modifiers).toHaveLength(2);
+    expect(copy.variants[0].id).not.toBe(source.variants[0].id);
+    // Archivar los de prueba para no ensuciar el menú público de los tests siguientes.
+    await req("POST", `${menuUrl()}/products/bulk`, owner, {
+      productIds: [a, b, source.id, copy.id],
+      action: "archive",
+    });
+  });
+});
+
+describe("código de barras e importación de planilla (ADR 0041)", () => {
+  const imp = (rows: Body[], dryRun: boolean, token = owner) =>
+    req("POST", `${menuUrl()}/import`, token, { dryRun, rows });
+  const menu = async () => (await req("GET", menuUrl(), owner)).json();
+  let colaId: string;
+
+  it("el código de barras se guarda, se conserva si no se manda y no se publica", async () => {
+    const res = await req("POST", `${menuUrl()}/products`, owner, {
+      name: "Pepsi 1,5 L",
+      priceMinor: 350000,
+      barcode: "7790895000997",
+      variants: [],
+      modifierGroups: [],
+    });
+    expect(res.statusCode).toBe(201);
+    colaId = res.json().id;
+    expect(res.json().barcode).toBe("7790895000997");
+    const kept = await req("PUT", `${menuUrl()}/products/${colaId}`, owner, {
+      name: "Pepsi 1,5 L",
+      priceMinor: 350000,
+      variants: [],
+      modifierGroups: [],
+    });
+    expect(kept.json().barcode).toBe("7790895000997");
+    const bad = await req("POST", `${menuUrl()}/products`, owner, {
+      name: "Raro",
+      priceMinor: 1,
+      barcode: "con espacios",
+      variants: [],
+      modifierGroups: [],
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("la vista previa reconoce por código y por nombre, marca errores y no cambia nada", async () => {
+    await req("POST", `${menuUrl()}/products`, owner, { name: "Pancho", priceMinor: 200000, variants: [], modifierGroups: [] });
+    const res = await imp(
+      [
+        { name: "Pepsi 1.5", priceMinor: 380000, barcode: "7790895000997" }, // por código → update
+        { name: "pancho", priceMinor: 200000 }, // por nombre (sin tildes/mayúsculas) → update del nombre
+        { name: "Sprite 2,25 L", priceMinor: 390000, barcode: "7790895001000", section: "Bebidas frías" }, // nuevo
+        { name: "Agua 2 L", priceMinor: null }, // precio ilegible
+        { name: "Sprite otra", priceMinor: 1, barcode: "7790895001000" }, // repetido en la planilla
+        { name: "Muzzarella", priceMinor: 1 }, // tiene variantes
+      ],
+      true,
+    );
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.rows.map((r: { action: string }) => r.action)).toEqual(["update", "update", "create", "error", "error", "error"]);
+    expect(body.rows[0].productId).toBe(colaId);
+    expect(body.rows[2].section).toBe("Bebidas frías");
+    expect(body.rows[4].problems[0]).toMatch(/fila 3/);
+    expect(body.summary).toMatchObject({ create: 1, update: 2, error: 3, newSections: ["Bebidas frías"] });
+    const after = await menu();
+    expect(after.products.find((p: { id: string }) => p.id === colaId).priceMinor).toBe(350000);
+    expect(after.sections.map((s: { name: string }) => s.name)).not.toContain("Bebidas frías");
+  });
+
+  it("importar aplica las filas válidas, crea secciones y restaura eliminados", async () => {
+    await req("POST", `${menuUrl()}/products/bulk`, owner, { productIds: [colaId], action: "archive" });
+    const res = await imp(
+      [
+        { name: "Pepsi 1,5 L", priceMinor: 380000, barcode: "7790895000997", section: "Bebidas frías" },
+        { name: "Sprite 2,25 L", priceMinor: 390000, barcode: "7790895001000", section: "bebidas FRIAS" },
+        { name: "", priceMinor: 1 },
+      ],
+      false,
+    );
+    expect(res.json().summary).toMatchObject({ create: 1, update: 1, error: 1, newSections: ["Bebidas frías"] });
+    expect(res.json().rows[0].restores).toBe(true);
+    const after = await menu();
+    const section = after.sections.find((s: { name: string }) => s.name === "Bebidas frías");
+    expect(after.sections.filter((s: { name: string }) => s.name.toLowerCase().startsWith("bebidas fr"))).toHaveLength(1);
+    const cola = after.products.find((p: { id: string }) => p.id === colaId);
+    expect(cola).toMatchObject({ priceMinor: 380000, active: true, sectionId: section.id });
+    expect(after.products.find((p: { barcode: string | null }) => p.barcode === "7790895001000")).toMatchObject({
+      name: "Sprite 2,25 L",
+      sectionId: section.id,
+    });
+    expect((await auditRowsFor(ctx.db, merchantId)).map((r) => r.action)).toContain("menu.import");
+
+    // Re-importar lo mismo no cambia nada.
+    const again = await imp([{ name: "Pepsi 1,5 L", priceMinor: 380000, barcode: "7790895000997" }], true);
+    expect(again.json().rows[0].action).toBe("unchanged");
+
+    // Dejar fuera del menú público lo creado acá.
+    const ids = after.products
+      .filter((p: { name: string }) => ["Pepsi 1,5 L", "Sprite 2,25 L", "Pancho"].includes(p.name))
+      .map((p: { id: string }) => p.id);
+    await req("POST", `${menuUrl()}/products/bulk`, owner, { productIds: ids, action: "archive" });
+  });
+
+  it("un usuario ajeno no puede importar", async () => {
+    expect((await imp([{ name: "X", priceMinor: 1 }], true, stranger)).statusCode).toBe(404);
+  });
+});
+
 describe("menú público", () => {
   it("un comercio no aprobado no se publica", async () => {
     expect((await req("GET", `/v1/public/merchants/${merchantSlug}`)).statusCode).toBe(404);

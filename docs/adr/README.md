@@ -42,6 +42,10 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0036](0036-eliminar-cuenta-del-cliente.md) | Eliminar la cuenta del cliente | Aceptada |
 | [0037](0037-reglas-del-checkout-zona-efectivo-mayores.md) | Reglas del checkout: zona por distancia, «¿Con cuánto pagás?» y +18 | Aceptada |
 | [0038](0038-control-de-fugas.md) | Control de fugas: tasa de cancelación, pregunta al cliente, patrones y advertencias | Aceptada |
+| [0039](0039-corte-lunes-8-y-listas-unificadas.md) | Corte de liquidación el lunes 08:00 y listas del admin sin pestañas | Aceptada |
+| [0040](0040-catalogo-en-tabla.md) | Catálogo del comercio en tabla: acciones masivas, precio rápido y duplicar | Aceptada |
+| [0041](0041-carga-rapida-e-importacion.md) | Carga rápida del catálogo: código de barras, formulario rápido e importación de planillas | Aceptada |
+| [0042](0042-catalogo-maestro.md) | Catálogo maestro: buscar al cargar un producto y foto sugerida que se copia al aceptarla | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

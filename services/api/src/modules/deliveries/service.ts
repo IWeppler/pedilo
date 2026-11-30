@@ -1103,7 +1103,12 @@ export async function listCouriersForAdmin(db: Db, status?: CourierStatus): Prom
     .select()
     .from(courierProfiles)
     .where(status ? eq(courierProfiles.status, status) : undefined)
-    .orderBy(asc(courierProfiles.createdAt));
+    // En revisión primero, el más antiguo arriba (cola). El resto: lo más reciente primero.
+    .orderBy(
+      sql`case when ${courierProfiles.status} = 'PENDING_REVIEW' then 0 else 1 end`,
+      sql`case when ${courierProfiles.status} = 'PENDING_REVIEW' then ${courierProfiles.createdAt} end asc`,
+      desc(courierProfiles.createdAt),
+    );
   return rows.map((c) => ({ ...toCourierDto(c), userId: c.userId, lastSeenAt: c.lastSeenAt?.toISOString() ?? null }));
 }
 

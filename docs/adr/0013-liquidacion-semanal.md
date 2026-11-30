@@ -13,7 +13,7 @@ Con el ledger de comisiones (ADR 0012) cada comercio acumula deuda por pedidos e
 - **Cobro automático** (débito, split) — no existe para efectivo/transferencia; el comercio le paga a Pedilo por fuera y el admin lo registra.
 
 ## Decisión
-- **Corte:** lunes 00:00 en `SETTLEMENT_TIMEZONE` (Argentina por defecto). `lastWeeklyCutoff` en `@pedilo/domain`.
+- **Corte:** lunes 00:00 en `SETTLEMENT_TIMEZONE` (desde ADR 0039: lunes 08:00) (Argentina por defecto). `lastWeeklyCutoff` en `@pedilo/domain`.
 - **Cierre:** un worker (`SETTLEMENT_SWEEP_MINUTES`, 60) llama a `closeSettlementWeek`: por comercio, los asientos **todavía no liquidados** creados antes del corte forman una liquidación (`settlements`) y quedan vinculados en `settlement_allocations` (un asiento, una sola liquidación). Idempotente: una por comercio y corte, con lock por comercio. El admin puede correrlo a mano (`POST /v1/admin/settlements/close`).
 - **Saldo a favor:** si los asientos pendientes suman ≤ 0 no se emite liquidación; pasan a la semana siguiente y compensan.
 - **Vencimiento:** corte + `SETTLEMENT_DUE_DAYS` (7).

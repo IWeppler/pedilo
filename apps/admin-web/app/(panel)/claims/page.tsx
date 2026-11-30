@@ -1,4 +1,3 @@
-import type { ClaimStatus } from "@pedilo/domain";
 import { CLAIM_REASON_LABELS, CLAIM_STATUS_LABELS } from "@pedilo/domain";
 import { formatARS } from "@pedilo/domain";
 import { formatDateTime, formatMinutes } from "@pedilo/web-utils";
@@ -13,24 +12,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const TABS: Array<ClaimStatus | "ALL"> = ["ESCALATED", "OPEN", "DISPUTED", "AGREED_REFUND", "RESOLVED", "ALL"];
-
-export default function ClaimsPage({ searchParams }: PageProps<"/claims">) {
+export default function ClaimsPage() {
   return (
     <>
-      <PageHeader title="Reclamos" description="Pedilo interviene en los escalados: sin respuesta del comercio, en desacuerdo o de salud y seguridad." />
+      <PageHeader title="Reclamos" description="Pedilo interviene en los escalados (arriba de la lista): sin respuesta del comercio, en desacuerdo o de salud y seguridad." />
       <Suspense fallback={<TableSkeleton />}>
-        <ClaimsSection searchParams={searchParams} />
+        <ClaimsSection />
       </Suspense>
     </>
   );
 }
 
-async function ClaimsSection({ searchParams }: { searchParams: PageProps<"/claims">["searchParams"] }) {
-  const raw = (await searchParams).status;
-  const status = TABS.includes(raw as ClaimStatus) ? (raw as ClaimStatus | "ALL") : "ESCALATED";
+async function ClaimsSection() {
   const [list, metrics] = await Promise.all([
-    adminCall((api) => api.GET("/v1/admin/claims", { params: { query: status === "ALL" ? {} : { status } } })),
+    adminCall((api) => api.GET("/v1/admin/claims")),
     adminCall((api) => api.GET("/v1/admin/claims/metrics", { params: { query: { days: 30 } } })),
   ]);
   const withClaims = metrics.filter((m) => m.claims > 0);
@@ -81,19 +76,7 @@ async function ClaimsSection({ searchParams }: { searchParams: PageProps<"/claim
         </CardContent>
       </Card>
 
-      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" aria-label="Estado">
-        {TABS.map((tab) => (
-          <Link
-            key={tab}
-            href={`/claims?status=${tab}`}
-            aria-current={tab === status ? "page" : undefined}
-            className={cn("rounded-md px-3 py-1 text-sm font-medium", tab === status ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
-          >
-            {tab === "ALL" ? "Todos" : CLAIM_STATUS_LABELS[tab]}
-          </Link>
-        ))}
-      </nav>
-      {list.length === 0 && <p className="text-sm text-muted-foreground">No hay reclamos en este estado.</p>}
+      {list.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay reclamos.</p>}
       {list.map((c) => (
         <Link key={c.id} href={`/claims/${c.id}`}>
           <Card className="hover:bg-muted/40">
@@ -106,7 +89,7 @@ async function ClaimsSection({ searchParams }: { searchParams: PageProps<"/claim
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {c.sensitive && <Badge variant="destructive">Salud o seguridad</Badge>}
-                <Badge variant="outline">{CLAIM_STATUS_LABELS[c.status]}</Badge>
+                <Badge variant={c.status === "ESCALATED" ? "default" : "outline"}>{CLAIM_STATUS_LABELS[c.status]}</Badge>
                 <span className="text-xs text-muted-foreground">{formatDateTime(c.createdAt)}</span>
               </div>
             </CardContent>

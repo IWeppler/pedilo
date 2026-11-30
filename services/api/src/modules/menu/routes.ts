@@ -13,13 +13,18 @@ import { publicRatingSchema } from "../ratings/routes";
 import { publicRatings } from "../ratings/service";
 import { authOf, requireAuth } from "../identity/auth-plugin";
 import {
+  bulkUpdateProducts,
   createProduct,
+  duplicateProduct,
   createSection,
   getMerchantMenu,
   getPublicMerchantMenu,
+  IMPORT_MAX_ROWS,
+  importProducts,
   replaceProduct,
   setProductAvailability,
   setProductImage,
+  setProductPrice,
   updateSection,
 } from "./service";
 
@@ -61,8 +66,9 @@ const productFields = {
   variants: z.array(variantSchema),
   modifierGroups: z.array(modifierGroupSchema),
 };
-const productSchema = z.object({
+export const productSchema = z.object({
   ...productFields,
+  barcode: z.string().nullable().describe("Código de barras o código interno (ADR 0041); no se publica"),
   active: z.boolean().describe("false = archivado: no aparece en el menú público"),
   sortOrder: z.number().int(),
   createdAt: z.string(),
@@ -130,6 +136,14 @@ const publicMenuSchema = z.object({
 
 const itemName = z.string().trim().min(1).max(80);
 
+/** EAN/UPC o un código interno del comercio: letras, números y guiones. */
+const barcodeSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(32)
+  .regex(/^[0-9A-Za-z-]+$/, "Solo letras, números y guiones");
+
 const productBody = z.object({
   name: nameSchema,
   description: z.string().trim().max(500).nullable().optional(),
@@ -140,6 +154,7 @@ const productBody = z.object({
   ageRestricted: z.boolean().optional().describe("Solo mayores de 18 (alcohol)"),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
+  barcode: barcodeSchema.nullable().optional().describe("Sin el campo se conserva; null lo borra"),
   variants: z
     .array(z.object({ id: z.uuid().optional(), name: itemName, priceMinor: priceSchema, available: z.boolean().optional() }))
     .max(MenuLimits.MAX_VARIANTS),
@@ -170,6 +185,51 @@ const sectionBody = z.object({
   name: nameSchema,
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   active: z.boolean().optional(),
+});
+
+const bulkBody = z.object({
+  productIds: z.array(z.uuid()).min(1).max(1000),
+  action: z
+    .enum(["pause", "resume", "archive", "restore", "move"])
+    .describe("archive = «Eliminar» (se oculta del menú, se puede restaurar); move = cambiar de sección"),
+  sectionId: z.uuid().nullable().optional().describe("Solo para move; null = sin sección"),
+});
+
+const importBody = z.object({
+  dryRun: z.boolean().describe("true = solo el plan (vista previa), sin cambiar nada"),
+  rows: z
+    .array(
+      z.object({
+        name: z.string().max(500),
+        priceMinor: z.number().int().nullable().describe("Centavos; null = no se pudo leer (la fila queda con error)"),
+        barcode: z.string().max(100).nullable().optional(),
+        section: z.string().max(200).nullable().optional().describe("Nombre de la sección; si no existe se crea"),
+        description: z.string().max(2000).nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(IMPORT_MAX_ROWS),
+});
+
+const importResultSchema = z.object({
+  dryRun: z.boolean(),
+  summary: z.object({
+    create: z.number().int(),
+    update: z.number().int(),
+    unchanged: z.number().int(),
+    error: z.number().int(),
+    newSections: z.array(z.string()).describe("Secciones que se crean"),
+  }),
+  rows: z.array(
+    z.object({
+      index: z.number().int().describe("Posición en `rows` (desde 0)"),
+      action: z.enum(["create", "update", "unchanged", "error"]),
+      productId: z.uuid().nullable(),
+      restores: z.boolean().describe("Estaba eliminado y vuelve a la venta"),
+      section: z.string().nullable(),
+      problems: z.array(z.string()),
+    }),
+  ),
 });
 
 const merchantParams = z.object({ merchantId: z.uuid() });
@@ -354,5 +414,82 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
         request.body.available,
         actorOf(request),
       ),
+  );
+
+  app.post(
+    "/merchants/:merchantId/menu/products/bulk",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["menu"],
+        summary: "Acción masiva sobre productos (pausar, reanudar, eliminar, restaurar, mover de sección)",
+        description: "Todo o nada: si algún id no es del comercio responde 404 y no cambia nada (ADR 0040).",
+        security,
+        params: merchantParams,
+        body: bulkBody,
+        response: { 200: z.object({ updated: z.number().int() }), ...errorResponses },
+      },
+    },
+    (request) => {
+      const { productIds, action, sectionId } = request.body;
+      const input = action === "move" ? { action, sectionId: sectionId ?? null } : { action };
+      return bulkUpdateProducts(db, request.params.merchantId, productIds, input, actorOf(request));
+    },
+  );
+
+  app.patch(
+    "/merchants/:merchantId/menu/products/:productId/price",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["menu"],
+        summary: "Cambiar el precio de un producto sin variantes",
+        description: "400 si el producto tiene variantes (el precio va en cada variante).",
+        security,
+        params: productParams,
+        body: z.object({ priceMinor: priceSchema }),
+        response: { 200: productSchema, ...errorResponses },
+      },
+    },
+    (request) =>
+      setProductPrice(db, request.params.merchantId, request.params.productId, request.body.priceMinor, actorOf(request)),
+  );
+
+  app.post(
+    "/merchants/:merchantId/menu/products/:productId/duplicate",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["menu"],
+        summary: "Duplicar un producto con sus variantes y opciones (sin la foto)",
+        security,
+        params: productParams,
+        response: { 201: productSchema, ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await duplicateProduct(db, request.params.merchantId, request.params.productId, actorOf(request))),
+  );
+
+  app.post(
+    "/merchants/:merchantId/menu/import",
+    {
+      onRequest: requireAuth,
+      // Hasta 2000 filas de planilla.
+      bodyLimit: 2 * 1024 * 1024,
+      schema: {
+        tags: ["menu"],
+        summary: "Importar productos desde una planilla (con vista previa)",
+        description:
+          "Cada fila se reconoce por código de barras y si no por nombre: existe → se actualiza (y si estaba eliminado vuelve); " +
+          "no existe → se crea. Las secciones que faltan se crean. Las filas con error se saltean (ADR 0041).",
+        security,
+        params: merchantParams,
+        body: importBody,
+        response: { 200: importResultSchema, ...errorResponses },
+      },
+    },
+    (request) =>
+      importProducts(db, request.params.merchantId, request.body.rows, request.body.dryRun, actorOf(request)),
   );
 };

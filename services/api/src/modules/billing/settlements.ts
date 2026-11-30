@@ -18,7 +18,7 @@ import {
 /**
  * Liquidación semanal de comisiones (SPEC §8.4, ADR 0013).
  *
- * - Cada lunes 00:00 (zona de liquidación) se cierra la semana: por comercio, los asientos todavía
+ * - Cada lunes 08:00 (zona de liquidación) se cierra la semana: por comercio, los asientos todavía
  *   no liquidados creados antes del corte forman una liquidación con vencimiento.
  * - Si el saldo de esos asientos es ≤ 0 (créditos), no se emite: pasan a la semana siguiente.
  * - Los pagos los registra el admin, parciales o totales, nunca por más de lo adeudado.

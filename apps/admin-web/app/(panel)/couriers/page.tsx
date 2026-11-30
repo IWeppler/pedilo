@@ -1,67 +1,54 @@
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 import { CourierReview } from "./courier-review";
 
-const TABS = ["PENDING_REVIEW", "APPROVED", "SUSPENDED", "REJECTED"] as const;
-type Tab = (typeof TABS)[number];
-const LABELS: Record<Tab, string> = { PENDING_REVIEW: "En revisión", APPROVED: "Aprobados", SUSPENDED: "Suspendidos", REJECTED: "Rechazados" };
+const LABELS: Record<string, string> = { PENDING_REVIEW: "En revisión", APPROVED: "Aprobado", SUSPENDED: "Suspendido", REJECTED: "Rechazado" };
+const VARIANTS: Record<string, "default" | "secondary" | "destructive"> = {
+  PENDING_REVIEW: "default",
+  APPROVED: "secondary",
+  SUSPENDED: "destructive",
+  REJECTED: "destructive",
+};
 
-export default function CouriersPage({ searchParams }: PageProps<"/couriers">) {
+export default function CouriersPage() {
   return (
     <>
       <PageHeader
         title="Repartidores"
-        description="Verificá identidad y vehículo antes de aprobar. Solo los aprobados reciben ofertas de su ciudad."
+        description="Verificá identidad y vehículo antes de aprobar. Arriba los que esperan revisión. Solo los aprobados reciben ofertas de su ciudad."
       />
       <Suspense fallback={<TableSkeleton />}>
-        <CouriersSection searchParams={searchParams} />
+        <CouriersSection />
       </Suspense>
     </>
   );
 }
 
-async function CouriersSection({ searchParams }: { searchParams: PageProps<"/couriers">["searchParams"] }) {
-  const raw = (await searchParams).status;
-  const status: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : "PENDING_REVIEW";
+async function CouriersSection() {
   const [couriers, cities] = await Promise.all([
-    adminCall((api) => api.GET("/v1/admin/couriers", { params: { query: { status } } })),
+    adminCall((api) => api.GET("/v1/admin/couriers")),
     adminCall((api) => api.GET("/v1/admin/cities")),
   ]);
   const cityName = new Map(cities.map((c) => [c.id, c.name]));
 
   return (
     <div className="grid gap-4">
-      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" aria-label="Estado">
-        {TABS.map((tab) => (
-          <Link
-            key={tab}
-            href={`/couriers?status=${tab}`}
-            aria-current={tab === status ? "page" : undefined}
-            className={cn(
-              "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-              tab === status ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {LABELS[tab]}
-          </Link>
-        ))}
-      </nav>
-      {couriers.length === 0 && <p className="text-sm text-muted-foreground">No hay repartidores en este estado.</p>}
+      {couriers.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay repartidores.</p>}
       {couriers.map((c) => (
         <Card key={c.id}>
           <CardContent className="grid gap-3 pt-4 md:grid-cols-[1fr_auto]">
             <div className="grid gap-1 text-sm">
-              <p className="font-medium">
+              <p className="flex flex-wrap items-center gap-2 font-medium">
                 {c.displayName} · {VEHICLE_LABELS[c.vehicle]} · {cityName.get(c.cityId) ?? "—"}
+                <Badge variant={VARIANTS[c.status] ?? "outline"}>{LABELS[c.status] ?? c.status}</Badge>
               </p>
               <p className="text-muted-foreground">
                 <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-2">

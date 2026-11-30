@@ -239,6 +239,13 @@
       "when": 1795909110470,
       "tag": "0033_merchant_strikes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796047958571,
+      "tag": "0034_product_barcode",
+      "breakpoints": true
     }
   ]
 }

@@ -2,10 +2,11 @@
 
 import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ImagePlus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 
+import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
 import { NativeSelect } from "@/components/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,6 +49,8 @@ interface Draft {
   /** Solo mayores de 18 (alcohol, ADR 0037). */
   ageRestricted: boolean;
   active: boolean;
+  /** Código de barras o código interno (ADR 0041). */
+  barcode: string;
   variants: VariantRow[];
   groups: GroupRow[];
 }
@@ -63,6 +66,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
       available: true,
       ageRestricted: false,
       active: true,
+      barcode: "",
       variants: [],
       groups: [],
     };
@@ -76,6 +80,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
     available: p.available,
     ageRestricted: p.ageRestricted,
     active: p.active,
+    barcode: p.barcode ?? "",
     variants: p.variants.map((v) => ({ key: v.id, id: v.id, name: v.name, price: minorToPesosInput(v.priceMinor), available: v.available })),
     groups: p.modifierGroups.map((g) => ({
       key: g.id,
@@ -116,6 +121,7 @@ function toBody(d: Draft): { body?: ProductBody; error?: string } {
     available: d.available,
     ageRestricted: d.ageRestricted,
     active: d.active,
+    barcode: d.barcode.trim() || null,
     variants: d.variants.map((v) => ({
       ...(v.id && { id: v.id }),
       name: v.name.trim(),
@@ -154,6 +160,7 @@ export function ProductEditor({
   product,
   defaultSectionId,
   cancelHref,
+  catalog,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   sections: MenuSection[];
@@ -161,10 +168,20 @@ export function ProductEditor({
   product?: MenuProduct;
   defaultSectionId?: string | undefined;
   cancelHref: string;
+  /** Solo al crear: buscar en el catálogo de Pedilo (ADR 0042). */
+  catalog?: { search: SearchFn; known: KnownProduct[] };
 }) {
   const [state, formAction, pending] = useActionState(action, initialFormState);
   const [draft, setDraft] = useState<Draft>(() => fromProduct(product, defaultSectionId));
   const [clientError, setClientError] = useState<string | null>(null);
+  // Variantes y opciones plegadas mientras no haya ninguna: la mayoría de los productos no las usa.
+  const [showMore, setShowMore] = useState(() => (product?.variants.length ?? 0) > 0 || (product?.modifierGroups.length ?? 0) > 0);
+  // Foto al crear (al editar se sube aparte, con ImageUpload).
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  // Foto sugerida por el catálogo: si la acepta, la API la baja al crear (nunca se enlaza la de la cadena).
+  const [catalogPhoto, setCatalogPhoto] = useState<{ barcode: string; url: string } | null>(null);
+  const [useCatalogPhoto, setUseCatalogPhoto] = useState(true);
+  const intent = useRef<"save" | "another">("save");
   const counter = useRef(0);
   const newKey = () => `new-${++counter.current}`;
 
@@ -196,6 +213,9 @@ export function ProductEditor({
         setClientError(null);
         const data = new FormData();
         data.set("product", JSON.stringify(body));
+        data.set("intent", intent.current);
+        if (photo) data.set("file", photo.file);
+        else if (catalogPhoto && useCatalogPhoto) data.set("catalogBarcode", catalogPhoto.barcode);
         startTransition(() => formAction(data));
       }}
       className="grid gap-6"
@@ -211,10 +231,66 @@ export function ProductEditor({
           <CardTitle>Producto</CardTitle>
         </CardHeader>
         <CardContent className="grid max-w-xl gap-4">
+          {catalog && !product && (
+            <CatalogPicker
+              search={catalog.search}
+              known={catalog.known}
+              menuHref={cancelHref}
+              onPick={(item) => {
+                set({ name: item.name.slice(0, 80), barcode: item.barcode });
+                setCatalogPhoto(item.imageUrl ? { barcode: item.barcode, url: item.imageUrl } : null);
+                setUseCatalogPhoto(true);
+              }}
+              onMissingCode={(code) => set({ barcode: code })}
+            />
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="name">Nombre</Label>
-            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" />
+            <Input id="name" value={draft.name} onChange={(e) => set({ name: e.target.value })} required minLength={2} maxLength={80} placeholder="Pizza muzzarella" autoFocus={!product && !catalog} />
           </div>
+          {!product && (
+            <div className="grid gap-1.5">
+              <span className="text-sm font-medium">Foto (opcional)</span>
+              <label className="flex w-fit cursor-pointer items-center gap-3">
+                <span className="flex size-20 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+                  {photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- vista previa local
+                    <img src={photo.url} alt="" className="size-full object-cover" />
+                  ) : catalogPhoto && useCatalogPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- sugerencia del catálogo, solo vista previa
+                    <img src={catalogPhoto.url} alt="" referrerPolicy="no-referrer" className="size-full bg-white object-contain" />
+                  ) : (
+                    <ImagePlus className="size-5 text-muted-foreground" aria-hidden />
+                  )}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {photo ? "Cambiar foto" : catalogPhoto && useCatalogPhoto ? "Usar otra foto" : "Elegir o sacar una foto"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 8 * 1024 * 1024) {
+                      setClientError("La foto supera los 8 MB.");
+                      e.target.value = "";
+                      return;
+                    }
+                    if (photo) URL.revokeObjectURL(photo.url);
+                    setPhoto({ file, url: URL.createObjectURL(file) });
+                  }}
+                />
+              </label>
+              {catalogPhoto && !photo && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={useCatalogPhoto} onChange={(e) => setUseCatalogPhoto(e.target.checked)} className="size-4 accent-primary" />
+                  Usar la foto del catálogo
+                </label>
+              )}
+            </div>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="description">Descripción (opcional)</Label>
             <textarea
@@ -271,6 +347,21 @@ export function ProductEditor({
           ) : (
             <p className="text-sm text-muted-foreground">Con variantes, el precio lo define cada variante.</p>
           )}
+          <div className="grid gap-1.5">
+            <Label htmlFor="barcode">Código de barras (opcional)</Label>
+            <Input
+              id="barcode"
+              value={draft.barcode}
+              onChange={(e) => set({ barcode: e.target.value })}
+              inputMode="numeric"
+              maxLength={32}
+              pattern="[0-9A-Za-z\-]{3,32}"
+              title="Solo letras, números y guiones"
+              placeholder="7790895000997"
+              className="w-56"
+            />
+            <p className="text-sm text-muted-foreground">Con el código, después podés actualizar precios importando una planilla.</p>
+          </div>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} className="size-4 accent-primary" />
@@ -290,6 +381,16 @@ export function ProductEditor({
         </CardContent>
       </Card>
 
+      {!showMore && (
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowMore(true)}>
+            <ChevronDown /> Variantes (tamaños) y extras
+          </Button>
+        </div>
+      )}
+
+      {showMore && (
+      <>
       <Card>
         <CardHeader>
           <CardTitle>Variantes</CardTitle>
@@ -404,10 +505,18 @@ export function ProductEditor({
         </CardContent>
       </Card>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+      </>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending} onClick={() => (intent.current = "save")}>
           {pending ? "Guardando…" : product ? "Guardar producto" : "Crear producto"}
         </Button>
+        {!product && (
+          <Button type="submit" variant="secondary" disabled={pending} onClick={() => (intent.current = "another")}>
+            Crear y cargar otro
+          </Button>
+        )}
         <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
           Cancelar
         </Link>

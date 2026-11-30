@@ -1,4 +1,4 @@
-import { fromPriceMinor, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
+import { fromPriceMinor, MenuLimits, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
 import { and, asc, eq, inArray, isNotNull, notInArray } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
@@ -70,6 +70,8 @@ export interface ProductDto {
   sortOrder: number;
   /** Foto del producto (ADR 0017). Relativa a la API en modo local. */
   imageUrl: string | null;
+  /** Código de barras o código interno (ADR 0041). Solo lo ve el comercio. */
+  barcode: string | null;
   variants: VariantDto[];
   modifierGroups: ModifierGroupDto[];
   createdAt: string;
@@ -85,7 +87,7 @@ export interface PublicMenuSectionDto {
   /** null = productos sin sección ("Otros"). */
   id: string | null;
   name: string;
-  products: Omit<ProductDto, "active" | "sortOrder" | "createdAt" | "updatedAt">[];
+  products: Omit<ProductDto, "active" | "sortOrder" | "barcode" | "createdAt" | "updatedAt">[];
 }
 
 export interface PublicMerchantMenuDto {
@@ -144,6 +146,7 @@ function assemble(
       active: p.active,
       sortOrder: p.sortOrder,
       imageUrl: mediaUrl(p.imagePath),
+      barcode: p.barcode,
       variants: vs,
       modifierGroups: gs,
       createdAt: p.createdAt.toISOString(),
@@ -255,7 +258,7 @@ export async function getPublicMerchantMenu(db: Db, slug: string): Promise<Publi
   ]);
   const visible = productList
     .filter((p) => p.active)
-    .map(({ active: _a, sortOrder: _s, createdAt: _c, updatedAt: _u, ...rest }) => rest);
+    .map(({ active: _a, sortOrder: _s, barcode: _b, createdAt: _c, updatedAt: _u, ...rest }) => rest);
 
   const result: PublicMenuSectionDto[] = sections
     .map((s) => ({ id: s.id, name: s.name, products: visible.filter((p) => p.sectionId === s.id) }))
@@ -382,6 +385,7 @@ export interface ProductInput {
   ageRestricted?: boolean | undefined;
   active?: boolean | undefined;
   sortOrder?: number | undefined;
+  barcode?: string | null | undefined;
   variants: VariantInput[];
   modifierGroups: ModifierGroupInput[];
 }
@@ -513,6 +517,7 @@ export async function createProduct(db: Db, merchantId: string, input: ProductIn
         ...(input.ageRestricted !== undefined && { ageRestricted: input.ageRestricted }),
         ...(input.active !== undefined && { active: input.active }),
         ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
+        barcode: input.barcode ?? null,
       })
       .returning();
     if (!row) throw new Error("insert sin resultado");
@@ -548,6 +553,8 @@ export async function replaceProduct(
         ageRestricted: input.ageRestricted ?? before.ageRestricted,
         active: input.active ?? before.active,
         sortOrder: input.sortOrder ?? before.sortOrder,
+        // Sin el campo, se conserva (clientes viejos); null lo borra.
+        barcode: input.barcode === undefined ? before.barcode : input.barcode,
       })
       .where(eq(products.id, productId));
     await syncChildren(tx, productId, input);
@@ -749,4 +756,362 @@ export async function productIdsOfMerchant(db: DbOrTx, merchantId: string, ids: 
     .from(products)
     .where(and(eq(products.merchantId, merchantId), inArray(products.id, ids)));
   return new Set(rows.map((r) => r.id));
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo en tabla (ADR 0040): acciones masivas, precio rápido y duplicar
+// ---------------------------------------------------------------------------
+
+export type BulkProductAction =
+  | { action: "pause" }
+  | { action: "resume" }
+  | { action: "archive" }
+  | { action: "restore" }
+  | { action: "move"; sectionId: string | null };
+
+/**
+ * Aplica una acción a varios productos del comercio en una sola transacción. Los ids que no son
+ * del comercio hacen fallar todo (404): no se aplica a medias. «Eliminar» = archivar (los
+ * productos no se borran; se restauran desde «Eliminados»).
+ */
+export async function bulkUpdateProducts(
+  db: Db,
+  merchantId: string,
+  productIds: string[],
+  input: BulkProductAction,
+  actor: Actor,
+): Promise<{ updated: number }> {
+  const ids = [...new Set(productIds)];
+  return db.transaction(async (tx) => {
+    await editAccess(tx, merchantId, actor.userId);
+    const owned = await productIdsOfMerchant(tx, merchantId, ids);
+    if (owned.size !== ids.length) throw notFound("Producto");
+    if (input.action === "move" && input.sectionId) await assertSectionOfMerchant(tx, merchantId, input.sectionId);
+
+    const set =
+      input.action === "pause"
+        ? { available: false }
+        : input.action === "resume"
+          ? { available: true }
+          : input.action === "archive"
+            ? { active: false }
+            : input.action === "restore"
+              ? { active: true }
+              : { sectionId: input.sectionId };
+    await tx.update(products).set(set).where(and(eq(products.merchantId, merchantId), inArray(products.id, ids)));
+    await recordAudit(tx, actor, {
+      action: `menu.product.bulk_${input.action}`,
+      entityType: "merchant",
+      entityId: merchantId,
+      after: { productIds: ids, ...set },
+    });
+    return { updated: ids.length };
+  });
+}
+
+/** Cambiar solo el precio desde la tabla. Con variantes no aplica: el precio está en cada variante. */
+export async function setProductPrice(
+  db: Db,
+  merchantId: string,
+  productId: string,
+  priceMinor: number,
+  actor: Actor,
+): Promise<ProductDto> {
+  return db.transaction(async (tx) => {
+    await editAccess(tx, merchantId, actor.userId);
+    const before = await loadProduct(tx, merchantId, productId);
+    if (before.variants.length > 0) {
+      throw badRequest("El producto tiene variantes: el precio se edita en cada variante", { field: "priceMinor" });
+    }
+    await tx.update(products).set({ priceMinor }).where(eq(products.id, productId));
+    await recordAudit(tx, actor, {
+      action: "menu.product.price",
+      entityType: "product",
+      entityId: productId,
+      before: { priceMinor: before.priceMinor },
+      after: { priceMinor },
+    });
+    return loadProduct(tx, merchantId, productId);
+  });
+}
+
+/**
+ * Copia un producto con sus variantes y opciones («Hamburguesa simple» → «… (copia)»), justo
+ * después del original. La foto no se copia: cada producto tiene la suya (ADR 0017).
+ */
+export async function duplicateProduct(db: Db, merchantId: string, productId: string, actor: Actor): Promise<ProductDto> {
+  return db.transaction(async (tx) => {
+    await editAccess(tx, merchantId, actor.userId);
+    const source = await loadProduct(tx, merchantId, productId);
+    const name = `${source.name} (copia)`.slice(0, 80);
+    const [row] = await tx
+      .insert(products)
+      .values({
+        merchantId,
+        name,
+        description: source.description,
+        sectionId: source.sectionId,
+        categoryId: source.categoryId,
+        priceMinor: source.priceMinor,
+        ageRestricted: source.ageRestricted,
+        available: source.available,
+        active: true,
+        sortOrder: source.sortOrder,
+      })
+      .returning();
+    if (!row) throw new Error("insert sin resultado");
+    await syncChildren(tx, row.id, {
+      name,
+      priceMinor: source.priceMinor,
+      variants: source.variants.map(({ id: _id, ...v }) => v),
+      modifierGroups: source.modifierGroups.map(({ id: _id, modifiers: mods, ...g }) => ({
+        ...g,
+        modifiers: mods.map(({ id: _mid, ...m }) => m),
+      })),
+    });
+    const dto = await loadProduct(tx, merchantId, row.id);
+    await recordAudit(tx, actor, {
+      action: "menu.product.duplicate",
+      entityType: "product",
+      entityId: row.id,
+      after: { ...dto, sourceProductId: productId },
+    });
+    return dto;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Importar planilla (ADR 0041)
+// ---------------------------------------------------------------------------
+
+export const IMPORT_MAX_ROWS = 2000;
+
+export interface ImportRowInput {
+  name: string;
+  /** null = no se pudo leer el precio de la planilla (la fila queda con error). */
+  priceMinor: number | null;
+  barcode?: string | null | undefined;
+  section?: string | null | undefined;
+  description?: string | null | undefined;
+}
+
+export type ImportAction = "create" | "update" | "unchanged" | "error";
+
+export interface ImportRowResult {
+  index: number;
+  action: ImportAction;
+  /** Producto existente que se actualiza (o que queda igual). */
+  productId: string | null;
+  /** Estaba eliminado (archivado) y vuelve a la venta. */
+  restores: boolean;
+  /** Sección final del producto, o null si queda sin sección. */
+  section: string | null;
+  problems: string[];
+}
+
+export interface ImportResult {
+  dryRun: boolean;
+  summary: { create: number; update: number; unchanged: number; error: number; newSections: string[] };
+  rows: ImportRowResult[];
+}
+
+/** Para comparar nombres: sin tildes, en minúsculas y con espacios simples. */
+export const normalizeName = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+const BARCODE_RE = /^[0-9A-Za-z-]{3,32}$/;
+const clean = (s: string | null | undefined) => {
+  const v = s?.replace(/\s+/g, " ").trim();
+  return v ? v : null;
+};
+
+type ExistingProduct = {
+  id: string;
+  name: string;
+  barcode: string | null;
+  priceMinor: number;
+  sectionId: string | null;
+  description: string | null;
+  active: boolean;
+};
+
+/**
+ * Importa productos simples (nombre, precio, código, sección, descripción) desde una planilla.
+ * Cada fila se reconoce primero por código de barras y si no por nombre: si existe, se actualiza;
+ * si no, se crea. Las secciones que faltan se crean. Con `dryRun` solo devuelve el plan.
+ * Las filas con error se informan y se saltean: el resto se importa igual.
+ */
+export async function importProducts(
+  db: Db,
+  merchantId: string,
+  rows: ImportRowInput[],
+  dryRun: boolean,
+  actor: Actor,
+): Promise<ImportResult> {
+  return db.transaction(async (tx) => {
+    if (dryRun) await getMerchantAccess(tx, merchantId, actor.userId, { owner: true });
+    else await editAccess(tx, merchantId, actor.userId);
+
+    const [existing, sectionRows, variantRows] = await Promise.all([
+      tx
+        .select({
+          id: products.id,
+          name: products.name,
+          barcode: products.barcode,
+          priceMinor: products.priceMinor,
+          sectionId: products.sectionId,
+          description: products.description,
+          active: products.active,
+        })
+        .from(products)
+        .where(eq(products.merchantId, merchantId)),
+      tx.select().from(menuSections).where(eq(menuSections.merchantId, merchantId)),
+      tx
+        .selectDistinct({ productId: productVariants.productId })
+        .from(productVariants)
+        .innerJoin(products, eq(products.id, productVariants.productId))
+        .where(eq(products.merchantId, merchantId)),
+    ]);
+    const withVariants = new Set(variantRows.map((v) => v.productId));
+    // Los activos primero: si hay uno activo y uno eliminado con el mismo código o nombre, gana el activo.
+    const sorted = [...existing].sort((a, b) => Number(b.active) - Number(a.active));
+    const byBarcode = new Map<string, ExistingProduct[]>();
+    const byName = new Map<string, ExistingProduct[]>();
+    for (const p of sorted) {
+      if (p.barcode) byBarcode.set(p.barcode, [...(byBarcode.get(p.barcode) ?? []), p]);
+      const n = normalizeName(p.name);
+      byName.set(n, [...(byName.get(n) ?? []), p]);
+    }
+    const sectionByName = new Map(sectionRows.map((s) => [normalizeName(s.name), s]));
+    const sectionName = new Map(sectionRows.map((s) => [s.id, s.name]));
+    const newSections = new Map<string, string>(); // normalizado → como vino en la planilla
+    const seen = new Map<string, number>();
+
+    const plan = rows.map((raw, index) => {
+      const problems: string[] = [];
+      const name = clean(raw.name) ?? "";
+      const barcode = clean(raw.barcode);
+      const section = clean(raw.section);
+      const description = clean(raw.description);
+      if (name.length < 2) problems.push("Falta el nombre");
+      else if (name.length > 80) problems.push("El nombre supera los 80 caracteres");
+      if (raw.priceMinor === null || !Number.isInteger(raw.priceMinor)) problems.push("Precio inválido");
+      else if (raw.priceMinor < 0 || raw.priceMinor > MenuLimits.MAX_PRICE_MINOR) problems.push("Precio fuera de rango");
+      if (barcode && !BARCODE_RE.test(barcode)) problems.push("Código inválido (solo letras, números y guiones)");
+      if (section && section.length > 80) problems.push("La sección supera los 80 caracteres");
+      if (description && description.length > 500) problems.push("La descripción supera los 500 caracteres");
+
+      const key = barcode ? `b:${barcode}` : `n:${normalizeName(name)}`;
+      const firstAt = seen.get(key);
+      if (name && firstAt !== undefined) problems.push(`Repetido: igual a la fila ${firstAt + 1}`);
+      else if (name) seen.set(key, index);
+
+      let match: ExistingProduct | undefined;
+      if (problems.length === 0) {
+        const byCode = barcode ? byBarcode.get(barcode) : undefined;
+        // Sin código, por nombre. Con un código nuevo, también por nombre entre los cargados sin
+        // código: así no se duplica lo que el comercio cargó a mano.
+        const list = byCode ?? byName.get(normalizeName(name))?.filter((p) => !barcode || !p.barcode);
+        const active = list?.filter((p) => p.active) ?? [];
+        if (active.length > 1) {
+          problems.push(`Hay ${active.length} productos con ese ${byCode ? "código" : "nombre"}; agregá el código de barras para distinguirlos`);
+        } else if (list && list.length > 0) {
+          match = list[0];
+        }
+        if (match && withVariants.has(match.id)) {
+          problems.push("El producto tiene variantes: cambiá el precio desde el producto");
+          match = undefined;
+        }
+      }
+
+      const sectionKey = section ? normalizeName(section) : null;
+      if (sectionKey && problems.length === 0 && !sectionByName.has(sectionKey) && !newSections.has(sectionKey)) {
+        newSections.set(sectionKey, section!);
+      }
+      const finalSection = sectionKey
+        ? (sectionByName.get(sectionKey)?.name ?? newSections.get(sectionKey) ?? section)
+        : match?.sectionId
+          ? (sectionName.get(match.sectionId) ?? null)
+          : null;
+
+      let action: ImportAction = "error";
+      if (problems.length === 0) {
+        if (!match) action = "create";
+        else {
+          const sameSection = !sectionKey || sectionByName.get(sectionKey)?.id === match.sectionId;
+          const unchanged =
+            match.active &&
+            match.priceMinor === raw.priceMinor &&
+            sameSection &&
+            (!barcode || match.barcode === barcode) &&
+            (!description || match.description === description) &&
+            match.name === name;
+          action = unchanged ? "unchanged" : "update";
+        }
+      }
+      const result: ImportRowResult = {
+        index,
+        action,
+        productId: match?.id ?? null,
+        restores: !!match && !match.active && action === "update",
+        section: finalSection,
+        problems,
+      };
+      return { result, values: { name, priceMinor: raw.priceMinor ?? 0, barcode, sectionKey, description } };
+    });
+
+    const results = plan.map((p) => p.result);
+    const summary = {
+      create: results.filter((r) => r.action === "create").length,
+      update: results.filter((r) => r.action === "update").length,
+      unchanged: results.filter((r) => r.action === "unchanged").length,
+      error: results.filter((r) => r.action === "error").length,
+      newSections: [...newSections.values()],
+    };
+    if (dryRun) return { dryRun, summary, rows: results };
+
+    // --- Aplicar ---
+    let nextOrder = Math.max(0, ...sectionRows.map((s) => s.sortOrder + 1));
+    const sectionId = new Map(sectionRows.map((s) => [normalizeName(s.name), s.id]));
+    for (const [key, label] of newSections) {
+      const [row] = await tx
+        .insert(menuSections)
+        .values({ merchantId, name: label, sortOrder: nextOrder++ })
+        .returning({ id: menuSections.id });
+      if (!row) throw new Error("insert sin resultado");
+      sectionId.set(key, row.id);
+    }
+    // undefined = la fila no trae sección (al actualizar, se conserva la que tenía).
+    const sid = (key: string | null) => (key ? (sectionId.get(key) ?? null) : undefined);
+
+    const creates = plan.filter((p) => p.result.action === "create");
+    if (creates.length > 0) {
+      await tx.insert(products).values(
+        creates.map(({ values: v }) => ({
+          merchantId,
+          name: v.name,
+          priceMinor: v.priceMinor,
+          barcode: v.barcode,
+          description: v.description,
+          sectionId: sid(v.sectionKey) ?? null,
+        })),
+      );
+    }
+    for (const { result, values: v } of plan.filter((p) => p.result.action === "update")) {
+      const section = sid(v.sectionKey);
+      await tx
+        .update(products)
+        .set({
+          name: v.name,
+          priceMinor: v.priceMinor,
+          active: true,
+          ...(v.barcode && { barcode: v.barcode }),
+          ...(v.description && { description: v.description }),
+          ...(section !== undefined && { sectionId: section }),
+        })
+        .where(eq(products.id, result.productId!));
+    }
+    await recordAudit(tx, actor, { action: "menu.import", entityType: "merchant", entityId: merchantId, after: summary });
+    return { dryRun, summary, rows: results };
+  });
 }

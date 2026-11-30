@@ -13,7 +13,7 @@ export async function approveMerchant(id: string, _prev: FormState, formData: Fo
     return errorToFormState(err, formValues(formData));
   }
   revalidatePath("/merchants");
-  redirect("/merchants?status=PENDING_REVIEW");
+  redirect("/merchants");
 }
 
 export async function suspendMerchant(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -52,7 +52,7 @@ export async function rejectMerchant(id: string, _prev: FormState, formData: For
     return errorToFormState(err, values);
   }
   revalidatePath("/merchants");
-  redirect("/merchants?status=PENDING_REVIEW");
+  redirect("/merchants");
 }
 
 /** Advertencia por cancelaciones (ADR 0038). La tercera pausa el local. */

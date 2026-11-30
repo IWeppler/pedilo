@@ -77,7 +77,7 @@ async function Billing({ params }: { params: Props["params"] }) {
           <CardContent>
             <p className="text-3xl font-semibold tabular-nums">{formatARS(b.balanceMinor)}</p>
             <p className="mt-2 text-xs text-muted-foreground">
-              {formatARS(b.unsettledMinor)} de esta semana se liquidan el próximo lunes. Cada liquidación vence a los 7 días
+              {formatARS(b.unsettledMinor)} de esta semana se liquidan el próximo lunes a las 8. Cada liquidación vence a los 7 días
               del corte.
             </p>
           </CardContent>

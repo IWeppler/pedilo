@@ -56,7 +56,7 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
           </span>
         }
         actions={
-          <Link href={`/merchants?status=${merchant.status}`} className={buttonVariants({ variant: "outline" })}>
+          <Link href="/merchants" className={buttonVariants({ variant: "outline" })}>
             Volver
           </Link>
         }
