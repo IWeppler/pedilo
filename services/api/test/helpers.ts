@@ -31,7 +31,7 @@ export interface TestContext {
  */
 export async function createTestContext(
   configOverrides: Partial<AppDeps["config"]> = {},
-  extra: Pick<AppDeps, "payments" | "accountDeletion"> = {},
+  extra: Pick<AppDeps, "payments" | "accountDeletion" | "masterCatalog"> = {},
 ): Promise<TestContext> {
   const client = new PGlite();
   const db = drizzle(client, { schema }) as unknown as Db;

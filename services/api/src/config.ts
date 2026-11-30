@@ -35,7 +35,7 @@ const envSchema = z
     ORDER_MAX_ACTIVE_PER_PHONE: z.coerce.number().int().min(0).max(100).default(3),
     /** Pedidos por teléfono en 24 h, en todos los comercios. 0 lo desactiva. */
     ORDER_MAX_DAILY_PER_PHONE: z.coerce.number().int().min(0).max(1000).default(12),
-    /** Liquidación semanal (ADR 0013): zona del corte de los lunes 00:00. */
+    /** Liquidación semanal (ADR 0013): zona del corte de los lunes 08:00. */
     SETTLEMENT_TIMEZONE: z.string().default("America/Argentina/Buenos_Aires"),
     /** Días desde el corte hasta el vencimiento de cada liquidación. */
     SETTLEMENT_DUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
@@ -81,6 +81,12 @@ const envSchema = z
     /** A dónde vuelve el comercio después de conectar Mercado Pago. */
     MERCHANT_PANEL_URL: z.url().default("http://localhost:3000"),
     // 8081/8082: Expo en modo web durante el desarrollo.
+    /**
+     * Catálogo maestro (ADR 0042): proyecto de Supabase aparte, leído por RPC con la clave publishable.
+     * Sin las dos, la búsqueda en el catálogo queda apagada.
+     */
+    CATALOGO_MAESTRO_SUPABASE_URL: z.url().optional(),
+    CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
     CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:8082"),
   })
   .superRefine((env, ctx) => {
@@ -142,6 +148,8 @@ export interface Config {
   media: { driver: "local"; dir: string } | { driver: "supabase"; url: string; secretKey: string; bucket: string };
   /** Administración de Supabase Auth (borrar usuarios): con SUPABASE_URL y SUPABASE_SECRET_KEY. */
   supabaseAdmin: { url: string; secretKey: string } | null;
+  /** Catálogo maestro (ADR 0042). */
+  masterCatalog: { url: string; key: string } | null;
 }
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
@@ -222,6 +230,10 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
         : { driver: "local", dir: env.MEDIA_LOCAL_DIR },
     supabaseAdmin:
       env.SUPABASE_URL && env.SUPABASE_SECRET_KEY ? { url: env.SUPABASE_URL.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY } : null,
+    masterCatalog:
+      env.CATALOGO_MAESTRO_SUPABASE_URL && env.CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY
+        ? { url: env.CATALOGO_MAESTRO_SUPABASE_URL.replace(/\/+$/, ""), key: env.CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY }
+        : null,
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((o) => o.trim())
       .filter(Boolean),

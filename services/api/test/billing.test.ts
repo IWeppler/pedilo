@@ -279,9 +279,9 @@ describe("liquidación semanal (ADR 0013)", () => {
     firstId = s.id;
     expect(s).toMatchObject({ totalMinor: owed, paidMinor: 0, outstandingMinor: owed, status: "PENDING" });
     expect(new Date(s.dueAt).getTime() - new Date(s.periodEnd).getTime()).toBe(7 * DAY);
-    // El corte es un lunes 00:00 en Argentina (03:00 UTC).
+    // El corte es un lunes 08:00 en Argentina (11:00 UTC).
     expect(new Date(s.periodEnd).getUTCDay()).toBe(1);
-    expect(new Date(s.periodEnd).getUTCHours()).toBe(3);
+    expect(new Date(s.periodEnd).getUTCHours()).toBe(11);
   });
 
   it("pagos parciales; nunca más de lo adeudado", async () => {

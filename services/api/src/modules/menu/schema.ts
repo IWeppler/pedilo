@@ -46,10 +46,13 @@ export const products = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     /** Foto (ruta en el almacenamiento, ADR 0017). */
     imagePath: text("image_path"),
+    /** Código de barras (EAN/UPC) o código interno del comercio; reconoce el producto al importar o escanear (ADR 0041). */
+    barcode: text("barcode"),
     ...timestamps,
   },
   (t) => [
     index("products_merchant_idx").on(t.merchantId, t.sectionId, t.sortOrder),
+    index("products_merchant_barcode_idx").on(t.merchantId, t.barcode),
     check("products_price_check", sql`${t.priceMinor} >= 0`),
   ],
 );

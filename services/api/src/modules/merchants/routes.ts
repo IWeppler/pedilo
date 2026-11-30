@@ -634,7 +634,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       schema: {
         tags: ["admin"],
         summary: "Comercios, filtrables por estado",
-        description: "Con `status=PENDING_REVIEW` devuelve la cola de revisión, el más antiguo primero.",
+        description: "Primero los que están en revisión (el más antiguo arriba); el resto, lo más reciente primero.",
         security,
         querystring: z.object({ status: statusSchema.optional() }),
         response: {

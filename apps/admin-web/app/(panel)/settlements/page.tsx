@@ -21,7 +21,7 @@ export default function SettlementsPage({ searchParams }: PageProps<"/settlement
     <>
       <PageHeader
         title="Liquidaciones"
-        description="Comisiones semanales de cada comercio. Se cierran solas los lunes 00:00; vencidas primero."
+        description="Comisiones semanales de cada comercio. Se cierran solas los lunes 08:00 y vencen el lunes siguiente; vencidas primero."
         actions={<CloseWeekButton />}
       />
       <Suspense fallback={<TableSkeleton />}>

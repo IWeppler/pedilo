@@ -12,7 +12,7 @@ import {
   MERCHANT_CLAIM_SLA_HOURS,
   OrderStatus,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors";
@@ -489,7 +489,14 @@ export async function listClaimsForAdmin(db: Db, status?: ClaimStatus): Promise<
     .select()
     .from(claims)
     .where(status ? eq(claims.status, status) : undefined)
-    .orderBy(desc(claims.sensitive), asc(claims.createdAt))
+    // Escalados primero (los resuelve Pedilo), después los abiertos y al final los cerrados.
+    // Dentro de cada grupo: salud y seguridad primero; abiertos del más viejo, cerrados del más nuevo.
+    .orderBy(
+      sql`case ${claims.status} when 'ESCALATED' then 0 when 'RESOLVED' then 2 when 'CLOSED' then 2 else 1 end`,
+      desc(claims.sensitive),
+      sql`case when ${claims.status} in ('RESOLVED', 'CLOSED') then null else ${claims.createdAt} end asc`,
+      desc(claims.createdAt),
+    )
     .limit(200);
   const totals = new Map<string, number>();
   for (const r of rows) totals.set(r.orderId, (await getOrderClaimSummary(db, r.orderId)).totalMinor);

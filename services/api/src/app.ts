@@ -33,6 +33,8 @@ import { geographyRoutes } from "./modules/geography/routes";
 import { authPlugin } from "./modules/identity/auth-plugin";
 import { type AccountDeletionConfig, LOCAL_ACCOUNT_DELETION } from "./modules/identity/account-deletion";
 import { identityRoutes } from "./modules/identity/routes";
+import type { MasterCatalog } from "./modules/master-catalog/client";
+import { masterCatalogRoutes } from "./modules/master-catalog/routes";
 import { menuRoutes } from "./modules/menu/routes";
 import { merchantRoutes } from "./modules/merchants/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
@@ -58,6 +60,8 @@ export interface AppDeps {
   payments?: { ctx: PaymentsContext; webhookSecret: string | null; panelUrl: string } | null;
   /** Eliminar la cuenta del cliente. Ausente = solo la base (desarrollo y tests). */
   accountDeletion?: AccountDeletionConfig;
+  /** Catálogo maestro (ADR 0042). Ausente = sus rutas responden 503. Los tests pasan uno falso. */
+  masterCatalog?: MasterCatalog | null;
 }
 
 export const API_VERSION = "0.1.0";
@@ -66,7 +70,7 @@ export const API_VERSION = "0.1.0";
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -169,6 +173,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(catalogRoutes, { prefix: "/v1", db });
   await app.register(merchantRoutes, { prefix: "/v1", db });
   await app.register(menuRoutes, { prefix: "/v1", db });
+  await app.register(masterCatalogRoutes, { prefix: "/v1", db, catalog: masterCatalog });
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);
   await app.register(deliveryRoutes, { prefix: "/v1", db });
