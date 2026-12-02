@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, smallint, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, primaryKey, smallint, text, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -109,6 +109,31 @@ export const modifiers = pgTable(
   (t) => [
     index("modifiers_group_idx").on(t.groupId, t.sortOrder),
     check("modifiers_values_check", sql`${t.priceDeltaMinor} >= 0 AND ${t.maxQuantity} >= 1`),
+  ],
+);
+
+/**
+ * Combos (ADR 0046): un producto del menú armado con otros productos del mismo comercio, a precio
+ * fijo (el del producto combo). Para elegir algo dentro del combo (la bebida) se usan los grupos de
+ * opciones de siempre. Un combo no puede llevar otro combo.
+ */
+export const comboItems = pgTable(
+  "combo_items",
+  {
+    comboProductId: uuid("combo_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    componentProductId: uuid("component_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    quantity: smallint("quantity").notNull().default(1),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.comboProductId, t.componentProductId] }),
+    index("combo_items_component_idx").on(t.componentProductId),
+    check("combo_items_quantity_check", sql`${t.quantity} BETWEEN 1 AND 20`),
+    check("combo_items_not_self_check", sql`${t.comboProductId} <> ${t.componentProductId}`),
   ],
 );
 

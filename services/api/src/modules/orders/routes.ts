@@ -63,6 +63,7 @@ const orderSchema = z.object({
       quantity: z.number().int(),
       totalMinor: z.number().int(),
       notes: z.string().nullable(),
+      comboItems: z.array(z.object({ name: z.string(), quantity: z.number().int() })).describe("Combo (ADR 0046): lo que trae; vacío si no es combo"),
       options: z.array(
         z.object({ groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
       ),
@@ -70,6 +71,11 @@ const orderSchema = z.object({
   ),
   subtotalMinor: z.number().int(),
   discountMinor: z.number().int().describe("Descuento de una promo del comercio (ADR 0030)"),
+  platformDiscountMinor: z.number().int().describe("Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"),
+  platformPromotion: z
+    .object({ title: z.string(), label: z.string(), code: z.string().nullable() })
+    .nullable()
+    .describe("Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"),
   promotion: z
     .object({ title: z.string(), label: z.string().describe("«20% off»"), code: z.string().nullable().describe("Código del cupón, si fue uno") })
     .nullable(),
@@ -368,9 +374,11 @@ export const orderRoutes: FastifyPluginAsyncZod<{
           200: z.object({
             subtotalMinor: z.number().int(),
             discountMinor: z.number().int(),
+            platformDiscountMinor: z.number().int().describe("Descuento de la promo de Pedilo (ADR 0047)"),
             deliveryFeeMinor: z.number().int(),
             totalMinor: z.number().int(),
             promotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),
+            platformPromotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),
             couponOutdone: z.boolean(),
             couponError: z.object({ reason: z.string(), message: z.string() }).nullable(),
           }),

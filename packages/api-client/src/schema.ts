@@ -5153,9 +5153,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -5238,9 +5242,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -6923,6 +6931,14 @@ export interface paths {
                                             available: boolean;
                                         }[];
                                     }[];
+                                    /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                                    comboItems: {
+                                        /** Format: uuid */
+                                        productId: string;
+                                        name: string;
+                                        quantity: number;
+                                        available: boolean;
+                                    }[];
                                 }[];
                             }[];
                             /** @description Ofertas vigentes (ADR 0030); los cupones no se publican */
@@ -6931,9 +6947,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -7045,6 +7065,14 @@ export interface paths {
                                         maxQuantity: number;
                                         available: boolean;
                                     }[];
+                                }[];
+                                /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                                comboItems: {
+                                    /** Format: uuid */
+                                    productId: string;
+                                    name: string;
+                                    quantity: number;
+                                    available: boolean;
                                 }[];
                                 /** @description Código de barras o código interno (ADR 0041); no se publica */
                                 barcode: string | null;
@@ -7505,6 +7533,12 @@ export interface paths {
                                 available?: boolean;
                             }[];
                         }[];
+                        /** @description Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo */
+                        comboItems?: {
+                            /** Format: uuid */
+                            productId: string;
+                            quantity: number;
+                        }[];
                     };
                 };
             };
@@ -7552,6 +7586,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -7724,6 +7766,12 @@ export interface paths {
                                 available?: boolean;
                             }[];
                         }[];
+                        /** @description Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo */
+                        comboItems?: {
+                            /** Format: uuid */
+                            productId: string;
+                            quantity: number;
+                        }[];
                     };
                 };
             };
@@ -7771,6 +7819,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -7949,6 +8005,14 @@ export interface paths {
                                     available: boolean;
                                 }[];
                             }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
+                            }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
                             /** @description false = archivado: no aparece en el menú público */
@@ -8108,6 +8172,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -8291,6 +8363,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -8622,6 +8702,14 @@ export interface paths {
                                     available: boolean;
                                 }[];
                             }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
+                            }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
                             /** @description false = archivado: no aparece en el menú público */
@@ -8791,6 +8879,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -9305,6 +9401,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -13925,8 +14029,11 @@ export interface paths {
                             entries: {
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                kind: "ACCRUED" | "ADJUSTMENT";
+                                /**
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047)
+                                 * @enum {string}
+                                 */
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -14541,8 +14648,11 @@ export interface paths {
                             entries: {
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                kind: "ACCRUED" | "ADJUSTMENT";
+                                /**
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047)
+                                 * @enum {string}
+                                 */
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -14788,8 +14898,11 @@ export interface paths {
                             entries: {
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                kind: "ACCRUED" | "ADJUSTMENT";
+                                /**
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047)
+                                 * @enum {string}
+                                 */
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -15034,8 +15147,11 @@ export interface paths {
                             entries: {
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                kind: "ACCRUED" | "ADJUSTMENT";
+                                /**
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047)
+                                 * @enum {string}
+                                 */
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -15272,6 +15388,11 @@ export interface paths {
                                     quantity: number;
                                     totalMinor: number;
                                     notes: string | null;
+                                    /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                    comboItems: {
+                                        name: string;
+                                        quantity: number;
+                                    }[];
                                     options: {
                                         groupName: string;
                                         name: string;
@@ -15282,6 +15403,14 @@ export interface paths {
                                 subtotalMinor: number;
                                 /** @description Descuento de una promo del comercio (ADR 0030) */
                                 discountMinor: number;
+                                /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                                platformDiscountMinor: number;
+                                /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                                platformPromotion: {
+                                    title: string;
+                                    label: string;
+                                    code: string | null;
+                                } | null;
                                 promotion: {
                                     title: string;
                                     /** @description «20% off» */
@@ -15572,6 +15701,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -15582,6 +15716,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -15759,9 +15901,16 @@ export interface paths {
                         "application/json": {
                             subtotalMinor: number;
                             discountMinor: number;
+                            /** @description Descuento de la promo de Pedilo (ADR 0047) */
+                            platformDiscountMinor: number;
                             deliveryFeeMinor: number;
                             totalMinor: number;
                             promotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
+                            platformPromotion: {
                                 title: string;
                                 label: string;
                                 code: string | null;
@@ -16102,6 +16251,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -16112,6 +16266,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -16697,6 +16859,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -16707,6 +16874,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -17074,6 +17249,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17084,6 +17264,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -17304,6 +17492,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17314,6 +17507,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -17625,6 +17826,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17635,6 +17841,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -17869,6 +18083,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17879,6 +18098,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -18124,6 +18351,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -18134,6 +18366,14 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
+                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
                             promotion: {
                                 title: string;
                                 /** @description «20% off» */
@@ -18667,11 +18907,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -18809,9 +19054,14 @@ export interface paths {
                         /** @description Solo cupones: 3 a 20 letras o números */
                         code?: string | null;
                         title: string;
-                        /** @enum {string} */
-                        discountType: "PERCENT" | "FIXED";
+                        /**
+                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @enum {string}
+                         */
+                        discountType: "PERCENT" | "FIXED" | "NXM";
                         value: number;
+                        /** @description Solo N×M: cuántas paga (menos que `value`) */
+                        payQuantity?: number | null;
                         /** @description null u omitido = todo el menú */
                         productIds?: string[] | null;
                         minSubtotalMinor?: number;
@@ -18843,11 +19093,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -18999,9 +19254,14 @@ export interface paths {
                         /** @description Solo cupones: 3 a 20 letras o números */
                         code?: string | null;
                         title: string;
-                        /** @enum {string} */
-                        discountType: "PERCENT" | "FIXED";
+                        /**
+                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @enum {string}
+                         */
+                        discountType: "PERCENT" | "FIXED" | "NXM";
                         value: number;
+                        /** @description Solo N×M: cuántas paga (menos que `value`) */
+                        payQuantity?: number | null;
                         /** @description null u omitido = todo el menú */
                         productIds?: string[] | null;
                         minSubtotalMinor?: number;
@@ -19033,11 +19293,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -19057,6 +19322,520 @@ export interface paths {
                              * @enum {string}
                              */
                             state: "LIVE" | "SCHEDULED" | "PAUSED" | "EXHAUSTED" | "ENDED";
+                            createdAt: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/platform-promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Promos de Pedilo
+         * @description Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Pedilo.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @description AUTO: sola por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente
+                             * @enum {string}
+                             */
+                            kind: "AUTO" | "COUPON" | "WELCOME";
+                            code: string | null;
+                            title: string;
+                            /** @enum {string} */
+                            benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
+                            /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
+                            value: number;
+                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            label: string;
+                            minSubtotalMinor: number;
+                            maxDiscountMinor: number | null;
+                            /** @description null = todas las ciudades */
+                            cityIds: string[] | null;
+                            /** @description null = todos los comercios */
+                            merchantIds: string[] | null;
+                            startsAt: string;
+                            endsAt: string | null;
+                            maxRedemptions: number | null;
+                            perCustomerLimit: number | null;
+                            redemptionsCount: number;
+                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            fundedMinor: number;
+                            active: boolean;
+                            live: boolean;
+                            createdAt: string;
+                        }[];
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear una promo de Pedilo
+         * @description La paga Pedilo: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description AUTO: sola por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente
+                         * @enum {string}
+                         */
+                        kind: "AUTO" | "COUPON" | "WELCOME";
+                        code?: string | null;
+                        title: string;
+                        /** @enum {string} */
+                        benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
+                        value: number;
+                        minSubtotalMinor?: number;
+                        maxDiscountMinor?: number | null;
+                        cityIds?: string[] | null;
+                        merchantIds?: string[] | null;
+                        startsAt?: string | null;
+                        endsAt?: string | null;
+                        maxRedemptions?: number | null;
+                        perCustomerLimit?: number | null;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @description AUTO: sola por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente
+                             * @enum {string}
+                             */
+                            kind: "AUTO" | "COUPON" | "WELCOME";
+                            code: string | null;
+                            title: string;
+                            /** @enum {string} */
+                            benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
+                            /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
+                            value: number;
+                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            label: string;
+                            minSubtotalMinor: number;
+                            maxDiscountMinor: number | null;
+                            /** @description null = todas las ciudades */
+                            cityIds: string[] | null;
+                            /** @description null = todos los comercios */
+                            merchantIds: string[] | null;
+                            startsAt: string;
+                            endsAt: string | null;
+                            maxRedemptions: number | null;
+                            perCustomerLimit: number | null;
+                            redemptionsCount: number;
+                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            fundedMinor: number;
+                            active: boolean;
+                            live: boolean;
+                            createdAt: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/platform-promotions/{promotionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Editar una promo de Pedilo (todo menos el tipo) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    promotionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description AUTO: sola por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente
+                         * @enum {string}
+                         */
+                        kind: "AUTO" | "COUPON" | "WELCOME";
+                        code?: string | null;
+                        title: string;
+                        /** @enum {string} */
+                        benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
+                        value: number;
+                        minSubtotalMinor?: number;
+                        maxDiscountMinor?: number | null;
+                        cityIds?: string[] | null;
+                        merchantIds?: string[] | null;
+                        startsAt?: string | null;
+                        endsAt?: string | null;
+                        maxRedemptions?: number | null;
+                        perCustomerLimit?: number | null;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @description AUTO: sola por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente
+                             * @enum {string}
+                             */
+                            kind: "AUTO" | "COUPON" | "WELCOME";
+                            code: string | null;
+                            title: string;
+                            /** @enum {string} */
+                            benefit: "PERCENT" | "FIXED" | "FREE_DELIVERY";
+                            /** @description Porcentaje (1–90), monto en centavos o 0 en envío gratis */
+                            value: number;
+                            /** @description «20% off», «$ 2.000 off», «Envío gratis» */
+                            label: string;
+                            minSubtotalMinor: number;
+                            maxDiscountMinor: number | null;
+                            /** @description null = todas las ciudades */
+                            cityIds: string[] | null;
+                            /** @description null = todos los comercios */
+                            merchantIds: string[] | null;
+                            startsAt: string;
+                            endsAt: string | null;
+                            maxRedemptions: number | null;
+                            perCustomerLimit: number | null;
+                            redemptionsCount: number;
+                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            fundedMinor: number;
+                            active: boolean;
+                            live: boolean;
                             createdAt: string;
                         };
                     };

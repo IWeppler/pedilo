@@ -121,7 +121,7 @@ const billingSchema = z.object({
   entries: z.array(
     z.object({
       id: z.uuid(),
-      kind: z.enum(["ACCRUED", "ADJUSTMENT"]),
+      kind: z.enum(["ACCRUED", "ADJUSTMENT", "PROMO_CREDIT"]).describe("PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047)"),
       amountMinor: z.number().int(),
       description: z.string(),
       orderId: z.uuid().nullable(),

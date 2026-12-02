@@ -53,6 +53,8 @@ interface Draft {
   barcode: string;
   variants: VariantRow[];
   groups: GroupRow[];
+  /** Combo (ADR 0046): productos que trae. Vacío = producto común. */
+  combo: Array<{ productId: string; quantity: number }>;
 }
 
 function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | undefined): Draft {
@@ -69,6 +71,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
       barcode: "",
       variants: [],
       groups: [],
+      combo: [],
     };
   }
   return {
@@ -97,6 +100,7 @@ function fromProduct(p: MenuProduct | undefined, defaultSectionId: string | unde
         available: m.available,
       })),
     })),
+    combo: p.comboItems.map((c) => ({ productId: c.productId, quantity: c.quantity })),
   };
 }
 
@@ -141,9 +145,89 @@ function toBody(d: Draft): { body?: ProductBody; error?: string } {
         available: o.available,
       })),
     })),
+    comboItems: d.combo.filter((c) => c.productId),
   };
   if (hasVariants) body.priceMinor = body.variants[0]?.priceMinor ?? 0;
   return errors.length ? { error: errors.join(". ") + "." } : { body };
+}
+
+/**
+ * Combo (ADR 0046): el producto trae otros del menú a precio fijo (el de arriba). Para que el cliente
+ * elija algo adentro (la bebida), usá las opciones de abajo.
+ */
+function ComboCard({
+  combo,
+  choices,
+  onChange,
+}: {
+  combo: Draft["combo"];
+  choices: Array<{ id: string; name: string }>;
+  onChange: (combo: Draft["combo"]) => void;
+}) {
+  if (combo.length === 0) {
+    if (choices.length === 0) return null;
+    return (
+      <div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onChange([{ productId: "", quantity: 1 }])}>
+          <Plus /> Convertir en combo
+        </Button>
+      </div>
+    );
+  }
+  const update = (i: number, patch: Partial<Draft["combo"][number]>) => onChange(combo.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const used = new Set(combo.map((c) => c.productId));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Combo</CardTitle>
+        <CardDescription>
+          Qué productos de tu menú trae, al precio de arriba. Si pausás alguno, el combo también se pausa. Para que el cliente elija algo
+          adentro (la bebida), sumá un grupo de opciones.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {combo.map((c, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-2">
+            <div className="grid gap-1">
+              <Label htmlFor={`combo-${i}-qty`}>Cantidad</Label>
+              <Input
+                id={`combo-${i}-qty`}
+                type="number"
+                min={1}
+                max={20}
+                value={c.quantity}
+                onChange={(e) => update(i, { quantity: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })}
+                className="w-20"
+              />
+            </div>
+            <div className="grid min-w-56 flex-1 gap-1">
+              <Label htmlFor={`combo-${i}-product`}>Producto</Label>
+              <NativeSelect id={`combo-${i}-product`} value={c.productId} onChange={(e) => update(i, { productId: e.target.value })}>
+                <option value="">Elegí un producto</option>
+                {choices
+                  .filter((p) => p.id === c.productId || !used.has(p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </NativeSelect>
+            </div>
+            <Button type="button" variant="ghost" size="icon" aria-label="Quitar del combo" onClick={() => onChange(combo.filter((_, j) => j !== i))}>
+              <Trash2 />
+            </Button>
+          </div>
+        ))}
+        {combo.length < 10 && (
+          <div>
+            <Button type="button" variant="outline" size="sm" onClick={() => onChange([...combo, { productId: "", quantity: 1 }])}>
+              <Plus /> Agregar producto
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 /** Categoría global de producto, como la devuelve `GET /v1/categories?kind=PRODUCT`. */
@@ -161,6 +245,7 @@ export function ProductEditor({
   defaultSectionId,
   cancelHref,
   catalog,
+  comboChoices = [],
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   sections: MenuSection[];
@@ -170,6 +255,8 @@ export function ProductEditor({
   cancelHref: string;
   /** Solo al crear: buscar en el catálogo de Pedilo (ADR 0042). */
   catalog?: { search: SearchFn; known: KnownProduct[] };
+  /** Productos que puede traer un combo (ADR 0046): activos y que no son combos. */
+  comboChoices?: Array<{ id: string; name: string }>;
 }) {
   const [state, formAction, pending] = useActionState(action, initialFormState);
   const [draft, setDraft] = useState<Draft>(() => fromProduct(product, defaultSectionId));
@@ -380,6 +467,12 @@ export function ProductEditor({
           </div>
         </CardContent>
       </Card>
+
+      <ComboCard
+        combo={draft.combo}
+        choices={comboChoices.filter((c) => c.id !== product?.id)}
+        onChange={(combo) => set({ combo })}
+      />
 
       {!showMore && (
         <div>

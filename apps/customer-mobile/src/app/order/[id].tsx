@@ -278,6 +278,11 @@ export default function OrderScreen() {
                   {item.productName}
                   {item.variantName ? ` (${item.variantName})` : ""}
                 </Text>
+                {item.comboItems.length > 0 && (
+                  <Text style={[styles.meta, { color: t.muted }]}>
+                    Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
+                  </Text>
+                )}
                 {item.options.length > 0 && <Text style={[styles.meta, { color: t.muted }]}>{item.options.map((op) => op.name).join(", ")}</Text>}
               </View>
               <Text style={[styles.itemPrice, { color: t.text }]}>{formatARSWhole(item.totalMinor)}</Text>
@@ -296,6 +301,14 @@ export default function OrderScreen() {
             <View style={styles.rowBetween}>
               <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Envío</Text>
               <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+            </View>
+          )}
+          {o.platformDiscountMinor > 0 && (
+            <View style={styles.rowBetween}>
+              <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
+                {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Pedilo)`}
+              </Text>
+              <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
             </View>
           )}
           <View style={styles.rowBetween}>

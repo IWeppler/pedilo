@@ -48,6 +48,9 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0042](0042-catalogo-maestro.md) | Catálogo maestro: buscar al cargar un producto y foto sugerida que se copia al aceptarla | Aceptada |
 | [0043](0043-comprobante-de-transferencia.md) | Comprobante de transferencia opcional del cliente: una captura por pedido, que no marca el pago | Aceptada |
 | [0044](0044-calificar-repartidores-y-retiro.md) | Calificar repartidores (cliente y comercio) y el retiro (repartidor), sin saber quién calificó | Aceptada |
+| [0045](0045-promos-nxm.md) | Promos N×M (2x1, 3x2): gratis las unidades más baratas de cada grupo | Aceptada |
+| [0046](0046-combos.md) | Combos: producto del menú armado con otros, a precio fijo | Aceptada |
+| [0047](0047-promos-de-pedilo.md) | Promos pagadas por Pedilo: se suman y se acreditan en la liquidación | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

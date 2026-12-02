@@ -1,0 +1,5 @@
+ALTER TABLE "promotions" DROP CONSTRAINT "promotions_discount_type_check";--> statement-breakpoint
+ALTER TABLE "promotions" DROP CONSTRAINT "promotions_value_check";--> statement-breakpoint
+ALTER TABLE "promotions" ADD COLUMN "pay_quantity" integer;--> statement-breakpoint
+ALTER TABLE "promotions" ADD CONSTRAINT "promotions_discount_type_check" CHECK ("promotions"."discount_type" IN ('PERCENT', 'FIXED', 'NXM'));--> statement-breakpoint
+ALTER TABLE "promotions" ADD CONSTRAINT "promotions_value_check" CHECK (("promotions"."discount_type" = 'PERCENT' AND "promotions"."value" BETWEEN 1 AND 90 AND "promotions"."pay_quantity" IS NULL) OR ("promotions"."discount_type" = 'FIXED' AND "promotions"."value" > 0 AND "promotions"."pay_quantity" IS NULL) OR ("promotions"."discount_type" = 'NXM' AND "promotions"."value" BETWEEN 2 AND 10 AND "promotions"."pay_quantity" BETWEEN 1 AND "promotions"."value" - 1));

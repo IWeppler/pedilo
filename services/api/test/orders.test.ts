@@ -1064,3 +1064,58 @@ describe("control de fugas: plazo para cancelar, patrones y advertencias (ADR 00
     expect((await strike()).json().error.details.reason).toBe("INVALID_STATUS");
   });
 });
+
+describe("combos (ADR 0046)", () => {
+  const products = `/v1/merchants/${"__M__"}/menu/products`;
+  const url = () => products.replace("__M__", merchantId);
+  const combo = (comboItems: Body[], name = "Combo pizza + gaseosa") =>
+    req("POST", url(), { token: owner, payload: { name, priceMinor: 1_000_000, variants: [], modifierGroups: [], comboItems } });
+  const setAvailable = (id: string, available: boolean) =>
+    req("PATCH", `${url()}/${id}/availability`, { token: owner, payload: { available } });
+
+  // Las advertencias de arriba lo dejaron suspendido.
+  beforeAll(async () => {
+    expect((await req("POST", `/v1/admin/merchants/${merchantId}/reactivate`, { token: admin })).statusCode).toBe(200);
+  });
+
+  it("se arma con productos del comercio, se vende a precio fijo y el pedido guarda lo que trae", async () => {
+    const foreign = await combo([{ productId: "00000000-0000-4000-8000-000000000000", quantity: 1 }]);
+    expect(foreign.statusCode, foreign.body).toBe(400);
+    expect((await combo([{ productId: cokeId, quantity: 1 }, { productId: cokeId, quantity: 1 }])).statusCode).toBe(400);
+
+    const created = await combo([{ productId: pizza.id, quantity: 1 }, { productId: cokeId, quantity: 2 }]);
+    expect(created.statusCode).toBe(201);
+    const id = created.json().id as string;
+    expect(created.json().comboItems).toEqual([
+      { productId: pizza.id, name: expect.any(String), quantity: 1, available: true },
+      { productId: cokeId, name: expect.any(String), quantity: 2, available: true },
+    ]);
+    // Un combo no lleva otro combo, y lo que está dentro de un combo no se vuelve combo.
+    expect((await combo([{ productId: id, quantity: 1 }], "Combo de combos")).statusCode).toBe(400);
+    const coke = (await req("GET", `/v1/merchants/${merchantId}/menu`, { token: owner })).json().products.find((p: { id: string }) => p.id === cokeId);
+    const asCombo = await req("PUT", `${url()}/${cokeId}`, {
+      token: owner,
+      payload: { name: coke.name, priceMinor: coke.priceMinor, variants: [], modifierGroups: [], comboItems: [{ productId: pizza.id, quantity: 1 }] },
+    });
+    expect(asCombo.statusCode).toBe(400);
+
+    const order = await placeOrder({ ...pickupBody(), items: [{ productId: id, modifiers: [], quantity: 1 }] });
+    expect(order.statusCode).toBe(201);
+    expect(order.json().order.items[0]).toMatchObject({
+      unitPriceMinor: 1_000_000,
+      comboItems: [
+        { name: expect.any(String), quantity: 1 },
+        { name: expect.any(String), quantity: 2 },
+      ],
+    });
+
+    // Si se pausa algo que trae, el combo no se vende.
+    await setAvailable(cokeId, false);
+    const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).json();
+    const listed = menu.sections.flatMap((s: { products: Array<{ id: string; available: boolean }> }) => s.products).find((p: { id: string }) => p.id === id);
+    expect(listed).toMatchObject({ available: false });
+    expect((await placeOrder({ ...pickupBody(), items: [{ productId: id, modifiers: [], quantity: 1 }] })).statusCode).toBe(409);
+    await setAvailable(cokeId, true);
+    await req("PATCH", `${url()}/${id}/availability`, { token: owner, payload: { available: false } });
+  });
+});
