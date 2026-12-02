@@ -1,17 +1,18 @@
 "use client";
 
-import { Bike, BookOpen, ChartColumn, ClipboardList, MapPin, MessageSquareWarning, Star, Store, TicketPercent, type LucideIcon } from "lucide-react";
+import { Bike, BookOpen, ChartColumn, ClipboardList, type LucideIcon, MapPin, Megaphone, MessageSquareWarning, Star, Store, TicketPercent } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-export type NavKey = "orders" | "menu" | "promotions" | "local" | "couriers" | "reports" | "ratings" | "claims" | "store";
+export type NavKey = "orders" | "menu" | "promotions" | "banners" | "local" | "couriers" | "reports" | "ratings" | "claims" | "store";
 
 const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string }[] = [
   { key: "orders", label: "Pedidos", icon: ClipboardList, path: "/orders" },
   { key: "menu", label: "Catálogo", icon: BookOpen, path: "/menu" },
   { key: "promotions", label: "Promociones", icon: TicketPercent, path: "/promotions" },
+  { key: "banners", label: "Publicidad", icon: Megaphone, path: "/banners" },
   { key: "local", label: "Local y entregas", icon: MapPin, path: "/local" },
   { key: "couriers", label: "Repartidores", icon: Bike, path: "/couriers" },
   { key: "reports", label: "Reportes", icon: ChartColumn, path: "/reports" },

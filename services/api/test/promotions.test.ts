@@ -8,6 +8,7 @@ let ctx: TestContext;
 let admin: string;
 let owner: string;
 let merchantId: string;
+let cityId: string;
 let branchId: string;
 let pizza: string; // $9.000
 let coca: string; // $1.500
@@ -39,7 +40,7 @@ beforeAll(async () => {
   ctx = await createTestContext();
   admin = await ctx.adminToken();
   owner = (await ctx.tokenFor()).token;
-  const cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
+  cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
   const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía" } })).json().id;
   merchantId = (
     await req("POST", "/v1/merchants", {
@@ -192,5 +193,105 @@ describe("promociones del comercio (ADR 0030)", () => {
       payload: { kind: "COUPON", code: "CAMBIO", title: "x", discountType: "PERCENT", value: 20 },
     });
     expect(kind.statusCode).toBe(400);
+  });
+});
+
+describe("N×M: 2x1, 3x2 (ADR 0045)", () => {
+  it("valida, se publica como «2x1» y descuenta la unidad más barata de cada par", async () => {
+    const nxm = (value: number, payQuantity?: number) =>
+      promo({ kind: "OFFER", title: "2x1 en gaseosas", discountType: "NXM", value, ...(payQuantity !== undefined && { payQuantity }), productIds: [coca] });
+    expect((await nxm(2)).statusCode).toBe(400);
+    expect((await nxm(3, 3)).statusCode).toBe(400);
+    expect((await nxm(11, 1)).statusCode).toBe(400);
+
+    const created = await nxm(2, 1);
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ discountType: "NXM", value: 2, payQuantity: 1, label: "2x1", live: true });
+    const menu = (await req("GET", "/v1/public/merchants/pizzeria-promo")).json();
+    expect(menu.offers[0]).toMatchObject({ label: "2x1", payQuantity: 1 });
+
+    // 3 gaseosas y una pizza: un par completo de gaseosas → una gratis ($1.500); la pizza no entra.
+    const res = await placeOrder(await ctx.customerToken(), [[coca, 3], [pizza, 1]]);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().order).toMatchObject({ discountMinor: 150_000, promotion: { label: "2x1" }, totalMinor: 900_000 + 450_000 - 150_000 });
+    // Una sola gaseosa: no aplica.
+    expect((await placeOrder(await ctx.customerToken(), [[coca, 1]])).json().order).toMatchObject({ discountMinor: 0, promotion: null });
+  });
+});
+
+describe("promos de Pedilo (ADR 0047)", () => {
+  const platform = (payload: Body) => req("POST", "/v1/admin/platform-promotions", { token: admin, payload });
+  const pause = (id: string, payload: Body) => req("PUT", `/v1/admin/platform-promotions/${id}`, { token: admin, payload: { ...payload, active: false } });
+  const transition = (orderId: string, to: string) =>
+    req("POST", `/v1/merchants/${merchantId}/orders/${orderId}/transition`, { token: owner, payload: { to } });
+  const balance = async () => (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
+
+  it("solo el admin las crea; el código es único", async () => {
+    expect((await req("POST", "/v1/admin/platform-promotions", { token: owner, payload: { kind: "AUTO", title: "x", benefit: "PERCENT", value: 10 } })).statusCode).toBe(403);
+    const body = { kind: "COUPON", code: "pedilo10", title: "Campaña", benefit: "PERCENT", value: 10, cityIds: [cityId] };
+    expect((await platform(body)).statusCode).toBe(201);
+    expect((await platform(body)).json().error.details.reason).toBe("CODE_TAKEN");
+    expect((await platform({ kind: "AUTO", title: "Mucho", benefit: "PERCENT", value: 95 })).statusCode).toBe(400);
+  });
+
+  it("bienvenida: se suma a la oferta del comercio, solo en el primer pedido, y se acredita al completarse", async () => {
+    const welcome = (await platform({ kind: "WELCOME", title: "Bienvenida Pedilo", benefit: "FIXED", value: 100_000 })).json();
+    expect(welcome).toMatchObject({ label: "$ 1.000 off", perCustomerLimit: 1, live: true });
+    const offer = (await promo({ kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10 })).json();
+
+    const customer = await ctx.customerToken();
+    const q = (await quote(customer, [[pizza, 1]])).json();
+    expect(q).toMatchObject({
+      subtotalMinor: 900_000,
+      discountMinor: 90_000,
+      platformDiscountMinor: 100_000,
+      totalMinor: 710_000,
+      platformPromotion: { title: "Bienvenida Pedilo", label: "$ 1.000 off" },
+    });
+
+    const before = await balance();
+    const placedRes = await placeOrder(customer, [[pizza, 1]]);
+    expect(placedRes.statusCode, placedRes.body).toBe(201);
+    const placed = placedRes.json().order;
+    expect(placed).toMatchObject({ discountMinor: 90_000, platformDiscountMinor: 100_000, totalMinor: 710_000 });
+    // Segundo pedido: ya no es el primero.
+    expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 0, platformPromotion: null });
+
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(placed.id, to)).statusCode).toBe(200);
+    // Comisión del 3% sobre $8.100 ($243) menos el crédito de $1.000: queda saldo a favor.
+    expect((await balance()) - before).toBe(24_300 - 100_000);
+
+    await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida Pedilo", benefit: "FIXED", value: 100_000 });
+    await req("PUT", `/v1/merchants/${merchantId}/promotions/${offer.id}`, {
+      token: owner,
+      payload: { kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10, active: false },
+    });
+  });
+
+  it("cupón de Pedilo: vale con el código, una vez; si el pedido se cancela vuelve el uso", async () => {
+    const customer = await ctx.customerToken();
+    const q = (await quote(customer, [[pizza, 1]], "PEDILO10")).json();
+    expect(q).toMatchObject({ platformDiscountMinor: 90_000, totalMinor: 810_000, platformPromotion: { code: "PEDILO10" }, couponError: null });
+    const first = (await placeOrder(customer, [[pizza, 1]], "pedilo10")).json().order;
+    expect(first.platformDiscountMinor).toBe(90_000);
+    expect((await placeOrder(customer, [[pizza, 1]], "PEDILO10")).json().error.details.reason).toBe("COUPON_ALREADY_USED");
+    await req("POST", `/v1/merchants/${merchantId}/orders/${first.id}/transition`, { token: owner, payload: { to: "REJECTED", reason: "Sin stock" } });
+    expect((await placeOrder(customer, [[pizza, 1]], "PEDILO10")).statusCode).toBe(201);
+  });
+
+  it("descuento automático por ciudad; envío gratis no aplica a un retiro", async () => {
+    const other = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Ceres", province: "Santa Fe" } })).json().id;
+    const elsewhere = (await platform({ kind: "AUTO", title: "Finde en Ceres", benefit: "PERCENT", value: 20, cityIds: [other] })).json();
+    const customer = await ctx.customerToken();
+    expect((await quote(customer, [[pizza, 1]])).json().platformDiscountMinor).toBe(0);
+    const here = (await platform({ kind: "AUTO", title: "Finde en Tostado", benefit: "PERCENT", value: 20, maxDiscountMinor: 150_000, cityIds: [cityId] })).json();
+    expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 150_000, platformPromotion: { title: "Finde en Tostado" } });
+
+    await platform({ kind: "COUPON", code: "ENVIOGRATIS", title: "Envío gratis", benefit: "FREE_DELIVERY", value: 0 });
+    expect((await quote(customer, [[pizza, 1]], "ENVIOGRATIS")).json().couponError).toMatchObject({ reason: "COUPON_NOT_APPLICABLE" });
+    await pause(here.id, { kind: "AUTO", title: "Finde en Tostado", benefit: "PERCENT", value: 20, cityIds: [cityId] });
+    await pause(elsewhere.id, { kind: "AUTO", title: "Finde en Ceres", benefit: "PERCENT", value: 20, cityIds: [other] });
+    const list = (await req("GET", "/v1/admin/platform-promotions", { token: admin })).json();
+    expect(list.find((p: { code: string | null }) => p.code === "PEDILO10")).toMatchObject({ redemptionsCount: 1, fundedMinor: 90_000 });
   });
 });

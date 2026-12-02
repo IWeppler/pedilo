@@ -32,11 +32,12 @@ import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyReq
 import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
-import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken } from "../notifications/service";
+import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { type Actor, recordAudit } from "../audit/service";
-import { accrueOrderCommission, quoteOrderCommission } from "../billing/service";
+import { accrueOrderCommission, creditPlatformPromotion, quoteOrderCommission } from "../billing/service";
 import {
   cancelDeliveriesForOrder,
+  markPickupReady,
   DEFAULT_OFFER_MINUTES,
   type DeliveryDto,
   type DeliveryStatusEvent,
@@ -55,6 +56,13 @@ import {
   getTransferDetails,
   type PublicBranchDto,
 } from "../merchants/service";
+import {
+  isPlatformCouponCode,
+  type OrderPlatformPromotion,
+  redeemPlatformPromotion,
+  resolvePlatformPromotion,
+  reversePlatformPromotion,
+} from "../promotions/platform";
 import { redeemPromotion, resolveOrderPromotion, reverseOrderPromotion } from "../promotions/service";
 import {
   LeakCheckAnswer,
@@ -111,6 +119,8 @@ export interface OrderDto {
     quantity: number;
     totalMinor: number;
     notes: string | null;
+    /** Combo (ADR 0046): lo que trae; vacío si no es combo. */
+    comboItems: Array<{ name: string; quantity: number }>;
     options: Array<{ groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
   }>;
   subtotalMinor: number;
@@ -118,6 +128,9 @@ export interface OrderDto {
   discountMinor: number;
   /** Promo aplicada: título, «20% off» y el código si fue un cupón. */
   promotion: { title: string; label: string; code: string | null } | null;
+  /** Promo de Pedilo (ADR 0047): se suma a la del comercio; la paga Pedilo. */
+  platformDiscountMinor: number;
+  platformPromotion: { title: string; label: string; code: string | null } | null;
   deliveryFeeMinor: number;
   totalMinor: number;
   events: Array<{ fromStatus: OrderStatus | null; toStatus: OrderStatus; actorType: OrderActorType; reason: string | null; createdAt: string }>;
@@ -186,6 +199,7 @@ function toOrderDto(
         quantity: i.quantity,
         totalMinor: i.totalMinor,
         notes: i.notes,
+        comboItems: i.comboItems ?? [],
         options: options
           .filter((op) => op.orderItemId === i.id)
           .map((op) => ({ groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
@@ -193,6 +207,10 @@ function toOrderDto(
     subtotalMinor: o.subtotalMinor,
     discountMinor: o.discountMinor,
     promotion: o.promotionLabel ? { title: o.promotionTitle ?? o.promotionLabel, label: o.promotionLabel, code: o.couponCode } : null,
+    platformDiscountMinor: o.platformDiscountMinor,
+    platformPromotion: o.platformPromotionLabel
+      ? { title: o.platformPromotionTitle ?? o.platformPromotionLabel, label: o.platformPromotionLabel, code: o.platformCouponCode }
+      : null,
     deliveryFeeMinor: o.deliveryFeeMinor,
     totalMinor: o.totalMinor,
     events: events
@@ -457,16 +475,31 @@ export async function createOrder(
     });
   }
 
-  // Promo del comercio (ADR 0030): la mejor oferta o el cupón. Un cupón inválido corta acá.
+  // Promo del comercio (ADR 0030): la mejor oferta o el cupón. Un cupón inválido corta acá. Si el
+  // código es de Pedilo, el comercio aplica solo su oferta y el cupón va a la promo de Pedilo.
+  const platformCode = await isPlatformCouponCode(db, input.couponCode);
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
-    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor })),
-    couponCode: input.couponCode,
+    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
+    couponCode: platformCode ? null : input.couponCode,
     now,
   });
   const discountMinor = promo?.discountMinor ?? 0;
-  const totalMinor = subtotalMinor - discountMinor + deliveryFeeMinor;
+  // Promo de Pedilo (ADR 0047), encima de la del comercio.
+  const platformPromo = await resolvePlatformPromotion(db, {
+    merchantId: merchant.id,
+    cityId: branch.cityId,
+    customerUserId: opts.customerUserId ?? null,
+    firstOrder: await isFirstOrder(db, opts.customerUserId ?? null),
+    subtotalMinor,
+    merchantDiscountMinor: discountMinor,
+    deliveryFeeMinor,
+    couponCode: platformCode ? input.couponCode : null,
+    now,
+  });
+  const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
+  const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor;
   if (paymentMethod === PaymentMethod.CASH && input.cashPaysWithMinor != null && input.cashPaysWithMinor < totalMinor) {
     throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
   }
@@ -531,6 +564,11 @@ export async function createOrder(
           promotionLabel: promo?.label ?? null,
           promotionTitle: promo?.title ?? null,
           couponCode: promo?.code ?? null,
+          platformDiscountMinor,
+          platformPromotionId: platformPromo?.promotionId ?? null,
+          platformPromotionLabel: platformPromo?.label ?? null,
+          platformPromotionTitle: platformPromo?.title ?? null,
+          platformCouponCode: platformPromo?.code ?? null,
           deliveryFeeMinor,
           totalMinor,
           idempotencyKey,
@@ -541,6 +579,7 @@ export async function createOrder(
       const id = row!.id;
       // Uso de la promo: cupo atómico, en la misma transacción (si se agotó, no se crea el pedido).
       if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null);
+      if (platformPromo) await redeemPlatformPromotion(tx, platformPromo, id, opts.customerUserId ?? null);
 
       for (const [i, line] of lines.entries()) {
         const { options, ageRestricted: _ageRestricted, ...rest } = line;
@@ -613,6 +652,7 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
       quantity: item.quantity,
       totalMinor: result.unitPriceMinor * item.quantity,
       notes: item.notes?.trim() || null,
+      comboItems: product.comboItems.length ? product.comboItems.map((c) => ({ name: c.name, quantity: c.quantity })) : null,
       options,
       ageRestricted: product.ageRestricted,
     };
@@ -622,9 +662,12 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
 export interface OrderQuote {
   subtotalMinor: number;
   discountMinor: number;
+  platformDiscountMinor: number;
   deliveryFeeMinor: number;
   totalMinor: number;
   promotion: { title: string; label: string; code: string | null } | null;
+  /** Promo de Pedilo (ADR 0047), encima de la del comercio. */
+  platformPromotion: { title: string; label: string; code: string | null } | null;
   /** Ingresó un cupón válido, pero la oferta vigente descuenta más: se aplica la oferta. */
   couponOutdone: boolean;
   /** El cupón no se puede usar (inválido, vencido, agotado, ya usado, mínimo…). */
@@ -647,30 +690,72 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   const req = {
     merchantId: merchant.id,
     customerUserId,
-    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor })),
+    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
     now,
   };
   let couponError: OrderQuote["couponError"] = null;
-  let resolved;
-  try {
-    resolved = await resolveOrderPromotion(db, { ...req, couponCode: input.couponCode });
-  } catch (err) {
+  const asCouponError = (err: unknown) => {
     const reason = err instanceof AppError ? (err.details as { reason?: string } | undefined)?.reason : undefined;
     if (!reason?.startsWith("COUPON_")) throw err;
     couponError = { reason, message: (err as Error).message };
+  };
+  const platformCode = await isPlatformCouponCode(db, input.couponCode);
+  let resolved;
+  try {
+    resolved = await resolveOrderPromotion(db, { ...req, couponCode: platformCode ? null : input.couponCode });
+  } catch (err) {
+    asCouponError(err);
     resolved = await resolveOrderPromotion(db, req);
   }
   const promo = resolved.applied;
   const discountMinor = promo?.discountMinor ?? 0;
+  const platformReq = {
+    merchantId: merchant.id,
+    cityId: branch.cityId,
+    customerUserId,
+    firstOrder: await isFirstOrder(db, customerUserId),
+    subtotalMinor,
+    merchantDiscountMinor: discountMinor,
+    deliveryFeeMinor,
+    now,
+  };
+  let platformPromo: OrderPlatformPromotion | null;
+  try {
+    platformPromo = await resolvePlatformPromotion(db, { ...platformReq, couponCode: platformCode ? input.couponCode : null });
+  } catch (err) {
+    asCouponError(err);
+    platformPromo = await resolvePlatformPromotion(db, platformReq);
+  }
+  const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
   return {
     subtotalMinor,
     discountMinor,
+    platformDiscountMinor,
     deliveryFeeMinor,
-    totalMinor: subtotalMinor - discountMinor + deliveryFeeMinor,
+    totalMinor: subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor,
     promotion: promo ? { title: promo.title, label: promo.label, code: promo.code } : null,
+    platformPromotion: platformPromo ? { title: platformPromo.title, label: platformPromo.label, code: platformPromo.code } : null,
     couponOutdone: resolved.couponOutdone,
     couponError,
   };
+}
+
+/**
+ * Para la promo de bienvenida (ADR 0047): el cliente no tiene ningún pedido que haya seguido
+ * (los rechazados, cancelados o vencidos no cuentan). Sin usuario no hay bienvenida.
+ */
+async function isFirstOrder(db: DbOrTx, customerUserId: string | null): Promise<boolean> {
+  if (!customerUserId) return false;
+  const [row] = await db
+    .select({ n: count() })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.customerUserId, customerUserId),
+        notInArray(orders.status, [OrderStatus.REJECTED, OrderStatus.CANCELLED, OrderStatus.EXPIRED]),
+      ),
+    );
+  return (row?.n ?? 0) === 0;
 }
 
 /** Solo los dígitos: "3491 555-123" y "3491555123" son el mismo teléfono. */
@@ -1033,11 +1118,45 @@ export async function transitionMerchantOrder(
     if (!row.acknowledgedAt) await tx.update(orders).set({ acknowledgedAt: new Date() }).where(eq(orders.id, row.id));
 
     const updated = await applyTransition(tx, row, to, { actorType: "MERCHANT", actorUserId, reason: reason?.trim() || null });
+    if (to === OrderStatus.ACCEPTED) {
+      if (row.scheduledFor) {
+        await enqueueScheduledReminder(tx, row, row.scheduledFor);
+      } else {
+        // Lo antes posible: aceptar es mandarlo a la cocina. El cliente igual ve los dos pasos.
+        await applyTransition(tx, updated, OrderStatus.PREPARING, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
+      }
+    }
+    // El recordatorio del programado solo tiene sentido mientras siga sin empezarse.
+    if (row.status === OrderStatus.ACCEPTED) await skipPendingNotifications(tx, `scheduled-${row.id}`, `Pasó a ${to}`);
+    if (to === OrderStatus.READY) await markPickupReady(tx, row.id);
     if (to === OrderStatus.READY && row.fulfillmentType === FulfillmentType.PICKUP) {
       await applyTransition(tx, updated, OrderStatus.READY_FOR_PICKUP, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
     }
   });
   return loadOrder(db, orderId);
+}
+
+/** Cuánto antes del horario de un programado se le recuerda al comercio que lo empiece. */
+export const SCHEDULED_REMINDER_MINUTES = 60;
+
+/** Aviso push al comercio una hora antes del horario de un pedido programado (o ya, si falta menos). */
+async function enqueueScheduledReminder(tx: Tx, row: OrderRow, scheduledFor: Date): Promise<void> {
+  const { timezone } = await getBranchSummary(tx, row.branchId);
+  const at = new Intl.DateTimeFormat("es-AR", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(scheduledFor);
+  await enqueueNotification(tx, {
+    kind: "SCHEDULED_REMINDER",
+    audience: "MERCHANT",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: {
+      title: `Programado para las ${at} · ${row.code}`,
+      body: `${row.customerName} · ${row.fulfillmentType === FulfillmentType.PICKUP ? "Retira" : "Envío"}. Empezá a prepararlo.`,
+      url: `/m/${row.merchantId}/orders`,
+      tag: `scheduled-${row.id}`,
+      expiresAt: scheduledFor.toISOString(),
+    },
+    sendAt: new Date(Math.max(Date.now(), scheduledFor.getTime() - SCHEDULED_REMINDER_MINUTES * 60_000)),
+  });
 }
 
 async function applyTransition(
@@ -1085,6 +1204,9 @@ async function applyTransition(
   }
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
+  if (RELEASES_SLOT.includes(to) && row.platformPromotionId) await reversePlatformPromotion(tx, row.id);
+  // Promo de Pedilo (ADR 0047): el descuento se le acredita al comercio, pague como pague el cliente.
+  if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await creditPlatformPromotion(tx, updated!);
   if (refundDigital) {
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
   }
@@ -1208,6 +1330,7 @@ export async function requestOrderDelivery(
         // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
         cashToCollectMinor:
           row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING ? row.totalMinor : 0,
+        pickupReady: row.status === OrderStatus.READY,
       },
       {
         feeMinor: input.feeMinor ?? row.deliveryFeeMinor,

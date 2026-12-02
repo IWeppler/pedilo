@@ -149,6 +149,8 @@ function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy
       <Line icon="store" text={`${o.pickupName} · ${o.pickupAddress}`} />
       <Line icon="location" text={`Destino: ${o.dropoffArea} (la dirección exacta se ve al aceptar)`} />
       <Line icon="orders" text={o.packageDescription} />
+      {/* Si todavía se prepara, el repartidor sabe que puede tener que esperar en el local. */}
+      <Line icon={o.pickupReady ? "check" : "clock"} text={o.pickupReady ? "Ya está listo para retirar" : "Se está preparando"} />
       {o.cashToCollectMinor > 0 && <Line icon="cash" text={`Cobrás ${formatARS(o.cashToCollectMinor)} en efectivo al cliente`} />}
       <View style={styles.actions}>
         <Pressable
@@ -172,7 +174,7 @@ function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy
   );
 }
 
-function Line({ icon, text }: { icon: "store" | "location" | "orders" | "cash"; text: string }) {
+function Line({ icon, text }: { icon: "store" | "location" | "orders" | "cash" | "check" | "clock"; text: string }) {
   const t = useTheme();
   return (
     <View style={styles.line}>

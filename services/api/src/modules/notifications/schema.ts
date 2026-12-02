@@ -39,6 +39,8 @@ export const NotificationKind = {
   DELIVERY_OFFERED: "DELIVERY_OFFERED",
   /** Control de fugas (ADR 0038): al cliente, un rato después de que el comercio canceló. */
   LEAK_CHECK: "LEAK_CHECK",
+  /** Pedido programado: al comercio, una hora antes del horario (se descarta si ya avanzó). */
+  SCHEDULED_REMINDER: "SCHEDULED_REMINDER",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

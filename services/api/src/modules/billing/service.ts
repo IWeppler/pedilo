@@ -219,6 +219,33 @@ export async function accrueOrderCommission(
     .onConflictDoNothing();
 }
 
+/**
+ * Promo de Pedilo (ADR 0047): el descuento que pagó Pedilo se le acredita al comercio cuando el
+ * pedido se completa, contra la comisión de la liquidación. Idempotente; también con tarjeta.
+ */
+export async function creditPlatformPromotion(
+  tx: DbOrTx,
+  order: { id: string; code: string; merchantId: string; platformDiscountMinor: number },
+): Promise<void> {
+  if (order.platformDiscountMinor <= 0) return;
+  await tx
+    .insert(commissionEntries)
+    .values({
+      merchantId: order.merchantId,
+      orderId: order.id,
+      kind: "PROMO_CREDIT",
+      amountMinor: -order.platformDiscountMinor,
+      description: `Promo de Pedilo, pedido ${order.code}`,
+    })
+    .onConflictDoNothing();
+}
+
+/** Cargo por publicidad (ADR 0048): va a la liquidación semanal como cualquier deuda. */
+export async function chargeAdFee(tx: DbOrTx, merchantId: string, amountMinor: number, description: string, actorUserId: string | null): Promise<void> {
+  if (amountMinor <= 0) return;
+  await tx.insert(commissionEntries).values({ merchantId, kind: "AD_FEE", amountMinor, description, createdBy: actorUserId });
+}
+
 // ---------------------------------------------------------------------------
 // Ajustes y estado de cuenta
 // ---------------------------------------------------------------------------

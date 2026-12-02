@@ -54,6 +54,10 @@ export const CommissionEntryKind = {
   ACCRUED: "ACCRUED",
   /** Corrección manual de un admin (positiva o negativa), con motivo. Nunca se borran asientos. */
   ADJUSTMENT: "ADJUSTMENT",
+  /** Crédito por una promo de Pedilo (ADR 0047): negativo, uno por pedido. */
+  PROMO_CREDIT: "PROMO_CREDIT",
+  /** Cargo por publicidad (banner aprobado, ADR 0048): positivo, sin pedido. */
+  AD_FEE: "AD_FEE",
 } as const;
 export type CommissionEntryKind = (typeof CommissionEntryKind)[keyof typeof CommissionEntryKind];
 
@@ -79,9 +83,11 @@ export const commissionEntries = pgTable(
   (t) => [
     // Un pedido devenga una sola vez, aunque la transición se reintente.
     uniqueIndex("commission_entries_accrued_unique").on(t.orderId).where(sql`${t.kind} = 'ACCRUED'`),
+    // Crédito por la promo de Pedilo del pedido (ADR 0047): uno por pedido.
+    uniqueIndex("commission_entries_promo_credit_unique").on(t.orderId).where(sql`${t.kind} = 'PROMO_CREDIT'`),
     index("commission_entries_merchant_idx").on(t.merchantId, t.createdAt),
-    check("commission_entries_kind_check", sql`${t.kind} IN ('ACCRUED', 'ADJUSTMENT')`),
-    check("commission_entries_order_check", sql`${t.kind} <> 'ACCRUED' OR ${t.orderId} IS NOT NULL`),
+    check("commission_entries_kind_check", sql`${t.kind} IN ('ACCRUED', 'ADJUSTMENT', 'PROMO_CREDIT', 'AD_FEE')`),
+    check("commission_entries_order_check", sql`${t.kind} NOT IN ('ACCRUED', 'PROMO_CREDIT') OR ${t.orderId} IS NOT NULL`),
     check("commission_entries_amount_check", sql`${t.amountMinor} <> 0`),
   ],
 );

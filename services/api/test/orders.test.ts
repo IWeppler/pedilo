@@ -265,14 +265,19 @@ describe("seguimiento y cancelación del cliente", () => {
 });
 
 describe("gestión del comercio", () => {
-  it("flujo de retiro: aceptar → preparar → listo (pasa solo a «listo para retirar») → retirado", async () => {
+  it("flujo de retiro: aceptar (pasa solo a «en preparación») → listo (pasa solo a «listo para retirar») → retirado", async () => {
     const { order, trackingToken } = (await placeOrder(pickupBody())).json();
     const go = (to: string, reason?: string) =>
       req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to, ...(reason && { reason }) } });
 
     expect((await go("PREPARING")).statusCode).toBe(409); // todavía no fue aceptado
-    expect((await go("ACCEPTED")).json().status).toBe("ACCEPTED");
-    expect((await go("PREPARING")).json().status).toBe("PREPARING");
+    // Lo antes posible: aceptar es mandarlo a la cocina.
+    const accepted = (await go("ACCEPTED")).json();
+    expect(accepted.status).toBe("PREPARING");
+    expect(accepted.events.slice(-2).map((e: { toStatus: string; actorType: string }) => [e.toStatus, e.actorType])).toEqual([
+      ["ACCEPTED", "MERCHANT"],
+      ["PREPARING", "SYSTEM"],
+    ]);
     const ready = (await go("READY")).json();
     expect(ready.status).toBe("READY_FOR_PICKUP");
     expect(ready.events.slice(-2).map((e: { toStatus: string; actorType: string }) => [e.toStatus, e.actorType])).toEqual([
@@ -314,7 +319,8 @@ describe("gestión del comercio", () => {
       await placeOrder(pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456" } }))
     ).json();
     const go = (to: string) => req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to } });
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP_BY_COURIER", "DELIVERED"]) {
+    expect((await go("ACCEPTED")).json().status).toBe("PREPARING"); // aceptar lo manda a la cocina
+    for (const to of ["READY", "PICKED_UP_BY_COURIER", "DELIVERED"]) {
       expect((await go(to)).json().status).toBe(to);
     }
     expect((await go("READY_FOR_PICKUP")).statusCode).toBe(409);
@@ -406,7 +412,7 @@ describe("avisos al comercio y vencimiento", () => {
     expect(seen.events.at(-1)).toMatchObject({ fromStatus: "PLACED", toStatus: "EXPIRED", actorType: "SYSTEM" });
 
     const stillAccepted = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json();
-    expect(stillAccepted.find((o: { id: string }) => o.id === accepted.id)).toMatchObject({ status: "ACCEPTED" });
+    expect(stillAccepted.find((o: { id: string }) => o.id === accepted.id)).toMatchObject({ status: "PREPARING" });
   });
 
   it("respeta un plazo configurado al crear", async () => {
@@ -611,6 +617,16 @@ describe("pedidos programados (ADR 0011)", () => {
   it("programa en una franja válida; el plazo de aceptación es 30 min antes", async () => {
     const { order } = await createOrder(ctx.db, input({ scheduledFor: noon }), newKey(), { secret, now });
     expect(order).toMatchObject({ status: "PLACED", scheduledFor: noon, acceptDeadlineAt: "2026-11-30T14:30:00.000Z" });
+
+    // Aceptar un programado no lo manda a la cocina: queda aceptado, con un recordatorio una hora antes.
+    const go = (to: string) => req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to } });
+    expect((await go("ACCEPTED")).json().status).toBe("ACCEPTED");
+    const reminder = async () =>
+      (await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, order.id), eq(notificationOutbox.kind, "SCHEDULED_REMINDER"))))[0]!;
+    expect(await reminder()).toMatchObject({ status: "PENDING", audience: "MERCHANT", payload: { tag: `scheduled-${order.id}` } });
+    // Empezarlo descarta el recordatorio: ya no hace falta.
+    expect((await go("PREPARING")).json().status).toBe("PREPARING");
+    expect((await reminder()).status).toBe("SKIPPED");
   });
 
   it("franja desalineada, fuera de horario o antes de la anticipación → SLOT_UNAVAILABLE", async () => {
@@ -1062,5 +1078,60 @@ describe("control de fugas: plazo para cancelar, patrones y advertencias (ADR 00
     expect((await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).statusCode).toBe(404);
     // Pausado, ya no se lo puede advertir más.
     expect((await strike()).json().error.details.reason).toBe("INVALID_STATUS");
+  });
+});
+
+describe("combos (ADR 0046)", () => {
+  const products = `/v1/merchants/${"__M__"}/menu/products`;
+  const url = () => products.replace("__M__", merchantId);
+  const combo = (comboItems: Body[], name = "Combo pizza + gaseosa") =>
+    req("POST", url(), { token: owner, payload: { name, priceMinor: 1_000_000, variants: [], modifierGroups: [], comboItems } });
+  const setAvailable = (id: string, available: boolean) =>
+    req("PATCH", `${url()}/${id}/availability`, { token: owner, payload: { available } });
+
+  // Las advertencias de arriba lo dejaron suspendido.
+  beforeAll(async () => {
+    expect((await req("POST", `/v1/admin/merchants/${merchantId}/reactivate`, { token: admin })).statusCode).toBe(200);
+  });
+
+  it("se arma con productos del comercio, se vende a precio fijo y el pedido guarda lo que trae", async () => {
+    const foreign = await combo([{ productId: "00000000-0000-4000-8000-000000000000", quantity: 1 }]);
+    expect(foreign.statusCode, foreign.body).toBe(400);
+    expect((await combo([{ productId: cokeId, quantity: 1 }, { productId: cokeId, quantity: 1 }])).statusCode).toBe(400);
+
+    const created = await combo([{ productId: pizza.id, quantity: 1 }, { productId: cokeId, quantity: 2 }]);
+    expect(created.statusCode).toBe(201);
+    const id = created.json().id as string;
+    expect(created.json().comboItems).toEqual([
+      { productId: pizza.id, name: expect.any(String), quantity: 1, available: true },
+      { productId: cokeId, name: expect.any(String), quantity: 2, available: true },
+    ]);
+    // Un combo no lleva otro combo, y lo que está dentro de un combo no se vuelve combo.
+    expect((await combo([{ productId: id, quantity: 1 }], "Combo de combos")).statusCode).toBe(400);
+    const coke = (await req("GET", `/v1/merchants/${merchantId}/menu`, { token: owner })).json().products.find((p: { id: string }) => p.id === cokeId);
+    const asCombo = await req("PUT", `${url()}/${cokeId}`, {
+      token: owner,
+      payload: { name: coke.name, priceMinor: coke.priceMinor, variants: [], modifierGroups: [], comboItems: [{ productId: pizza.id, quantity: 1 }] },
+    });
+    expect(asCombo.statusCode).toBe(400);
+
+    const order = await placeOrder({ ...pickupBody(), items: [{ productId: id, modifiers: [], quantity: 1 }] });
+    expect(order.statusCode).toBe(201);
+    expect(order.json().order.items[0]).toMatchObject({
+      unitPriceMinor: 1_000_000,
+      comboItems: [
+        { name: expect.any(String), quantity: 1 },
+        { name: expect.any(String), quantity: 2 },
+      ],
+    });
+
+    // Si se pausa algo que trae, el combo no se vende.
+    await setAvailable(cokeId, false);
+    const menu = (await req("GET", "/v1/public/merchants/pizzeria-don-pepe")).json();
+    const listed = menu.sections.flatMap((s: { products: Array<{ id: string; available: boolean }> }) => s.products).find((p: { id: string }) => p.id === id);
+    expect(listed).toMatchObject({ available: false });
+    expect((await placeOrder({ ...pickupBody(), items: [{ productId: id, modifiers: [], quantity: 1 }] })).statusCode).toBe(409);
+    await setAvailable(cokeId, true);
+    await req("PATCH", `${url()}/${id}/availability`, { token: owner, payload: { available: false } });
   });
 });

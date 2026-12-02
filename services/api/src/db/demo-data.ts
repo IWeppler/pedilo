@@ -434,7 +434,7 @@ export const DEMO_ORDERS: Array<{
     key: "demo-esquina-2",
     customer: ["Juan Pérez", "3491 555 234"],
     items: [{ product: "Carne cortada a cuchillo", variant: "Docena", options: [["Al horno", 1]], quantity: 1 }],
-    advance: ["ACCEPTED", "PREPARING"],
+    advance: ["ACCEPTED"],
   },
   {
     key: "demo-esquina-3",
@@ -444,7 +444,7 @@ export const DEMO_ORDERS: Array<{
       { product: "Napolitana", variant: "Grande (8 porciones)", options: [["Integral", 1]], quantity: 1 },
       { product: "Humita", variant: "Media docena", quantity: 1 },
     ],
-    advance: ["ACCEPTED", "PREPARING", "READY"],
+    advance: ["ACCEPTED", "READY"],
     dispatch: "OFFER",
   },
   {
@@ -455,14 +455,14 @@ export const DEMO_ORDERS: Array<{
       { product: "Muzzarella", variant: "Grande (8 porciones)", options: [["Común", 1]], quantity: 2 },
       { product: "Cerveza Quilmes 1 L", quantity: 2 },
     ],
-    advance: ["ACCEPTED", "PREPARING"],
+    advance: ["ACCEPTED"],
     dispatch: { courier: "repa-diego", status: "PICKED_UP" },
   },
   {
     key: "demo-esquina-4",
     customer: ["Martín Ruiz", "3491 555 456"],
     items: [{ product: "Fugazzeta rellena", options: [["Común", 1]], quantity: 1 }],
-    advance: ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"],
+    advance: ["ACCEPTED", "READY", "PICKED_UP"],
   },
 ];
 

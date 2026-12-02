@@ -260,6 +260,41 @@
       "when": 1796229346784,
       "tag": "0036_delivery_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796233355423,
+      "tag": "0037_promotions_nxm",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796234092165,
+      "tag": "0038_combos",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796235111461,
+      "tag": "0039_promos_pedilo",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796238563378,
+      "tag": "0040_banners",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796245382763,
+      "tag": "0041_tablero_pedidos",
+      "breakpoints": true
     }
   ]
 }

@@ -165,6 +165,11 @@ function ProductDetail({
             <Text style={[styles.title, { color: t.text }]}>{product.name}</Text>
             <Text style={[styles.basePrice, { color: t.text }]}>{basePrice}</Text>
             {product.description && <Text style={[styles.description, { color: t.muted }]}>{product.description}</Text>}
+            {product.comboItems.length > 0 && (
+              <Text style={[styles.description, { color: t.muted }]}>
+                Trae: {product.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
+              </Text>
+            )}
             {product.ageRestricted && (
               <View style={styles.ageNote}>
                 <Badge label="+18" />

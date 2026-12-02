@@ -15,8 +15,9 @@ export interface PromotionValues {
   kind: "OFFER" | "COUPON";
   code: string | null;
   title: string;
-  discountType: "PERCENT" | "FIXED";
+  discountType: "PERCENT" | "FIXED" | "NXM";
   value: number;
+  payQuantity: number | null;
   productIds: string[] | null;
   minSubtotalMinor: number;
   maxDiscountMinor: number | null;
@@ -48,7 +49,9 @@ export function PromotionForm({
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;
-  const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED">((v?.discountType as "PERCENT" | "FIXED") ?? promotion?.discountType ?? "PERCENT");
+  const [discountType, setDiscountType] = useState<PromotionValues["discountType"]>(
+    (v?.discountType as PromotionValues["discountType"]) ?? promotion?.discountType ?? "PERCENT",
+  );
   const [scope, setScope] = useState<"ALL" | "PRODUCTS">((v?.scope as "ALL" | "PRODUCTS") ?? (promotion?.productIds ? "PRODUCTS" : "ALL"));
   const coupon = kind === "COUPON";
   const selected = new Set(promotion?.productIds ?? []);
@@ -88,6 +91,7 @@ export function PromotionForm({
             [
               ["PERCENT", "Porcentaje"],
               ["FIXED", "Monto fijo"],
+              ["NXM", "2x1, 3x2…"],
             ] as const
           ).map(([id, label]) => (
             <label key={id} className="flex items-center gap-2">
@@ -120,6 +124,35 @@ export function PromotionForm({
                 className="w-36"
               />
             </FormField>
+          </div>
+        ) : discountType === "NXM" ? (
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-end gap-3">
+              <FormField id="buyQuantity" label="Lleva" error={err.buyQuantity}>
+                <Input
+                  {...fieldA11y("buyQuantity", err.buyQuantity)}
+                  type="number"
+                  min={2}
+                  max={10}
+                  defaultValue={value("buyQuantity", promotion?.discountType === "NXM" ? String(promotion.value) : "2")}
+                  className="w-20"
+                />
+              </FormField>
+              <FormField id="payQuantity" label="Paga" error={err.payQuantity}>
+                <Input
+                  {...fieldA11y("payQuantity", err.payQuantity)}
+                  type="number"
+                  min={1}
+                  max={9}
+                  defaultValue={value("payQuantity", promotion?.payQuantity ? String(promotion.payQuantity) : "1")}
+                  className="w-20"
+                />
+              </FormField>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Se juntan las unidades de los productos alcanzados (por ejemplo, empanadas de distintos gustos) y en cada grupo sale gratis la más
+              barata. Conviene elegir los productos abajo.
+            </p>
           </div>
         ) : (
           <FormField id="amount" label="Monto ($)" error={err.amount} hint="Se descuenta del pedido, nunca más que lo que suman los productos alcanzados.">

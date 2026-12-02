@@ -48,7 +48,7 @@ async function completedOrder(complete = true) {
   });
   const { order, trackingToken } = res.json() as { order: { id: string; totalMinor: number }; trackingToken: string };
   if (complete) {
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) {
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) {
       await req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to } });
     }
   }
