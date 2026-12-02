@@ -5,6 +5,7 @@ import {
   discountLabel,
   evaluatePromotion,
   normalizeCouponCode,
+  NXM_MAX_BUY,
   PromotionKind,
   type PromotionRule,
 } from "@pedilo/domain";
@@ -36,7 +37,9 @@ export interface PromotionDto {
   title: string;
   discountType: DiscountType;
   value: number;
-  /** «20% off», «$ 2.000 off». */
+  /** Solo N×M: cuántas paga. */
+  payQuantity: number | null;
+  /** «20% off», «$ 2.000 off», «2x1». */
   label: string;
   /** `null` = todo el menú. */
   productIds: string[] | null;
@@ -62,6 +65,7 @@ export interface PublicOfferDto {
   label: string;
   discountType: DiscountType;
   value: number;
+  payQuantity: number | null;
   productIds: string[] | null;
   minSubtotalMinor: number;
   maxDiscountMinor: number | null;
@@ -82,6 +86,7 @@ function stateOf(p: PromotionRow, now: Date): PromotionDto["state"] {
 const toRule = (p: PromotionRow, productIds: string[] | null): PromotionRule => ({
   discountType: p.discountType,
   value: p.value,
+  payQuantity: p.payQuantity,
   productIds,
   minSubtotalMinor: p.minSubtotalMinor,
   maxDiscountMinor: p.maxDiscountMinor,
@@ -103,6 +108,7 @@ function toDto(p: PromotionRow, productIds: string[] | null, now: Date): Promoti
     title: p.title,
     discountType: p.discountType,
     value: p.value,
+    payQuantity: p.payQuantity,
     label: discountLabel(p),
     productIds: p.allProducts ? null : (productIds ?? []),
     minSubtotalMinor: p.minSubtotalMinor,
@@ -129,6 +135,7 @@ export interface PromotionInput {
   title: string;
   discountType: DiscountType;
   value: number;
+  payQuantity?: number | null | undefined;
   productIds?: string[] | null | undefined;
   minSubtotalMinor?: number | undefined;
   maxDiscountMinor?: number | null | undefined;
@@ -154,6 +161,13 @@ async function validInput(db: DbOrTx, merchantId: string, input: PromotionInput)
   if (input.discountType === DiscountType.PERCENT && (input.value < 1 || input.value > 90)) {
     throw badRequest("El porcentaje tiene que estar entre 1 y 90", { field: "value" });
   }
+  const nxm = input.discountType === DiscountType.NXM;
+  if (nxm && (input.value < 2 || input.value > NXM_MAX_BUY)) {
+    throw badRequest(`En un N×M se llevan entre 2 y ${NXM_MAX_BUY} unidades`, { field: "value" });
+  }
+  if (nxm && (!input.payQuantity || input.payQuantity < 1 || input.payQuantity >= input.value)) {
+    throw badRequest("Se paga al menos una y menos de las que se llevan (por ejemplo, 2x1 o 3x2)", { field: "payQuantity" });
+  }
   const startsAt = input.startsAt ? new Date(input.startsAt) : new Date();
   const endsAt = input.endsAt ? new Date(input.endsAt) : null;
   if (endsAt && endsAt <= startsAt) throw badRequest("La fecha de fin tiene que ser posterior a la de inicio", { field: "endsAt" });
@@ -170,6 +184,7 @@ async function validInput(db: DbOrTx, merchantId: string, input: PromotionInput)
       title: input.title.trim(),
       discountType: input.discountType,
       value: input.value,
+      payQuantity: nxm ? input.payQuantity! : null,
       allProducts: productIds === null,
       minSubtotalMinor: input.minSubtotalMinor ?? 0,
       maxDiscountMinor: input.discountType === DiscountType.PERCENT ? (input.maxDiscountMinor ?? null) : null,
@@ -265,6 +280,7 @@ const toPublic = (o: { row: PromotionRow; productIds: string[] | null }): Public
   label: discountLabel(o.row),
   discountType: o.row.discountType,
   value: o.row.value,
+  payQuantity: o.row.payQuantity,
   productIds: o.productIds,
   minSubtotalMinor: o.row.minSubtotalMinor,
   maxDiscountMinor: o.row.maxDiscountMinor,
@@ -282,7 +298,13 @@ export async function listPublicOffers(db: DbOrTx, merchantId: string, now = new
  */
 export async function headlineOffers(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Map<string, PublicOfferDto>> {
   const offers = await liveOffers(db, merchantIds, now);
-  const score = (p: PromotionRow) => (p.discountType === DiscountType.PERCENT ? 1_000_000_000 + p.value : p.value);
+  // Porcentajes y N×M (un 2x1 cuenta como 50%) antes que los montos fijos.
+  const score = (p: PromotionRow) =>
+    p.discountType === DiscountType.PERCENT
+      ? 1_000_000_000 + p.value
+      : p.discountType === DiscountType.NXM
+        ? 1_000_000_000 + Math.floor(((p.value - (p.payQuantity ?? p.value)) * 100) / p.value)
+        : p.value;
   const best = new Map<string, { row: PromotionRow; productIds: string[] | null }>();
   for (const o of offers) {
     const cur = best.get(o.row.merchantId);

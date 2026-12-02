@@ -16,15 +16,25 @@ const list = (merchantId: string) => `/m/${merchantId}/promotions`;
 export async function savePromotion(merchantId: string, promotionId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
   const kind = text(formData, "kind") === "COUPON" ? "COUPON" : "OFFER";
-  const discountType = text(formData, "discountType") === "FIXED" ? "FIXED" : "PERCENT";
-  const value = discountType === "PERCENT" ? optionalInt(formData, "percent") : optionalMoney(formData, "amount");
+  const type = text(formData, "discountType");
+  const discountType = type === "FIXED" ? "FIXED" : type === "NXM" ? "NXM" : "PERCENT";
+  const value =
+    discountType === "PERCENT"
+      ? optionalInt(formData, "percent")
+      : discountType === "NXM"
+        ? optionalInt(formData, "buyQuantity")
+        : optionalMoney(formData, "amount");
+  const payQuantity = discountType === "NXM" ? optionalInt(formData, "payQuantity") : undefined;
   const minSubtotal = optionalMoney(formData, "minSubtotal");
   const maxDiscount = discountType === "PERCENT" ? optionalMoney(formData, "maxDiscount") : undefined;
   const scope = text(formData, "scope");
   const productIds = scope === "PRODUCTS" ? formData.getAll("productIds").map(String) : null;
 
   const fieldErrors: Record<string, string> = {};
-  if (value === undefined || Number.isNaN(value)) fieldErrors[discountType === "PERCENT" ? "percent" : "amount"] = "Poné cuánto descuenta.";
+  if (value === undefined || Number.isNaN(value)) {
+    fieldErrors[discountType === "PERCENT" ? "percent" : discountType === "NXM" ? "buyQuantity" : "amount"] = "Poné cuánto descuenta.";
+  }
+  if (discountType === "NXM" && (payQuantity === undefined || Number.isNaN(payQuantity))) fieldErrors.payQuantity = "Poné cuántas paga.";
   if (minSubtotal !== undefined && Number.isNaN(minSubtotal)) fieldErrors.minSubtotal = "Monto inválido.";
   if (maxDiscount !== undefined && Number.isNaN(maxDiscount)) fieldErrors.maxDiscount = "Monto inválido.";
   if (productIds && productIds.length === 0) fieldErrors.productIds = "Elegí al menos un producto.";
@@ -36,6 +46,7 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
     title: text(formData, "title"),
     discountType,
     value: value!,
+    payQuantity: payQuantity ?? null,
     productIds,
     minSubtotalMinor: minSubtotal ?? 0,
     maxDiscountMinor: maxDiscount ?? null,

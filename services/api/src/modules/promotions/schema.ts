@@ -24,8 +24,10 @@ export const promotions = pgTable(
     /** Lo que ve el cliente: «20% en pizzas», «Martes de empanadas». */
     title: text("title").notNull(),
     discountType: text("discount_type").$type<DiscountType>().notNull(),
-    /** Porcentaje (1–90) o monto en centavos. */
+    /** Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva (N, 2–10). */
     value: integer("value").notNull(),
+    /** Solo N×M: cuántas paga (M, de 1 a N − 1). */
+    payQuantity: integer("pay_quantity"),
     /** Todo el menú, o solo los productos de `promotion_products`. */
     allProducts: boolean("all_products").notNull().default(true),
     minSubtotalMinor: integer("min_subtotal_minor").notNull().default(0),
@@ -47,10 +49,10 @@ export const promotions = pgTable(
     uniqueIndex("promotions_code_unique").on(t.merchantId, t.code).where(sql`${t.code} IS NOT NULL`),
     check("promotions_kind_check", sql`${t.kind} IN ('OFFER', 'COUPON')`),
     check("promotions_code_check", sql`(${t.kind} = 'COUPON') = (${t.code} IS NOT NULL)`),
-    check("promotions_discount_type_check", sql`${t.discountType} IN ('PERCENT', 'FIXED')`),
+    check("promotions_discount_type_check", sql`${t.discountType} IN ('PERCENT', 'FIXED', 'NXM')`),
     check(
       "promotions_value_check",
-      sql`(${t.discountType} = 'PERCENT' AND ${t.value} BETWEEN 1 AND 90) OR (${t.discountType} = 'FIXED' AND ${t.value} > 0)`,
+      sql`(${t.discountType} = 'PERCENT' AND ${t.value} BETWEEN 1 AND 90 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'FIXED' AND ${t.value} > 0 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'NXM' AND ${t.value} BETWEEN 2 AND 10 AND ${t.payQuantity} BETWEEN 1 AND ${t.value} - 1)`,
     ),
     check("promotions_limits_check", sql`${t.minSubtotalMinor} >= 0 AND (${t.maxDiscountMinor} IS NULL OR ${t.maxDiscountMinor} > 0)`),
     check(

@@ -53,4 +53,22 @@ describe("promociones (ADR 0030)", () => {
     expect(offerUnitPrice(rule({ discountType: "FIXED", value: 100 }), "pizza", 900_000)).toBeNull();
     expect(normalizeCouponCode(" pizza 10 ")).toBe("PIZZA10");
   });
+
+  it("N×M (2x1, 3x2): junta gustos, gratis las más baratas de cada grupo", () => {
+    const nxm = (buy: number, pay: number, productIds: string[] | null = ["emp-carne", "emp-jyq"]) =>
+      rule({ discountType: "NXM", value: buy, payQuantity: pay, productIds });
+    const empanadas = [
+      { productId: "emp-carne", totalMinor: 300_000, quantity: 3 }, // 3 × $1.000
+      { productId: "emp-jyq", totalMinor: 160_000, quantity: 2 }, // 2 × $800
+      { productId: "coca", totalMinor: 300_000, quantity: 1 },
+    ];
+    // Unidades ordenadas: 1000, 1000, 1000, 800, 800 → grupos [1000,1000] [1000,800]; la 5ª sobra.
+    expect(evaluatePromotion(nxm(2, 1), empanadas)).toEqual({ ok: true, discountMinor: 100_000 + 80_000 });
+    // 3x2: un grupo [1000,1000,1000] → gratis una de 1000.
+    expect(evaluatePromotion(nxm(3, 2), empanadas)).toEqual({ ok: true, discountMinor: 100_000 });
+    // Una sola unidad alcanzada: no aplica.
+    expect(evaluatePromotion(nxm(2, 1, ["coca"]), empanadas)).toEqual({ ok: false, reason: "NO_ELIGIBLE_ITEMS" });
+    expect(discountLabel(nxm(2, 1))).toBe("2x1");
+    expect(offerUnitPrice(nxm(2, 1), "emp-carne", 100_000)).toBeNull();
+  });
 });

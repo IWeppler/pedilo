@@ -13749,13 +13749,27 @@
                                 "type": "string",
                                 "enum": [
                                   "PERCENT",
-                                  "FIXED"
-                                ]
+                                  "FIXED",
+                                  "NXM"
+                                ],
+                                "description": "NXM: lleva N, paga M (2x1, 3x2)"
                               },
                               "value": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "payQuantity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
                               "productIds": {
                                 "anyOf": [
@@ -13802,6 +13816,7 @@
                               "label",
                               "discountType",
                               "value",
+                              "payQuantity",
                               "productIds",
                               "minSubtotalMinor",
                               "maxDiscountMinor",
@@ -14016,13 +14031,27 @@
                             "type": "string",
                             "enum": [
                               "PERCENT",
-                              "FIXED"
-                            ]
+                              "FIXED",
+                              "NXM"
+                            ],
+                            "description": "NXM: lleva N, paga M (2x1, 3x2)"
                           },
                           "value": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "payQuantity": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "productIds": {
                             "anyOf": [
@@ -14069,6 +14098,7 @@
                           "label",
                           "discountType",
                           "value",
+                          "payQuantity",
                           "productIds",
                           "minSubtotalMinor",
                           "maxDiscountMinor",
@@ -19228,13 +19258,27 @@
                             "type": "string",
                             "enum": [
                               "PERCENT",
-                              "FIXED"
-                            ]
+                              "FIXED",
+                              "NXM"
+                            ],
+                            "description": "NXM: lleva N, paga M (2x1, 3x2)"
                           },
                           "value": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "payQuantity": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "productIds": {
                             "anyOf": [
@@ -19281,6 +19325,7 @@
                           "label",
                           "discountType",
                           "value",
+                          "payQuantity",
                           "productIds",
                           "minSubtotalMinor",
                           "maxDiscountMinor",
@@ -52056,18 +52101,33 @@
                         "type": "string",
                         "enum": [
                           "PERCENT",
-                          "FIXED"
-                        ]
+                          "FIXED",
+                          "NXM"
+                        ],
+                        "description": "NXM: lleva N, paga M (2x1, 3x2)"
                       },
                       "value": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "Porcentaje (1–90) o monto en centavos"
+                        "description": "Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva"
+                      },
+                      "payQuantity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Solo N×M: cuántas paga"
                       },
                       "label": {
                         "type": "string",
-                        "description": "«20% off», «$ 2.000 off»"
+                        "description": "«20% off», «$ 2.000 off», «2x1»"
                       },
                       "productIds": {
                         "anyOf": [
@@ -52170,6 +52230,7 @@
                       "title",
                       "discountType",
                       "value",
+                      "payQuantity",
                       "label",
                       "productIds",
                       "minSubtotalMinor",
@@ -52437,13 +52498,28 @@
                     "type": "string",
                     "enum": [
                       "PERCENT",
-                      "FIXED"
-                    ]
+                      "FIXED",
+                      "NXM"
+                    ],
+                    "description": "NXM: lleva N, paga M (2x1, 3x2)"
                   },
                   "value": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 100000000
+                  },
+                  "payQuantity": {
+                    "description": "Solo N×M: cuántas paga (menos que `value`)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "productIds": {
                     "description": "null u omitido = todo el menú",
@@ -52594,18 +52670,33 @@
                       "type": "string",
                       "enum": [
                         "PERCENT",
-                        "FIXED"
-                      ]
+                        "FIXED",
+                        "NXM"
+                      ],
+                      "description": "NXM: lleva N, paga M (2x1, 3x2)"
                     },
                     "value": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Porcentaje (1–90) o monto en centavos"
+                      "description": "Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva"
+                    },
+                    "payQuantity": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Solo N×M: cuántas paga"
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off»"
+                      "description": "«20% off», «$ 2.000 off», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -52708,6 +52799,7 @@
                     "title",
                     "discountType",
                     "value",
+                    "payQuantity",
                     "label",
                     "productIds",
                     "minSubtotalMinor",
@@ -52976,13 +53068,28 @@
                     "type": "string",
                     "enum": [
                       "PERCENT",
-                      "FIXED"
-                    ]
+                      "FIXED",
+                      "NXM"
+                    ],
+                    "description": "NXM: lleva N, paga M (2x1, 3x2)"
                   },
                   "value": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 100000000
+                  },
+                  "payQuantity": {
+                    "description": "Solo N×M: cuántas paga (menos que `value`)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "productIds": {
                     "description": "null u omitido = todo el menú",
@@ -53143,18 +53250,33 @@
                       "type": "string",
                       "enum": [
                         "PERCENT",
-                        "FIXED"
-                      ]
+                        "FIXED",
+                        "NXM"
+                      ],
+                      "description": "NXM: lleva N, paga M (2x1, 3x2)"
                     },
                     "value": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Porcentaje (1–90) o monto en centavos"
+                      "description": "Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva"
+                    },
+                    "payQuantity": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Solo N×M: cuántas paga"
                     },
                     "label": {
                       "type": "string",
-                      "description": "«20% off», «$ 2.000 off»"
+                      "description": "«20% off», «$ 2.000 off», «2x1»"
                     },
                     "productIds": {
                       "anyOf": [
@@ -53257,6 +53379,7 @@
                     "title",
                     "discountType",
                     "value",
+                    "payQuantity",
                     "label",
                     "productIds",
                     "minSubtotalMinor",

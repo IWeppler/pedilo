@@ -461,7 +461,7 @@ export async function createOrder(
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
-    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor })),
+    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
     couponCode: input.couponCode,
     now,
   });
@@ -647,7 +647,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   const req = {
     merchantId: merchant.id,
     customerUserId,
-    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor })),
+    lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
     now,
   };
   let couponError: OrderQuote["couponError"] = null;

@@ -194,3 +194,26 @@ describe("promociones del comercio (ADR 0030)", () => {
     expect(kind.statusCode).toBe(400);
   });
 });
+
+describe("N×M: 2x1, 3x2 (ADR 0045)", () => {
+  it("valida, se publica como «2x1» y descuenta la unidad más barata de cada par", async () => {
+    const nxm = (value: number, payQuantity?: number) =>
+      promo({ kind: "OFFER", title: "2x1 en gaseosas", discountType: "NXM", value, ...(payQuantity !== undefined && { payQuantity }), productIds: [coca] });
+    expect((await nxm(2)).statusCode).toBe(400);
+    expect((await nxm(3, 3)).statusCode).toBe(400);
+    expect((await nxm(11, 1)).statusCode).toBe(400);
+
+    const created = await nxm(2, 1);
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ discountType: "NXM", value: 2, payQuantity: 1, label: "2x1", live: true });
+    const menu = (await req("GET", "/v1/public/merchants/pizzeria-promo")).json();
+    expect(menu.offers[0]).toMatchObject({ label: "2x1", payQuantity: 1 });
+
+    // 3 gaseosas y una pizza: un par completo de gaseosas → una gratis ($1.500); la pizza no entra.
+    const res = await placeOrder(await ctx.customerToken(), [[coca, 3], [pizza, 1]]);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().order).toMatchObject({ discountMinor: 150_000, promotion: { label: "2x1" }, totalMinor: 900_000 + 450_000 - 150_000 });
+    // Una sola gaseosa: no aplica.
+    expect((await placeOrder(await ctx.customerToken(), [[coca, 1]])).json().order).toMatchObject({ discountMinor: 0, promotion: null });
+  });
+});

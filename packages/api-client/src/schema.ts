@@ -5153,9 +5153,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -5238,9 +5242,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -6931,9 +6939,13 @@ export interface paths {
                                 id: string;
                                 title: string;
                                 label: string;
-                                /** @enum {string} */
-                                discountType: "PERCENT" | "FIXED";
+                                /**
+                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @enum {string}
+                                 */
+                                discountType: "PERCENT" | "FIXED" | "NXM";
                                 value: number;
+                                payQuantity: number | null;
                                 productIds: string[] | null;
                                 minSubtotalMinor: number;
                                 maxDiscountMinor: number | null;
@@ -18667,11 +18679,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -18809,9 +18826,14 @@ export interface paths {
                         /** @description Solo cupones: 3 a 20 letras o números */
                         code?: string | null;
                         title: string;
-                        /** @enum {string} */
-                        discountType: "PERCENT" | "FIXED";
+                        /**
+                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @enum {string}
+                         */
+                        discountType: "PERCENT" | "FIXED" | "NXM";
                         value: number;
+                        /** @description Solo N×M: cuántas paga (menos que `value`) */
+                        payQuantity?: number | null;
                         /** @description null u omitido = todo el menú */
                         productIds?: string[] | null;
                         minSubtotalMinor?: number;
@@ -18843,11 +18865,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;
@@ -18999,9 +19026,14 @@ export interface paths {
                         /** @description Solo cupones: 3 a 20 letras o números */
                         code?: string | null;
                         title: string;
-                        /** @enum {string} */
-                        discountType: "PERCENT" | "FIXED";
+                        /**
+                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @enum {string}
+                         */
+                        discountType: "PERCENT" | "FIXED" | "NXM";
                         value: number;
+                        /** @description Solo N×M: cuántas paga (menos que `value`) */
+                        payQuantity?: number | null;
                         /** @description null u omitido = todo el menú */
                         productIds?: string[] | null;
                         minSubtotalMinor?: number;
@@ -19033,11 +19065,16 @@ export interface paths {
                             kind: "OFFER" | "COUPON";
                             code: string | null;
                             title: string;
-                            /** @enum {string} */
-                            discountType: "PERCENT" | "FIXED";
-                            /** @description Porcentaje (1–90) o monto en centavos */
+                            /**
+                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @enum {string}
+                             */
+                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
-                            /** @description «20% off», «$ 2.000 off» */
+                            /** @description Solo N×M: cuántas paga */
+                            payQuantity: number | null;
+                            /** @description «20% off», «$ 2.000 off», «2x1» */
                             label: string;
                             /** @description null = todo el menú */
                             productIds: string[] | null;

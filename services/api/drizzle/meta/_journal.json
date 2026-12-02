@@ -260,6 +260,13 @@
       "when": 1796229346784,
       "tag": "0036_delivery_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796233355423,
+      "tag": "0037_promotions_nxm",
+      "breakpoints": true
     }
   ]
 }

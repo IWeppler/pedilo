@@ -9,7 +9,7 @@ import { createPromotion, listMerchantPromotions, updatePromotion } from "./serv
 
 const security = [{ bearerAuth: [] }];
 const kindSchema = z.enum([PromotionKind.OFFER, PromotionKind.COUPON]);
-const discountTypeSchema = z.enum([DiscountType.PERCENT, DiscountType.FIXED]);
+const discountTypeSchema = z.enum([DiscountType.PERCENT, DiscountType.FIXED, DiscountType.NXM]).describe("NXM: lleva N, paga M (2x1, 3x2)");
 const money = z.number().int().min(0).max(100_000_000);
 
 export const promotionSchema = z.object({
@@ -18,8 +18,9 @@ export const promotionSchema = z.object({
   code: z.string().nullable(),
   title: z.string(),
   discountType: discountTypeSchema,
-  value: z.number().int().describe("Porcentaje (1–90) o monto en centavos"),
-  label: z.string().describe("«20% off», «$ 2.000 off»"),
+  value: z.number().int().describe("Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva"),
+  payQuantity: z.number().int().nullable().describe("Solo N×M: cuántas paga"),
+  label: z.string().describe("«20% off», «$ 2.000 off», «2x1»"),
   productIds: z.array(z.uuid()).nullable().describe("null = todo el menú"),
   minSubtotalMinor: z.number().int(),
   maxDiscountMinor: z.number().int().nullable(),
@@ -40,6 +41,7 @@ export const publicOfferSchema = z.object({
   label: z.string(),
   discountType: discountTypeSchema,
   value: z.number().int(),
+  payQuantity: z.number().int().nullable(),
   productIds: z.array(z.uuid()).nullable(),
   minSubtotalMinor: z.number().int(),
   maxDiscountMinor: z.number().int().nullable(),
@@ -52,6 +54,7 @@ const promotionBody = z.object({
   title: z.string().trim().min(3).max(60),
   discountType: discountTypeSchema,
   value: z.number().int().min(1).max(100_000_000),
+  payQuantity: z.number().int().min(1).max(9).nullable().optional().describe("Solo N×M: cuántas paga (menos que `value`)"),
   productIds: z.array(z.uuid()).max(200).nullable().optional().describe("null u omitido = todo el menú"),
   minSubtotalMinor: money.optional(),
   maxDiscountMinor: money.min(1).nullable().optional(),
