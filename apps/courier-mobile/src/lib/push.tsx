@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
-import * as Notifications from "expo-notifications";
+import type * as NotificationsModule from "expo-notifications";
 import { useRouter } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppState, Linking, Platform } from "react-native";
@@ -16,11 +16,25 @@ import { api } from "./api";
  * se omite y la bandeja sigue consultando cada 8 s con la app abierta.
  */
 
+/**
+ * `expo-notifications` se carga a mano: en Expo Go faltan módulos nativos que pide al importarse
+ * (`ExpoApplication`) y un `import` normal tiraba la app entera. Sin el módulo, no hay push.
+ */
+const Notifications: typeof NotificationsModule | null = (() => {
+  if (Platform.OS === "web") return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- carga opcional
+    return require("expo-notifications") as typeof NotificationsModule;
+  } catch {
+    return null;
+  }
+})();
+
 /** Mismo id que manda la API (`OFFER_CHANNEL_ID`). */
 const OFFER_CHANNEL_ID = "offers";
 
 // Con la app abierta también se muestra: puede estar en otra pestaña.
-if (Platform.OS !== "web") {
+if (Notifications) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
@@ -31,20 +45,18 @@ export type PushStatus = "granted" | "denied" | "unsupported";
 let registeredToken: string | null = null;
 
 const projectId = () => (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
-const pushSupported = () => Platform.OS !== "web" && Device.isDevice && Boolean(projectId());
+const pushSupported = (): boolean => Notifications !== null && Device.isDevice && Boolean(projectId());
 
 /** Canal propio para las ofertas: suena y aparece arriba aunque el celular esté bloqueado. */
-async function ensureOfferChannel() {
+async function ensureOfferChannel(N: typeof NotificationsModule) {
   if (Platform.OS !== "android") return;
-  await Notifications.setNotificationChannelAsync(OFFER_CHANNEL_ID, {
+  await N.setNotificationChannelAsync(OFFER_CHANNEL_ID, {
     name: "Ofertas de envío",
     description: "Avisa cuando hay un envío para tomar en tu ciudad.",
-    // eslint-disable-next-line import/namespace -- AndroidImportance se reexporta con `export *`; el plugin no lo sigue
-    importance: Notifications.AndroidImportance.MAX,
+    importance: N.AndroidImportance.MAX,
     sound: "default",
     vibrationPattern: [0, 400, 200, 400],
-    // eslint-disable-next-line import/namespace -- ídem
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
   });
 }
 
@@ -53,9 +65,9 @@ async function ensureOfferChannel() {
  * falla hacia afuera. Devuelve en qué quedó el permiso.
  */
 export async function registerForOffers(): Promise<PushStatus> {
-  if (!pushSupported()) return "unsupported";
+  if (!Notifications || !pushSupported()) return "unsupported";
   try {
-    await ensureOfferChannel();
+    await ensureOfferChannel(Notifications);
     const current = await Notifications.getPermissionsAsync();
     const granted = current.granted || (current.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
     if (!granted) return "denied";
@@ -79,7 +91,7 @@ export async function unregisterForOffers(): Promise<void> {
 
 /** Permiso negado: se puede volver a pedir, o hay que activarlo desde los ajustes del sistema. */
 export async function askAgainForOffers(): Promise<PushStatus> {
-  if (!pushSupported()) return "unsupported";
+  if (!Notifications || !pushSupported()) return "unsupported";
   const current = await Notifications.getPermissionsAsync();
   if (!current.granted && !current.canAskAgain) {
     await Linking.openSettings();
@@ -108,7 +120,7 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const register = () => void registerForOffers().then((s) => !cancelled && setStatus(s));
     register();
-    if (!pushSupported()) return;
+    if (!Notifications || !pushSupported()) return;
     // Volvió de los ajustes del sistema con el permiso activado: se registra sin volver a preguntar.
     const appState = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
@@ -138,10 +150,12 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
 
 export const useOfferPush = () => useContext(OfferPushContext);
 
-/** Tocar el aviso de una oferta abre la bandeja. */
-export function OfferNotificationRouter() {
+/** Tocar el aviso de una oferta abre la bandeja. Sin el módulo (Expo Go, web) no hace nada. */
+export const OfferNotificationRouter = Notifications ? NotificationRouter : () => null;
+
+function NotificationRouter() {
   const router = useRouter();
-  const response = Notifications.useLastNotificationResponse();
+  const response = Notifications!.useLastNotificationResponse();
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
     if (url === "/") router.navigate("/");
