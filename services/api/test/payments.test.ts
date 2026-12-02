@@ -226,7 +226,7 @@ describe("cobro con split", () => {
   it("con tarjeta la comisión no es deuda del comercio", async () => {
     const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
     const o = await paidOrder();
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) await transition(o.orderId, to);
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) await transition(o.orderId, to);
     expect((await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor).toBe(before);
   });
 
@@ -290,7 +290,7 @@ describe("reembolsos", () => {
 
   async function agreedClaim(amountMinor: number) {
     const o = await paidOrder();
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) await transition(o.orderId, to);
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) await transition(o.orderId, to);
     const claimId = (
       await req("POST", `/v1/public/orders/${o.orderId}/claim`, {
         headers: { "x-order-token": o.token },

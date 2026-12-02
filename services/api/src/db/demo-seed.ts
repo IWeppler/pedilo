@@ -439,8 +439,7 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       await go("ACCEPTED");
       await go("CANCELLED", h.reason ?? "No podemos prepararlo");
     } else {
-      await go("ACCEPTED");
-      await go("PREPARING");
+      await go("ACCEPTED"); // lo antes posible: pasa solo a «en preparación»
       if (h.delivery) {
         await go("READY");
         await dispatch(menu.merchant.id, orderId, owner, { key: h.key, courier: h.delivery.courier, until: "DELIVERED" });

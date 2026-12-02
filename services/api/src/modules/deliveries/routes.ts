@@ -60,6 +60,7 @@ const offerSchema = z.object({
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
   cashToCollectMinor: z.number().int().describe("Efectivo a cobrar al cliente (se le debe al comercio)"),
+  pickupReady: z.boolean().describe("La comida ya está lista; si no, el comercio la está preparando"),
   expiresAt: z.string().describe("Hora del servidor"),
 });
 
@@ -90,6 +91,7 @@ const deliverySchema = z.object({
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
   cashToCollectMinor: z.number().int(),
+  pickupReady: z.boolean().describe("La comida ya está lista para retirar"),
   courier: z.object({ id: z.uuid(), name: z.string(), phone: z.string(), vehicle: vehicleSchema }).nullable(),
   pinRequired: z.boolean().describe("Para marcar entregado hay que ingresar el PIN del cliente"),
   pin: z.string().nullable().describe("Solo para el comercio; el repartidor nunca lo recibe"),

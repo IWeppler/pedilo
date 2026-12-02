@@ -105,7 +105,6 @@ describe("emails al cliente (ADR 0032)", () => {
     expect((await emailsFor(id))[0]).toMatchObject({ status: "SENT", providerId: "re_123" });
 
     // Lo siguiente del pedido (preparando, listo) no manda más emails.
-    await transition(id, "PREPARING");
     await transition(id, "READY");
     expect(await emailsFor(id)).toHaveLength(1);
   });

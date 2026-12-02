@@ -257,7 +257,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
     // Segundo pedido: ya no es el primero.
     expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 0, platformPromotion: null });
 
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) expect((await transition(placed.id, to)).statusCode).toBe(200);
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(placed.id, to)).statusCode).toBe(200);
     // Comisión del 3% sobre $8.100 ($243) menos el crédito de $1.000: queda saldo a favor.
     expect((await balance()) - before).toBe(24_300 - 100_000);
 

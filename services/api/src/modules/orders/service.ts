@@ -32,11 +32,12 @@ import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyReq
 import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
-import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken } from "../notifications/service";
+import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { accrueOrderCommission, creditPlatformPromotion, quoteOrderCommission } from "../billing/service";
 import {
   cancelDeliveriesForOrder,
+  markPickupReady,
   DEFAULT_OFFER_MINUTES,
   type DeliveryDto,
   type DeliveryStatusEvent,
@@ -1117,11 +1118,45 @@ export async function transitionMerchantOrder(
     if (!row.acknowledgedAt) await tx.update(orders).set({ acknowledgedAt: new Date() }).where(eq(orders.id, row.id));
 
     const updated = await applyTransition(tx, row, to, { actorType: "MERCHANT", actorUserId, reason: reason?.trim() || null });
+    if (to === OrderStatus.ACCEPTED) {
+      if (row.scheduledFor) {
+        await enqueueScheduledReminder(tx, row, row.scheduledFor);
+      } else {
+        // Lo antes posible: aceptar es mandarlo a la cocina. El cliente igual ve los dos pasos.
+        await applyTransition(tx, updated, OrderStatus.PREPARING, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
+      }
+    }
+    // El recordatorio del programado solo tiene sentido mientras siga sin empezarse.
+    if (row.status === OrderStatus.ACCEPTED) await skipPendingNotifications(tx, `scheduled-${row.id}`, `Pasó a ${to}`);
+    if (to === OrderStatus.READY) await markPickupReady(tx, row.id);
     if (to === OrderStatus.READY && row.fulfillmentType === FulfillmentType.PICKUP) {
       await applyTransition(tx, updated, OrderStatus.READY_FOR_PICKUP, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
     }
   });
   return loadOrder(db, orderId);
+}
+
+/** Cuánto antes del horario de un programado se le recuerda al comercio que lo empiece. */
+export const SCHEDULED_REMINDER_MINUTES = 60;
+
+/** Aviso push al comercio una hora antes del horario de un pedido programado (o ya, si falta menos). */
+async function enqueueScheduledReminder(tx: Tx, row: OrderRow, scheduledFor: Date): Promise<void> {
+  const { timezone } = await getBranchSummary(tx, row.branchId);
+  const at = new Intl.DateTimeFormat("es-AR", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(scheduledFor);
+  await enqueueNotification(tx, {
+    kind: "SCHEDULED_REMINDER",
+    audience: "MERCHANT",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: {
+      title: `Programado para las ${at} · ${row.code}`,
+      body: `${row.customerName} · ${row.fulfillmentType === FulfillmentType.PICKUP ? "Retira" : "Envío"}. Empezá a prepararlo.`,
+      url: `/m/${row.merchantId}/orders`,
+      tag: `scheduled-${row.id}`,
+      expiresAt: scheduledFor.toISOString(),
+    },
+    sendAt: new Date(Math.max(Date.now(), scheduledFor.getTime() - SCHEDULED_REMINDER_MINUTES * 60_000)),
+  });
 }
 
 async function applyTransition(
@@ -1295,6 +1330,7 @@ export async function requestOrderDelivery(
         // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
         cashToCollectMinor:
           row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING ? row.totalMinor : 0,
+        pickupReady: row.status === OrderStatus.READY,
       },
       {
         feeMinor: input.feeMinor ?? row.deliveryFeeMinor,

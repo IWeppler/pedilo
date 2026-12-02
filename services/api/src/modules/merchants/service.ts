@@ -966,8 +966,11 @@ export async function merchantCityIds(db: DbOrTx, merchantId: string): Promise<s
 }
 
 /** Ciudad y teléfono de una sucursal (para el reparto). 404 si no existe. */
-export async function getBranchSummary(db: DbOrTx, branchId: string): Promise<{ cityId: string; phone: string | null }> {
-  const [row] = await db.select({ cityId: branches.cityId, phone: branches.phone }).from(branches).where(eq(branches.id, branchId));
+export async function getBranchSummary(db: DbOrTx, branchId: string): Promise<{ cityId: string; phone: string | null; timezone: string }> {
+  const [row] = await db
+    .select({ cityId: branches.cityId, phone: branches.phone, timezone: branches.timezone })
+    .from(branches)
+    .where(eq(branches.id, branchId));
   if (!row) throw notFound("Sucursal");
   return row;
 }

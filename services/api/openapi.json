@@ -27675,6 +27675,10 @@
                         "maximum": 9007199254740991,
                         "description": "Efectivo a cobrar al cliente (se le debe al comercio)"
                       },
+                      "pickupReady": {
+                        "type": "boolean",
+                        "description": "La comida ya está lista; si no, el comercio la está preparando"
+                      },
                       "expiresAt": {
                         "type": "string",
                         "description": "Hora del servidor"
@@ -27690,6 +27694,7 @@
                       "courierFeeMinor",
                       "tipMinor",
                       "cashToCollectMinor",
+                      "pickupReady",
                       "expiresAt"
                     ],
                     "additionalProperties": false
@@ -28097,6 +28102,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
                     "courier": {
                       "anyOf": [
                         {
@@ -28244,6 +28253,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "pickupReady",
                     "courier",
                     "pinRequired",
                     "pin",
@@ -28899,6 +28909,10 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "pickupReady": {
+                        "type": "boolean",
+                        "description": "La comida ya está lista para retirar"
+                      },
                       "courier": {
                         "anyOf": [
                           {
@@ -29075,6 +29089,7 @@
                       "courierFeeMinor",
                       "tipMinor",
                       "cashToCollectMinor",
+                      "pickupReady",
                       "courier",
                       "pinRequired",
                       "pin",
@@ -29554,6 +29569,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
                     "courier": {
                       "anyOf": [
                         {
@@ -29701,6 +29720,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "pickupReady",
                     "courier",
                     "pinRequired",
                     "pin",
@@ -30401,6 +30421,10 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "pickupReady": {
+                        "type": "boolean",
+                        "description": "La comida ya está lista para retirar"
+                      },
                       "courier": {
                         "anyOf": [
                           {
@@ -30548,6 +30572,7 @@
                       "courierFeeMinor",
                       "tipMinor",
                       "cashToCollectMinor",
+                      "pickupReady",
                       "courier",
                       "pinRequired",
                       "pin",
@@ -31001,6 +31026,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
                     "courier": {
                       "anyOf": [
                         {
@@ -31148,6 +31177,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "pickupReady",
                     "courier",
                     "pinRequired",
                     "pin",
@@ -31595,6 +31625,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
                     "courier": {
                       "anyOf": [
                         {
@@ -31742,6 +31776,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "pickupReady",
                     "courier",
                     "pinRequired",
                     "pin",
@@ -32169,6 +32204,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "pickupReady": {
+                      "type": "boolean",
+                      "description": "La comida ya está lista para retirar"
+                    },
                     "courier": {
                       "anyOf": [
                         {
@@ -32316,6 +32355,7 @@
                     "courierFeeMinor",
                     "tipMinor",
                     "cashToCollectMinor",
+                    "pickupReady",
                     "courier",
                     "pinRequired",
                     "pin",
@@ -48887,6 +48927,10 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "pickupReady": {
+                                "type": "boolean",
+                                "description": "El comercio ya marcó la comida como lista"
+                              },
                               "courier": {
                                 "anyOf": [
                                   {
@@ -49028,6 +49072,7 @@
                               "courierFeeMinor",
                               "tipMinor",
                               "cashToCollectMinor",
+                              "pickupReady",
                               "courier",
                               "pinRequired",
                               "pin",
@@ -52046,6 +52091,10 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "pickupReady": {
+                              "type": "boolean",
+                              "description": "El comercio ya marcó la comida como lista"
+                            },
                             "courier": {
                               "anyOf": [
                                 {
@@ -52187,6 +52236,7 @@
                             "courierFeeMinor",
                             "tipMinor",
                             "cashToCollectMinor",
+                            "pickupReady",
                             "courier",
                             "pinRequired",
                             "pin",
