@@ -45,3 +45,17 @@ export function publicRating(summary: Pick<RatingSummary, "average" | "count"> |
 export function canRateUntil(completedAt: Date): Date {
   return new Date(completedAt.getTime() + RATING_WINDOW_DAYS * 86_400_000);
 }
+
+/**
+ * Calificaciones del reparto (ADR 0044): el cliente y el comercio califican al repartidor, y el
+ * repartidor califica el retiro en el comercio. Una de cada tipo por reparto.
+ */
+export const DeliveryRatingKind = {
+  /** El cliente califica al repartidor que le entregó el pedido. */
+  COURIER_BY_CUSTOMER: "COURIER_BY_CUSTOMER",
+  /** El comercio califica al repartidor que hizo el reparto. */
+  COURIER_BY_MERCHANT: "COURIER_BY_MERCHANT",
+  /** El repartidor califica el retiro: si estaba listo, el trato, el embalaje. */
+  PICKUP_BY_COURIER: "PICKUP_BY_COURIER",
+} as const;
+export type DeliveryRatingKind = (typeof DeliveryRatingKind)[keyof typeof DeliveryRatingKind];

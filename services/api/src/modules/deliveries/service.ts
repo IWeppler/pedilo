@@ -1180,3 +1180,47 @@ export async function orderIdsPickedUpByCourier(db: DbOrTx, orderIds: string[]):
     );
   return new Set(rows.map((r) => r.orderId!).filter(Boolean));
 }
+
+// ---------------------------------------------------------------------------
+// Calificaciones del reparto (ADR 0044): los datos que necesita el módulo `ratings`
+// ---------------------------------------------------------------------------
+
+export interface DeliveryRatingFacts {
+  id: string;
+  orderId: string | null;
+  merchantId: string;
+  courierId: string | null;
+  reference: string;
+  status: DeliveryStatus;
+  pickedUpAt: Date | null;
+  deliveredAt: Date | null;
+  updatedAt: Date;
+}
+
+/** Repartos por id o por pedido (los cancelados no cuentan: no hubo reparto). */
+export async function deliveryRatingFacts(db: DbOrTx, by: { ids: string[] } | { orderIds: string[] }): Promise<DeliveryRatingFacts[]> {
+  const list = "ids" in by ? by.ids : by.orderIds;
+  if (list.length === 0) return [];
+  return db
+    .select({
+      id: deliveries.id,
+      orderId: deliveries.orderId,
+      merchantId: deliveries.merchantId,
+      courierId: deliveries.courierId,
+      reference: deliveries.reference,
+      status: deliveries.status,
+      pickedUpAt: deliveries.pickedUpAt,
+      deliveredAt: deliveries.deliveredAt,
+      updatedAt: deliveries.updatedAt,
+    })
+    .from(deliveries)
+    .where(
+      and(
+        "ids" in by ? inArray(deliveries.id, list) : inArray(deliveries.orderId, list),
+        notInArray(deliveries.status, [DeliveryStatus.CANCELLED]),
+      ),
+    );
+}
+
+/** Id del perfil de repartidor del usuario (404 si no tiene). */
+export const getMyCourierId = async (db: DbOrTx, userId: string): Promise<string> => (await myCourier(db, userId)).id;

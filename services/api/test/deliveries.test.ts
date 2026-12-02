@@ -692,3 +692,100 @@ describe("avisos de ofertas a los repartidores (ADR 0025)", () => {
     });
   });
 });
+
+describe("calificaciones del reparto (ADR 0044)", () => {
+  const body = (stars: number, comment?: string) => ({ stars, ...(comment && { comment }) });
+  const byCustomer = (orderId: string, payload: Body, token = buyer) =>
+    req("POST", `/v1/customer/orders/${orderId}/courier-rating`, { token, payload });
+  const byMerchant = (deliveryId: string, payload: Body, token = owner) =>
+    req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/courier-rating`, { token, payload });
+  const pickup = (deliveryId: string, payload: Body, token = c1) =>
+    req("POST", `/v1/courier/deliveries/${deliveryId}/pickup-rating`, { token, payload });
+  /** Pedido llevado por c1 hasta `until` (sin PIN). */
+  const carried = async (until: "ASSIGNED" | "PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED") => {
+    const o = await offeredOrder({ requirePin: false });
+    await accept(c1, o.deliveryId);
+    if (until !== "ASSIGNED") await courierStatus(c1, o.deliveryId, "PICKED_UP");
+    if (until === "DELIVERED") await courierStatus(c1, o.deliveryId, "DELIVERED");
+    if (until === "DELIVERY_FAILED") await courierStatus(c1, o.deliveryId, "DELIVERY_FAILED", undefined, "No atendía nadie");
+    return o;
+  };
+
+  it("el cliente califica al repartidor una vez, con el pedido entregado; sin repartidor no se puede", async () => {
+    const assigned = await carried("ASSIGNED");
+    expect((await byCustomer(assigned.orderId, body(5))).json().error.details.reason).toBe("ORDER_NOT_COMPLETED");
+
+    const o = await carried("DELIVERED");
+    const before = (await req("GET", "/v1/customer/orders", { token: buyer })).json().find((x: { id: string }) => x.id === o.orderId);
+    expect(before).toMatchObject({ courierRating: null, courierRatableUntil: expect.any(String) });
+
+    expect((await byCustomer(o.orderId, body(5), await ctx.customerToken())).statusCode).toBe(404);
+    const ok = await byCustomer(o.orderId, body(5, "Muy amable"));
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({ deliveryId: o.deliveryId, stars: 5 });
+    expect((await byCustomer(o.orderId, body(4))).json().error.details.reason).toBe("RATING_EXISTS");
+    const after = (await req("GET", "/v1/customer/orders", { token: buyer })).json().find((x: { id: string }) => x.id === o.orderId);
+    expect(after).toMatchObject({ courierRating: 5, courierRatableUntil: null });
+
+    // Retiro en el local: no hubo repartidor.
+    const own = await placeOrder("PICKUP");
+    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) await transition(own.id, to);
+    expect((await byCustomer(own.id, body(5))).json().error.details.reason).toBe("NO_COURIER");
+  });
+
+  it("el comercio califica al repartidor (también si no se pudo entregar) y lo ve en el tablero", async () => {
+    const assigned = await carried("ASSIGNED");
+    expect((await byMerchant(assigned.deliveryId, body(3))).json().error.details.reason).toBe("DELIVERY_NOT_COMPLETED");
+
+    const failed = await carried("DELIVERY_FAILED");
+    expect((await byMerchant(failed.deliveryId, body(2), await ctx.customerToken())).statusCode).not.toBe(201);
+    expect((await byMerchant(failed.deliveryId, body(2, "No avisó"))).statusCode).toBe(201);
+
+    const o = await carried("DELIVERED");
+    const done = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=done`, { token: owner })).json() as Array<{
+      id: string;
+      courierRating: { stars: number | null; ratableUntil: string | null } | null;
+    }>;
+    expect(done.find((x) => x.id === o.orderId)!.courierRating).toMatchObject({ stars: null, ratableUntil: expect.any(String) });
+    await byMerchant(o.deliveryId, body(4));
+    const again = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=done`, { token: owner })).json() as typeof done;
+    expect(again.find((x) => x.id === o.orderId)!.courierRating).toEqual({ stars: 4, ratableUntil: null });
+    expect(again.find((x) => x.id === failed.orderId)!.courierRating).toEqual({ stars: 2, ratableUntil: null });
+  });
+
+  it("el repartidor califica el retiro desde que lo retiró; solo los suyos", async () => {
+    const assigned = await carried("ASSIGNED");
+    expect((await pickup(assigned.deliveryId, body(5))).json().error.details.reason).toBe("DELIVERY_NOT_COMPLETED");
+
+    const o = await carried("PICKED_UP");
+    expect((await pickup(o.deliveryId, body(5), c2)).statusCode).toBe(404);
+    expect((await pickup(o.deliveryId, body(2, "Tardaron 20 minutos en tenerlo listo"))).statusCode).toBe(201);
+    const mine = (await req("GET", "/v1/courier/deliveries", { token: c1 })).json() as Array<{ id: string; pickupRating: unknown }>;
+    expect(mine.find((d) => d.id === o.deliveryId)!.pickupRating).toEqual({ stars: 2, ratableUntil: null });
+  });
+
+  it("promedios: el comercio y el repartidor los ven sin saber quién, recién con 5; el admin ve todo", async () => {
+    // Con pocas, nadie ve el promedio ni los comentarios.
+    const few = (await req("GET", `/v1/merchants/${merchantId}/ratings`, { token: owner })).json().pickup;
+    expect(few).toMatchObject({ count: 1, summary: null, comments: [] });
+
+    for (let i = 0; i < 4; i++) {
+      const o = await carried("DELIVERED");
+      await pickup(o.deliveryId, body(5));
+      await byMerchant(o.deliveryId, body(5));
+    }
+    const merchant = (await req("GET", `/v1/merchants/${merchantId}/ratings`, { token: owner })).json().pickup;
+    expect(merchant).toMatchObject({ count: 5, summary: { average: 4.4, count: 5 } });
+    expect(merchant.comments).toEqual([{ stars: 2, comment: "Tardaron 20 minutos en tenerlo listo", createdAt: expect.any(String) }]);
+
+    // c1: 1 del cliente (5) + 2 + 4 + 4×5 del comercio = 7 → promedio 4.4.
+    const courier = (await req("GET", "/v1/courier/ratings", { token: c1 })).json();
+    expect(courier.summary).toMatchObject({ average: 4.4, count: 7 });
+    expect(JSON.stringify(courier)).not.toContain("reference");
+
+    const listed = (await req("GET", "/v1/admin/couriers", { token: admin })).json() as Array<{ rating: { summary: { count: number } | null; recent: Array<{ kind: string; reference: string }> } }>;
+    const top = listed.find((c) => c.rating.summary?.count === 7)!;
+    expect(top.rating.recent.map((r) => r.kind)).toEqual(expect.arrayContaining(["COURIER_BY_CUSTOMER", "COURIER_BY_MERCHANT"]));
+    expect(top.rating.recent[0]!.reference).toEqual(expect.any(String));
+  });
+});

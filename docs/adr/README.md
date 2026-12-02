@@ -47,6 +47,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0041](0041-carga-rapida-e-importacion.md) | Carga rápida del catálogo: código de barras, formulario rápido e importación de planillas | Aceptada |
 | [0042](0042-catalogo-maestro.md) | Catálogo maestro: buscar al cargar un producto y foto sugerida que se copia al aceptarla | Aceptada |
 | [0043](0043-comprobante-de-transferencia.md) | Comprobante de transferencia opcional del cliente: una captura por pedido, que no marca el pago | Aceptada |
+| [0044](0044-calificar-repartidores-y-retiro.md) | Calificar repartidores (cliente y comercio) y el retiro (repartidor), sin saber quién calificó | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

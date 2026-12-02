@@ -93,6 +93,53 @@ async function Ratings({ params }: { params: Props["params"] }) {
           </CardContent>
         </Card>
       )}
+
+      <PickupRatings pickup={data.pickup} />
     </div>
+  );
+}
+
+type Pickup = Awaited<ReturnType<typeof loadRatings>>["pickup"];
+const loadRatings = (merchantId: string) =>
+  merchantCall((api) => api.GET("/v1/merchants/{merchantId}/ratings", { params: { path: { merchantId } } }));
+
+/** El retiro, calificado por los repartidores de Pedilo (ADR 0044). Sin pedido ni repartidor: no se sabe quién fue. */
+function PickupRatings({ pickup }: { pickup: Pickup }) {
+  if (pickup.count === 0) return null;
+  const s = pickup.summary;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>El retiro, según los repartidores</CardTitle>
+        <CardDescription>
+          {s
+            ? "Cómo califican los repartidores de Pedilo el momento de retirar: si estaba listo, el trato y el embalaje. No se muestra en la app ni se sabe quién calificó."
+            : `Te calificaron ${pickup.count} ${pickup.count === 1 ? "vez" : "veces"}. El promedio y los comentarios aparecen con ${MIN_RATINGS_PUBLIC}, para que no se sepa quién calificó.`}
+        </CardDescription>
+      </CardHeader>
+      {s && (
+        <CardContent className="grid gap-4">
+          <p>
+            <span className="text-3xl font-semibold tabular-nums">{fmt(s.average)}</span>{" "}
+            <span className="text-sm text-muted-foreground">
+              de 5 · {s.count} {s.count === 1 ? "calificación" : "calificaciones"}
+            </span>
+          </p>
+          {pickup.comments.length > 0 && (
+            <ul className="divide-y">
+              {pickup.comments.map((c, i) => (
+                <li key={i} className="grid gap-1 py-3 text-sm">
+                  <span aria-label={`${c.stars} de 5 estrellas`} className="tracking-wider">
+                    {"★".repeat(c.stars)}
+                    <span className="text-muted-foreground/40">{"★".repeat(5 - c.stars)}</span>
+                  </span>
+                  <p>«{c.comment}»</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      )}
+    </Card>
   );
 }

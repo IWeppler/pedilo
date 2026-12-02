@@ -5,7 +5,14 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAuth } from "../identity/auth-plugin";
-import { listMerchantRatings, rateOrder } from "./service";
+import {
+  getMyCourierRatings,
+  listMerchantRatings,
+  rateCourierByCustomer,
+  rateCourierByMerchant,
+  rateOrder,
+  ratePickupByCourier,
+} from "./service";
 
 const security = [{ bearerAuth: [] }];
 
@@ -14,6 +21,27 @@ export const publicRatingSchema = z
   .object({ average: z.number().describe("Un decimal, p. ej. 4.6"), count: z.number().int() })
   .nullable()
   .describe("null mientras tenga menos de 5 calificaciones");
+
+const summarySchema = z.object({
+  average: z.number(),
+  count: z.number().int(),
+  distribution: z.array(z.number().int()).length(5).describe("Cuántas de 1 a 5 estrellas"),
+});
+
+/** Calificaciones sin datos de quién calificó (ADR 0044): promedio y comentarios recién con 5 o más. */
+const anonymousRatingsSchema = z.object({
+  count: z.number().int(),
+  summary: summarySchema.nullable().describe("null con menos de 5: con pocas se sabría quién calificó"),
+  comments: z.array(z.object({ stars: z.number().int(), comment: z.string(), createdAt: z.string() })),
+});
+
+const ratingBody = z.object({
+  stars: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(MAX_RATING_COMMENT).nullable().optional(),
+});
+const deliveryRatingResponse = z.object({ deliveryId: z.uuid(), stars: z.number().int(), createdAt: z.string() });
+const deliveryRatingErrors =
+  "409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044).";
 
 export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   app.post(
@@ -41,6 +69,83 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
     async (request, reply) => reply.code(201).send(await rateOrder(db, request.params.orderId, authOf(request).userId, request.body)),
   );
 
+  app.post(
+    "/customer/orders/:orderId/courier-rating",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["ratings"],
+        summary: "Calificar al repartidor de un pedido",
+        description:
+          "Solo quien hizo el pedido, con el pedido entregado por un repartidor de Pedilo. " +
+          "409 ORDER_NOT_COMPLETED o NO_COURIER, además de " +
+          deliveryRatingErrors +
+          " El comentario lo ve solo Pedilo.",
+        security,
+        params: z.object({ orderId: z.uuid() }),
+        body: ratingBody,
+        response: { 201: deliveryRatingResponse, ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await rateCourierByCustomer(db, request.params.orderId, authOf(request).userId, request.body)),
+  );
+
+  app.post(
+    "/merchants/:merchantId/deliveries/:deliveryId/courier-rating",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["ratings"],
+        summary: "Calificar al repartidor de un reparto del comercio",
+        description: "Con el reparto entregado o fallido. " + deliveryRatingErrors + " El comentario lo ve solo Pedilo.",
+        security,
+        params: z.object({ merchantId: z.uuid(), deliveryId: z.uuid() }),
+        body: ratingBody,
+        response: { 201: deliveryRatingResponse, ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(await rateCourierByMerchant(db, request.params.merchantId, request.params.deliveryId, authOf(request).userId, request.body)),
+  );
+
+  app.post(
+    "/courier/deliveries/:deliveryId/pickup-rating",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["ratings"],
+        summary: "Calificar el retiro en el comercio",
+        description:
+          "El repartidor del reparto, desde que lo retiró. " +
+          deliveryRatingErrors +
+          " El comercio ve el promedio y los comentarios sin saber quién calificó.",
+        security,
+        params: z.object({ deliveryId: z.uuid() }),
+        body: ratingBody,
+        response: { 201: deliveryRatingResponse, ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await ratePickupByCourier(db, authOf(request).userId, request.params.deliveryId, request.body)),
+  );
+
+  app.get(
+    "/courier/ratings",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["ratings"],
+        summary: "Cómo califican al repartidor clientes y comercios (sin saber quién)",
+        security,
+        response: { 200: anonymousRatingsSchema, ...errorResponses },
+      },
+    },
+    (request) => getMyCourierRatings(db, authOf(request).userId),
+  );
+
   app.get(
     "/merchants/:merchantId/ratings",
     {
@@ -63,6 +168,7 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
             recent: z.array(
               z.object({ id: z.uuid(), orderCode: z.string(), stars: z.number().int(), comment: z.string().nullable(), createdAt: z.string() }),
             ),
+            pickup: anonymousRatingsSchema.describe("El retiro, calificado por los repartidores (ADR 0044)"),
           }),
           ...errorResponses,
         },

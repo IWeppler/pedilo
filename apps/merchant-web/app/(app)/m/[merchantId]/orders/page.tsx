@@ -17,6 +17,7 @@ import { merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { Deadline } from "./deadline";
+import { CourierRating } from "./courier-rating";
 import { DispatchPanel } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
@@ -296,6 +297,14 @@ function OrderCard({
           <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
         )}
         {!final && <DispatchPanel merchantId={merchantId} order={o} />}
+        {o.dispatch?.courier && o.courierRating && (o.courierRating.stars !== null || o.courierRating.ratableUntil !== null) && (
+          <CourierRating
+            merchantId={merchantId}
+            deliveryId={o.dispatch.id}
+            courierName={o.dispatch.courier.name}
+            stars={o.courierRating.stars}
+          />
+        )}
         {!final && cancelWindowClosed(o) && (
           <p className="text-xs text-muted-foreground">
             Pasaron más de 5 minutos desde que lo aceptaste: si tenés que cancelarlo, escribinos con el código del pedido.

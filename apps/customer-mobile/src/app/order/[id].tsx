@@ -340,6 +340,9 @@ export default function OrderScreen() {
         {mine && (mine.rating !== null || mine.ratableUntil !== null) && (
           <RatingCard orderId={o.id} merchantName={o.merchant.name} rated={mine.rating} initialStars={rate ? Number(rate) : undefined} />
         )}
+        {mine && o.tracking?.courier && (mine.courierRating !== null || mine.courierRatableUntil !== null) && (
+          <RatingCard orderId={o.id} merchantName={o.merchant.name} courierName={o.tracking.courier.name} rated={mine.courierRating} />
+        )}
         {o.leakCheck && (
           <LeakCheckCard
             orderId={o.id}
