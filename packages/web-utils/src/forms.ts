@@ -90,9 +90,9 @@ export function optionalMoney(formData: FormData, key: string): number | undefin
   return typeof value === "string" ? parsePesosToMinor(value) : undefined;
 }
 
-/** Centavos → texto editable en un input ("1500,50" / "1500"). */
+/** Centavos → texto editable en un input, en pesos enteros ("1501" para 150050). */
 export function minorToPesosInput(minor: number): string {
-  const pesos = Math.trunc(minor / 100);
-  const cents = minor % 100;
-  return cents === 0 ? String(pesos) : `${pesos},${String(cents).padStart(2, "0")}`;
+  // Sin centavos en ninguna pantalla: el campo muestra pesos enteros (redondeo half-up).
+  const sign = minor < 0 ? "-" : "";
+  return `${sign}${Math.floor((Math.abs(minor) + 50) / 100)}`;
 }

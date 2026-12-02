@@ -160,9 +160,12 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
       />
       <Text style={{ color: t.muted }}>{d.packageDescription}</Text>
       {!pickedUp && (
-        <Text style={{ color: d.pickupReady ? t.success : t.muted, fontWeight: "600" }}>
-          {d.pickupReady ? "Ya está listo para retirar" : "El comercio todavía lo está preparando"}
-        </Text>
+        <View style={styles.readiness}>
+          <Icon name={d.pickupReady ? "check" : "clock"} size={18} color={d.pickupReady ? t.success : t.muted} />
+          <Text style={{ color: d.pickupReady ? t.success : t.muted, fontWeight: "600", flex: 1 }}>
+            {d.pickupReady ? "Ya está listo para retirar" : "El comercio todavía lo está preparando"}
+          </Text>
+        </View>
       )}
       {d.cashToCollectMinor > 0 && (
         <View style={[styles.cash, { backgroundColor: t.successBg }]}>
@@ -175,7 +178,7 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         {d.tipMinor > 0 ? ` + ${formatARS(d.tipMinor)} de propina` : ""}
       </Text>
 
-      {d.pinRequired && !waiting && (
+      {d.pinRequired && pickedUp && !waiting && (
         <Text style={{ color: d.pinLocked ? t.danger : t.muted, fontSize: 13 }}>
           {d.pinLocked
             ? "PIN bloqueado por demasiados intentos: llamá al comercio para que lo desbloquee."
@@ -317,6 +320,7 @@ const styles = StyleSheet.create({
   stopActions: { flexDirection: "row", gap: space.sm },
   round: { width: 38, height: 38, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   cash: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, padding: space.md },
+  readiness: { flexDirection: "row", gap: space.sm, alignItems: "center" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   action: { flexGrow: 1, borderWidth: 1.5, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: space.md, alignItems: "center" },
   input: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 },

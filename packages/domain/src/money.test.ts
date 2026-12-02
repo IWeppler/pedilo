@@ -16,10 +16,10 @@ describe("money", () => {
   });
 
   it("formato en pesos argentinos", () => {
-    expect(formatARS(348_000)).toBe("$ 3.480,00");
-    expect(formatARS(5)).toBe("$ 0,05");
-    expect(formatARS(123_456_789)).toBe("$ 1.234.567,89");
-    expect(formatARS(-150)).toBe("-$ 1,50");
+    expect(formatARS(348_000)).toBe("$ 3.480");
+    expect(formatARS(5)).toBe("$ 0");
+    expect(formatARS(123_456_789)).toBe("$ 1.234.568"); // sin centavos: redondea half-up
+    expect(formatARS(-150)).toBe("-$ 2");
   });
 });
 

@@ -2,7 +2,7 @@ import { ApiError, unwrap } from "@pedilo/api-client";
 import { formatARS } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -12,8 +12,6 @@ import { Card, Loading } from "@/components/ui";
 import { api, type Offer, useMe, useOffers } from "@/lib/api";
 import { useOfferPush } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
-
-const timeFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * Bandeja de ofertas (SPEC §9.2). Sin la dirección exacta: se ve recién al aceptar. Aceptar
@@ -28,6 +26,12 @@ export default function OffersScreen() {
   const offers = useOffers(available);
   const push = useOfferPush();
   const [message, setMessage] = useState<string | null>(null);
+  // El aviso se va solo a los 8 s; también se cierra tocándolo.
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => setMessage(null), 8000);
+    return () => clearTimeout(id);
+  }, [message]);
 
   const toggle = useMutation({
     mutationFn: (next: boolean) => unwrap(api.PATCH("/v1/courier/me", { body: { available: next } })),
@@ -89,9 +93,16 @@ export default function OffersScreen() {
         </View>
       </View>
       {message && (
-        <Pressable onPress={() => setMessage(null)} style={[styles.notice, { backgroundColor: t.dangerBg }]} accessibilityLiveRegion="polite">
+        <Pressable
+          onPress={() => setMessage(null)}
+          accessibilityRole="button"
+          accessibilityHint="Cierra el aviso"
+          style={[styles.notice, { backgroundColor: t.dangerBg }]}
+          accessibilityLiveRegion="polite"
+        >
           <Icon name="warning" size={18} color={t.danger} />
           <Text style={{ color: t.danger, fontWeight: "600", flex: 1 }}>{message}</Text>
+          <Icon name="close" size={18} color={t.danger} />
         </Pressable>
       )}
 
@@ -138,20 +149,46 @@ export default function OffersScreen() {
   );
 }
 
+/** Minutos que le quedan a la oferta, recalculados cada 15 s: en la moto se lee mejor que una hora. */
+function useMinutesLeft(iso: string): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 60_000));
+}
+
 function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy: boolean; onAccept: () => void; onDecline: () => void }) {
   const t = useTheme();
+  const left = useMinutesLeft(o.expiresAt);
   return (
     <Card>
       <View style={styles.row}>
-        <Text style={[styles.fee, { color: t.text }]}>{formatARS(o.courierFeeMinor + o.tipMinor)}</Text>
-        <Text style={{ color: t.muted }}>vence {timeFormat.format(new Date(o.expiresAt))}</Text>
+        <View>
+          <Text style={[styles.fee, { color: t.text }]}>{formatARS(o.courierFeeMinor + o.tipMinor)}</Text>
+          {o.tipMinor > 0 && <Text style={{ color: t.muted, fontSize: 12 }}>incluye {formatARS(o.tipMinor)} de propina</Text>}
+        </View>
+        <Text style={{ color: left <= 2 ? t.danger : t.muted, fontWeight: left <= 2 ? "700" : "400" }}>
+          {left > 0 ? `Vence en ${left} min` : "Venciendo"}
+        </Text>
       </View>
       <Line icon="store" text={`${o.pickupName} · ${o.pickupAddress}`} />
-      <Line icon="location" text={`Destino: ${o.dropoffArea} (la dirección exacta se ve al aceptar)`} />
+      <Line icon="location" text={`Lleva a ${o.dropoffArea}`} />
       <Line icon="orders" text={o.packageDescription} />
       {/* Si todavía se prepara, el repartidor sabe que puede tener que esperar en el local. */}
-      <Line icon={o.pickupReady ? "check" : "clock"} text={o.pickupReady ? "Ya está listo para retirar" : "Se está preparando"} />
-      {o.cashToCollectMinor > 0 && <Line icon="cash" text={`Cobrás ${formatARS(o.cashToCollectMinor)} en efectivo al cliente`} />}
+      <Line
+        icon={o.pickupReady ? "check" : "clock"}
+        text={o.pickupReady ? "Ya está listo para retirar" : "Se está preparando"}
+        color={o.pickupReady ? t.success : undefined}
+      />
+      {o.cashToCollectMinor > 0 && (
+        <View style={[styles.cash, { backgroundColor: t.successBg }]}>
+          <Icon name="cash" size={18} color={t.success} />
+          <Text style={{ color: t.success, fontWeight: "700", flex: 1 }}>Cobrás {formatARS(o.cashToCollectMinor)} en efectivo</Text>
+        </View>
+      )}
+      <Text style={{ color: t.muted, fontSize: 12 }}>La dirección exacta se ve al aceptar.</Text>
       <View style={styles.actions}>
         <Pressable
           onPress={onDecline}
@@ -174,12 +211,12 @@ function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy
   );
 }
 
-function Line({ icon, text }: { icon: "store" | "location" | "orders" | "cash" | "check" | "clock"; text: string }) {
+function Line({ icon, text, color }: { icon: "store" | "location" | "orders" | "cash" | "check" | "clock"; text: string; color?: string }) {
   const t = useTheme();
   return (
     <View style={styles.line}>
-      <Icon name={icon} size={18} color={t.muted} />
-      <Text style={{ color: t.text, flex: 1 }}>{text}</Text>
+      <Icon name={icon} size={18} color={color ?? t.muted} />
+      <Text style={{ color: color ?? t.text, flex: 1, fontWeight: color ? "600" : "400" }}>{text}</Text>
     </View>
   );
 }
@@ -194,6 +231,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   fee: { fontFamily: font.display, fontSize: 28, fontWeight: "800", fontVariant: ["tabular-nums"] },
   line: { flexDirection: "row", gap: space.sm, alignItems: "flex-start" },
+  cash: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   actions: { flexDirection: "row", gap: space.md, marginTop: space.sm },
   secondary: { flex: 1, borderWidth: 1.5, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 14 },
   primary: { flex: 1.4, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 14 },
