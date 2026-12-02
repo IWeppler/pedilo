@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import Constants from "expo-constants";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import type * as NotificationsModule from "expo-notifications";
 import { useRouter } from "expo-router";
@@ -22,6 +22,8 @@ import { api } from "./api";
  */
 const Notifications: typeof NotificationsModule | null = (() => {
   if (Platform.OS === "web") return null;
+  // En Expo Go para Android (SDK 53+) el módulo se carga pero tira un error al usarse: ni se intenta.
+  if (Platform.OS === "android" && Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- carga opcional
     return require("expo-notifications") as typeof NotificationsModule;

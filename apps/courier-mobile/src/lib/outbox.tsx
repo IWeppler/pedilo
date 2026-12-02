@@ -95,6 +95,13 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [flush]);
 
+  // El aviso de rechazo se va solo a los 8 s; también se cierra tocándolo.
+  useEffect(() => {
+    if (!rejected) return;
+    const id = setTimeout(() => setRejected(null), 8000);
+    return () => clearTimeout(id);
+  }, [rejected]);
+
   useEffect(() => {
     if (pending.length === 0) return;
     const id = setInterval(() => void flush(), RETRY_MS);
@@ -103,6 +110,8 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
 
   const enqueue = useCallback(
     async (deliveryId: string, to: DeliveryStatus, reason: string | null = null, pin: string | null = null) => {
+      // Un nuevo intento reemplaza el aviso del anterior (p. ej. un PIN mal escrito).
+      setRejected(null);
       await persist([...queue.current, { eventId: newEventId(), deliveryId, to, reason, pin, createdAt: new Date().toISOString() }]);
       await flush();
     },
