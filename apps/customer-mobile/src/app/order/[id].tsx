@@ -21,6 +21,7 @@ import { Icon, type IconName } from "@/components/icon";
 import { ClaimSection } from "@/components/claim-section";
 import { LeakCheckCard } from "@/components/leak-check-card";
 import { RatingCard } from "@/components/rating-card";
+import { TransferReceipt } from "@/components/transfer-receipt";
 import { CourierMap } from "@/components/courier-map";
 import { describeSlot } from "@/components/slot-picker";
 import { Badge, Button, ErrorState, Loading } from "@/components/ui";
@@ -257,6 +258,7 @@ export default function OrderScreen() {
                   {o.transfer.alias && <TransferRow t={t} label="Alias" value={o.transfer.alias} />}
                   {o.transfer.cbu && <TransferRow t={t} label="CBU / CVU" value={o.transfer.cbu} />}
                   <TransferRow t={t} label="Monto" value={formatARSWhole(o.totalMinor)} />
+                  <TransferReceipt order={o} token={token} t={t} />
                 </>
               )}
             </Card>
@@ -337,6 +339,9 @@ export default function OrderScreen() {
         {cancelError && <Text style={{ color: t.danger, textAlign: "center" }}>{cancelError}</Text>}
         {mine && (mine.rating !== null || mine.ratableUntil !== null) && (
           <RatingCard orderId={o.id} merchantName={o.merchant.name} rated={mine.rating} initialStars={rate ? Number(rate) : undefined} />
+        )}
+        {mine && o.tracking?.courier && (mine.courierRating !== null || mine.courierRatableUntil !== null) && (
+          <RatingCard orderId={o.id} merchantName={o.merchant.name} courierName={o.tracking.courier.name} rated={mine.courierRating} />
         )}
         {o.leakCheck && (
           <LeakCheckCard

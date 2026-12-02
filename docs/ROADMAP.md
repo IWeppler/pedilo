@@ -59,7 +59,7 @@ Falta:
 - ✅ Vencimiento automático de pedidos no aceptados: plazo por pedido (15 min por defecto) y worker en la API ([ADR 0008](adr/0008-avisos-comercio-y-vencimientos.md)).
 - ✅ Rate limiting de pedidos anónimos: por IP (en memoria) y por teléfono (en la base) ([ADR 0010](adr/0010-limites-anti-abuso-pedidos.md)).
 - ✅ Pedidos programados: franjas de 30 min dentro del horario, anticipación mínima, días hacia adelante y cupo por franja ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)).
-- ✅ Transferencia como medio de pago: alias/CBU del comercio copiado al pedido y confirmación manual del cobro en el panel ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)). Pendiente: comprobante opcional del cliente.
+- ✅ Transferencia como medio de pago: alias/CBU del comercio copiado al pedido y confirmación manual del cobro en el panel ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)). ✅ Comprobante opcional del cliente ([ADR 0043](adr/0043-comprobante-de-transferencia.md)).
 - 🟡 Pago con Mercado Pago y reembolsos (E5): Split 1:1 con OAuth, cobro, webhook y reembolsos en la API, Card Payment Brick en la app y conexión en el panel ([ADR 0021](adr/0021-mercado-pago-split.md)). Falta la prueba real con túnel https: liquidación, reembolso total/parcial y saldo insuficiente → puerta **G1**.
 - ✅ Planes, comisiones y ledger (E9): pricing versionado en la base, plan por comercio con historial, comisión por tramos y tope congelada en cada pedido, devengo al completar, ajustes del admin, simulador ([ADR 0012](adr/0012-planes-comisiones-y-ledger.md)).
 - ✅ Liquidación semanal: corte los lunes, vencimiento, pagos parciales registrados por el admin, estado derivado y todo append-only ([ADR 0013](adr/0013-liquidacion-semanal.md)).
@@ -83,7 +83,7 @@ Falta:
 - ⬜ Chat por pedido (SPEC §11.1).
 - ✅ Comisión por tramos aplicada a pedidos + simulador para el comercio (ADR 0012).
 - ✅ Promociones del comercio: ofertas automáticas y cupones con código, cupo atómico y reversa en cancelaciones ([ADR 0030](adr/0030-promociones-del-comercio.md)). ⬜ Promos pagadas por Pedilo, BOGO y combos.
-- ✅ Calificaciones de comercios: una por pedido terminado, 14 días de plazo y promedio público desde 5 ([ADR 0031](adr/0031-calificaciones-de-comercios.md)). ⬜ Calificar repartidores y el retiro.
+- ✅ Calificaciones de comercios: una por pedido terminado, 14 días de plazo y promedio público desde 5 ([ADR 0031](adr/0031-calificaciones-de-comercios.md)). ✅ Calificar repartidores y el retiro ([ADR 0044](adr/0044-calificar-repartidores-y-retiro.md)).
 - 🟡 Hosting ([ADR 0024](adr/0024-hosting.md)): API en Fly.io São Paulo, en `https://pedilo.fly.dev` desde el 2026-11-27 (deploy a mano con `fly deploy`). Faltan: secretos de Mercado Pago, paneles en Vercel (y `CORS_ORIGINS`), deploy desde CI. Realtime por SSE pendiente.
 - ⬜ Builds de prueba de las apps (APK por EAS, distribución interna) hasta subirlas a Play Store.
 - ⬜ Operación: monitoreo, backups probados, soporte → puerta **G4** (5–10 comercios piloto).

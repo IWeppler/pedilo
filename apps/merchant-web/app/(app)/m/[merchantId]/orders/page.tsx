@@ -17,6 +17,7 @@ import { merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { Deadline } from "./deadline";
+import { CourierRating } from "./courier-rating";
 import { DispatchPanel } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
@@ -270,6 +271,21 @@ function OrderCard({
             {o.transfer.holder}). Confirmala recién cuando la veas en tu cuenta.
           </p>
         )}
+        {o.transferReceipt && (
+          <a
+            href={o.transferReceipt.url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-fit items-center gap-3 rounded-lg border p-2 hover:bg-muted"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- ya viene optimizada desde la API */}
+            <img src={o.transferReceipt.url} alt="Comprobante de la transferencia" className="h-20 w-12 rounded object-cover object-top" />
+            <span className="grid text-xs">
+              <span className="font-medium">Comprobante del cliente</span>
+              <span className="text-muted-foreground">No prueba el pago: fijate que te haya llegado.</span>
+            </span>
+          </a>
+        )}
         {o.commission && (
           <p className="text-xs text-muted-foreground">
             Comisión Pedilo {formatARS(o.commission.amountMinor)}
@@ -281,6 +297,14 @@ function OrderCard({
           <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
         )}
         {!final && <DispatchPanel merchantId={merchantId} order={o} />}
+        {o.dispatch?.courier && o.courierRating && (o.courierRating.stars !== null || o.courierRating.ratableUntil !== null) && (
+          <CourierRating
+            merchantId={merchantId}
+            deliveryId={o.dispatch.id}
+            courierName={o.dispatch.courier.name}
+            stars={o.courierRating.stars}
+          />
+        )}
         {!final && cancelWindowClosed(o) && (
           <p className="text-xs text-muted-foreground">
             Pasaron más de 5 minutos desde que lo aceptaste: si tenés que cancelarlo, escribinos con el código del pedido.

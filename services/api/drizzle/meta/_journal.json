@@ -246,6 +246,20 @@
       "when": 1796047958571,
       "tag": "0034_product_barcode",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796227645717,
+      "tag": "0035_transfer_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796229346784,
+      "tag": "0036_delivery_ratings",
+      "breakpoints": true
     }
   ]
 }

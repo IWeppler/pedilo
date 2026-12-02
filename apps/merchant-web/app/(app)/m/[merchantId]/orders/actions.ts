@@ -120,3 +120,21 @@ export async function acknowledgeOrders(merchantId: string, orderIds: string[]):
   revalidatePath(`/m/${merchantId}/orders`);
   return { ok: true };
 }
+
+/** El comercio califica al repartidor de un reparto terminado (ADR 0044). */
+export async function rateCourier(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const stars = Number(text(formData, "stars"));
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { message: "Elegí de 1 a 5 estrellas" };
+  try {
+    await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/deliveries/{deliveryId}/courier-rating", {
+        params: { path: { merchantId, deliveryId } },
+        body: { stars, comment: optionalText(formData, "comment") ?? null },
+      }),
+    );
+  } catch (err) {
+    return errorToFormState(err, formValues(formData));
+  }
+  revalidatePath(`/m/${merchantId}/orders`);
+  return { saved: true };
+}

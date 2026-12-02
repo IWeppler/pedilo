@@ -1,10 +1,11 @@
-import { CourierStatus, DeliveryStatus, Vehicle } from "@pedilo/domain";
+import { CourierStatus, DeliveryRatingKind, DeliveryStatus, Vehicle } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { courierRatingsForAdmin, deliveryRatingStates } from "../ratings/service";
 import {
   acceptOffer,
   cancelDeliveryByMerchant,
@@ -277,10 +278,28 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         summary: "Mis repartos: en curso o terminados",
         security,
         querystring: z.object({ scope: z.enum(["active", "done"]).default("active") }),
-        response: { 200: z.array(deliverySchema), ...errorResponses },
+        response: {
+          200: z.array(
+            deliverySchema.extend({
+              pickupRating: z
+                .object({ stars: z.number().int().nullable(), ratableUntil: z.string().nullable() })
+                .describe("Calificación del retiro (ADR 0044): las estrellas que diste, o hasta cuándo podés calificar"),
+            }),
+          ),
+          ...errorResponses,
+        },
       },
     },
-    (request) => listMyDeliveries(db, authOf(request).userId, request.query.scope),
+    async (request) => {
+      const list = await listMyDeliveries(db, authOf(request).userId, request.query.scope);
+      const states = new Map(
+        (await deliveryRatingStates(db, DeliveryRatingKind.PICKUP_BY_COURIER, { ids: list.map((d) => d.id) })).map((s) => [s.deliveryId, s]),
+      );
+      return list.map((d) => {
+        const s = states.get(d.id);
+        return { ...d, pickupRating: { stars: s?.stars ?? null, ratableUntil: s?.ratableUntil ?? null } };
+      });
+    },
   );
 
   app.post(
@@ -504,10 +523,36 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         summary: "Repartidores (moderación)",
         security,
         querystring: z.object({ status: courierStatusSchema.optional() }),
-        response: { 200: z.array(adminCourierSchema), ...errorResponses },
+        response: {
+          200: z.array(
+            adminCourierSchema.extend({
+              rating: z
+                .object({
+                  summary: z
+                    .object({ average: z.number(), count: z.number().int(), distribution: z.array(z.number().int()).length(5) })
+                    .nullable(),
+                  recent: z.array(
+                    z.object({
+                      kind: z.enum(["COURIER_BY_CUSTOMER", "COURIER_BY_MERCHANT", "PICKUP_BY_COURIER"]),
+                      reference: z.string(),
+                      stars: z.number().int(),
+                      comment: z.string(),
+                      createdAt: z.string(),
+                    }),
+                  ),
+                })
+                .describe("Cómo lo califican clientes y comercios (ADR 0044): todas, con los últimos comentarios"),
+            }),
+          ),
+          ...errorResponses,
+        },
       },
     },
-    (request) => listCouriersForAdmin(db, request.query.status),
+    async (request) => {
+      const list = await listCouriersForAdmin(db, request.query.status);
+      const ratings = await courierRatingsForAdmin(db, list.map((c) => c.id));
+      return list.map((c) => ({ ...c, rating: ratings.get(c.id) ?? { summary: null, recent: [] } }));
+    },
   );
 
   app.post(

@@ -57,6 +57,9 @@ async function CouriersSection() {
                 · tarifa mínima {formatARS(c.minFeeMinor)} · registrado {formatDateTime(c.createdAt)}
                 {c.lastSeenAt && ` · visto ${formatDateTime(c.lastSeenAt)}`}
                 {c.status === "APPROVED" && (c.available ? " · disponible" : " · no disponible")}
+                {c.rating.summary
+                  ? ` · ${c.rating.summary.average.toLocaleString("es-AR")}★ (${c.rating.summary.count})`
+                  : " · sin calificaciones"}
               </p>
               {c.statusReason && <p className="text-muted-foreground">Motivo: {c.statusReason}</p>}
             </div>

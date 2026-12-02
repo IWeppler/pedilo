@@ -12,17 +12,21 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 const LABELS = ["", "Muy mal", "Mal", "Bien", "Muy bien", "Excelente"] as const;
 
 /**
- * Calificar el comercio de un pedido terminado (ADR 0031): estrellas y un comentario opcional que
- * lee el comercio. Se manda una sola vez.
+ * Calificar un pedido terminado: el comercio (ADR 0031) o el repartidor que lo llevó (ADR 0044).
+ * Estrellas y un comentario opcional; se manda una sola vez. El del comercio lo lee el comercio; el
+ * del repartidor, solo Pedilo.
  */
 export function RatingCard({
   orderId,
   merchantName,
+  courierName,
   initialStars,
   rated,
 }: {
   orderId: string;
   merchantName: string;
+  /** Con nombre: califica al repartidor en lugar del comercio. */
+  courierName?: string | undefined;
   /** Estrellas preelegidas (desde el aviso del inicio). */
   initialStars?: number | undefined;
   /** Ya calificado: muestra cuántas estrellas dio. */
@@ -34,9 +38,14 @@ export function RatingCard({
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const forCourier = courierName !== undefined;
+  const target = forCourier ? courierName : merchantName;
   const send = useMutation({
-    mutationFn: () =>
-      unwrap(api.POST("/v1/customer/orders/{orderId}/rating", { params: { path: { orderId } }, body: { stars, comment: comment.trim() || null } })),
+    mutationFn: async () => {
+      const options = { params: { path: { orderId } }, body: { stars, comment: comment.trim() || null } };
+      if (forCourier) await unwrap(api.POST("/v1/customer/orders/{orderId}/courier-rating", options));
+      else await unwrap(api.POST("/v1/customer/orders/{orderId}/rating", options));
+    },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] }),
     onError: (err) =>
       setError(
@@ -51,10 +60,10 @@ export function RatingCard({
     return (
       <View style={[styles.card, { backgroundColor: t.surface }]}>
         <Text style={[styles.title, { color: t.text }]}>Gracias por calificar</Text>
-        <Text style={{ color: t.muted }} accessibilityLabel={`Le diste ${done} de 5 estrellas a ${merchantName}`}>
+        <Text style={{ color: t.muted }} accessibilityLabel={`Le diste ${done} de 5 estrellas a ${target}`}>
           <Text style={{ color: t.accent }}>{"★".repeat(done)}</Text>
           <Text style={{ color: t.border }}>{"★".repeat(5 - done)}</Text>
-          {"  "}a {merchantName}
+          {"  "}a {target}
         </Text>
       </View>
     );
@@ -63,9 +72,13 @@ export function RatingCard({
   return (
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
-        ¿Cómo estuvo tu pedido?
+        {forCourier ? `¿Cómo te atendió ${courierName}?` : "¿Cómo estuvo tu pedido?"}
       </Text>
-      <Text style={{ color: t.muted }}>Tu calificación ayuda a otros a elegir {merchantName}.</Text>
+      <Text style={{ color: t.muted }}>
+        {forCourier
+          ? "Calificá solo el reparto: la demora en la cocina no es del repartidor."
+          : `Tu calificación ayuda a otros a elegir ${merchantName}.`}
+      </Text>
       <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="Calificación de 1 a 5 estrellas">
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
@@ -86,14 +99,16 @@ export function RatingCard({
           <TextInput
             value={comment}
             onChangeText={setComment}
-            placeholder="Contale al comercio qué te gustó o qué mejorar (opcional)"
+            placeholder={forCourier ? "¿Algo que contarnos del reparto? (opcional)" : "Contale al comercio qué te gustó o qué mejorar (opcional)"}
             placeholderTextColor={t.muted}
-            accessibilityLabel="Comentario para el comercio"
+            accessibilityLabel={forCourier ? "Comentario sobre el reparto" : "Comentario para el comercio"}
             multiline
             maxLength={MAX_RATING_COMMENT}
             style={[styles.input, { backgroundColor: t.background, color: t.text }]}
           />
-          <Text style={{ color: t.muted, fontSize: 12 }}>El comentario lo lee el comercio; no se publica.</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>
+            {forCourier ? "El comentario lo lee solo Pedilo." : "El comentario lo lee el comercio; no se publica."}
+          </Text>
           {error && <Text style={{ color: t.danger, fontWeight: "600" }}>{error}</Text>}
           <Button
             label={send.isPending ? "Enviando…" : "Enviar calificación"}

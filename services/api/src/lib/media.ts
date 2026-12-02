@@ -101,10 +101,12 @@ export const mediaUrl = (path: string | null | undefined): string | null => (pat
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-export type ImageKind = "product" | "logo" | "cover";
+export type ImageKind = "product" | "logo" | "cover" | "receipt";
 
 const SIZES: Record<ImageKind, { width: number; height: number; fit: "inside" | "cover" }> = {
   product: { width: 1200, height: 1200, fit: "inside" },
+  // Capturas de la app del banco: angostas y largas; el texto tiene que seguir leyéndose.
+  receipt: { width: 1200, height: 3000, fit: "inside" },
   logo: { width: 512, height: 512, fit: "cover" },
   cover: { width: 1600, height: 640, fit: "cover" },
 };

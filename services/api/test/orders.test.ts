@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, notificationOutbox, orderEvents, orders, products, pushSubscriptions, users } from "../src/db/schema";
@@ -734,6 +735,52 @@ describe("pago por transferencia y confirmación de cobro (ADR 0011)", () => {
     const transfer = (await order({ paymentMethod: "TRANSFER" })).json().order;
     expect((await reject(transfer.id)).json().paymentStatus).toBe("PENDING");
     expect((await confirm(transfer.id)).json().paymentStatus).toBe("APPROVED");
+  });
+
+  it("comprobante opcional (ADR 0043): el cliente lo sube o lo reemplaza, el comercio lo ve y el pago sigue pendiente", async () => {
+    const shot = await sharp({ create: { width: 540, height: 1200, channels: 3, background: "#eee" } }).png().toBuffer();
+    const upload = (orderId: string, token: string) => {
+      const boundary = `----pedilo${Math.random()}`;
+      return ctx.app.inject({
+        method: "PUT",
+        url: `/v1/public/orders/${orderId}/transfer-receipt`,
+        headers: { "x-order-token": token, "content-type": `multipart/form-data; boundary=${boundary}` },
+        payload: Buffer.concat([
+          Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="c.png"\r\nContent-Type: image/png\r\n\r\n`),
+          shot,
+          Buffer.from(`\r\n--${boundary}--\r\n`),
+        ]),
+      });
+    };
+
+    const { order: created, trackingToken } = (await order({ paymentMethod: "TRANSFER" })).json();
+    expect(created.transferReceipt).toBeNull();
+    expect((await upload(created.id, "token-que-no-es-del-pedido")).statusCode).toBe(404);
+
+    const first = await upload(created.id, trackingToken);
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({
+      paymentStatus: "PENDING",
+      transferReceipt: { url: expect.stringMatching(/^\/media\/merchants\/.+\/receipt-[0-9a-f]{32}-[0-9a-f]+\.webp$/), uploadedAt: expect.any(String) },
+    });
+    const second = (await upload(created.id, trackingToken)).json();
+    expect(second.transferReceipt.url).not.toBe(first.json().transferReceipt.url);
+    // El archivo anterior se borra al reemplazarlo.
+    expect((await ctx.app.inject({ method: "GET", url: first.json().transferReceipt.url })).statusCode).toBe(404);
+
+    const board = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=active`, { token: owner })).json();
+    const seen = board.find((o: { id: string }) => o.id === created.id);
+    expect(seen.transferReceipt.url).toBe(second.transferReceipt.url);
+
+    await confirm(created.id);
+    const late = await upload(created.id, trackingToken);
+    expect(late.statusCode).toBe(409);
+    expect(late.json().error.details.reason).toBe("PAYMENT_NOT_PENDING");
+
+    const cash = (await order()).json();
+    const notTransfer = await upload(cash.order.id, cash.trackingToken);
+    expect(notTransfer.statusCode).toBe(409);
+    expect(notTransfer.json().error.details.reason).toBe("NOT_A_TRANSFER");
   });
 
   it("sin efectivo habilitado → 409 al pedir en efectivo", async () => {

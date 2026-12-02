@@ -1,10 +1,11 @@
 import { unwrap } from "@pedilo/api-client";
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { PickupRating } from "@/components/pickup-rating";
 import { Text } from "@/components/text";
 import { Button, Card, Field, Loading } from "@/components/ui";
 import { api, useBalances, useMe, useMyDeliveries } from "@/lib/api";
@@ -21,6 +22,7 @@ export default function ProfileScreen() {
   const me = useMe();
   const done = useMyDeliveries("done");
   const balances = useBalances();
+  const ratings = useQuery({ queryKey: ["courier", "ratings"], queryFn: () => unwrap(api.GET("/v1/courier/ratings")) });
   const [minFee, setMinFee] = useState<string | null>(null);
 
   const save = useMutation({
@@ -67,6 +69,29 @@ export default function ProfileScreen() {
           {save.isError && <Text style={{ color: t.danger }}>No pudimos guardar. Revisá tu conexión.</Text>}
         </Card>
 
+        {ratings.data && ratings.data.count > 0 && (
+          <>
+            <Text style={[styles.section, { color: t.text }]}>Tu calificación</Text>
+            <Card>
+              {ratings.data.summary ? (
+                <Text style={{ color: t.text }}>
+                  <Text style={{ fontSize: 28, fontWeight: "800" }}>{ratings.data.summary.average.toLocaleString("es-AR")}</Text> de 5 ·{" "}
+                  {ratings.data.summary.count} calificaciones de clientes y comercios
+                </Text>
+              ) : (
+                <Text style={{ color: t.muted }}>
+                  Te calificaron {ratings.data.count} {ratings.data.count === 1 ? "vez" : "veces"}. El promedio aparece con 5, para que no se sepa quién calificó.
+                </Text>
+              )}
+              {ratings.data.comments.slice(0, 5).map((c, i) => (
+                <Text key={i} style={{ color: t.text, fontSize: 14 }}>
+                  <Text style={{ color: t.accent }}>{"★".repeat(c.stars)}</Text> «{c.comment}»
+                </Text>
+              ))}
+            </Card>
+          </>
+        )}
+
         <Text style={[styles.section, { color: t.text }]}>Cuentas con comercios</Text>
         <Card>
           {(balances.data ?? []).length === 0 && <Text style={{ color: t.muted }}>Sin movimientos todavía.</Text>}
@@ -93,12 +118,17 @@ export default function ProfileScreen() {
           </Text>
           <Text style={{ color: t.muted, fontSize: 12 }}>Lo cobrás directo del comercio: Pedilo solo lo registra.</Text>
           {(done.data ?? []).map((d) => (
-            <View key={d.id} style={styles.row}>
-              <Text style={{ color: t.text, flex: 1 }}>
-                {d.reference} · {d.pickup.name}
-                {d.status === "DELIVERY_FAILED" ? " · no se entregó" : ""}
-              </Text>
-              <Text style={{ color: t.muted }}>{d.deliveredAt ? dateFormat.format(new Date(d.deliveredAt)) : ""}</Text>
+            <View key={d.id} style={{ gap: 4 }}>
+              <View style={styles.row}>
+                <Text style={{ color: t.text, flex: 1 }}>
+                  {d.reference} · {d.pickup.name}
+                  {d.status === "DELIVERY_FAILED" ? " · no se entregó" : ""}
+                </Text>
+                <Text style={{ color: t.muted }}>{d.deliveredAt ? dateFormat.format(new Date(d.deliveredAt)) : ""}</Text>
+              </View>
+              {(d.pickupRating.stars !== null || d.pickupRating.ratableUntil !== null) && (
+                <PickupRating deliveryId={d.id} merchantName={d.pickup.name} given={d.pickupRating.stars} />
+              )}
             </View>
           ))}
           {done.data?.length === 0 && <Text style={{ color: t.muted }}>Todavía no hiciste repartos.</Text>}
