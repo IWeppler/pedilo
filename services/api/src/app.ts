@@ -40,6 +40,7 @@ import { merchantRoutes } from "./modules/merchants/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { orderRoutes } from "./modules/orders/routes";
 import { promotionRoutes } from "./modules/promotions/routes";
+import { adsRoutes } from "./modules/ads/routes";
 import { ratingRoutes } from "./modules/ratings/routes";
 import { reportRoutes } from "./modules/reports/routes";
 import { DEFAULT_SETTLEMENT_CONFIG } from "./modules/billing/settlements";
@@ -186,6 +187,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     limits: config.limits,
   });
   await app.register(promotionRoutes, { prefix: "/v1", db });
+  await app.register(adsRoutes, { prefix: "/v1", db });
   await app.register(ratingRoutes, { prefix: "/v1", db });
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(reportRoutes, { prefix: "/v1", db, timeZone: (config.settlement ?? DEFAULT_SETTLEMENT_CONFIG).timeZone });

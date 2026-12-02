@@ -240,6 +240,12 @@ export async function creditPlatformPromotion(
     .onConflictDoNothing();
 }
 
+/** Cargo por publicidad (ADR 0048): va a la liquidación semanal como cualquier deuda. */
+export async function chargeAdFee(tx: DbOrTx, merchantId: string, amountMinor: number, description: string, actorUserId: string | null): Promise<void> {
+  if (amountMinor <= 0) return;
+  await tx.insert(commissionEntries).values({ merchantId, kind: "AD_FEE", amountMinor, description, createdBy: actorUserId });
+}
+
 // ---------------------------------------------------------------------------
 // Ajustes y estado de cuenta
 // ---------------------------------------------------------------------------

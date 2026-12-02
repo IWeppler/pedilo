@@ -281,6 +281,13 @@
       "when": 1796235111461,
       "tag": "0039_promos_pedilo",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796238563378,
+      "tag": "0040_banners",
+      "breakpoints": true
     }
   ]
 }

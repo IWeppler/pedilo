@@ -66,6 +66,7 @@ async function Sidebar({ params }: { params: Params }) {
     ...(approved ? (["orders"] as const) : []),
     "menu",
     "promotions",
+    ...(approved ? (["banners"] as const) : []),
     "local",
     ...(approved ? (["couriers", "reports", "ratings"] as const) : []),
     ...(merchant.status !== "DRAFT" ? (["claims"] as const) : []),

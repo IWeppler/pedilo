@@ -5,12 +5,13 @@ import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { categoryIcon, foodTypeEmoji, Icon, type IconName, rubroEmoji } from "@/components/icon";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
 import { Button, ErrorState, Loading } from "@/components/ui";
-import { useAccountOrders, useCityDishes, useCityMerchants, useCityOffers, useFoodTypes, useMerchantCategories } from "@/lib/api";
+import { useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useFoodTypes, useMerchantCategories } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { useCity } from "@/lib/city";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
@@ -73,6 +74,7 @@ export default function HomeScreen() {
   const merchants = useCityMerchants(city?.slug ?? null, foodTypeId, rubroId);
   const dishes = useCityDishes(city?.slug ?? null);
   const offers = useCityOffers(city?.slug ?? null);
+  const banners = useCityBanners(city?.slug ?? null);
   const accountOrders = useAccountOrders(true);
   const { selected: address } = useDeliveryAddress();
 
@@ -156,7 +158,7 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={merchants.isRefetching}
-            onRefresh={() => void Promise.all([merchants.refetch(), dishes.refetch(), accountOrders.refetch()])}
+            onRefresh={() => void Promise.all([merchants.refetch(), dishes.refetch(), accountOrders.refetch(), banners.refetch()])}
             tintColor={t.primary}
           />
         }
@@ -220,6 +222,9 @@ export default function HomeScreen() {
             </ScrollView>
           </>
         )}
+
+        {/* Banners de los comercios (ADR 0048), con la etiqueta «Publicidad» */}
+        {browsing && (banners.data?.length ?? 0) > 0 && <BannerCarousel banners={banners.data!} onOpen={openMerchant} />}
 
         {/* Ofertas de los comercios (ADR 0030): arriba, para que se vean */}
         {browsing && (offers.data?.length ?? 0) > 0 && (

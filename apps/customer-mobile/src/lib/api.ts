@@ -110,6 +110,21 @@ export function useCityOffers(citySlug: string | null) {
   });
 }
 
+/** Banners de los comercios en la home (ADR 0048). */
+export function useCityBanners(citySlug: string | null) {
+  return useQuery({
+    queryKey: ["city-banners", citySlug],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/banners", { params: { path: { citySlug: citySlug! } } })),
+    enabled: citySlug !== null,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Impresión o toque de un banner. Si falla no pasa nada: es una métrica. */
+export function trackBanner(bannerId: string, kind: "impression" | "click") {
+  void api.POST("/v1/public/banners/{bannerId}/events", { params: { path: { bannerId } }, body: { kind } }).catch(() => undefined);
+}
+
 /** «Platos para probar»: productos con foto de los comercios de la ciudad (ADR 0028). */
 export function useCityDishes(citySlug: string | null) {
   return useQuery({

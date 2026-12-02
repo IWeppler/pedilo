@@ -133,6 +133,47 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<Buff
     .toBuffer();
 }
 
+/** Banners (ADR 0048): 2:1, se piden al menos 720 × 360 y se guardan en 1080 × 540 (pantallas 3x). */
+export const BANNER = { minWidth: 720, minHeight: 360, width: 1080, height: 540, maxBytes: 2 * 1024 * 1024 } as const;
+
+/**
+ * Banner: JPG, PNG o WebP de hasta 2 MB. Se recorta a 2:1 alrededor del punto que eligió el
+ * comercio (`focus`, de 0 a 100 en cada eje) y el recorte tiene que medir al menos 720 × 360.
+ */
+export async function processBanner(input: Buffer, focus: { x: number; y: number }): Promise<Buffer> {
+  if (input.length > BANNER.maxBytes) throw badRequest("La imagen pesa más de 2 MB", { field: "file" });
+  let meta: Metadata;
+  try {
+    meta = await sharp(input).metadata();
+  } catch {
+    throw badRequest("El archivo no es una imagen válida", { field: "file" });
+  }
+  if (!meta.format || !["jpeg", "png", "webp"].includes(meta.format)) {
+    throw badRequest("Formato no soportado: usá JPG, PNG o WebP", { field: "file" });
+  }
+  // Con orientación EXIF de costado, ancho y alto se intercambian.
+  const sideways = (meta.orientation ?? 1) >= 5;
+  const w = (sideways ? meta.height : meta.width) ?? 0;
+  const h = (sideways ? meta.width : meta.height) ?? 0;
+  const cropW = Math.min(w, h * 2);
+  const cropH = Math.floor(cropW / 2);
+  if (cropW < BANNER.minWidth || cropH < BANNER.minHeight) {
+    throw badRequest(`La imagen tiene poca resolución: subí una de al menos ${BANNER.minWidth} × ${BANNER.minHeight} px`, {
+      field: "file",
+      reason: "LOW_RESOLUTION",
+    });
+  }
+  const clamp = (v: number) => Math.min(100, Math.max(0, v)) / 100;
+  const left = Math.round((w - cropW) * clamp(focus.x));
+  const top = Math.round((h - cropH) * clamp(focus.y));
+  return sharp(input)
+    .rotate()
+    .extract({ left, top, width: cropW, height: cropH })
+    .resize({ width: BANNER.width, height: BANNER.height, fit: "cover", withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+}
+
 /** Ruta nueva por cada subida: así las cachés (CDN, Expo Image) nunca muestran la foto vieja. */
 export function mediaPath(merchantId: string, name: string): string {
   return join("merchants", merchantId, `${name}-${randomBytes(6).toString("hex")}.webp`).split(sep).join("/");
