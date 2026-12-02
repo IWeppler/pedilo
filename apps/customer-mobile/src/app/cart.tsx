@@ -296,7 +296,9 @@ export default function CartScreen() {
   const paymentOptions = (["CASH", "TRANSFER", "MERCADO_PAGO"] as const).filter((m) =>
     m === "CASH" ? (payments?.cash ?? true) : m === "TRANSFER" ? payments?.transfer : payments?.card,
   );
-  const couponApplied = Boolean(coupon) && couponUsable && quote.data?.promotion?.code === coupon;
+  const couponApplied =
+    Boolean(coupon) && couponUsable && (quote.data?.promotion?.code === coupon || quote.data?.platformPromotion?.code === coupon);
+  const platformDiscount = quote.data?.platformDiscountMinor ?? 0;
   const applyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) return;
@@ -767,6 +769,13 @@ export default function CartScreen() {
               />
             )}
             {mode === "DELIVERY" && <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />}
+            {platformDiscount > 0 && quote.data?.platformPromotion && (
+              <SummaryRow
+                label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Pedilo)`}
+                value={`−${formatARSWhole(platformDiscount)}`}
+                tone="success"
+              />
+            )}
             <View style={[styles.divider, { backgroundColor: t.border }]} />
             <SummaryRow label="Total" value={formatARSWhole(total)} strong />
           </Card>

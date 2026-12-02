@@ -33,3 +33,8 @@ ADR 0030 cubre las promos que paga el comercio. Para crecer en las ciudades del 
 ## Consecuencias
 - Si el crédito queda a favor del comercio, el pago de ese saldo es manual (un ajuste del admin) mientras no haya pagos salientes.
 - Una devolución por reclamo no toca el crédito de Pedilo.
+
+## Pantallas
+- **Admin:** en «Promos de Pedilo» se ven los usos y lo que lleva pagado Pedilo, y se cargan las promos: tipo, beneficio, ciudades, comercios, fechas y cupo.
+- **App:** el checkout y el detalle del pedido muestran la promo de Pedilo como una línea propia, aparte de la del comercio.
+- **Panel del comercio:** el pedido muestra el descuento de Pedilo y avisa que se le acredita en la liquidación. El estado de cuenta lo lista como «Promo de Pedilo (crédito)».
