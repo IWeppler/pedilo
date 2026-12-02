@@ -30,7 +30,7 @@ export const COMMISSION_OPTIONS = (Object.keys(COMMISSION_NAMES) as CommissionCa
   label: commissionLabel(value),
 }));
 
-/** "Supermercados", o "Supermercados (tope $ 5.000,00 por pedido)" si el pricing vigente tiene tope (ADR 0033: hoy no). */
+/** "Supermercados", o "Supermercados (tope $ 5.000 por pedido)" si el pricing vigente tiene tope (ADR 0033: hoy no). */
 export function commissionLabel(value: CommissionCategory): string {
   const cap = FLAT_PRICING.capsByCategory[value];
   return cap === null ? COMMISSION_NAMES[value] : `${COMMISSION_NAMES[value]} (tope ${formatARS(cap)} por pedido)`;

@@ -637,7 +637,7 @@ describe("avisos de ofertas a los repartidores (ADR 0025)", () => {
     const to = rows.map((r) => r.courierId);
     expect(to).toEqual(expect.arrayContaining([id1, id2]));
     expect(to).not.toContain(idPending);
-    expect(rows[0]!.payload).toMatchObject({ title: "Envío por $ 1.500,00", url: "/", channelId: "offers", expiresAt: expect.any(String) });
+    expect(rows[0]!.payload).toMatchObject({ title: "Envío por $ 1.500", url: "/", channelId: "offers", expiresAt: expect.any(String) });
     expect(rows[0]!.payload.body).toContain("Barrio Norte");
     expect(JSON.stringify(rows[0]!.payload)).not.toContain(DROPOFF);
     expect(JSON.stringify(rows[0]!.payload)).not.toContain("Ana");
@@ -645,7 +645,7 @@ describe("avisos de ofertas a los repartidores (ADR 0025)", () => {
     // Llega al celular de cada uno; un celular dado de baja se borra.
     sent.length = 0;
     await drain();
-    expect(sent).toEqual(expect.arrayContaining([`${T1}|Envío por $ 1.500,00`, `${T2}|Envío por $ 1.500,00`]));
+    expect(sent).toEqual(expect.arrayContaining([`${T1}|Envío por $ 1.500`, `${T2}|Envío por $ 1.500`]));
     const after = await offerRows(deliveryId);
     expect(after.find((r) => r.courierId === id1)).toMatchObject({ status: "SENT", deliveredCount: 1 });
     expect(after.find((r) => r.courierId === id2)).toMatchObject({ status: "SKIPPED" });
@@ -661,7 +661,7 @@ describe("avisos de ofertas a los repartidores (ADR 0025)", () => {
     const rows = await offerRows(deliveryId);
     // El aviso anterior que no salió se descarta; el nuevo va a los dos (c1 la vuelve a ver).
     expect(rows.filter((r) => r.status === "PENDING").map((r) => r.courierId)).toEqual(expect.arrayContaining([id1, id2]));
-    expect(rows.filter((r) => r.status === "PENDING").every((r) => r.payload.title === "Envío por $ 2.500,00")).toBe(true);
+    expect(rows.filter((r) => r.status === "PENDING").every((r) => r.payload.title === "Envío por $ 2.500")).toBe(true);
     expect(rows.some((r) => r.status === "SKIPPED" && r.lastError === "La oferta cambió")).toBe(true);
     await req("PATCH", "/v1/courier/me", { token: c2, payload: { minFeeMinor: 0 } });
     await drain();

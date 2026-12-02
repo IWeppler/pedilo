@@ -65,7 +65,7 @@ const PAGE = `<!doctype html>
   }
   function goBack(delayMs) { setTimeout(function () { location.href = appUrl; }, delayMs); }
   function money(minor) {
-    return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(minor / 100);
+    return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(minor / 100);
   }
   function api(path, init) {
     init = init || {};

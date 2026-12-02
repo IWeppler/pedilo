@@ -412,7 +412,7 @@ function OrderCard({
               {final ? (
                 formatDateTime(o.updatedAt)
               ) : (
-                <Elapsed since={o.createdAt} />
+                <Elapsed since={o.createdAt} warn={!waitingSchedule(o)} />
               )}
             </span>
           </div>

@@ -47,16 +47,13 @@ export function divideRoundHalfUp(numerator: bigint, denominator: bigint): bigin
   return (numerator * TWO + denominator) / (denominator * TWO);
 }
 
-/** Formatea centavos como pesos argentinos, p. ej. 348000 → "$ 3.480,00". */
+/**
+ * Formatea centavos como pesos argentinos enteros, p. ej. 348000 → "$ 3.480". En ninguna pantalla
+ * se muestran centavos: se redondea half-up (igual que `formatARSWhole`). Los montos se siguen
+ * guardando y sumando en centavos.
+ */
 export function formatARS(minor: MinorUnits): string {
-  assertMinorUnits(minor);
-  const sign = minor < 0 ? "-" : "";
-  const abs = Math.abs(minor);
-  const intPart = Math.floor(abs / 100)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  const cents = (abs % 100).toString().padStart(2, "0");
-  return `${sign}$ ${intPart},${cents}`;
+  return formatARSWhole(minor);
 }
 
 /**

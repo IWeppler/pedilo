@@ -23,10 +23,11 @@ describe("parsePesosToMinor", () => {
     expect(parsePesosToMinor("1,234")).toBeNaN();
   });
 
-  it("ida y vuelta con minorToPesosInput", () => {
-    expect(minorToPesosInput(150050)).toBe("1500,50");
+  it("minorToPesosInput muestra pesos enteros (sin centavos, half-up)", () => {
+    expect(minorToPesosInput(150050)).toBe("1501");
+    expect(minorToPesosInput(150049)).toBe("1500");
     expect(minorToPesosInput(150000)).toBe("1500");
-    expect(parsePesosToMinor(minorToPesosInput(150005))).toBe(150005);
+    expect(parsePesosToMinor(minorToPesosInput(150000))).toBe(150000);
   });
 });
 
