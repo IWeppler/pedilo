@@ -417,6 +417,8 @@ export const DEMO_ORDERS: Array<{
   items: Array<{ product: string; variant?: string; options?: Array<[string, number]>; quantity: number; notes?: string }>;
   /** Estados a los que se avanza después de crearlo. */
   advance: string[];
+  /** Con envío: pedir repartidor. "OFFER" la deja publicada; con `courier`, la toma ese repartidor. */
+  dispatch?: "OFFER" | { courier: string; status: "ASSIGNED" | "PICKED_UP" };
 }> = [
   {
     key: "demo-esquina-1",
@@ -443,11 +445,314 @@ export const DEMO_ORDERS: Array<{
       { product: "Humita", variant: "Media docena", quantity: 1 },
     ],
     advance: ["ACCEPTED", "PREPARING", "READY"],
+    dispatch: "OFFER",
+  },
+  {
+    key: "demo-esquina-5",
+    customer: ["Carlos Molina", "3491 555 567"],
+    delivery: { zone: "Barrio Sur", address: "Libertad 220", notes: "Casa con rejas blancas" },
+    items: [
+      { product: "Muzzarella", variant: "Grande (8 porciones)", options: [["Común", 1]], quantity: 2 },
+      { product: "Cerveza Quilmes 1 L", quantity: 2 },
+    ],
+    advance: ["ACCEPTED", "PREPARING"],
+    dispatch: { courier: "repa-diego", status: "PICKED_UP" },
   },
   {
     key: "demo-esquina-4",
     customer: ["Martín Ruiz", "3491 555 456"],
     items: [{ product: "Fugazzeta rellena", options: [["Común", 1]], quantity: 1 }],
     advance: ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"],
+  },
+];
+
+/** Centro de Tostado (plaza San Martín), para ubicar direcciones de ejemplo. */
+const TOSTADO = { lat: -29.2322, lng: -61.7697 };
+const near = (dLat: number, dLng: number) => ({ lat: +(TOSTADO.lat + dLat).toFixed(6), lng: +(TOSTADO.lng + dLng).toFixed(6) });
+
+export interface DemoCustomer {
+  /** Usuario: `npm run dev:token -w @pedilo/api -- --name <user>` entra como él. */
+  user: string;
+  name: string;
+  phone: string;
+  addresses: Array<{ label: "HOME" | "WORK" | "OTHER"; name?: string; line: string; notes?: string; location: { lat: number; lng: number } }>;
+}
+
+/** Clientes registrados (con perfil y direcciones): son los que hacen los pedidos del historial. */
+export const DEMO_CUSTOMERS: DemoCustomer[] = [
+  {
+    user: "ana",
+    name: "Ana Pereyra",
+    phone: "3491 555 101",
+    addresses: [
+      { label: "HOME", line: "Mitre 640", notes: "Portón verde", location: near(0.0021, -0.0012) },
+      { label: "WORK", line: "Sarmiento 1100 (Hospital)", location: near(-0.0043, 0.0031) },
+    ],
+  },
+  { user: "jorge", name: "Jorge Benítez", phone: "3491 555 202", addresses: [{ label: "HOME", line: "Bv. Roca 1520", location: near(0.0065, 0.0008) }] },
+  {
+    user: "sofia",
+    name: "Sofía Medina",
+    phone: "3491 555 303",
+    addresses: [
+      { label: "HOME", line: "Belgrano 455, dpto. 2", notes: "Timbre 2", location: near(-0.0018, 0.0015) },
+      { label: "OTHER", name: "Casa de mamá", line: "Rivadavia 980", location: near(0.0032, 0.0044) },
+    ],
+  },
+  { user: "lucas", name: "Lucas Acosta", phone: "3491 555 404", addresses: [{ label: "HOME", line: "Italia 312", location: near(-0.0009, -0.0036) }] },
+  { user: "valen", name: "Valentina Ríos", phone: "3491 555 505", addresses: [{ label: "HOME", line: "Moreno 788", notes: "Al fondo del pasillo", location: near(0.0012, 0.0052) }] },
+];
+
+export interface DemoCourier {
+  /** Usuario: `npm run dev:token -w @pedilo/api -- --name <user>` entra como él en la app de repartidor. */
+  user: string;
+  name: string;
+  phone: string;
+  vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
+  city: "tostado" | "galvez";
+  status: "APPROVED" | "PENDING_REVIEW" | "SUSPENDED";
+  reason?: string;
+  available?: boolean;
+  /** Pago mínimo que acepta, en pesos. */
+  minFee?: number;
+}
+
+export const DEMO_COURIERS: DemoCourier[] = [
+  { user: "repa-diego", name: "Diego Sosa", phone: "3491 600 111", vehicle: "MOTO", city: "tostado", status: "APPROVED", available: true },
+  { user: "repa-caro", name: "Carolina Vera", phone: "3491 600 222", vehicle: "BIKE", city: "tostado", status: "APPROVED", available: true },
+  { user: "repa-nico", name: "Nicolás Paz", phone: "3491 600 333", vehicle: "MOTO", city: "tostado", status: "APPROVED", available: false, minFee: 2000 },
+  { user: "repa-pablo", name: "Pablo Ibarra", phone: "3491 600 444", vehicle: "CAR", city: "tostado", status: "PENDING_REVIEW" },
+  { user: "repa-mati", name: "Matías Luna", phone: "3491 600 555", vehicle: "MOTO", city: "tostado", status: "SUSPENDED", reason: "Documentación del vehículo vencida" },
+  { user: "repa-gise", name: "Gisela Ortiz", phone: "3404 600 666", vehicle: "BIKE", city: "galvez", status: "APPROVED", available: true },
+];
+
+export interface DemoPromotion {
+  merchant: string;
+  kind: "OFFER" | "COUPON";
+  code?: string;
+  title: string;
+  discountType: "PERCENT" | "FIXED";
+  /** Porcentaje, o monto en pesos. */
+  value: number;
+  /** Nombres de productos; sin esto aplica a todo el menú. */
+  products?: string[];
+  minSubtotal?: number;
+  maxDiscount?: number;
+  perCustomerLimit?: number;
+}
+
+export const DEMO_PROMOTIONS: DemoPromotion[] = [
+  {
+    merchant: "La Esquina de Tostado",
+    kind: "OFFER",
+    title: "10% en pizzas",
+    discountType: "PERCENT",
+    value: 10,
+    products: ["Muzzarella", "Napolitana", "Fugazzeta rellena"],
+  },
+  {
+    merchant: "Burger Club",
+    kind: "COUPON",
+    code: "BURGER1500",
+    title: "$1.500 menos en tu pedido",
+    discountType: "FIXED",
+    value: 1500,
+    minSubtotal: 9000,
+    perCustomerLimit: 1,
+  },
+  { merchant: "Heladería Polo Norte", kind: "OFFER", title: "15% en todo", discountType: "PERCENT", value: 15, maxDiscount: 3000 },
+];
+
+export type DemoItem = { product: string; variant?: string; options?: Array<[string, number]>; quantity: number; notes?: string };
+
+/**
+ * Pedidos ya terminados de los últimos días, de clientes registrados: llenan «Mis pedidos», los
+ * reportes, «Lo más pedido», las calificaciones y la cuenta corriente de los repartidores.
+ */
+export interface DemoHistoryOrder {
+  key: string;
+  merchant: string;
+  customer: string;
+  daysAgo: number;
+  /** Hora local en que se hizo (tiene que caer dentro del horario del comercio). */
+  at: string;
+  /** Sin esto, retira en el local. Si no, la dirección del cliente con esa etiqueta, la zona y quién lo lleva. */
+  delivery?: { address: "HOME" | "WORK" | "OTHER"; zone: string; courier: string };
+  items: DemoItem[];
+  end: "COMPLETED" | "REJECTED" | "CANCELLED";
+  reason?: string;
+  rating?: [stars: number, comment?: string];
+}
+
+export const DEMO_HISTORY: DemoHistoryOrder[] = [
+  {
+    key: "hist-1",
+    merchant: "La Esquina de Tostado",
+    customer: "ana",
+    daysAgo: 1,
+    at: "21:10",
+    delivery: { address: "HOME", zone: "Centro", courier: "repa-diego" },
+    items: [
+      { product: "Muzzarella", variant: "Grande (8 porciones)", options: [["Común", 1]], quantity: 1 },
+      { product: "Carne cortada a cuchillo", variant: "Media docena", options: [["Al horno", 1]], quantity: 1 },
+    ],
+    end: "COMPLETED",
+    rating: [5, "Llegó calentita y rapidísimo. ¡Gracias!"],
+  },
+  {
+    key: "hist-2",
+    merchant: "Burger Club",
+    customer: "jorge",
+    daysAgo: 1,
+    at: "21:40",
+    delivery: { address: "HOME", zone: "Toda la ciudad", courier: "repa-caro" },
+    items: [
+      { product: "Doble cheddar", options: [["A punto", 1]], quantity: 2 },
+      { product: "Papas fritas", variant: "Grandes", options: [["Cheddar", 1]], quantity: 1 },
+    ],
+    end: "COMPLETED",
+    rating: [4, "Muy ricas, las papas un poco frías."],
+  },
+  {
+    key: "hist-3",
+    merchant: "La Esquina de Tostado",
+    customer: "sofia",
+    daysAgo: 2,
+    at: "12:30",
+    items: [{ product: "Fugazzeta rellena", options: [["Común", 1]], quantity: 1 }],
+    end: "COMPLETED",
+    rating: [5],
+  },
+  {
+    key: "hist-4",
+    merchant: "Kiosco 24 hs El Sol",
+    customer: "lucas",
+    daysAgo: 2,
+    at: "23:50",
+    delivery: { address: "HOME", zone: "Cerca", courier: "repa-diego" },
+    items: [
+      { product: "Papas fritas 150 g", quantity: 2 },
+      { product: "Coca-Cola 1,5 L", quantity: 1 },
+      { product: "Alfajor triple", quantity: 3 },
+    ],
+    end: "COMPLETED",
+    rating: [3, "Tardó bastante, pero llegó todo."],
+  },
+  {
+    key: "hist-5",
+    merchant: "La Esquina de Tostado",
+    customer: "valen",
+    daysAgo: 3,
+    at: "20:15",
+    delivery: { address: "HOME", zone: "Centro", courier: "repa-caro" },
+    items: [
+      { product: "Napolitana", variant: "Grande (8 porciones)", options: [["Integral", 1]], quantity: 1 },
+      { product: "Pollo", variant: "Docena", quantity: 1 },
+      { product: "Sprite 1,5 L", quantity: 1 },
+    ],
+    end: "COMPLETED",
+    rating: [4],
+  },
+  {
+    key: "hist-6",
+    merchant: "Burger Club",
+    customer: "ana",
+    daysAgo: 4,
+    at: "20:45",
+    items: [
+      { product: "Clásica", options: [["Jugosa", 1], ["Bacon", 1]], quantity: 1 },
+      { product: "Aros de cebolla", quantity: 1 },
+    ],
+    end: "COMPLETED",
+    rating: [5, "La mejor hamburguesa de Tostado."],
+  },
+  {
+    key: "hist-7",
+    merchant: "La Esquina de Tostado",
+    customer: "jorge",
+    daysAgo: 5,
+    at: "21:00",
+    delivery: { address: "HOME", zone: "Barrio Norte", courier: "repa-nico" },
+    items: [
+      { product: "Muzzarella", variant: "Grande (8 porciones)", options: [["Común", 1], ["Jamón", 1]], quantity: 1 },
+      { product: "Humita", variant: "Docena", quantity: 1 },
+    ],
+    end: "COMPLETED",
+  },
+  {
+    key: "hist-8",
+    merchant: "La Esquina de Tostado",
+    customer: "lucas",
+    daysAgo: 6,
+    at: "22:10",
+    items: [{ product: "Carne cortada a cuchillo", variant: "Docena", options: [["Fritas", 1]], quantity: 1 }],
+    end: "REJECTED",
+    reason: "Nos quedamos sin carne por hoy.",
+  },
+  {
+    key: "hist-9",
+    merchant: "Burger Club",
+    customer: "sofia",
+    daysAgo: 7,
+    at: "21:30",
+    delivery: { address: "OTHER", zone: "Toda la ciudad", courier: "repa-diego" },
+    items: [
+      { product: "Veggie", quantity: 2 },
+      { product: "Papas fritas", variant: "Chicas", quantity: 2 },
+    ],
+    end: "COMPLETED",
+    rating: [2, "Faltó una de las papas."],
+  },
+  {
+    key: "hist-10",
+    merchant: "Heladería Polo Norte",
+    customer: "valen",
+    daysAgo: 8,
+    at: "16:30",
+    items: [
+      { product: "Helado por peso", variant: "1 kg", options: [["Dulce de leche", 1], ["Chocolate", 1], ["Frutilla a la crema", 1]], quantity: 1 },
+    ],
+    end: "COMPLETED",
+    rating: [5],
+  },
+  {
+    key: "hist-11",
+    merchant: "La Esquina de Tostado",
+    customer: "ana",
+    daysAgo: 9,
+    at: "13:00",
+    delivery: { address: "WORK", zone: "Barrio Sur", courier: "repa-caro" },
+    items: [
+      { product: "Jamón y queso", variant: "Docena", quantity: 1 },
+      { product: "Agua mineral 500 ml", quantity: 2 },
+    ],
+    end: "CANCELLED",
+    reason: "Se rompió el horno, perdón.",
+  },
+  {
+    key: "hist-12",
+    merchant: "La Esquina de Tostado",
+    customer: "sofia",
+    daysAgo: 11,
+    at: "20:50",
+    delivery: { address: "HOME", zone: "Centro", courier: "repa-diego" },
+    items: [
+      { product: "Muzzarella", variant: "Grande (8 porciones)", options: [["Común", 1]], quantity: 2 },
+      { product: "Coca-Cola 1,5 L", quantity: 2 },
+    ],
+    end: "COMPLETED",
+    rating: [5, "Como siempre, impecable."],
+  },
+  {
+    key: "hist-13",
+    merchant: "Kiosco 24 hs El Sol",
+    customer: "jorge",
+    daysAgo: 12,
+    at: "02:15",
+    items: [
+      { product: "Energizante 473 ml", quantity: 2 },
+      { product: "Maní salado 200 g", quantity: 1 },
+    ],
+    end: "COMPLETED",
   },
 ];
