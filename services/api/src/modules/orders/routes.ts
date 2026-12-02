@@ -63,6 +63,7 @@ const orderSchema = z.object({
       quantity: z.number().int(),
       totalMinor: z.number().int(),
       notes: z.string().nullable(),
+      comboItems: z.array(z.object({ name: z.string(), quantity: z.number().int() })).describe("Combo (ADR 0046): lo que trae; vacío si no es combo"),
       options: z.array(
         z.object({ groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
       ),

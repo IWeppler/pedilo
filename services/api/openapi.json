@@ -19210,6 +19210,38 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "comboItems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "productId": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "quantity": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "available": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "productId",
+                                      "name",
+                                      "quantity",
+                                      "available"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
                                 }
                               },
                               "required": [
@@ -19224,7 +19256,8 @@
                                 "ageRestricted",
                                 "imageUrl",
                                 "variants",
-                                "modifierGroups"
+                                "modifierGroups",
+                                "comboItems"
                               ],
                               "additionalProperties": false
                             }
@@ -19654,6 +19687,38 @@
                               "additionalProperties": false
                             }
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "available": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "productId",
+                                "name",
+                                "quantity",
+                                "available"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                          },
                           "barcode": {
                             "description": "Código de barras o código interno (ADR 0041); no se publica",
                             "type": [
@@ -19690,6 +19755,7 @@
                           "imageUrl",
                           "variants",
                           "modifierGroups",
+                          "comboItems",
                           "barcode",
                           "active",
                           "sortOrder",
@@ -20704,6 +20770,30 @@
                         "modifiers"
                       ]
                     }
+                  },
+                  "comboItems": {
+                    "description": "Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -20907,6 +20997,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -20943,6 +21065,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -21354,6 +21477,30 @@
                         "modifiers"
                       ]
                     }
+                  },
+                  "comboItems": {
+                    "description": "Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        }
+                      },
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -21567,6 +21714,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -21603,6 +21782,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -22029,6 +22209,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -22065,6 +22277,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -22488,6 +22701,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -22524,6 +22769,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -22967,6 +23213,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -23003,6 +23281,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -23753,6 +24032,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -23789,6 +24100,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -24214,6 +24526,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -24250,6 +24594,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -25496,6 +25841,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "comboItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "available": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "quantity",
+                          "available"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"
+                    },
                     "barcode": {
                       "description": "Código de barras o código interno (ADR 0041); no se publica",
                       "type": [
@@ -25532,6 +25909,7 @@
                     "imageUrl",
                     "variants",
                     "modifierGroups",
+                    "comboItems",
                     "barcode",
                     "active",
                     "sortOrder",
@@ -41495,6 +41873,28 @@
                                   "null"
                                 ]
                               },
+                              "comboItems": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "quantity": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "quantity"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                              },
                               "options": {
                                 "type": "array",
                                 "items": {
@@ -41535,6 +41935,7 @@
                               "quantity",
                               "totalMinor",
                               "notes",
+                              "comboItems",
                               "options"
                             ],
                             "additionalProperties": false
@@ -42402,6 +42803,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -42442,6 +42865,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -44030,6 +44454,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -44070,6 +44516,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -45730,6 +46177,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -45770,6 +46239,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -46799,6 +47269,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -46839,6 +47331,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -47594,6 +48087,28 @@
                                 "null"
                               ]
                             },
+                            "comboItems": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "quantity": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "quantity"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                            },
                             "options": {
                               "type": "array",
                               "items": {
@@ -47634,6 +48149,7 @@
                             "quantity",
                             "totalMinor",
                             "notes",
+                            "comboItems",
                             "options"
                           ],
                           "additionalProperties": false
@@ -48840,6 +49356,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -48880,6 +49418,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -49686,6 +50225,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -49726,6 +50287,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false
@@ -50567,6 +51129,28 @@
                               "null"
                             ]
                           },
+                          "comboItems": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "quantity"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Combo (ADR 0046): lo que trae; vacío si no es combo"
+                          },
                           "options": {
                             "type": "array",
                             "items": {
@@ -50607,6 +51191,7 @@
                           "quantity",
                           "totalMinor",
                           "notes",
+                          "comboItems",
                           "options"
                         ],
                         "additionalProperties": false

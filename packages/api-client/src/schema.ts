@@ -6931,6 +6931,14 @@ export interface paths {
                                             available: boolean;
                                         }[];
                                     }[];
+                                    /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                                    comboItems: {
+                                        /** Format: uuid */
+                                        productId: string;
+                                        name: string;
+                                        quantity: number;
+                                        available: boolean;
+                                    }[];
                                 }[];
                             }[];
                             /** @description Ofertas vigentes (ADR 0030); los cupones no se publican */
@@ -7057,6 +7065,14 @@ export interface paths {
                                         maxQuantity: number;
                                         available: boolean;
                                     }[];
+                                }[];
+                                /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                                comboItems: {
+                                    /** Format: uuid */
+                                    productId: string;
+                                    name: string;
+                                    quantity: number;
+                                    available: boolean;
                                 }[];
                                 /** @description Código de barras o código interno (ADR 0041); no se publica */
                                 barcode: string | null;
@@ -7517,6 +7533,12 @@ export interface paths {
                                 available?: boolean;
                             }[];
                         }[];
+                        /** @description Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo */
+                        comboItems?: {
+                            /** Format: uuid */
+                            productId: string;
+                            quantity: number;
+                        }[];
                     };
                 };
             };
@@ -7564,6 +7586,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -7736,6 +7766,12 @@ export interface paths {
                                 available?: boolean;
                             }[];
                         }[];
+                        /** @description Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo */
+                        comboItems?: {
+                            /** Format: uuid */
+                            productId: string;
+                            quantity: number;
+                        }[];
                     };
                 };
             };
@@ -7783,6 +7819,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -7961,6 +8005,14 @@ export interface paths {
                                     available: boolean;
                                 }[];
                             }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
+                            }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
                             /** @description false = archivado: no aparece en el menú público */
@@ -8120,6 +8172,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -8303,6 +8363,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -8634,6 +8702,14 @@ export interface paths {
                                     available: boolean;
                                 }[];
                             }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
+                            }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
                             /** @description false = archivado: no aparece en el menú público */
@@ -8803,6 +8879,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -9317,6 +9401,14 @@ export interface paths {
                                     maxQuantity: number;
                                     available: boolean;
                                 }[];
+                            }[];
+                            /** @description Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco */
+                            comboItems: {
+                                /** Format: uuid */
+                                productId: string;
+                                name: string;
+                                quantity: number;
+                                available: boolean;
                             }[];
                             /** @description Código de barras o código interno (ADR 0041); no se publica */
                             barcode: string | null;
@@ -15284,6 +15376,11 @@ export interface paths {
                                     quantity: number;
                                     totalMinor: number;
                                     notes: string | null;
+                                    /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                    comboItems: {
+                                        name: string;
+                                        quantity: number;
+                                    }[];
                                     options: {
                                         groupName: string;
                                         name: string;
@@ -15584,6 +15681,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -16114,6 +16216,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -16709,6 +16816,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17086,6 +17198,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17316,6 +17433,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17637,6 +17759,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -17881,6 +18008,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;
@@ -18136,6 +18268,11 @@ export interface paths {
                                 quantity: number;
                                 totalMinor: number;
                                 notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
                                 options: {
                                     groupName: string;
                                     name: string;

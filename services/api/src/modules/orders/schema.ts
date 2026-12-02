@@ -157,6 +157,8 @@ export const orderItems = pgTable(
     quantity: smallint("quantity").notNull(),
     totalMinor: integer("total_minor").notNull(),
     notes: text("notes"),
+    /** Combo (ADR 0046): lo que traía al pedirlo, para la cocina (snapshot). null = producto común. */
+    comboItems: jsonb("combo_items").$type<Array<{ name: string; quantity: number }>>(),
     sortOrder: smallint("sort_order").notNull().default(0),
   },
   (t) => [

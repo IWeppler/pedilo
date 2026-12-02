@@ -82,7 +82,7 @@ Falta:
 - ✅ Avisos de reclamos (Web Push al comercio, Expo Push al cliente) y métricas por comercio ([ADR 0020](adr/0020-avisos-y-metricas-de-reclamos.md)). Falta build propio de la app (EAS) para que lleguen al cliente.
 - ⬜ Chat por pedido (SPEC §11.1).
 - ✅ Comisión por tramos aplicada a pedidos + simulador para el comercio (ADR 0012).
-- ✅ Promociones del comercio: ofertas automáticas y cupones con código, cupo atómico y reversa en cancelaciones ([ADR 0030](adr/0030-promociones-del-comercio.md)). ✅ 2x1 y 3x2 ([ADR 0045](adr/0045-promos-nxm.md)). ⬜ Combos y promos pagadas por Pedilo.
+- ✅ Promociones del comercio: ofertas automáticas y cupones con código, cupo atómico y reversa en cancelaciones ([ADR 0030](adr/0030-promociones-del-comercio.md)). ✅ 2x1 y 3x2 ([ADR 0045](adr/0045-promos-nxm.md)). ✅ Combos ([ADR 0046](adr/0046-combos.md)). ⬜ Promos pagadas por Pedilo.
 - ✅ Calificaciones de comercios: una por pedido terminado, 14 días de plazo y promedio público desde 5 ([ADR 0031](adr/0031-calificaciones-de-comercios.md)). ✅ Calificar repartidores y el retiro ([ADR 0044](adr/0044-calificar-repartidores-y-retiro.md)).
 - 🟡 Hosting ([ADR 0024](adr/0024-hosting.md)): API en Fly.io São Paulo, en `https://pedilo.fly.dev` desde el 2026-11-27 (deploy a mano con `fly deploy`). Faltan: secretos de Mercado Pago, paneles en Vercel (y `CORS_ORIGINS`), deploy desde CI. Realtime por SSE pendiente.
 - ⬜ Builds de prueba de las apps (APK por EAS, distribución interna) hasta subirlas a Play Store.

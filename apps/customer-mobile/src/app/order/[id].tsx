@@ -278,6 +278,11 @@ export default function OrderScreen() {
                   {item.productName}
                   {item.variantName ? ` (${item.variantName})` : ""}
                 </Text>
+                {item.comboItems.length > 0 && (
+                  <Text style={[styles.meta, { color: t.muted }]}>
+                    Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
+                  </Text>
+                )}
                 {item.options.length > 0 && <Text style={[styles.meta, { color: t.muted }]}>{item.options.map((op) => op.name).join(", ")}</Text>}
               </View>
               <Text style={[styles.itemPrice, { color: t.text }]}>{formatARSWhole(item.totalMinor)}</Text>

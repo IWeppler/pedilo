@@ -8,6 +8,7 @@ import { type Actor, recordAudit } from "../audit/service";
 import { categoryBranchIds, getCategory } from "../catalog/service";
 import { findApprovedMerchantBySlug, getMerchantAccess, type PublicMerchantDto } from "../merchants/service";
 import {
+  comboItems,
   type MenuSectionRow,
   menuSections,
   type ModifierGroupRow,
@@ -74,6 +75,11 @@ export interface ProductDto {
   barcode: string | null;
   variants: VariantDto[];
   modifierGroups: ModifierGroupDto[];
+  /**
+   * Combo (ADR 0046): qué productos trae y cuántos de cada uno. Vacío = producto común.
+   * `available` = el producto incluido está activo y disponible; si alguno no, el combo no se vende.
+   */
+  comboItems: Array<{ productId: string; name: string; quantity: number; available: boolean }>;
   createdAt: string;
   updatedAt: string;
 }
@@ -149,6 +155,7 @@ function assemble(
       barcode: p.barcode,
       variants: vs,
       modifierGroups: gs,
+      comboItems: [],
       createdAt: p.createdAt.toISOString(),
       updatedAt: p.updatedAt.toISOString(),
     };
@@ -174,8 +181,28 @@ async function loadProducts(db: DbOrTx, merchantId: string, productIds?: string[
   const mods = groups.length
     ? await db.select().from(modifiers).where(inArray(modifiers.groupId, groups.map((g) => g.id)))
     : [];
-  return assemble(rows, variants, groups, mods);
+  const list = assemble(rows, variants, groups, mods);
+  const combos = await db.select().from(comboItems).where(inArray(comboItems.comboProductId, ids)).orderBy(asc(comboItems.sortOrder));
+  if (combos.length === 0) return list;
+  const parts = await db
+    .select({ id: products.id, name: products.name, active: products.active, available: products.available })
+    .from(products)
+    .where(inArray(products.id, [...new Set(combos.map((c) => c.componentProductId))]));
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  return list.map((p) => {
+    const items = combos
+      .filter((c) => c.comboProductId === p.id)
+      .map((c) => {
+        const part = byId.get(c.componentProductId)!;
+        return { productId: part.id, name: part.name, quantity: c.quantity, available: part.active && part.available };
+      });
+    return items.length ? { ...p, comboItems: items } : p;
+  });
 }
+
+/** Un combo se vende solo si él y todo lo que trae están disponibles (ADR 0046). */
+const sellable = (p: ProductDto): ProductDto =>
+  p.comboItems.length && p.comboItems.some((c) => !c.available) ? { ...p, available: false } : p;
 
 async function loadProduct(db: DbOrTx, merchantId: string, productId: string): Promise<ProductDto> {
   const [product] = await loadProducts(db, merchantId, [productId]);
@@ -258,6 +285,7 @@ export async function getPublicMerchantMenu(db: Db, slug: string): Promise<Publi
   ]);
   const visible = productList
     .filter((p) => p.active)
+    .map(sellable)
     .map(({ active: _a, sortOrder: _s, barcode: _b, createdAt: _c, updatedAt: _u, ...rest }) => rest);
 
   const result: PublicMenuSectionDto[] = sections
@@ -280,7 +308,7 @@ export async function getProductsForOrder(
 ): Promise<Map<string, ProductDto>> {
   if (productIds.length === 0) return new Map();
   const list = await loadProducts(db, merchantId, [...new Set(productIds)]);
-  return new Map(list.filter((p) => p.active).map((p) => [p.id, p]));
+  return new Map(list.filter((p) => p.active).map((p) => [p.id, sellable(p)]));
 }
 
 // ---------------------------------------------------------------------------
@@ -388,6 +416,42 @@ export interface ProductInput {
   barcode?: string | null | undefined;
   variants: VariantInput[];
   modifierGroups: ModifierGroupInput[];
+  /** Combo (ADR 0046): productos que trae. Omitido = no cambia; vacío = deja de ser combo. */
+  comboItems?: Array<{ productId: string; quantity: number }> | undefined;
+}
+
+export const MAX_COMBO_ITEMS = 10;
+
+/**
+ * Guarda lo que trae un combo: productos activos del mismo comercio, sin repetir, sin combos
+ * adentro y sin sí mismo. Un producto que ya está dentro de un combo no puede volverse combo.
+ */
+async function syncComboItems(tx: Tx, merchantId: string, productId: string, items: ProductInput["comboItems"]) {
+  if (items === undefined) return;
+  if (items.length > MAX_COMBO_ITEMS) throw badRequest(`Un combo trae hasta ${MAX_COMBO_ITEMS} productos`, { field: "comboItems" });
+  const ids = items.map((i) => i.productId);
+  if (new Set(ids).size !== ids.length) throw badRequest("Un producto está repetido en el combo: sumale cantidad", { field: "comboItems" });
+  if (ids.includes(productId)) throw badRequest("Un combo no puede incluirse a sí mismo", { field: "comboItems" });
+  if (items.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20)) {
+    throw badRequest("Cada producto del combo va de 1 a 20 unidades", { field: "comboItems" });
+  }
+  if (ids.length) {
+    const parts = await tx
+      .select({ id: products.id, active: products.active })
+      .from(products)
+      .where(and(eq(products.merchantId, merchantId), inArray(products.id, ids)));
+    if (parts.length !== ids.length || parts.some((p) => !p.active)) {
+      throw badRequest("Algún producto del combo no es de este comercio o está archivado", { field: "comboItems" });
+    }
+    const nested = await tx.select({ id: comboItems.comboProductId }).from(comboItems).where(inArray(comboItems.comboProductId, ids)).limit(1);
+    if (nested.length) throw badRequest("Un combo no puede llevar otro combo", { field: "comboItems" });
+    const inside = await tx.select({ id: comboItems.comboProductId }).from(comboItems).where(eq(comboItems.componentProductId, productId)).limit(1);
+    if (inside.length) throw badRequest("Este producto ya está dentro de un combo: no puede ser un combo", { field: "comboItems" });
+  }
+  await tx.delete(comboItems).where(eq(comboItems.comboProductId, productId));
+  if (items.length) {
+    await tx.insert(comboItems).values(items.map((i, sortOrder) => ({ comboProductId: productId, componentProductId: i.productId, quantity: i.quantity, sortOrder })));
+  }
 }
 
 /** Valida con las reglas de dominio (ADR 0006); las rutas del problema van en `details.problems`. */
@@ -522,6 +586,7 @@ export async function createProduct(db: Db, merchantId: string, input: ProductIn
       .returning();
     if (!row) throw new Error("insert sin resultado");
     await syncChildren(tx, row.id, input);
+    await syncComboItems(tx, merchantId, row.id, input.comboItems);
     const dto = await loadProduct(tx, merchantId, row.id);
     await recordAudit(tx, actor, { action: "menu.product.create", entityType: "product", entityId: row.id, after: dto });
     return dto;
@@ -558,6 +623,7 @@ export async function replaceProduct(
       })
       .where(eq(products.id, productId));
     await syncChildren(tx, productId, input);
+    await syncComboItems(tx, merchantId, productId, input.comboItems);
     const dto = await loadProduct(tx, merchantId, productId);
     await recordAudit(tx, actor, { action: "menu.product.update", entityType: "product", entityId: productId, before, after: dto });
     return dto;
@@ -869,6 +935,7 @@ export async function duplicateProduct(db: Db, merchantId: string, productId: st
         modifiers: mods.map(({ id: _mid, ...m }) => m),
       })),
     });
+    await syncComboItems(tx, merchantId, row.id, source.comboItems.map((c) => ({ productId: c.productId, quantity: c.quantity })));
     const dto = await loadProduct(tx, merchantId, row.id);
     await recordAudit(tx, actor, {
       action: "menu.product.duplicate",

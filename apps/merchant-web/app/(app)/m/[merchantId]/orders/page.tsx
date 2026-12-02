@@ -230,6 +230,11 @@ function OrderCard({
                   {item.quantity} × {item.productName}
                   {item.variantName && ` (${item.variantName})`}
                 </span>
+                {item.comboItems.length > 0 && (
+                  <span className="block text-muted-foreground">
+                    Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
+                  </span>
+                )}
                 {item.options.length > 0 && (
                   <span className="block text-muted-foreground">
                     {item.options

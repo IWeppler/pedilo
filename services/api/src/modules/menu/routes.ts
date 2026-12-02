@@ -65,6 +65,9 @@ const productFields = {
   imageUrl: z.string().nullable().describe("Foto (ADR 0017). Relativa a la API (`/media/...`) en modo local"),
   variants: z.array(variantSchema),
   modifierGroups: z.array(modifierGroupSchema),
+  comboItems: z
+    .array(z.object({ productId: z.uuid(), name: z.string(), quantity: z.number().int(), available: z.boolean() }))
+    .describe("Combo (ADR 0046): productos que trae. Vacío = producto común. Si alguno no está disponible, el combo tampoco"),
 };
 export const productSchema = z.object({
   ...productFields,
@@ -179,6 +182,11 @@ const productBody = z.object({
       }),
     )
     .max(MenuLimits.MAX_GROUPS),
+  comboItems: z
+    .array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(20) }))
+    .max(10)
+    .optional()
+    .describe("Combo (ADR 0046): productos del mismo comercio que trae. Omitido = no cambia; vacío = deja de ser combo"),
 });
 
 const sectionBody = z.object({

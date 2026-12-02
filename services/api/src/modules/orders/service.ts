@@ -111,6 +111,8 @@ export interface OrderDto {
     quantity: number;
     totalMinor: number;
     notes: string | null;
+    /** Combo (ADR 0046): lo que trae; vacío si no es combo. */
+    comboItems: Array<{ name: string; quantity: number }>;
     options: Array<{ groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
   }>;
   subtotalMinor: number;
@@ -186,6 +188,7 @@ function toOrderDto(
         quantity: i.quantity,
         totalMinor: i.totalMinor,
         notes: i.notes,
+        comboItems: i.comboItems ?? [],
         options: options
           .filter((op) => op.orderItemId === i.id)
           .map((op) => ({ groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
@@ -613,6 +616,7 @@ async function priceLines(db: DbOrTx, merchantId: string, items: CreateOrderInpu
       quantity: item.quantity,
       totalMinor: result.unitPriceMinor * item.quantity,
       notes: item.notes?.trim() || null,
+      comboItems: product.comboItems.length ? product.comboItems.map((c) => ({ name: c.name, quantity: c.quantity })) : null,
       options,
       ageRestricted: product.ageRestricted,
     };

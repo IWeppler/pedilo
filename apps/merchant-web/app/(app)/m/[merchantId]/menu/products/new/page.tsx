@@ -43,6 +43,7 @@ async function NewProduct({ params, searchParams }: Pick<Props, "params" | "sear
         productTypes={productTypes}
         defaultSectionId={sectionId}
         cancelHref={`/m/${merchantId}/menu`}
+        comboChoices={menu.products.filter((p) => p.active && p.comboItems.length === 0).map((p) => ({ id: p.id, name: p.name }))}
         catalog={{
           search: searchMasterCatalog.bind(null, merchantId),
           known: menu.products.filter((p) => p.barcode).map((p) => ({ id: p.id, name: p.name, barcode: p.barcode })),
