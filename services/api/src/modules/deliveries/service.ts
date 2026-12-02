@@ -12,7 +12,7 @@ import {
   formatARS,
   type Vehicle,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, gt, inArray, lte, notExists, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, notExists, notInArray, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
@@ -202,6 +202,8 @@ export interface OfferDto {
   courierFeeMinor: number;
   tipMinor: number;
   cashToCollectMinor: number;
+  /** La comida ya está lista para retirar; si no, el repartidor sabe que puede esperar. */
+  pickupReady: boolean;
   expiresAt: string;
 }
 
@@ -215,6 +217,7 @@ const toOfferDto = (d: DeliveryRow): OfferDto => ({
   courierFeeMinor: d.courierFeeMinor,
   tipMinor: d.tipMinor,
   cashToCollectMinor: d.cashToCollectMinor,
+  pickupReady: d.pickupReadyAt !== null,
   expiresAt: d.offerExpiresAt!.toISOString(),
 });
 
@@ -232,6 +235,7 @@ export interface DeliveryDto {
   courierFeeMinor: number;
   tipMinor: number;
   cashToCollectMinor: number;
+  pickupReady: boolean;
   courier: { id: string; name: string; phone: string; vehicle: Vehicle } | null;
   /** Para marcar entregado hay que ingresar el PIN que tiene el cliente (ADR 0016). */
   pinRequired: boolean;
@@ -275,6 +279,7 @@ function toDeliveryDto(
     courierFeeMinor: d.courierFeeMinor,
     tipMinor: d.tipMinor,
     cashToCollectMinor: d.cashToCollectMinor,
+    pickupReady: d.pickupReadyAt !== null,
     courier: courier ? { id: courier.id, name: courier.displayName, phone: courier.phone, vehicle: courier.vehicle } : null,
     pinRequired: d.pinRequired,
     pin: showPin && d.pinRequired ? d.dropoffPin : null,
@@ -329,6 +334,8 @@ export interface DeliveryRequest {
   recipient: { name: string; phone: string };
   packageDescription: string;
   cashToCollectMinor: number;
+  /** El pedido ya está listo al pedir el repartidor. */
+  pickupReady?: boolean;
 }
 
 export const DEFAULT_OFFER_MINUTES = 10;
@@ -367,6 +374,7 @@ export async function requestDelivery(
         packageDescription: req.packageDescription,
         courierFeeMinor: offer.feeMinor,
         cashToCollectMinor: req.cashToCollectMinor,
+        pickupReadyAt: req.pickupReady ? now : null,
         pinRequired: offer.requirePin ?? true,
         dropoffPin: (offer.requirePin ?? true) ? String(randomInt(0, 10_000)).padStart(4, "0") : null,
       })
@@ -397,6 +405,14 @@ export async function requestDelivery(
  * Se canceló el pedido: se cancela su reparto si todavía no salió (SPEC §9.0). Con el paquete en
  * manos del repartidor no se cancela (el pedido tampoco se puede cancelar en ese punto).
  */
+/** El comercio marcó el pedido como listo: el repartidor (o quien mire la oferta) lo ve. */
+export async function markPickupReady(tx: Tx, orderId: string, now = new Date()): Promise<void> {
+  await tx
+    .update(deliveries)
+    .set({ pickupReadyAt: now })
+    .where(and(eq(deliveries.orderId, orderId), isNull(deliveries.pickupReadyAt)));
+}
+
 export async function cancelDeliveriesForOrder(tx: Tx, orderId: string, reason: string | null): Promise<void> {
   const rows = await tx
     .select()

@@ -265,14 +265,19 @@ describe("seguimiento y cancelación del cliente", () => {
 });
 
 describe("gestión del comercio", () => {
-  it("flujo de retiro: aceptar → preparar → listo (pasa solo a «listo para retirar») → retirado", async () => {
+  it("flujo de retiro: aceptar (pasa solo a «en preparación») → listo (pasa solo a «listo para retirar») → retirado", async () => {
     const { order, trackingToken } = (await placeOrder(pickupBody())).json();
     const go = (to: string, reason?: string) =>
       req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to, ...(reason && { reason }) } });
 
     expect((await go("PREPARING")).statusCode).toBe(409); // todavía no fue aceptado
-    expect((await go("ACCEPTED")).json().status).toBe("ACCEPTED");
-    expect((await go("PREPARING")).json().status).toBe("PREPARING");
+    // Lo antes posible: aceptar es mandarlo a la cocina.
+    const accepted = (await go("ACCEPTED")).json();
+    expect(accepted.status).toBe("PREPARING");
+    expect(accepted.events.slice(-2).map((e: { toStatus: string; actorType: string }) => [e.toStatus, e.actorType])).toEqual([
+      ["ACCEPTED", "MERCHANT"],
+      ["PREPARING", "SYSTEM"],
+    ]);
     const ready = (await go("READY")).json();
     expect(ready.status).toBe("READY_FOR_PICKUP");
     expect(ready.events.slice(-2).map((e: { toStatus: string; actorType: string }) => [e.toStatus, e.actorType])).toEqual([
@@ -314,7 +319,8 @@ describe("gestión del comercio", () => {
       await placeOrder(pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456" } }))
     ).json();
     const go = (to: string) => req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to } });
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP_BY_COURIER", "DELIVERED"]) {
+    expect((await go("ACCEPTED")).json().status).toBe("PREPARING"); // aceptar lo manda a la cocina
+    for (const to of ["READY", "PICKED_UP_BY_COURIER", "DELIVERED"]) {
       expect((await go(to)).json().status).toBe(to);
     }
     expect((await go("READY_FOR_PICKUP")).statusCode).toBe(409);
@@ -406,7 +412,7 @@ describe("avisos al comercio y vencimiento", () => {
     expect(seen.events.at(-1)).toMatchObject({ fromStatus: "PLACED", toStatus: "EXPIRED", actorType: "SYSTEM" });
 
     const stillAccepted = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json();
-    expect(stillAccepted.find((o: { id: string }) => o.id === accepted.id)).toMatchObject({ status: "ACCEPTED" });
+    expect(stillAccepted.find((o: { id: string }) => o.id === accepted.id)).toMatchObject({ status: "PREPARING" });
   });
 
   it("respeta un plazo configurado al crear", async () => {
@@ -611,6 +617,16 @@ describe("pedidos programados (ADR 0011)", () => {
   it("programa en una franja válida; el plazo de aceptación es 30 min antes", async () => {
     const { order } = await createOrder(ctx.db, input({ scheduledFor: noon }), newKey(), { secret, now });
     expect(order).toMatchObject({ status: "PLACED", scheduledFor: noon, acceptDeadlineAt: "2026-11-30T14:30:00.000Z" });
+
+    // Aceptar un programado no lo manda a la cocina: queda aceptado, con un recordatorio una hora antes.
+    const go = (to: string) => req("POST", `/v1/merchants/${merchantId}/orders/${order.id}/transition`, { token: owner, payload: { to } });
+    expect((await go("ACCEPTED")).json().status).toBe("ACCEPTED");
+    const reminder = async () =>
+      (await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, order.id), eq(notificationOutbox.kind, "SCHEDULED_REMINDER"))))[0]!;
+    expect(await reminder()).toMatchObject({ status: "PENDING", audience: "MERCHANT", payload: { tag: `scheduled-${order.id}` } });
+    // Empezarlo descarta el recordatorio: ya no hace falta.
+    expect((await go("PREPARING")).json().status).toBe("PREPARING");
+    expect((await reminder()).status).toBe("SKIPPED");
   });
 
   it("franja desalineada, fuera de horario o antes de la anticipación → SLOT_UNAVAILABLE", async () => {

@@ -45,7 +45,7 @@ const transition = (orderId: string, to: string) =>
   req("POST", `/v1/merchants/${merchantId}/orders/${orderId}/transition`, { token: owner, payload: { to } });
 
 const complete = async (orderId: string) => {
-  for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) expect((await transition(orderId, to)).statusCode).toBe(200);
+  for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(orderId, to)).statusCode).toBe(200);
 };
 
 const billing = () => req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner });

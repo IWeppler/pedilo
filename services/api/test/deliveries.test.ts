@@ -229,12 +229,13 @@ describe("G2: aceptación atómica, estados y reconexión", () => {
     expect((await offers(loser)).json().map((o: { id: string }) => o.id)).not.toContain(deliveryId);
 
     // El comercio ve quién lo lleva; el pedido no cambió de estado.
-    expect(await orderStatus(orderId)).toMatchObject({ status: "ACCEPTED", dispatch: { status: "ASSIGNED" } });
+    expect(await orderStatus(orderId)).toMatchObject({ status: "PREPARING", dispatch: { status: "ASSIGNED", pickupReady: false } });
   });
 
   it("con repartidor asignado, el comercio no marca el envío a mano", async () => {
-    expect((await transition(orderId, "PREPARING")).statusCode).toBe(200); // preparar/listo sí
-    expect((await transition(orderId, "READY")).statusCode).toBe(200);
+    expect((await transition(orderId, "READY")).statusCode).toBe(200); // listo sí
+    // El repartidor ve que la comida ya está lista.
+    expect(await orderStatus(orderId)).toMatchObject({ dispatch: { pickupReady: true } });
     expect((await transition(orderId, "PICKED_UP_BY_COURIER")).json().error.details.reason).toBe("DELIVERY_IN_PROGRESS");
   });
 
@@ -311,7 +312,6 @@ describe("vencimiento, cancelaciones y reasignación", () => {
 
   it("el comercio cancela la búsqueda y lo manda por su cuenta", async () => {
     const { orderId, deliveryId } = await offeredOrder();
-    await transition(orderId, "PREPARING");
     await transition(orderId, "READY");
     expect((await transition(orderId, "PICKED_UP_BY_COURIER")).json().error.details.reason).toBe("DELIVERY_IN_PROGRESS");
     const res = await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/cancel`, { token: owner, payload: { reason: "Lo llevo yo" } });
@@ -729,7 +729,7 @@ describe("calificaciones del reparto (ADR 0044)", () => {
 
     // Retiro en el local: no hubo repartidor.
     const own = await placeOrder("PICKUP");
-    for (const to of ["ACCEPTED", "PREPARING", "READY", "PICKED_UP"]) await transition(own.id, to);
+    for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) await transition(own.id, to);
     expect((await byCustomer(own.id, body(5))).json().error.details.reason).toBe("NO_COURIER");
   });
 

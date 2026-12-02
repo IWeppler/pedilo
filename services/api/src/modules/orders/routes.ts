@@ -148,6 +148,7 @@ const deliverySchema = z.object({
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
   cashToCollectMinor: z.number().int(),
+  pickupReady: z.boolean().describe("El comercio ya marcó la comida como lista"),
   courier: z.object({ id: z.uuid(), name: z.string(), phone: z.string(), vehicle: z.string() }).nullable(),
   pinRequired: z.boolean().describe("Para marcar entregado hay que ingresar el PIN del cliente"),
   pin: z.string().nullable().describe("Solo para el comercio; el repartidor nunca lo recibe"),

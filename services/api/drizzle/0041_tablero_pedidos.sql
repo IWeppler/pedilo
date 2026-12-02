@@ -1,0 +1,1 @@
+ALTER TABLE "deliveries" ADD COLUMN "pickup_ready_at" timestamp with time zone;

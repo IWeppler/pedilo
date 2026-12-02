@@ -6,19 +6,20 @@ import {
   ORDER_STATUS_LABELS,
 } from "@pedilo/domain";
 import { formatDateTime, formatSlot } from "@pedilo/web-utils";
+import { Bike, MapPin, Printer, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { Deadline } from "./deadline";
 import { CourierRating } from "./courier-rating";
-import { DispatchPanel } from "./dispatch";
+import { Deadline } from "./deadline";
+import { DispatchPanel, SearchingDot } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
 import { PaymentConfirm } from "./payment-confirm";
@@ -33,6 +34,99 @@ export default function OrdersPage({ params, searchParams }: Props) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Colores por estado: el borde izquierdo de la card y su etiqueta. Se leen de un vistazo.
+// ---------------------------------------------------------------------------
+
+type Tone =
+  "new" | "accepted" | "preparing" | "ready" | "out" | "done" | "failed";
+
+const TONE: Record<Tone, { border: string; badge: string; dot: string }> = {
+  new: {
+    border: "border-l-red-500",
+    badge: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+    dot: "bg-red-500",
+  },
+  accepted: {
+    border: "border-l-sky-500",
+    badge: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+    dot: "bg-sky-500",
+  },
+  preparing: {
+    border: "border-l-amber-500",
+    badge: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+    dot: "bg-amber-500",
+  },
+  ready: {
+    border: "border-l-emerald-500",
+    badge:
+      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+    dot: "bg-emerald-500",
+  },
+  out: {
+    border: "border-l-violet-500",
+    badge:
+      "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+    dot: "bg-violet-500",
+  },
+  done: {
+    border: "border-l-border",
+    badge: "bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
+  },
+  failed: {
+    border: "border-l-destructive/60",
+    badge: "bg-destructive/10 text-destructive",
+    dot: "bg-destructive",
+  },
+};
+
+function toneOf(status: Order["status"]): Tone {
+  switch (status) {
+    case "PLACED":
+      return "new";
+    case "ACCEPTED":
+      return "accepted";
+    case "PREPARING":
+      return "preparing";
+    case "READY":
+    case "READY_FOR_PICKUP":
+      return "ready";
+    case "PICKED_UP_BY_COURIER":
+      return "out";
+    case "REJECTED":
+    case "CANCELLED":
+    case "DELIVERY_FAILED":
+      return "failed";
+    default:
+      return isOrderFinal(status) ? "done" : "accepted";
+  }
+}
+
+/** Columnas del tablero, en el orden en que avanza un pedido. */
+const COLUMNS: Array<{ title: string; tones: Tone[] }> = [
+  { title: "Nuevos", tones: ["new"] },
+  { title: "En cocina", tones: ["accepted", "preparing"] },
+  { title: "Listos", tones: ["ready"] },
+  { title: "En camino", tones: ["out"] },
+];
+
+/** Programado aceptado que todavía no se empezó: espera arriba del tablero, no en la cocina. */
+const waitingSchedule = (o: Order) => o.status === "ACCEPTED" && o.scheduledFor !== null;
+/** Minutos hasta una hora (negativo si ya pasó). */
+const minutesUntil = (iso: string) => Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
+/** Con menos de una hora para el horario, el programado se avisa: hay que empezarlo. */
+const SCHEDULE_ALERT_MINUTES = 60;
+const scheduleDue = (o: Order) => waitingSchedule(o) && minutesUntil(o.scheduledFor!) <= SCHEDULE_ALERT_MINUTES;
+
+const searchingCourier = (o: Order) =>
+  o.dispatch?.status === "OFFERED" || o.dispatch?.status === "OFFER_EXPIRED";
+/** Efectivo o transferencia que el comercio todavía no marcó como cobrado, en un pedido que se completó. */
+const awaitingMoney = (o: Order) =>
+  o.paymentStatus === "PENDING" &&
+  o.paymentMethod !== "MERCADO_PAGO" &&
+  ["DELIVERED", "PICKED_UP"].includes(o.status);
+
 async function Orders({
   params,
   searchParams,
@@ -46,69 +140,175 @@ async function Orders({
       }),
     { notFoundOn404: true },
   );
-  // Los nuevos (sin aceptar) arriba; el resto, del más antiguo al más nuevo.
-  const sorted =
-    scope === "active"
-      ? [
-          ...orders.filter((o) => o.status === "PLACED"),
-          ...orders.filter((o) => o.status !== "PLACED"),
-        ]
-      : orders;
+  const oldestFirst = [...orders].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  );
+  const searching = orders.filter(searchingCourier).length;
+  const scheduled = oldestFirst
+    .filter(waitingSchedule)
+    .sort((a, b) => a.scheduledFor!.localeCompare(b.scheduledFor!));
+  const due = scheduled.filter(scheduleDue).length;
+  const unpaid = orders.filter(awaitingMoney).length;
 
   return (
     <>
       <PageHeader title="Pedidos" />
-      <nav
-        className="inline-flex w-fit rounded-lg bg-muted p-1"
-        aria-label="Pedidos"
-      >
-        {(
-          [
+      <div data-wide className="flex flex-wrap items-center gap-2">
+        <nav
+          className="inline-flex w-fit rounded-lg bg-muted p-1"
+          aria-label="Pedidos"
+        >
+          {(
             [
-              "active",
-              `En curso${orders.length && scope === "active" ? ` (${orders.length})` : ""}`,
-            ],
-            ["done", "Finalizados"],
-          ] as const
-        ).map(([value, label]) => (
-          <Link
-            key={value}
-            href={`/m/${merchantId}/orders?scope=${value}`}
-            aria-current={scope === value ? "page" : undefined}
-            className={cn(
-              "rounded-md px-3 py-1 text-sm font-medium",
-              scope === value
-                ? "bg-background shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+              [
+                "active",
+                `En curso${scope === "active" && orders.length ? ` (${orders.length})` : ""}`,
+              ],
+              ["done", "Finalizados"],
+            ] as const
+          ).map(([value, label]) => (
+            <Link
+              key={value}
+              href={`/m/${merchantId}/orders?scope=${value}`}
+              aria-current={scope === value ? "page" : undefined}
+              className={cn(
+                "rounded-md px-3 py-1 text-sm font-medium",
+                scope === value
+                  ? "bg-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {searching > 0 && (
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <SearchingDot />{" "}
+            {searching === 1
+              ? "1 pedido busca repartidor"
+              : `${searching} pedidos buscan repartidor`}
+          </span>
+        )}
+        {due > 0 && (
+          <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+            {due === 1 ? "1 programado para empezar ya" : `${due} programados para empezar ya`}
+          </span>
+        )}
+        {unpaid > 0 && (
+          <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            {unpaid === 1
+              ? "1 entregado sin cobrar"
+              : `${unpaid} entregados sin cobrar`}
+          </span>
+        )}
+      </div>
 
-      {sorted.length === 0 && (
+      {orders.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {scope === "active"
-            ? "No hay pedidos en curso."
+            ? "No hay pedidos en curso. Los nuevos aparecen acá y suenan."
             : "Todavía no hay pedidos finalizados."}
         </p>
       )}
 
-      <div className="grid gap-4">
-        {sorted.map((order) => (
-          <OrderCard key={order.id} order={order} merchantId={merchantId} />
-        ))}
-      </div>
+      {scope === "active" && scheduled.length > 0 && (
+        <section aria-label="Programados" className="@container grid gap-2.5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            Programados
+            <span className="font-normal text-muted-foreground tabular-nums">{scheduled.length}</span>
+            <span className="font-normal text-muted-foreground">· te avisamos una hora antes de cada uno</span>
+          </h2>
+          <div className="grid items-start gap-2.5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
+            {scheduled.map((o) => (
+              <OrderCard key={o.id} order={o} merchantId={merchantId} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {scope === "active" && orders.length > 0 ? (
+        <div className="@container">
+          <div className="grid items-start gap-5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
+            {COLUMNS.map((col) => {
+              const list = oldestFirst.filter(
+                (o) => !waitingSchedule(o) && col.tones.includes(toneOf(o.status)),
+              );
+              return (
+                <section
+                  key={col.title}
+                  aria-label={col.title}
+                  className={cn(
+                    "grid gap-2.5",
+                    list.length === 0 && "hidden @6xl:grid",
+                  )}
+                >
+                  {/* Fijo al scrollear: en una columna larga se sigue sabiendo dónde estás. */}
+                  <h2 className="sticky top-14 z-10 flex items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur">
+                    <span
+                      className={cn(
+                        "size-2.5 rounded-full",
+                        TONE[col.tones.at(-1)!].dot,
+                      )}
+                      aria-hidden
+                    />
+                    {col.title}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                      {list.length}
+                    </span>
+                  </h2>
+                  {list.length === 0 && (
+                    <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
+                      Ninguno
+                    </p>
+                  )}
+                  {list.map((o) => (
+                    <OrderCard
+                      key={o.id}
+                      order={o}
+                      merchantId={merchantId}
+                      showStatus={col.tones.length > 1}
+                    />
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="@container">
+          <div className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+            {/* Finalizados: primero los que falta cobrar, después del más nuevo al más viejo. */}
+            {[
+              ...orders.filter(awaitingMoney),
+              ...orders.filter((o) => !awaitingMoney(o)),
+            ].map((o) => (
+              <OrderCard
+                key={o.id}
+                order={o}
+                merchantId={merchantId}
+                showStatus
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Card
+// ---------------------------------------------------------------------------
 
 /** Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). */
 const CANCEL_WINDOW_MS = 5 * 60 * 1000;
 function cancelWindowClosed(o: Order): boolean {
   const accepted = o.events.find((e) => e.toStatus === "ACCEPTED");
-  return Boolean(accepted) && Date.now() - new Date(accepted!.createdAt).getTime() > CANCEL_WINDOW_MS;
+  return (
+    Boolean(accepted) &&
+    Date.now() - new Date(accepted!.createdAt).getTime() > CANCEL_WINDOW_MS
+  );
 }
 
 const BY_COURIER: string[] = [
@@ -123,161 +323,342 @@ const PAYMENT_LABELS: Record<Order["paymentMethod"], string> = {
   MERCADO_PAGO: "Mercado Pago",
 };
 
-function paymentStatusLabel(o: Order): string {
-  if (o.paymentStatus === "APPROVED")
-    return o.paymentMethod === "TRANSFER" ? "recibida" : "cobrado";
-  if (o.paymentStatus === "CANCELLED") return "sin cobrar";
-  if (o.paymentStatus === "PENDING")
-    return o.paymentMethod === "TRANSFER" ? "a confirmar" : "a cobrar";
-  return o.paymentStatus.toLowerCase();
+function PaymentChip({ o }: { o: Order }) {
+  const paid = o.paymentStatus === "APPROVED";
+  const pending = o.paymentStatus === "PENDING";
+  const label: Record<Order["paymentMethod"], [paid: string, pending: string]> =
+    {
+      CASH: ["Efectivo cobrado", "Cobrar en efectivo"],
+      TRANSFER: ["Transferencia recibida", "Transferencia a confirmar"],
+      MERCADO_PAGO: ["Pagado con Mercado Pago", "Mercado Pago en proceso"],
+    };
+  const text = paid
+    ? label[o.paymentMethod][0]
+    : pending
+      ? label[o.paymentMethod][1]
+      : o.paymentStatus === "CANCELLED"
+        ? `${PAYMENT_LABELS[o.paymentMethod]}: no se cobró`
+        : PAYMENT_LABELS[o.paymentMethod];
+  return (
+    <span
+      className={cn(
+        "rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        paid
+          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+          : pending
+            ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            : "bg-muted text-muted-foreground",
+      )}
+    >
+      {text}
+    </span>
+  );
 }
 
 function OrderCard({
   order: o,
   merchantId,
+  showStatus = false,
 }: {
   order: Order;
   merchantId: string;
+  showStatus?: boolean;
 }) {
+  const tone = toneOf(o.status);
   const isNew = o.status === "PLACED";
   const final = isOrderFinal(o.status);
+  const change =
+    o.paymentMethod === "CASH" &&
+    o.cashPaysWithMinor !== null &&
+    o.cashPaysWithMinor > o.totalMinor;
+  const canConfirmPayment =
+    o.paymentStatus === "PENDING" &&
+    (o.paymentMethod === "TRANSFER" || (o.paymentMethod === "CASH" && cashInHand(o)));
+  const due = scheduleDue(o);
 
   return (
-    <Card className={cn(isNew && "ring-2 ring-primary")}>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+    <Card
+      className={cn(
+        "gap-0 border-l-4 py-0",
+        TONE[tone].border,
+        (isNew || due) && "ring-2 ring-red-500/40",
+      )}
+    >
+      <CardContent className="grid gap-2.5 p-3 text-sm">
+        {/* Lo primero que se mira: el código y cuánto hace que entró. */}
         <div className="grid gap-1">
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            <span className="font-mono">{o.code}</span>
-            <Badge
-              variant={isNew ? "default" : final ? "outline" : "secondary"}
-            >
-              {ORDER_STATUS_LABELS[o.status]}
-            </Badge>
-            <Badge variant="outline">
-              {o.fulfillmentType === "PICKUP" ? "Retiro" : "Envío"}
-            </Badge>
-            {o.scheduledFor && (
-              <Badge variant="secondary">
-                Programado · {formatSlot(o.scheduledFor)}
-              </Badge>
-            )}
-            {isNew && !o.acknowledgedAt && (
-              <Badge variant="destructive">Sin ver</Badge>
-            )}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {final ? (
-              formatDateTime(o.updatedAt)
-            ) : (
-              <Elapsed since={o.createdAt} />
-            )}
-            {isNew && (
-              <>
-                {" "}
-                · <Deadline at={o.acceptDeadlineAt} />
-              </>
-            )}{" "}
-            · {o.customer.name} ·{" "}
-            <a
-              href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`}
-              className="underline underline-offset-2"
-            >
-              {o.customer.phone}
-            </a>
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-lg font-semibold tabular-nums">
-            {formatARS(o.totalMinor)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {PAYMENT_LABELS[o.paymentMethod]} · {paymentStatusLabel(o)}
-          </p>
-          {o.paymentMethod === "CASH" && o.cashPaysWithMinor !== null && o.cashPaysWithMinor > o.totalMinor && (
-            <p className="text-xs font-medium">
-              Paga con {formatARS(o.cashPaysWithMinor)} · vuelto {formatARS(o.cashPaysWithMinor - o.totalMinor)}
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-base font-semibold">
+                {o.code}
+              </span>
+              {showStatus && (
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-xs font-medium",
+                    TONE[tone].badge,
+                  )}
+                >
+                  {ORDER_STATUS_LABELS[o.status]}
+                </span>
+              )}
+              {isNew && !o.acknowledgedAt && (
+                <span className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                  Sin ver
+                </span>
+              )}
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {final ? (
+                formatDateTime(o.updatedAt)
+              ) : (
+                <Elapsed since={o.createdAt} />
+              )}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              {o.fulfillmentType === "PICKUP" ? (
+                <ShoppingBag className="size-3.5" aria-hidden />
+              ) : (
+                <Bike className="size-3.5" aria-hidden />
+              )}
+              {o.fulfillmentType === "PICKUP" ? "Retira" : "Envío"}
+            </span>
+            <PaymentChip o={o} />
+            <span className="ml-auto text-sm font-semibold tabular-nums">
+              {formatARS(o.totalMinor)}
+            </span>
+          </div>
+          {o.scheduledFor && (
+            <p className={cn("text-xs font-medium", due && "text-red-700 dark:text-red-300")}>
+              Para las {formatSlot(o.scheduledFor)}
+              {waitingSchedule(o) && <ScheduleHint scheduledFor={o.scheduledFor} />}
+            </p>
+          )}
+          {isNew && (
+            <p className="text-xs font-medium text-red-700 dark:text-red-300">
+              <Deadline at={o.acceptDeadlineAt} />
             </p>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        {o.delivery && (
-          <p>
-            <span className="text-muted-foreground">Entregar en: </span>
-            {o.delivery.addressLine}
-            {o.delivery.addressNotes && ` (${o.delivery.addressNotes})`} · zona{" "}
-            {o.delivery.zoneName}
-            {o.delivery.location && (
-              <>
-                {" · "}
+
+        {/* Qué preparar: sin precios, que en la cocina no hacen falta. */}
+        <ul className="grid gap-1">
+          {o.items.map((item) => {
+            const extras = [
+              ...item.comboItems.map(
+                (c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`,
+              ),
+              ...item.options.map(
+                (op) =>
+                  `${op.quantity > 1 ? `${op.quantity}× ` : ""}${op.name}`,
+              ),
+            ];
+            return (
+              <li key={item.id}>
+                <span className="font-medium">
+                  {item.quantity}× {item.productName}
+                  {item.variantName && ` (${item.variantName})`}
+                </span>
+                {extras.length > 0 && (
+                  <span className="block text-xs text-muted-foreground">
+                    {extras.join(", ")}
+                  </span>
+                )}
+                {item.notes && (
+                  <span className="block text-xs text-amber-800 italic dark:text-amber-300">
+                    «{item.notes}»
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Lo que no se puede pasar por alto. */}
+        {(o.notes || o.ageConfirmed || change) && (
+          <div className="grid gap-0.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+            {o.notes && <p>«{o.notes}»</p>}
+            {o.ageConfirmed && (
+              <p className="font-medium">Tiene productos +18: pedir DNI.</p>
+            )}
+            {change && (
+              <p>
+                Paga con {formatARS(o.cashPaysWithMinor!)}: llevar{" "}
+                {formatARS(o.cashPaysWithMinor! - o.totalMinor)} de vuelto.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Cliente y destino, en una línea. */}
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{o.customer.name}</span>{" "}
+          <a
+            href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`}
+            className="underline underline-offset-2"
+          >
+            {o.customer.phone}
+          </a>
+          {o.delivery && (
+            <>
+              <br />
+              {o.delivery.location ? (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${o.delivery.location.lat},${o.delivery.location.lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="underline underline-offset-2"
+                  className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
                 >
-                  ver en el mapa
+                  <MapPin className="size-3.5" aria-hidden />
+                  {o.delivery.addressLine}
                 </a>
-              </>
+              ) : (
+                o.delivery.addressLine
+              )}
+              {o.delivery.addressNotes && ` (${o.delivery.addressNotes})`}
+            </>
+          )}
+        </p>
+
+        {/* En cocina se puede pedir antes, para que llegue justo; en «Listos» es lo que sigue. */}
+        {!final && <DispatchPanel merchantId={merchantId} order={o} early={tone !== "ready"} />}
+        {o.statusReason && final && (
+          <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
+        )}
+        {o.dispatch?.courier &&
+          o.courierRating &&
+          (o.courierRating.stars !== null ||
+            o.courierRating.ratableUntil !== null) && (
+            <CourierRating
+              merchantId={merchantId}
+              deliveryId={o.dispatch.id}
+              courierName={o.dispatch.courier.name}
+              stars={o.courierRating.stars}
+            />
+          )}
+
+        <div className="flex flex-wrap items-start gap-2">
+          <OrderActions
+            merchantId={merchantId}
+            orderId={o.id}
+            // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
+            actions={merchantOrderActions(o.status, o.fulfillmentType).filter(
+              (a) =>
+                (!o.dispatch || !BY_COURIER.includes(a.to)) &&
+                (a.to !== "CANCELLED" || !cancelWindowClosed(o)),
             )}
+          />
+          {tone === "ready" && (
+            <a
+              href={`/ticket/${merchantId}/${o.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
+              <Printer aria-hidden /> Imprimir ticket
+            </a>
+          )}
+          {canConfirmPayment && (
+            <PaymentConfirm
+              merchantId={merchantId}
+              orderId={o.id}
+              method={o.paymentMethod as "CASH" | "TRANSFER"}
+              viaCourier={Boolean(o.dispatch?.courier)}
+            />
+          )}
+        </div>
+        {!final && cancelWindowClosed(o) && (
+          <p className="text-xs text-muted-foreground">
+            Ya no lo podés cancelar vos: escribinos con el código.
           </p>
         )}
-        <ul className="grid gap-1.5">
+
+        <PaymentDetails o={o} />
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Cuándo el efectivo ya puede estar en la mano del comercio: al retirar el cliente, en el envío
+ * propio cuando sale o se entrega, y con un repartidor de Pedilo recién cuando volvió de entregar.
+ */
+function cashInHand(o: Order): boolean {
+  if (o.dispatch?.courier) return o.status === "DELIVERED";
+  return ["READY_FOR_PICKUP", "PICKED_UP", "PICKED_UP_BY_COURIER", "DELIVERED"].includes(o.status);
+}
+
+/** «· empezalo en 25 min» / «· empezalo ya» para un programado que espera. */
+function ScheduleHint({ scheduledFor }: { scheduledFor: string }) {
+  const left = minutesUntil(scheduledFor) - SCHEDULE_ALERT_MINUTES;
+  return <> · {left > 0 ? `empezalo en ${left >= 60 ? `${Math.floor(left / 60)} h ${left % 60} min` : `${left} min`}` : "empezalo ya"}</>;
+}
+
+/** Desglose del cobro, promos, transferencia y comisión: plegado, porque se consulta poco. */
+function PaymentDetails({ o }: { o: Order }) {
+  return (
+    // Abierto si hay una transferencia por confirmar: ahí está el comprobante.
+    <details
+      className="group text-xs text-muted-foreground"
+      open={o.paymentMethod === "TRANSFER" && o.paymentStatus === "PENDING"}
+    >
+      <summary className="cursor-pointer select-none hover:text-foreground">
+        Detalle del cobro
+      </summary>
+      <div className="mt-2 grid gap-1.5">
+        <ul className="grid gap-0.5">
           {o.items.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
-              <div>
-                <span className="font-medium">
-                  {item.quantity} × {item.productName}
-                  {item.variantName && ` (${item.variantName})`}
-                </span>
-                {item.comboItems.length > 0 && (
-                  <span className="block text-muted-foreground">
-                    Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
-                  </span>
-                )}
-                {item.options.length > 0 && (
-                  <span className="block text-muted-foreground">
-                    {item.options
-                      .map(
-                        (op) =>
-                          `${op.quantity > 1 ? `${op.quantity}× ` : ""}${op.name}`,
-                      )
-                      .join(", ")}
-                  </span>
-                )}
-                {item.notes && (
-                  <span className="block text-muted-foreground italic">
-                    «{item.notes}»
-                  </span>
-                )}
-              </div>
+              <span>
+                {item.quantity}× {item.productName}
+              </span>
               <span className="tabular-nums">{formatARS(item.totalMinor)}</span>
             </li>
           ))}
+          <li className="flex justify-between gap-3 border-t pt-0.5">
+            <span>Subtotal</span>
+            <span className="tabular-nums">{formatARS(o.subtotalMinor)}</span>
+          </li>
+          {o.discountMinor > 0 && (
+            <li className="flex justify-between gap-3">
+              <span>
+                {o.promotion?.code
+                  ? `Cupón ${o.promotion.code}`
+                  : (o.promotion?.title ?? "Promoción")}
+              </span>
+              <span className="tabular-nums">
+                −{formatARS(o.discountMinor)}
+              </span>
+            </li>
+          )}
+          {o.platformDiscountMinor > 0 && (
+            <li className="flex justify-between gap-3">
+              <span>
+                {o.platformPromotion?.title ?? "Promo"} de Pedilo (te la
+                acredita Pedilo)
+              </span>
+              <span className="tabular-nums">
+                −{formatARS(o.platformDiscountMinor)}
+              </span>
+            </li>
+          )}
+          {o.deliveryFeeMinor > 0 && (
+            <li className="flex justify-between gap-3">
+              <span>Envío</span>
+              <span className="tabular-nums">
+                {formatARS(o.deliveryFeeMinor)}
+              </span>
+            </li>
+          )}
+          <li className="flex justify-between gap-3 font-medium text-foreground">
+            <span>Total</span>
+            <span className="tabular-nums">{formatARS(o.totalMinor)}</span>
+          </li>
         </ul>
-        {o.ageConfirmed && (
-          <p className="font-medium">Tiene productos para mayores de 18: pedí el DNI al entregar.</p>
-        )}
-        {o.notes && (
-          <p className="italic text-muted-foreground">
-            Nota del cliente: «{o.notes}»
-          </p>
-        )}
-        {(o.deliveryFeeMinor > 0 || o.discountMinor > 0 || o.platformDiscountMinor > 0) && (
-          <p className="text-muted-foreground">
-            Subtotal {formatARS(o.subtotalMinor)}
-            {o.discountMinor > 0 && ` − ${o.promotion?.code ? `cupón ${o.promotion.code}` : (o.promotion?.title ?? "promoción")} ${formatARS(o.discountMinor)}`}
-            {o.deliveryFeeMinor > 0 && ` + envío ${formatARS(o.deliveryFeeMinor)}`}
-            {o.platformDiscountMinor > 0 && ` − ${o.platformPromotion?.title ?? "promo"} de Pedilo ${formatARS(o.platformDiscountMinor)}`}
-          </p>
-        )}
-        {o.platformDiscountMinor > 0 && (
-          <p className="text-muted-foreground">
-            La promo de Pedilo ({formatARS(o.platformDiscountMinor)}) la paga Pedilo: te la acreditamos en la liquidación al completar el pedido.
-          </p>
-        )}
         {o.transfer && o.paymentStatus === "PENDING" && (
-          <p className="text-muted-foreground">
+          <p>
             Transferencia a {o.transfer.alias ?? o.transfer.cbu} (
             {o.transfer.holder}). Confirmala recién cuando la veas en tu cuenta.
           </p>
@@ -290,57 +671,27 @@ function OrderCard({
             className="flex w-fit items-center gap-3 rounded-lg border p-2 hover:bg-muted"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- ya viene optimizada desde la API */}
-            <img src={o.transferReceipt.url} alt="Comprobante de la transferencia" className="h-20 w-12 rounded object-cover object-top" />
-            <span className="grid text-xs">
-              <span className="font-medium">Comprobante del cliente</span>
-              <span className="text-muted-foreground">No prueba el pago: fijate que te haya llegado.</span>
+            <img
+              src={o.transferReceipt.url}
+              alt="Comprobante de la transferencia"
+              className="h-20 w-12 rounded object-cover object-top"
+            />
+            <span className="grid">
+              <span className="font-medium text-foreground">
+                Comprobante del cliente
+              </span>
+              <span>No prueba el pago: fijate que te haya llegado.</span>
             </span>
           </a>
         )}
         {o.commission && (
-          <p className="text-xs text-muted-foreground">
+          <p>
             Comisión Pedilo {formatARS(o.commission.amountMinor)}
             {o.commission.capApplied && " (tope del rubro)"} · se suma al
             completar el pedido
           </p>
         )}
-        {o.statusReason && final && (
-          <p className="text-muted-foreground">Motivo: {o.statusReason}</p>
-        )}
-        {!final && <DispatchPanel merchantId={merchantId} order={o} />}
-        {o.dispatch?.courier && o.courierRating && (o.courierRating.stars !== null || o.courierRating.ratableUntil !== null) && (
-          <CourierRating
-            merchantId={merchantId}
-            deliveryId={o.dispatch.id}
-            courierName={o.dispatch.courier.name}
-            stars={o.courierRating.stars}
-          />
-        )}
-        {!final && cancelWindowClosed(o) && (
-          <p className="text-xs text-muted-foreground">
-            Pasaron más de 5 minutos desde que lo aceptaste: si tenés que cancelarlo, escribinos con el código del pedido.
-          </p>
-        )}
-        <div className="flex flex-wrap items-start gap-2">
-          <OrderActions
-            merchantId={merchantId}
-            orderId={o.id}
-            // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
-            actions={merchantOrderActions(o.status, o.fulfillmentType).filter(
-              (a) => (!o.dispatch || !BY_COURIER.includes(a.to)) && (a.to !== "CANCELLED" || !cancelWindowClosed(o)),
-            )}
-          />
-          {o.paymentStatus === "PENDING" &&
-            o.paymentMethod !== "MERCADO_PAGO" &&
-            (o.paymentMethod === "TRANSFER" || !final) && (
-              <PaymentConfirm
-                merchantId={merchantId}
-                orderId={o.id}
-                method={o.paymentMethod}
-              />
-            )}
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }

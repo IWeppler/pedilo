@@ -15,18 +15,32 @@ export function PaymentConfirm({
   merchantId,
   orderId,
   method,
+  viaCourier = false,
 }: {
   merchantId: string;
   orderId: string;
   method: "CASH" | "TRANSFER";
+  /** Efectivo que cobró el repartidor de Pedilo: se marca cuando te lo entrega. */
+  viaCourier?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(confirmPayment.bind(null, merchantId, orderId), initialFormState);
+  const [state, formAction, pending] = useActionState(
+    confirmPayment.bind(null, merchantId, orderId),
+    initialFormState,
+  );
   return (
     <form action={formAction} className="grid gap-1">
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {pending ? "…" : method === "TRANSFER" ? "Me llegó la transferencia" : "Ya cobré"}
+        {pending
+          ? "…"
+          : method === "TRANSFER"
+            ? "Me llegó la transferencia"
+            : viaCourier
+              ? "El repartidor me dio la plata"
+              : "Recibí la plata"}
       </Button>
-      {state.message && <p className="text-xs text-destructive">{state.message}</p>}
+      {state.message && (
+        <p className="text-xs text-destructive">{state.message}</p>
+      )}
     </form>
   );
 }

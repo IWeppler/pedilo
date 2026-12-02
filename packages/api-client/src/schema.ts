@@ -10276,6 +10276,8 @@ export interface paths {
                             tipMinor: number;
                             /** @description Efectivo a cobrar al cliente (se le debe al comercio) */
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista; si no, el comercio la está preparando */
+                            pickupReady: boolean;
                             /** @description Hora del servidor */
                             expiresAt: string;
                         }[];
@@ -10442,6 +10444,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -10755,6 +10759,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -10965,6 +10971,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -11292,6 +11300,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -11494,6 +11504,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -11693,6 +11705,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -11886,6 +11900,8 @@ export interface paths {
                             courierFeeMinor: number;
                             tipMinor: number;
                             cashToCollectMinor: number;
+                            /** @description La comida ya está lista para retirar */
+                            pickupReady: boolean;
                             courier: {
                                 /** Format: uuid */
                                 id: string;
@@ -17601,6 +17617,8 @@ export interface paths {
                                 courierFeeMinor: number;
                                 tipMinor: number;
                                 cashToCollectMinor: number;
+                                /** @description El comercio ya marcó la comida como lista */
+                                pickupReady: boolean;
                                 courier: {
                                     /** Format: uuid */
                                     id: string;
@@ -18460,6 +18478,8 @@ export interface paths {
                                 courierFeeMinor: number;
                                 tipMinor: number;
                                 cashToCollectMinor: number;
+                                /** @description El comercio ya marcó la comida como lista */
+                                pickupReady: boolean;
                                 courier: {
                                     /** Format: uuid */
                                     id: string;

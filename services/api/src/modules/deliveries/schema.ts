@@ -87,6 +87,8 @@ export const deliveries = pgTable(
     tipMinor: integer("tip_minor").notNull().default(0),
     /** Efectivo que el repartidor cobra al cliente y le debe al comercio. */
     cashToCollectMinor: integer("cash_to_collect_minor").notNull().default(0),
+    /** Cuándo el comercio marcó la comida como lista; null = todavía se prepara (el repartidor lo ve). */
+    pickupReadyAt: timestamp("pickup_ready_at", { withTimezone: true }),
 
     courierId: uuid("courier_id").references(() => courierProfiles.id, { onDelete: "restrict" }),
     /**

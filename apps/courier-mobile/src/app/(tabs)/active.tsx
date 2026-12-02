@@ -46,11 +46,17 @@ export default function ActiveScreen() {
           </View>
         )}
         {rejected && (
-          <Pressable onPress={dismissRejected} style={[styles.notice, { backgroundColor: t.dangerBg }]}>
+          <Pressable
+            onPress={dismissRejected}
+            accessibilityRole="button"
+            accessibilityHint="Cierra el aviso"
+            style={[styles.notice, { backgroundColor: t.dangerBg }]}
+          >
             <Icon name="warning" size={18} color={t.danger} />
             <Text style={{ color: t.danger, flex: 1, fontWeight: "600" }}>
               No se pudo marcar «{DELIVERY_STATUS_LABELS[rejected.action.to]}»: {rejected.message}
             </Text>
+            <Icon name="close" size={18} color={t.danger} />
           </Pressable>
         )}
 
@@ -153,6 +159,11 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         point={d.dropoff.location}
       />
       <Text style={{ color: t.muted }}>{d.packageDescription}</Text>
+      {!pickedUp && (
+        <Text style={{ color: d.pickupReady ? t.success : t.muted, fontWeight: "600" }}>
+          {d.pickupReady ? "Ya está listo para retirar" : "El comercio todavía lo está preparando"}
+        </Text>
+      )}
       {d.cashToCollectMinor > 0 && (
         <View style={[styles.cash, { backgroundColor: t.successBg }]}>
           <Icon name="cash" size={20} color={t.success} />

@@ -126,7 +126,8 @@ export default function ProfileScreen() {
                 </Text>
                 <Text style={{ color: t.muted }}>{d.deliveredAt ? dateFormat.format(new Date(d.deliveredAt)) : ""}</Text>
               </View>
-              {(d.pickupRating.stars !== null || d.pickupRating.ratableUntil !== null) && (
+              {/* Una API anterior a las calificaciones (ADR 0045) no manda el campo. */}
+              {d.pickupRating && (d.pickupRating.stars !== null || d.pickupRating.ratableUntil !== null) && (
                 <PickupRating deliveryId={d.id} merchantName={d.pickup.name} given={d.pickupRating.stars} />
               )}
             </View>
