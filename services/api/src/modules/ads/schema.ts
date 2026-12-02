@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -77,6 +77,27 @@ export const adBannerStats = pgTable(
     clicks: integer("clicks").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.bannerId, t.day] })],
+);
+
+/**
+ * Configuración de la publicidad (ADR 0048), editable desde el admin: una sola fila (id = 1).
+ * La tarifa vigente se copia en cada banner al enviarlo a revisión; cambiarla no toca los ya cotizados.
+ */
+export const adSettings = pgTable(
+  "ad_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    /** Precio de un día de banner, en centavos. */
+    bannerDailyMinor: integer("banner_daily_minor").notNull(),
+    /** Cuántos banners aprobados puede haber a la vez en una ciudad. */
+    maxBannersPerCity: integer("max_banners_per_city").notNull(),
+    updatedBy: uuid("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("ad_settings_single_row_check", sql`${t.id} = 1`),
+    check("ad_settings_values_check", sql`${t.bannerDailyMinor} >= 0 AND ${t.maxBannersPerCity} BETWEEN 1 AND 50`),
+  ],
 );
 
 export type AdBannerRow = typeof adBanners.$inferSelect;

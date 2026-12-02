@@ -11,6 +11,7 @@ import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import { ReviewButtons } from "./review-buttons";
+import { AdSettingsForm } from "./settings-form";
 
 const TABS = ["IN_REVIEW", "APPROVED", "REJECTED"] as const;
 type Tab = (typeof TABS)[number];
@@ -42,11 +43,29 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
         title="Moderación publicitaria"
         description="Banners de los comercios (ADR 0048). Aprobar los publica entre sus fechas y carga el cobro en la liquidación; rechazar pide un motivo concreto."
       />
+      <Card className="mb-6">
+        <CardContent className="grid gap-3">
+          <div>
+            <h2 className="font-medium">Tarifa y cupo</h2>
+            <p className="text-sm text-muted-foreground">
+              El precio de un banner es días × precio por día; se fija al enviarlo a revisión y se cobra al aprobarlo.
+            </p>
+          </div>
+          <Suspense fallback={<TableSkeleton rows={1} />}>
+            <Settings />
+          </Suspense>
+        </CardContent>
+      </Card>
       <Suspense fallback={<TableSkeleton rows={3} />}>
         <AdsSection searchParams={searchParams} />
       </Suspense>
     </>
   );
+}
+
+async function Settings() {
+  const settings = await adminCall((api) => api.GET("/v1/admin/ads/settings"));
+  return <AdSettingsForm settings={settings} />;
 }
 
 async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["searchParams"] }) {

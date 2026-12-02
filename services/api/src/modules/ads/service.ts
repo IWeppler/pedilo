@@ -1,7 +1,6 @@
 import { formatARSWhole } from "@pedilo/domain";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 
-import type { AdsConfig } from "../../config";
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { BANNER, media, mediaPath, mediaUrl, processBanner } from "../../lib/media";
@@ -9,7 +8,7 @@ import { type Actor, recordAudit } from "../audit/service";
 import { chargeAdFee } from "../billing/service";
 import { findActiveCityBySlug } from "../geography/service";
 import { getMerchantAccess, getMerchantNames, listApprovedMerchantsInCity, merchantCityIds } from "../merchants/service";
-import { type AdBannerRow, AdBannerStatus, adBannerEvents, adBanners, adBannerStats } from "./schema";
+import { type AdBannerRow, AdBannerStatus, adBannerEvents, adBanners, adBannerStats, adSettings } from "./schema";
 
 /**
  * Banners de los comercios (ADR 0048).
@@ -134,7 +133,42 @@ export async function listMerchantBanners(db: Db, merchantId: string, userId: st
 }
 
 /** Cotización: días × tarifa del día (la tarifa vigente al enviarlo a revisión). */
-export const quoteBanner = (cfg: AdsConfig, startsAt: Date, endsAt: Date) => daysOf(startsAt, endsAt) * cfg.bannerDailyMinor;
+export const quoteBanner = (cfg: AdSettingsDto, startsAt: Date, endsAt: Date) => daysOf(startsAt, endsAt) * cfg.bannerDailyMinor;
+
+// ---------------------------------------------------------------------------
+// Configuración (admin)
+// ---------------------------------------------------------------------------
+
+export interface AdSettingsDto {
+  bannerDailyMinor: number;
+  maxBannersPerCity: number;
+  updatedAt: string | null;
+}
+
+/** Valores iniciales hasta que el admin los cambie (la migración ya los carga). */
+const DEFAULT_SETTINGS = { bannerDailyMinor: 200_000, maxBannersPerCity: 6 } as const;
+
+export async function getAdSettings(db: DbOrTx): Promise<AdSettingsDto> {
+  const [row] = await db.select().from(adSettings).where(eq(adSettings.id, 1));
+  return row
+    ? { bannerDailyMinor: row.bannerDailyMinor, maxBannersPerCity: row.maxBannersPerCity, updatedAt: row.updatedAt.toISOString() }
+    : { ...DEFAULT_SETTINGS, updatedAt: null };
+}
+
+/** El admin cambia la tarifa y el cupo. Los banners ya enviados conservan su precio. */
+export async function updateAdSettings(
+  db: Db,
+  input: { bannerDailyMinor: number; maxBannersPerCity: number },
+  actor: Actor,
+): Promise<AdSettingsDto> {
+  return db.transaction(async (tx) => {
+    const before = await getAdSettings(tx);
+    const values = { ...input, updatedBy: actor.userId, updatedAt: new Date() };
+    await tx.insert(adSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: adSettings.id, set: values });
+    await recordAudit(tx, actor, { action: "ad_settings.update", entityType: "ad_settings", entityId: "global", before, after: input });
+    return getAdSettings(tx);
+  });
+}
 
 async function validInput(db: DbOrTx, merchantId: string, input: BannerInput, now: Date) {
   const startsAt = new Date(input.startsAt);
@@ -148,8 +182,9 @@ async function validInput(db: DbOrTx, merchantId: string, input: BannerInput, no
   return { cityId: input.cityId, title: input.title.trim(), startsAt, endsAt };
 }
 
-export async function createBanner(db: Db, cfg: AdsConfig, merchantId: string, input: BannerInput, actor: Actor): Promise<BannerDto> {
+export async function createBanner(db: Db, merchantId: string, input: BannerInput, actor: Actor): Promise<BannerDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  const cfg = await getAdSettings(db);
   const now = new Date();
   const values = await validInput(db, merchantId, input, now);
   return db.transaction(async (tx) => {
@@ -170,8 +205,9 @@ const assertEditable = (b: AdBannerRow) => {
   if (b.status === AdBannerStatus.IN_REVIEW) throw conflict("El banner está en revisión: esperá la respuesta", { reason: "BANNER_IN_REVIEW" });
 };
 
-export async function updateBanner(db: Db, cfg: AdsConfig, merchantId: string, bannerId: string, input: BannerInput, actor: Actor): Promise<BannerDto> {
+export async function updateBanner(db: Db, merchantId: string, bannerId: string, input: BannerInput, actor: Actor): Promise<BannerDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  const cfg = await getAdSettings(db);
   const values = await validInput(db, merchantId, input, new Date());
   return db.transaction(async (tx) => {
     assertEditable(await loadBanner(tx, merchantId, bannerId, true));
@@ -218,8 +254,9 @@ export async function setBannerImage(
 }
 
 /** Enviar a revisión (borrador o rechazado). Se cotiza con la tarifa de hoy. */
-export async function submitBanner(db: Db, cfg: AdsConfig, merchantId: string, bannerId: string, actor: Actor): Promise<BannerDto> {
+export async function submitBanner(db: Db, merchantId: string, bannerId: string, actor: Actor): Promise<BannerDto> {
   await getMerchantAccess(db, merchantId, actor.userId, { owner: true });
+  const cfg = await getAdSettings(db);
   return db.transaction(async (tx) => {
     const b = await loadBanner(tx, merchantId, bannerId, true);
     assertEditable(b);
@@ -277,8 +314,9 @@ async function loadForReview(db: DbOrTx, bannerId: string): Promise<AdBannerRow>
  * Aprobar: controla el cupo de la ciudad (banners aprobados que se superponen en fechas) y carga
  * el cobro en la cuenta del comercio, que entra en la liquidación semanal.
  */
-export async function approveBanner(db: Db, cfg: AdsConfig, bannerId: string, actor: Actor): Promise<BannerDto> {
+export async function approveBanner(db: Db, bannerId: string, actor: Actor): Promise<BannerDto> {
   return db.transaction(async (tx) => {
+    const cfg = await getAdSettings(tx);
     const b = await loadForReview(tx, bannerId);
     if (b.endsAt <= new Date()) throw conflict("La fecha de fin ya pasó: rechazalo para que la cambie", { reason: "EXPIRED" });
     // Cupo por ciudad: lo serializa el bloqueo de la ciudad.

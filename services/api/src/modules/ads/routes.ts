@@ -1,7 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
-import type { AdsConfig } from "../../config";
 import type { Db } from "../../db/client";
 import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
@@ -11,6 +10,7 @@ import {
   approveBanner,
   BANNER,
   createBanner,
+  getAdSettings,
   listBannersForAdmin,
   listCityBanners,
   listMerchantBanners,
@@ -20,6 +20,7 @@ import {
   setBannerPaused,
   submitBanner,
   trackBanner,
+  updateAdSettings,
   updateBanner,
 } from "./service";
 
@@ -61,7 +62,7 @@ const merchantParams = z.object({ merchantId: z.uuid() });
 const bannerParams = merchantParams.extend({ bannerId: z.uuid() });
 
 /** Banners de los comercios con moderación (ADR 0048). */
-export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = async (app, { db, ads }) => {
+export const adsRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   app.get(
     "/merchants/:merchantId/banners/specs",
     {
@@ -85,14 +86,14 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
         },
       },
     },
-    () => ({
+    async () => ({
       minWidth: BANNER.minWidth,
       minHeight: BANNER.minHeight,
       recommendedWidth: BANNER.width,
       recommendedHeight: BANNER.height,
       maxBytes: BANNER.maxBytes,
       maxDays: MAX_BANNER_DAYS,
-      dailyPriceMinor: ads.bannerDailyMinor,
+      dailyPriceMinor: (await getAdSettings(db)).bannerDailyMinor,
     }),
   );
 
@@ -119,7 +120,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
         response: { 201: bannerSchema, ...errorResponses },
       },
     },
-    async (request, reply) => reply.code(201).send(await createBanner(db, ads, request.params.merchantId, request.body, actorOf(request))),
+    async (request, reply) => reply.code(201).send(await createBanner(db, request.params.merchantId, request.body, actorOf(request))),
   );
 
   app.put(
@@ -136,7 +137,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
         response: { 200: bannerSchema, ...errorResponses },
       },
     },
-    (request) => updateBanner(db, ads, request.params.merchantId, request.params.bannerId, request.body, actorOf(request)),
+    (request) => updateBanner(db, request.params.merchantId, request.params.bannerId, request.body, actorOf(request)),
   );
 
   app.put(
@@ -173,7 +174,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
       onRequest: requireAuth,
       schema: { tags: ["ads"], summary: "Enviar a revisión", security, params: bannerParams, response: { 200: bannerSchema, ...errorResponses } },
     },
-    (request) => submitBanner(db, ads, request.params.merchantId, request.params.bannerId, actorOf(request)),
+    (request) => submitBanner(db, request.params.merchantId, request.params.bannerId, actorOf(request)),
   );
 
   app.post(
@@ -191,6 +192,42 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
       },
     },
     (request) => setBannerPaused(db, request.params.merchantId, request.params.bannerId, request.body.paused, actorOf(request)),
+  );
+
+  // --- Configuración (admin) ---
+
+  const settingsSchema = z.object({
+    bannerDailyMinor: z.number().int().describe("Precio de un día de banner, en centavos"),
+    maxBannersPerCity: z.number().int().describe("Banners aprobados a la vez por ciudad"),
+    updatedAt: z.string().nullable(),
+  });
+
+  app.get(
+    "/admin/ads/settings",
+    {
+      onRequest: requireAdmin,
+      schema: { tags: ["ads"], summary: "Tarifa y cupo de la publicidad", security, response: { 200: settingsSchema, ...errorResponses } },
+    },
+    () => getAdSettings(db),
+  );
+
+  app.put(
+    "/admin/ads/settings",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ads"],
+        summary: "Cambiar la tarifa y el cupo de la publicidad",
+        description: "Los banners ya enviados a revisión conservan el precio con el que se cotizaron.",
+        security,
+        body: z.object({
+          bannerDailyMinor: z.number().int().min(0).max(100_000_000),
+          maxBannersPerCity: z.number().int().min(1).max(50),
+        }),
+        response: { 200: settingsSchema, ...errorResponses },
+      },
+    },
+    (request) => updateAdSettings(db, request.body, actorOf(request)),
   );
 
   // --- Moderación ---
@@ -224,7 +261,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db; ads: AdsConfig }> = asyn
         response: { 200: bannerSchema, ...errorResponses },
       },
     },
-    (request) => approveBanner(db, ads, request.params.bannerId, actorOf(request)),
+    (request) => approveBanner(db, request.params.bannerId, actorOf(request)),
   );
 
   app.post(

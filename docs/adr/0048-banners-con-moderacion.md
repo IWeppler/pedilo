@@ -18,9 +18,10 @@ Los comercios van a poder pagar por aparecer destacados en la app. Una publicida
   - Todo queda en el historial (`ad_banner_events`).
 - **Reglas comerciales:**
   - Dura hasta 90 días.
-  - Precio = días × `AD_BANNER_DAILY_MINOR`, $2.000 por día por defecto. Se cotiza al enviarlo y se cobra al aprobarse, como un asiento `AD_FEE` en la liquidación semanal.
-  - Cupo por ciudad: hasta `AD_BANNER_MAX_PER_CITY` (6) banners aprobados que se superpongan en fechas; si no hay lugar, `NO_SLOTS`. La ciudad se bloquea al aprobar, para que dos aprobaciones simultáneas no pasen el cupo.
+  - Precio = días × precio por día. Se cotiza al enviarlo y se cobra al aprobarse, como un asiento `AD_FEE` en la liquidación semanal.
+  - Cupo por ciudad: hasta N banners aprobados que se superpongan en fechas; si no hay lugar, `NO_SLOTS`. La ciudad se bloquea al aprobar, para que dos aprobaciones simultáneas no pasen el cupo.
   - Pausar no devuelve el cobro. Si el comercio está suspendido, sus banners dejan de verse.
+- **Tarifa y cupo:** los define el admin desde «Moderación publicitaria», no un `.env`. Se guardan en `ad_settings`, una sola fila que arranca en $2.000 por día y 6 por ciudad. Cambiarlos no toca el precio de los banners ya enviados.
 - **Moderación:** en el admin, «Moderación publicitaria», con aprobar o rechazar con motivo.
   - **Qué revisa el admin a mano:** que se lea bien, que no esté pixelado, que no tenga marcas de agua de terceros, que sea del comercio y que los precios sean reales.
   - **Contacto:** el banner no puede llevar teléfonos, WhatsApp ni links. Además de evitar engaños, saca el pedido de Pedilo (ADR 0038).

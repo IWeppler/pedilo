@@ -39,9 +39,6 @@ const envSchema = z
     SETTLEMENT_TIMEZONE: z.string().default("America/Argentina/Buenos_Aires"),
     /** Días desde el corte hasta el vencimiento de cada liquidación. */
     SETTLEMENT_DUE_DAYS: z.coerce.number().int().min(1).max(60).default(7),
-    // Banners (ADR 0048): precio por día en centavos y cuántos puede haber a la vez por ciudad.
-    AD_BANNER_DAILY_MINOR: z.coerce.number().int().min(0).max(100_000_000).default(200_000),
-    AD_BANNER_MAX_PER_CITY: z.coerce.number().int().min(1).max(50).default(6),
     /** Cada cuántos minutos el worker intenta cerrar la semana. 0 lo apaga. */
     SETTLEMENT_SWEEP_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
     /** Fotos (ADR 0017): disco local en desarrollo, Supabase Storage en producción. */
@@ -120,14 +117,6 @@ const envSchema = z
     }
   });
 
-/** Banners de los comercios (ADR 0048). */
-export interface AdsConfig {
-  bannerDailyMinor: number;
-  maxBannersPerCity: number;
-}
-
-export const DEFAULT_ADS_CONFIG: AdsConfig = { bannerDailyMinor: 200_000, maxBannersPerCity: 6 };
-
 export interface Config {
   env: "development" | "test" | "production";
   host: string;
@@ -143,7 +132,6 @@ export interface Config {
   trustProxyHops: number;
   limits: OrderLimits;
   settlement: { timeZone: string; dueDays: number; sweepMs: number };
-  ads: AdsConfig;
   expoPush: { enabled: boolean; accessToken?: string | undefined };
   email: { resend: { apiKey: string; from: string; replyTo?: string | undefined } | null; customerAppUrl: string | null };
   mercadoPago: {
@@ -208,7 +196,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       maxActivePerPhone: env.ORDER_MAX_ACTIVE_PER_PHONE,
       maxDailyPerPhone: env.ORDER_MAX_DAILY_PER_PHONE,
     },
-    ads: { bannerDailyMinor: env.AD_BANNER_DAILY_MINOR, maxBannersPerCity: env.AD_BANNER_MAX_PER_CITY },
     settlement: {
       timeZone: env.SETTLEMENT_TIMEZONE,
       dueDays: env.SETTLEMENT_DUE_DAYS,

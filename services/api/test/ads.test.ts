@@ -53,9 +53,13 @@ const publicBanners = async () => (await req("GET", "/v1/public/cities/tostado/b
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "pedilo-ads-"));
-  ctx = await createTestContext({ media: { driver: "local", dir }, ads: { bannerDailyMinor: 200_000, maxBannersPerCity: 1 } });
+  ctx = await createTestContext({ media: { driver: "local", dir } });
   admin = await ctx.adminToken();
   owner = (await ctx.tokenFor()).token;
+  // Tarifa y cupo desde el panel del admin: uno a la vez por ciudad para probar el cupo.
+  expect((await req("PUT", "/v1/admin/ads/settings", { token: owner, payload: { bannerDailyMinor: 1, maxBannersPerCity: 1 } })).statusCode).toBe(403);
+  const settings = await req("PUT", "/v1/admin/ads/settings", { token: admin, payload: { bannerDailyMinor: 200_000, maxBannersPerCity: 1 } });
+  expect(settings.json()).toMatchObject({ bannerDailyMinor: 200_000, maxBannersPerCity: 1 });
   cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
   otherCityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Ceres", province: "Santa Fe" } })).json().id;
   const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía" } })).json().id;
@@ -146,7 +150,7 @@ describe("banners (ADR 0048)", () => {
     expect((await req("POST", `${base()}/${bannerId}/pause`, { token: owner, payload: { paused: true } })).json()).toMatchObject({ phase: "PAUSED" });
     expect(await publicBanners()).toEqual([]);
 
-    // La ciudad admite uno a la vez (config del test): otro en las mismas fechas no entra.
+    // La ciudad admite uno a la vez (lo fijó el admin arriba): otro en las mismas fechas no entra.
     const second = (await draft({ title: "Envío gratis el finde" })).json().id;
     await upload(`${base()}/${second}/image`, await image(1600, 800));
     await req("POST", `${base()}/${second}/submit`, { token: owner });

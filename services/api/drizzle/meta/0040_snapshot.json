@@ -1,5 +1,5 @@
 {
-  "id": "bc9de978-4e81-4541-98da-82668ec2ffc1",
+  "id": "245048ae-b00a-4731-a449-f5ae53ffaca1",
   "prevId": "764b6639-0f5f-4e43-847f-1e2e795c1b5a",
   "version": "7",
   "dialect": "postgresql",
@@ -7887,6 +7887,60 @@
         "ad_banners_rejected_check": {
           "name": "ad_banners_rejected_check",
           "value": "\"ad_banners\".\"status\" <> 'REJECTED' OR \"ad_banners\".\"rejection_reason\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ad_settings": {
+      "name": "ad_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "banner_daily_minor": {
+          "name": "banner_daily_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_banners_per_city": {
+          "name": "max_banners_per_city",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ad_settings_single_row_check": {
+          "name": "ad_settings_single_row_check",
+          "value": "\"ad_settings\".\"id\" = 1"
+        },
+        "ad_settings_values_check": {
+          "name": "ad_settings_values_check",
+          "value": "\"ad_settings\".\"banner_daily_minor\" >= 0 AND \"ad_settings\".\"max_banners_per_city\" BETWEEN 1 AND 50"
         }
       },
       "isRLSEnabled": false
