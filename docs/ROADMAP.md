@@ -59,7 +59,7 @@ Falta:
 - ✅ Vencimiento automático de pedidos no aceptados: plazo por pedido (15 min por defecto) y worker en la API ([ADR 0008](adr/0008-avisos-comercio-y-vencimientos.md)).
 - ✅ Rate limiting de pedidos anónimos: por IP (en memoria) y por teléfono (en la base) ([ADR 0010](adr/0010-limites-anti-abuso-pedidos.md)).
 - ✅ Pedidos programados: franjas de 30 min dentro del horario, anticipación mínima, días hacia adelante y cupo por franja ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)).
-- ✅ Transferencia como medio de pago: alias/CBU del comercio copiado al pedido y confirmación manual del cobro en el panel ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)). Pendiente: comprobante opcional del cliente.
+- ✅ Transferencia como medio de pago: alias/CBU del comercio copiado al pedido y confirmación manual del cobro en el panel ([ADR 0011](adr/0011-pedidos-programados-y-transferencia.md)). ✅ Comprobante opcional del cliente ([ADR 0043](adr/0043-comprobante-de-transferencia.md)).
 - 🟡 Pago con Mercado Pago y reembolsos (E5): Split 1:1 con OAuth, cobro, webhook y reembolsos en la API, Card Payment Brick en la app y conexión en el panel ([ADR 0021](adr/0021-mercado-pago-split.md)). Falta la prueba real con túnel https: liquidación, reembolso total/parcial y saldo insuficiente → puerta **G1**.
 - ✅ Planes, comisiones y ledger (E9): pricing versionado en la base, plan por comercio con historial, comisión por tramos y tope congelada en cada pedido, devengo al completar, ajustes del admin, simulador ([ADR 0012](adr/0012-planes-comisiones-y-ledger.md)).
 - ✅ Liquidación semanal: corte los lunes, vencimiento, pagos parciales registrados por el admin, estado derivado y todo append-only ([ADR 0013](adr/0013-liquidacion-semanal.md)).

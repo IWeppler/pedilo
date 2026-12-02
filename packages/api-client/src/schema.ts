@@ -15294,6 +15294,11 @@ export interface paths {
                                 } | null;
                                 /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                                 paymentConfirmedAt: string | null;
+                                /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                                transferReceipt: {
+                                    url: string;
+                                    uploadedAt: string;
+                                } | null;
                                 /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                                 cashPaysWithMinor: number | null;
                                 /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -15589,6 +15594,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -15980,6 +15990,266 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/orders/{orderId}/transfer-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subir el comprobante de la transferencia (opcional)
+         * @description Body `multipart/form-data` con la imagen en el campo `file` (JPG, PNG o WebP, hasta 8 MB, mínimo 200 × 200). Se reprocesa a WebP y se descartan los metadatos (ADR 0017). Uno por pedido: subir otro lo reemplaza. No cambia el estado del pago (ADR 0043). 409 con `reason` NOT_A_TRANSFER o PAYMENT_NOT_PENDING (el comercio ya confirmó).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token de seguimiento del pedido */
+                    "x-order-token": string;
+                };
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            merchant: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            };
+                            branch: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                address: string;
+                            };
+                            /** @enum {string} */
+                            status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                            statusReason: string | null;
+                            /** @enum {string} */
+                            fulfillmentType: "PICKUP" | "DELIVERY";
+                            /** @enum {string} */
+                            paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER";
+                            paymentStatus: string;
+                            customer: {
+                                name: string;
+                                phone: string;
+                            };
+                            delivery: {
+                                zoneName: string;
+                                addressLine: string;
+                                addressNotes: string | null;
+                                /** @description Punto que marcó el cliente en el mapa (ADR 0023) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
+                            } | null;
+                            notes: string | null;
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                productName: string;
+                                variantName: string | null;
+                                unitPriceMinor: number;
+                                quantity: number;
+                                totalMinor: number;
+                                notes: string | null;
+                                options: {
+                                    groupName: string;
+                                    name: string;
+                                    quantity: number;
+                                    priceDeltaMinor: number;
+                                }[];
+                            }[];
+                            subtotalMinor: number;
+                            /** @description Descuento de una promo del comercio (ADR 0030) */
+                            discountMinor: number;
+                            promotion: {
+                                title: string;
+                                /** @description «20% off» */
+                                label: string;
+                                /** @description Código del cupón, si fue uno */
+                                code: string | null;
+                            } | null;
+                            deliveryFeeMinor: number;
+                            /** @description subtotal − descuento + envío */
+                            totalMinor: number;
+                            events: {
+                                fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
+                                /** @enum {string} */
+                                toStatus: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                actorType: "CUSTOMER" | "MERCHANT" | "SYSTEM";
+                                reason: string | null;
+                                createdAt: string;
+                            }[];
+                            /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
+                            acceptDeadlineAt: string | null;
+                            /** @description Cuándo el comercio lo vio por primera vez */
+                            acknowledgedAt: string | null;
+                            /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
+                            scheduledFor: string | null;
+                            /** @description Datos para transferir (solo con pago por transferencia) */
+                            transfer: {
+                                alias: string | null;
+                                cbu: string | null;
+                                holder: string;
+                            } | null;
+                            /** @description Cuándo el comercio confirmó el cobro o la transferencia */
+                            paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
+                            createdAt: string;
+                            updatedAt: string;
+                            /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
+                            leakCheck: {
+                                answer: ("DELIVERED" | "NOT_DELIVERED") | null;
+                                /** @description Hasta cuándo puede contestar; null si ya contestó o pasó el plazo */
+                                askableUntil: string | null;
+                            } | null;
+                            tracking: {
+                                status: string;
+                                /** @description Dáselo al repartidor al recibir el pedido */
+                                pin: string | null;
+                                courier: {
+                                    name: string;
+                                    vehicle: string;
+                                } | null;
+                                /** @description Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022) */
+                                courierLocation: {
+                                    lat: number;
+                                    lng: number;
+                                    /** @description Precisión del GPS en metros */
+                                    accuracyM: number | null;
+                                    /** @description Cuándo se tomó el punto (hora del servidor) */
+                                    recordedAt: string;
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -16445,6 +16715,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -16817,6 +17092,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -17042,6 +17322,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -17353,6 +17638,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -17592,6 +17882,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
@@ -17842,6 +18137,11 @@ export interface paths {
                             } | null;
                             /** @description Cuándo el comercio confirmó el cobro o la transferencia */
                             paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
                             /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
                             cashPaysWithMinor: number | null;
                             /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */

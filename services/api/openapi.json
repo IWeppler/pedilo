@@ -41575,6 +41575,30 @@
                             "null"
                           ]
                         },
+                        "transferReceipt": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "uploadedAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "uploadedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                        },
                         "cashPaysWithMinor": {
                           "anyOf": [
                             {
@@ -41624,6 +41648,7 @@
                         "scheduledFor",
                         "transfer",
                         "paymentConfirmedAt",
+                        "transferReceipt",
                         "cashPaysWithMinor",
                         "ageConfirmed",
                         "createdAt",
@@ -42457,6 +42482,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -42640,6 +42689,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
@@ -43331,6 +43381,929 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/orders/{orderId}/transfer-receipt": {
+      "put": {
+        "summary": "Subir el comprobante de la transferencia (opcional)",
+        "tags": [
+          "orders"
+        ],
+        "description": "Body `multipart/form-data` con la imagen en el campo `file` (JPG, PNG o WebP, hasta 8 MB, mínimo 200 × 200). Se reprocesa a WebP y se descartan los metadatos (ADR 0017). Uno por pedido: subir otro lo reemplaza. No cambia el estado del pago (ADR 0043). 409 con `reason` NOT_A_TRANSFER o PAYMENT_NOT_PENDING (el comercio ya confirmó).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "orderId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 200
+            },
+            "in": "header",
+            "name": "x-order-token",
+            "required": true,
+            "description": "Token de seguimiento del pedido"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "merchant": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "branch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "address"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "QUOTED",
+                        "PENDING_PAYMENT",
+                        "PLACED",
+                        "ACCEPTED",
+                        "PREPARING",
+                        "READY",
+                        "READY_FOR_PICKUP",
+                        "PICKED_UP",
+                        "PICKED_UP_BY_COURIER",
+                        "DELIVERED",
+                        "DELIVERY_FAILED",
+                        "REJECTED",
+                        "CANCELLED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "statusReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fulfillmentType": {
+                      "type": "string",
+                      "enum": [
+                        "PICKUP",
+                        "DELIVERY"
+                      ]
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "MERCADO_PAGO",
+                        "CASH",
+                        "TRANSFER"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string"
+                    },
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "delivery": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "zoneName": {
+                              "type": "string"
+                            },
+                            "addressLine": {
+                              "type": "string"
+                            },
+                            "addressNotes": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "location": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "lat": {
+                                      "type": "number",
+                                      "minimum": -90,
+                                      "maximum": 90
+                                    },
+                                    "lng": {
+                                      "type": "number",
+                                      "minimum": -180,
+                                      "maximum": 180
+                                    }
+                                  },
+                                  "required": [
+                                    "lat",
+                                    "lng"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Punto que marcó el cliente en el mapa (ADR 0023)"
+                            }
+                          },
+                          "required": [
+                            "zoneName",
+                            "addressLine",
+                            "addressNotes",
+                            "location"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "variantName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "unitPriceMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "totalMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "groupName": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "priceDeltaMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "groupName",
+                                "name",
+                                "quantity",
+                                "priceDeltaMinor"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productName",
+                          "variantName",
+                          "unitPriceMinor",
+                          "quantity",
+                          "totalMinor",
+                          "notes",
+                          "options"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "subtotalMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "discountMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Descuento de una promo del comercio (ADR 0030)"
+                    },
+                    "promotion": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string",
+                              "description": "«20% off»"
+                            },
+                            "code": {
+                              "description": "Código del cupón, si fue uno",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "label",
+                            "code"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deliveryFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "totalMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "subtotal − descuento + envío"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fromStatus": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "DRAFT",
+                                  "QUOTED",
+                                  "PENDING_PAYMENT",
+                                  "PLACED",
+                                  "ACCEPTED",
+                                  "PREPARING",
+                                  "READY",
+                                  "READY_FOR_PICKUP",
+                                  "PICKED_UP",
+                                  "PICKED_UP_BY_COURIER",
+                                  "DELIVERED",
+                                  "DELIVERY_FAILED",
+                                  "REJECTED",
+                                  "CANCELLED",
+                                  "EXPIRED"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "toStatus": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "QUOTED",
+                              "PENDING_PAYMENT",
+                              "PLACED",
+                              "ACCEPTED",
+                              "PREPARING",
+                              "READY",
+                              "READY_FOR_PICKUP",
+                              "PICKED_UP",
+                              "PICKED_UP_BY_COURIER",
+                              "DELIVERED",
+                              "DELIVERY_FAILED",
+                              "REJECTED",
+                              "CANCELLED",
+                              "EXPIRED"
+                            ]
+                          },
+                          "actorType": {
+                            "type": "string",
+                            "enum": [
+                              "CUSTOMER",
+                              "MERCHANT",
+                              "SYSTEM"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "fromStatus",
+                          "toStatus",
+                          "actorType",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "acceptDeadlineAt": {
+                      "description": "Hasta cuándo el comercio puede aceptarlo; después vence solo",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "acknowledgedAt": {
+                      "description": "Cuándo el comercio lo vio por primera vez",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduledFor": {
+                      "description": "Pedido programado: inicio de la franja de 30 min. null = lo antes posible",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "transfer": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "alias": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "cbu": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "holder": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "alias",
+                            "cbu",
+                            "holder"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Datos para transferir (solo con pago por transferencia)"
+                    },
+                    "paymentConfirmedAt": {
+                      "description": "Cuándo el comercio confirmó el cobro o la transferencia",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
+                    "cashPaysWithMinor": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"
+                    },
+                    "ageConfirmed": {
+                      "type": "boolean",
+                      "description": "El cliente confirmó ser mayor de 18 (pedido con productos +18)"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "leakCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "answer": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "DELIVERED",
+                                    "NOT_DELIVERED"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "askableUntil": {
+                              "description": "Hasta cuándo puede contestar; null si ya contestó o pasó el plazo",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "answer",
+                            "askableUntil"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido"
+                    },
+                    "tracking": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "pin": {
+                              "description": "Dáselo al repartidor al recibir el pedido",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "courier": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "vehicle": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "vehicle"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "courierLocation": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "lat": {
+                                      "type": "number"
+                                    },
+                                    "lng": {
+                                      "type": "number"
+                                    },
+                                    "accuracyM": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Precisión del GPS en metros"
+                                    },
+                                    "recordedAt": {
+                                      "type": "string",
+                                      "description": "Cuándo se tomó el punto (hora del servidor)"
+                                    }
+                                  },
+                                  "required": [
+                                    "lat",
+                                    "lng",
+                                    "accuracyM",
+                                    "recordedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022)"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "pin",
+                            "courier",
+                            "courierLocation"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "merchant",
+                    "branch",
+                    "status",
+                    "statusReason",
+                    "fulfillmentType",
+                    "paymentMethod",
+                    "paymentStatus",
+                    "customer",
+                    "delivery",
+                    "notes",
+                    "items",
+                    "subtotalMinor",
+                    "discountMinor",
+                    "promotion",
+                    "deliveryFeeMinor",
+                    "totalMinor",
+                    "events",
+                    "acceptDeadlineAt",
+                    "acknowledgedAt",
+                    "scheduledFor",
+                    "transfer",
+                    "paymentConfirmedAt",
+                    "transferReceipt",
+                    "cashPaysWithMinor",
+                    "ageConfirmed",
+                    "createdAt",
+                    "updatedAt",
+                    "leakCheck",
+                    "tracking"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -44815,6 +45788,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -44864,6 +45861,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
@@ -45859,6 +46857,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -45908,6 +46930,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
@@ -46629,6 +47652,30 @@
                           "null"
                         ]
                       },
+                      "transferReceipt": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "uploadedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "uploadedAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                      },
                       "cashPaysWithMinor": {
                         "anyOf": [
                           {
@@ -47047,6 +48094,7 @@
                       "scheduledFor",
                       "transfer",
                       "paymentConfirmedAt",
+                      "transferReceipt",
                       "cashPaysWithMinor",
                       "ageConfirmed",
                       "createdAt",
@@ -47813,6 +48861,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -47916,6 +48988,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
@@ -48634,6 +49707,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -48737,6 +49834,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
@@ -49490,6 +50588,30 @@
                         "null"
                       ]
                     },
+                    "transferReceipt": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "uploadedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "uploadedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"
+                    },
                     "cashPaysWithMinor": {
                       "anyOf": [
                         {
@@ -49908,6 +51030,7 @@
                     "scheduledFor",
                     "transfer",
                     "paymentConfirmedAt",
+                    "transferReceipt",
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",

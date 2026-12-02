@@ -79,6 +79,9 @@ export const orders = pgTable(
     /** El comercio confirmó que cobró (efectivo) o que le llegó la transferencia. Nunca automático. */
     paymentConfirmedAt: timestamp("payment_confirmed_at", { withTimezone: true }),
     paymentConfirmedBy: uuid("payment_confirmed_by"),
+    /** Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio igual confirma. */
+    transferReceiptPath: text("transfer_receipt_path"),
+    transferReceiptAt: timestamp("transfer_receipt_at", { withTimezone: true }),
 
     /**
      * Comisión Pedilo calculada al crear el pedido (SPEC §6.2, ADR 0012) e inmutable: si después

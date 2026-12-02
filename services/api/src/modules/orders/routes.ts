@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { OrderLimits } from "../../config";
 import type { Db } from "../../db/client";
 import { AppError, badRequest, ErrorCode, errorResponses } from "../../lib/errors";
+import { readUpload, uploadDescription } from "../../lib/uploads";
 import { ratingsForOrders } from "../ratings/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getCustomerProfile } from "../identity/service";
@@ -26,6 +27,7 @@ import {
   listMerchantOrders,
   requestOrderDelivery,
   transitionMerchantOrder,
+  uploadTransferReceipt,
 } from "./service";
 
 const latLngSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -90,6 +92,10 @@ const orderSchema = z.object({
     .nullable()
     .describe("Datos para transferir (solo con pago por transferencia)"),
   paymentConfirmedAt: z.string().nullable().describe("Cuándo el comercio confirmó el cobro o la transferencia"),
+  transferReceipt: z
+    .object({ url: z.string(), uploadedAt: z.string() })
+    .nullable()
+    .describe("Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual"),
   cashPaysWithMinor: z.number().int().nullable().describe("Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037)"),
   ageConfirmed: z.boolean().describe("El cliente confirmó ser mayor de 18 (pedido con productos +18)"),
   createdAt: z.string(),
@@ -410,6 +416,29 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         return { ...o, rating, ratableUntil: rating === null && until && until > now ? until.toISOString() : null };
       });
     },
+  );
+
+  app.put(
+    "/public/orders/:orderId/transfer-receipt",
+    {
+      config: { rateLimit: trackLimit },
+      schema: {
+        tags: ["orders"],
+        summary: "Subir el comprobante de la transferencia (opcional)",
+        description:
+          uploadDescription +
+          " Uno por pedido: subir otro lo reemplaza. No cambia el estado del pago (ADR 0043). " +
+          "409 con `reason` NOT_A_TRANSFER o PAYMENT_NOT_PENDING (el comercio ya confirmó).",
+        consumes: ["multipart/form-data"],
+        headers: tokenHeaders,
+        params: orderParams,
+        response: { 200: customerOrderSchema, ...errorResponses },
+      },
+    },
+    async (request) =>
+      forCustomer(
+        await uploadTransferReceipt(db, request.params.orderId, request.headers["x-order-token"], orderTokenSecret, await readUpload(request)),
+      ),
   );
 
   app.post(

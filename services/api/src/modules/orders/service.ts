@@ -1,4 +1,4 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 import {
   canTransitionOrder,
@@ -29,6 +29,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import type { OrderLimits } from "../../config";
 import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyRequests } from "../../lib/errors";
+import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken } from "../notifications/service";
@@ -130,6 +131,8 @@ export interface OrderDto {
   transfer: TransferDetails | null;
   /** Cuándo el comercio confirmó que cobró o que le llegó la transferencia. */
   paymentConfirmedAt: string | null;
+  /** Comprobante de la transferencia que subió el cliente (opcional, ADR 0043). */
+  transferReceipt: { url: string; uploadedAt: string } | null;
   /** Comisión Pedilo congelada al crear (ADR 0012). Solo la ven el comercio y el admin. */
   commission: {
     amountMinor: number;
@@ -207,6 +210,10 @@ function toOrderDto(
     scheduledFor: o.scheduledFor?.toISOString() ?? null,
     transfer: o.paymentMethod === PaymentMethod.TRANSFER ? o.transferDetails : null,
     paymentConfirmedAt: o.paymentConfirmedAt?.toISOString() ?? null,
+    transferReceipt:
+      o.transferReceiptPath && o.transferReceiptAt
+        ? { url: mediaUrl(o.transferReceiptPath)!, uploadedAt: o.transferReceiptAt.toISOString() }
+        : null,
     commission:
       o.commissionMinor !== null && o.commissionBasisMinor !== null && o.commissionPlan && o.pricingVersionId
         ? {
@@ -875,6 +882,45 @@ export async function getOrderForCustomer(db: Db, orderId: string, token: string
   assertTrackingToken(secret, orderId, token);
   const [order, tracking] = await Promise.all([loadOrder(db, orderId), getCustomerDeliveryInfo(db, orderId)]);
   return { ...order, tracking };
+}
+
+/**
+ * El cliente sube el comprobante de la transferencia (opcional, ADR 0043). Uno por pedido: subir
+ * otro lo reemplaza. Solo mientras el comercio no confirmó el cobro; vale también con el pedido
+ * cancelado, porque el cliente pudo haber transferido igual y el comercio tiene que devolverlo.
+ * No cambia el estado del pago: el comprobante no prueba nada, el comercio lo ve en su cuenta.
+ */
+export async function uploadTransferReceipt(db: Db, orderId: string, token: string | undefined, secret: string, bytes: Buffer) {
+  assertTrackingToken(secret, orderId, token);
+  const check = (row: OrderRow | undefined): OrderRow => {
+    if (!row) throw notFound("Pedido");
+    if (row.paymentMethod !== PaymentMethod.TRANSFER) {
+      throw conflict("Este pedido no se paga por transferencia", { reason: "NOT_A_TRANSFER" });
+    }
+    if (row.paymentStatus !== PaymentStatus.PENDING) {
+      throw conflict("El comercio ya confirmó tu transferencia", { reason: "PAYMENT_NOT_PENDING", paymentStatus: row.paymentStatus });
+    }
+    return row;
+  };
+  const found = check((await db.select().from(orders).where(eq(orders.id, orderId)))[0]);
+
+  const image = await processImage(bytes, "receipt");
+  // Tiene datos bancarios y el nombre del cliente: la ruta lleva bastante azar para no ser adivinable.
+  const path = mediaPath(found.merchantId, `receipt-${randomBytes(16).toString("hex")}`);
+  await media.put(path, image, "image/webp");
+  let previous = null as string | null;
+  try {
+    await db.transaction(async (tx) => {
+      const row = check((await tx.select().from(orders).where(eq(orders.id, orderId)).for("update"))[0]);
+      previous = row.transferReceiptPath;
+      await tx.update(orders).set({ transferReceiptPath: path, transferReceiptAt: new Date() }).where(eq(orders.id, orderId));
+    });
+  } catch (err) {
+    await media.remove(path).catch(() => undefined);
+    throw err;
+  }
+  if (previous) await media.remove(previous).catch(() => undefined);
+  return getOrderForCustomer(db, orderId, token, secret);
 }
 
 export async function cancelOrderByCustomer(
