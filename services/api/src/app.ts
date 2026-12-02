@@ -40,8 +40,10 @@ import { merchantRoutes } from "./modules/merchants/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { orderRoutes } from "./modules/orders/routes";
 import { promotionRoutes } from "./modules/promotions/routes";
+import { adsRoutes } from "./modules/ads/routes";
 import { ratingRoutes } from "./modules/ratings/routes";
 import { reportRoutes } from "./modules/reports/routes";
+import { DEFAULT_ADS_CONFIG } from "./config";
 import { DEFAULT_SETTLEMENT_CONFIG } from "./modules/billing/settlements";
 import { applyRefundToClaim } from "./modules/claims/service";
 import { onPaidOrderCancelled } from "./modules/orders/service";
@@ -53,7 +55,7 @@ import type { TokenVerifier } from "./modules/identity/token-verifier";
 export interface AppDeps {
   /** `limits` ausente = sin límites anti-abuso (tests); `server.ts` siempre los pasa. */
   config: Pick<Config, "env" | "logLevel" | "corsOrigins" | "orderTokenSecret"> &
-    Partial<Pick<Config, "orders" | "push" | "trustProxyHops" | "limits" | "settlement" | "media">>;
+    Partial<Pick<Config, "orders" | "push" | "trustProxyHops" | "limits" | "settlement" | "media" | "ads">>;
   db: Db;
   tokenVerifier: TokenVerifier;
   /** Pagos con tarjeta (ADR 0021). Ausente = apagados. Los tests pasan un proveedor falso. */
@@ -186,6 +188,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     limits: config.limits,
   });
   await app.register(promotionRoutes, { prefix: "/v1", db });
+  await app.register(adsRoutes, { prefix: "/v1", db, ads: config.ads ?? DEFAULT_ADS_CONFIG });
   await app.register(ratingRoutes, { prefix: "/v1", db });
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(reportRoutes, { prefix: "/v1", db, timeZone: (config.settlement ?? DEFAULT_SETTLEMENT_CONFIG).timeZone });

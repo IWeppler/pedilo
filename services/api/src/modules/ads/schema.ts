@@ -1,0 +1,82 @@
+import { sql } from "drizzle-orm";
+import { check, date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+import { timestamps } from "../../lib/timestamps";
+// Solo para FKs (excepción documentada en ARCHITECTURE §4).
+import { cities } from "../geography/schema";
+import { merchants } from "../merchants/schema";
+
+export const AdBannerStatus = { DRAFT: "DRAFT", IN_REVIEW: "IN_REVIEW", APPROVED: "APPROVED", REJECTED: "REJECTED" } as const;
+export type AdBannerStatus = (typeof AdBannerStatus)[keyof typeof AdBannerStatus];
+
+/**
+ * Banners de los comercios (ADR 0048): se muestran en la home de la app de una ciudad, con la
+ * etiqueta «Publicidad». Pasan por moderación; «programado», «activo» y «finalizado» salen de las
+ * fechas. Aprobado, el contenido no se cambia (solo pausar). Se cobra al aprobarse, en la liquidación.
+ */
+export const adBanners = pgTable(
+  "ad_banners",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    cityId: uuid("city_id")
+      .notNull()
+      .references(() => cities.id, { onDelete: "restrict" }),
+    /** Texto alternativo y referencia interna (lo leen los lectores de pantalla). */
+    title: text("title").notNull(),
+    imagePath: text("image_path"),
+    status: text("status").$type<AdBannerStatus>().notNull().default("DRAFT"),
+    /** Motivo concreto del último rechazo («La imagen tiene texto ilegible…»). */
+    rejectionReason: text("rejection_reason"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Precio cotizado al enviarlo (días × tarifa); se cobra al aprobarse. */
+    priceMinor: integer("price_minor").notNull().default(0),
+    /** Pausado por el comercio: deja de verse, no se devuelve el cobro. */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("ad_banners_city_idx").on(t.cityId, t.status, t.endsAt),
+    index("ad_banners_merchant_idx").on(t.merchantId, t.createdAt),
+    check("ad_banners_status_check", sql`${t.status} IN ('DRAFT', 'IN_REVIEW', 'APPROVED', 'REJECTED')`),
+    check("ad_banners_dates_check", sql`${t.endsAt} > ${t.startsAt}`),
+    check("ad_banners_price_check", sql`${t.priceMinor} >= 0`),
+    check("ad_banners_rejected_check", sql`${t.status} <> 'REJECTED' OR ${t.rejectionReason} IS NOT NULL`),
+  ],
+);
+
+/** Historial de moderación: envíos, aprobaciones, rechazos con motivo, pausas. */
+export const adBannerEvents = pgTable(
+  "ad_banner_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bannerId: uuid("banner_id")
+      .notNull()
+      .references(() => adBanners.id, { onDelete: "cascade" }),
+    action: text("action").$type<"CREATED" | "EDITED" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PAUSED" | "RESUMED">().notNull(),
+    reason: text("reason"),
+    actorUserId: uuid("actor_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ad_banner_events_banner_idx").on(t.bannerId, t.createdAt)],
+);
+
+/** Impresiones y clics por día (contadores; un registro por banner y día). */
+export const adBannerStats = pgTable(
+  "ad_banner_stats",
+  {
+    bannerId: uuid("banner_id")
+      .notNull()
+      .references(() => adBanners.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.bannerId, t.day] })],
+);
+
+export type AdBannerRow = typeof adBanners.$inferSelect;

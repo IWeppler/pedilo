@@ -959,6 +959,12 @@ export async function getMerchantNames(db: DbOrTx, ids: string[]): Promise<Map<s
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
+/** Ciudades donde el comercio tiene sucursales (para los banners, ADR 0048). */
+export async function merchantCityIds(db: DbOrTx, merchantId: string): Promise<string[]> {
+  const rows = await db.selectDistinct({ cityId: branches.cityId }).from(branches).where(eq(branches.merchantId, merchantId));
+  return rows.map((r) => r.cityId);
+}
+
 /** Ciudad y teléfono de una sucursal (para el reparto). 404 si no existe. */
 export async function getBranchSummary(db: DbOrTx, branchId: string): Promise<{ cityId: string; phone: string | null }> {
   const [row] = await db.select({ cityId: branches.cityId, phone: branches.phone }).from(branches).where(eq(branches.id, branchId));
