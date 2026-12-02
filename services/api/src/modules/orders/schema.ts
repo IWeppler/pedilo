@@ -68,6 +68,15 @@ export const orders = pgTable(
     promotionTitle: text("promotion_title"),
     /** Código del cupón, si se usó uno. */
     couponCode: text("coupon_code"),
+    /**
+     * Promo de Pedilo (ADR 0047): se suma a la del comercio y la paga Pedilo (crédito en la
+     * liquidación). 0 sin promo. total = subtotal − descuento − descuento de Pedilo + envío.
+     */
+    platformDiscountMinor: integer("platform_discount_minor").notNull().default(0),
+    platformPromotionId: uuid("platform_promotion_id"),
+    platformPromotionLabel: text("platform_promotion_label"),
+    platformPromotionTitle: text("platform_promotion_title"),
+    platformCouponCode: text("platform_coupon_code"),
     totalMinor: integer("total_minor").notNull(),
 
     idempotencyKey: text("idempotency_key").notNull(),
@@ -127,7 +136,7 @@ export const orders = pgTable(
     ),
     check(
       "orders_amounts_check",
-      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} + ${t.deliveryFeeMinor}`,
+      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.platformDiscountMinor} >= 0 AND ${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} - ${t.platformDiscountMinor} + ${t.deliveryFeeMinor}`,
     ),
   ],
 );

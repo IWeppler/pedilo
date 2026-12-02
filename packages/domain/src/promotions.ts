@@ -123,3 +123,51 @@ export function offerUnitPrice(rule: PromotionRule, productId: string, unitPrice
 
 /** Código de cupón normalizado: mayúsculas, sin espacios. */
 export const normalizeCouponCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, "");
+
+// ---------------------------------------------------------------------------
+// Promos de Pedilo (ADR 0047): las paga Pedilo y se suman a la del comercio.
+// ---------------------------------------------------------------------------
+
+/** AUTO: sola, por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente. */
+export const PlatformPromotionKind = { AUTO: "AUTO", COUPON: "COUPON", WELCOME: "WELCOME" } as const;
+export type PlatformPromotionKind = (typeof PlatformPromotionKind)[keyof typeof PlatformPromotionKind];
+
+/** Qué regala: un porcentaje o un monto sobre lo que queda después de la promo del comercio, o el envío. */
+export const PlatformBenefit = { PERCENT: "PERCENT", FIXED: "FIXED", FREE_DELIVERY: "FREE_DELIVERY" } as const;
+export type PlatformBenefit = (typeof PlatformBenefit)[keyof typeof PlatformBenefit];
+
+export interface PlatformPromotionRule {
+  benefit: PlatformBenefit;
+  /** Porcentaje (1–90) o monto en centavos; 0 en envío gratis. */
+  value: number;
+  minSubtotalMinor: number;
+  maxDiscountMinor: number | null;
+}
+
+export type PlatformDiscountResult = { ok: true; discountMinor: number } | { ok: false; reason: "MIN_NOT_MET" | "NO_DELIVERY_FEE" | "NOTHING_TO_DISCOUNT" };
+
+/**
+ * Cuánto descuenta Pedilo. Se aplica después de la promo del comercio: el porcentaje y el monto
+ * van sobre lo que quedó de los productos; el envío gratis, sobre el envío. El total nunca baja de 0.
+ */
+export function evaluatePlatformPromotion(
+  rule: PlatformPromotionRule,
+  order: { subtotalMinor: number; merchantDiscountMinor: number; deliveryFeeMinor: number },
+): PlatformDiscountResult {
+  if (order.subtotalMinor < rule.minSubtotalMinor) return { ok: false, reason: "MIN_NOT_MET" };
+  if (rule.benefit === PlatformBenefit.FREE_DELIVERY) {
+    return order.deliveryFeeMinor > 0 ? { ok: true, discountMinor: order.deliveryFeeMinor } : { ok: false, reason: "NO_DELIVERY_FEE" };
+  }
+  const base = Math.max(0, order.subtotalMinor - order.merchantDiscountMinor);
+  if (base <= 0) return { ok: false, reason: "NOTHING_TO_DISCOUNT" };
+  let discount = rule.benefit === PlatformBenefit.PERCENT ? Number(divideRoundHalfUp(BigInt(base) * BigInt(rule.value), BigInt(100))) : rule.value;
+  if (rule.benefit === PlatformBenefit.PERCENT && rule.maxDiscountMinor !== null) discount = Math.min(discount, rule.maxDiscountMinor);
+  discount = Math.min(discount, base);
+  return discount > 0 ? { ok: true, discountMinor: discount } : { ok: false, reason: "NOTHING_TO_DISCOUNT" };
+}
+
+/** «20% off», «$ 2.000 off», «Envío gratis». */
+export function platformDiscountLabel(rule: Pick<PlatformPromotionRule, "benefit" | "value">): string {
+  if (rule.benefit === PlatformBenefit.FREE_DELIVERY) return "Envío gratis";
+  return rule.benefit === PlatformBenefit.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
+}

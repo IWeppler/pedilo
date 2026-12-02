@@ -274,6 +274,13 @@
       "when": 1796234092165,
       "tag": "0038_combos",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796235111461,
+      "tag": "0039_promos_pedilo",
+      "breakpoints": true
     }
   ]
 }

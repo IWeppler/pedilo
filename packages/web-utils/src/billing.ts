@@ -12,9 +12,10 @@ export const SETTLEMENT_PAYMENT_METHOD_LABELS: Record<"TRANSFER" | "CASH" | "OTH
   OTHER: "Otro",
 };
 
-export const COMMISSION_ENTRY_LABELS: Record<"ACCRUED" | "ADJUSTMENT", string> = {
+export const COMMISSION_ENTRY_LABELS: Record<"ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT", string> = {
   ACCRUED: "Comisión",
   ADJUSTMENT: "Ajuste",
+  PROMO_CREDIT: "Promo de Pedilo (crédito)",
 };
 
 /** 400 → "4%", 280 → "2,8%", 250 → "2,5%". */
