@@ -51,6 +51,7 @@ function feeFrom(formData: FormData): number | null {
 export async function requestDispatch(merchantId: string, orderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const feeMinor = feeFrom(formData);
   if (feeMinor === null) return { message: "Monto inválido" };
+  if (feeMinor === 0) return { message: "Poné cuánto le pagás al repartidor" };
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/orders/{orderId}/delivery", {

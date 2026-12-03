@@ -1,6 +1,7 @@
 "use client";
 
 import { initialFormState } from "@pedilo/web-utils";
+import { LoaderCircle } from "lucide-react";
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,8 @@ export function PaymentConfirm({
   return (
     <form action={formAction} className="grid gap-1">
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {pending
-          ? "…"
-          : method === "TRANSFER"
+        {pending && <LoaderCircle className="animate-spin" aria-hidden />}
+        {method === "TRANSFER"
             ? "Me llegó la transferencia"
             : viaCourier
               ? "El repartidor me dio la plata"

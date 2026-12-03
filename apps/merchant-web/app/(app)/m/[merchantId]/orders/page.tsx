@@ -14,9 +14,10 @@ import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { merchantCall } from "@/lib/api";
+import { getMyMerchant, merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { BoardTabs } from "./board-tabs";
 import { CourierRating } from "./courier-rating";
 import { Deadline } from "./deadline";
 import { DispatchPanel, SearchingDot } from "./dispatch";
@@ -104,11 +105,11 @@ function toneOf(status: Order["status"]): Tone {
 }
 
 /** Columnas del tablero, en el orden en que avanza un pedido. */
-const COLUMNS: Array<{ title: string; tones: Tone[] }> = [
-  { title: "Nuevos", tones: ["new"] },
-  { title: "En cocina", tones: ["accepted", "preparing"] },
-  { title: "Listos", tones: ["ready"] },
-  { title: "En camino", tones: ["out"] },
+const COLUMNS: Array<{ key: string; title: string; tones: Tone[] }> = [
+  { key: "new", title: "Nuevos", tones: ["new"] },
+  { key: "kitchen", title: "En cocina", tones: ["accepted", "preparing"] },
+  { key: "ready", title: "Listos", tones: ["ready"] },
+  { key: "out", title: "En camino", tones: ["out"] },
 ];
 
 /** Programado aceptado que todavía no se empezó: espera arriba del tablero, no en la cocina. */
@@ -133,13 +134,17 @@ async function Orders({
 }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
   const scope = query.scope === "done" ? "done" : "active";
-  const orders = await merchantCall(
-    (api) =>
-      api.GET("/v1/merchants/{merchantId}/orders", {
-        params: { path: { merchantId }, query: { scope } },
-      }),
-    { notFoundOn404: true },
-  );
+  const [orders, merchant] = await Promise.all([
+    merchantCall(
+      (api) =>
+        api.GET("/v1/merchants/{merchantId}/orders", {
+          params: { path: { merchantId }, query: { scope } },
+        }),
+      { notFoundOn404: true },
+    ),
+    getMyMerchant(merchantId),
+  ]);
+  const prep = merchant.prepMinutes;
   const oldestFirst = [...orders].sort((a, b) =>
     a.createdAt.localeCompare(b.createdAt),
   );
@@ -183,7 +188,7 @@ async function Orders({
           ))}
         </nav>
         {searching > 0 && (
-          <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-sm font-medium">
             <SearchingDot />{" "}
             {searching === 1
               ? "1 pedido busca repartidor"
@@ -221,60 +226,53 @@ async function Orders({
           </h2>
           <div className="grid items-start gap-2.5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
             {scheduled.map((o) => (
-              <OrderCard key={o.id} order={o} merchantId={merchantId} />
+              <OrderCard key={o.id} order={o} merchantId={merchantId} prep={prep} />
             ))}
           </div>
         </section>
       )}
 
       {scope === "active" && orders.length > 0 ? (
-        <div className="@container">
-          <div className="grid items-start gap-5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
-            {COLUMNS.map((col) => {
-              const list = oldestFirst.filter(
-                (o) => !waitingSchedule(o) && col.tones.includes(toneOf(o.status)),
-              );
-              return (
-                <section
-                  key={col.title}
-                  aria-label={col.title}
-                  className={cn(
-                    "grid gap-2.5",
-                    list.length === 0 && "hidden @6xl:grid",
-                  )}
-                >
-                  {/* Fijo al scrollear: en una columna larga se sigue sabiendo dónde estás. */}
-                  <h2 className="sticky top-14 z-10 flex items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur">
-                    <span
-                      className={cn(
-                        "size-2.5 rounded-full",
-                        TONE[col.tones.at(-1)!].dot,
-                      )}
-                      aria-hidden
-                    />
+        (() => {
+          const lists = COLUMNS.map((col) =>
+            oldestFirst.filter((o) => !waitingSchedule(o) && col.tones.includes(toneOf(o.status))),
+          );
+          return (
+            <BoardTabs
+              columns={COLUMNS.map((col, i) => ({
+                key: col.key,
+                title: col.title,
+                dot: TONE[col.tones.at(-1)!].dot,
+                count: lists[i]!.length,
+              }))}
+              panels={COLUMNS.map((col, i) => (
+                <section key={col.key} aria-label={col.title} className="grid grid-cols-1 gap-2.5">
+                  {/* Fijo al scrollear: en una columna larga se sigue sabiendo dónde estás. En una
+                      sola columna lo reemplazan las pestañas. */}
+                  <h2 className="sticky top-14 z-10 hidden items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur @3xl:flex">
+                    <span className={cn("size-2.5 rounded-full", TONE[col.tones.at(-1)!].dot)} aria-hidden />
                     {col.title}
-                    <span className="font-normal text-muted-foreground tabular-nums">
-                      {list.length}
-                    </span>
+                    <span className="font-normal text-muted-foreground tabular-nums">{lists[i]!.length}</span>
                   </h2>
-                  {list.length === 0 && (
+                  {lists[i]!.length === 0 && (
                     <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
                       Ninguno
                     </p>
                   )}
-                  {list.map((o) => (
+                  {lists[i]!.map((o) => (
                     <OrderCard
                       key={o.id}
                       order={o}
                       merchantId={merchantId}
+                      prep={prep}
                       showStatus={col.tones.length > 1}
                     />
                   ))}
                 </section>
-              );
-            })}
-          </div>
-        </div>
+              ))}
+            />
+          );
+        })()
       ) : (
         <div className="@container">
           <div className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
@@ -287,6 +285,7 @@ async function Orders({
                 key={o.id}
                 order={o}
                 merchantId={merchantId}
+                prep={prep}
                 showStatus
               />
             ))}
@@ -326,13 +325,17 @@ const PAYMENT_LABELS: Record<Order["paymentMethod"], string> = {
 function PaymentChip({ o }: { o: Order }) {
   const paid = o.paymentStatus === "APPROVED";
   const pending = o.paymentStatus === "PENDING";
+  // El efectivo lo cobra el repartidor de Pedilo y te lo trae: se dice acá y en ningún otro lado.
+  const courierCollects = pending && o.paymentMethod === "CASH" && (o.dispatch?.cashToCollectMinor ?? 0) > 0;
   const label: Record<Order["paymentMethod"], [paid: string, pending: string]> =
     {
       CASH: ["Efectivo cobrado", "Cobrar en efectivo"],
       TRANSFER: ["Transferencia recibida", "Transferencia a confirmar"],
       MERCADO_PAGO: ["Pagado con Mercado Pago", "Mercado Pago en proceso"],
     };
-  const text = paid
+  const text = courierCollects
+    ? "Efectivo: lo cobra el repartidor"
+    : paid
     ? label[o.paymentMethod][0]
     : pending
       ? label[o.paymentMethod][1]
@@ -346,7 +349,7 @@ function PaymentChip({ o }: { o: Order }) {
         paid
           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
           : pending
-            ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            ? "border border-border text-foreground"
             : "bg-muted text-muted-foreground",
       )}
     >
@@ -355,13 +358,51 @@ function PaymentChip({ o }: { o: Order }) {
   );
 }
 
+/** Sin tiempo de preparación cargado, se espera que la cocina tarde esto. */
+const DEFAULT_PREP_MINUTES = 20;
+/** Cuánto puede esperar un pedido listo: el repartidor, o el cliente que pasa a retirar. */
+const READY_BUDGET = { DELIVERY: 10, PICKUP: 20 } as const;
+/** Cuánto se espera que tarde la entrega una vez que salió. */
+const OUT_BUDGET = 30;
+
+const reachedAt = (o: Order, status: Order["status"]) => o.events.find((e) => e.toStatus === status)?.createdAt;
+
+/**
+ * El reloj de la tarjeta: cuánto lleva el pedido en su columna (no desde que entró) y cuánto se
+ * espera que dure esa etapa. Así un pedido que acaba de quedar listo no se ve rojo por la cocina.
+ */
+function stageClock(o: Order, prep: number | null): { since: string; prefix: string; budget: number | null } {
+  switch (toneOf(o.status)) {
+    case "accepted":
+    case "preparing": {
+      if (waitingSchedule(o)) return { since: reachedAt(o, "ACCEPTED") ?? o.createdAt, prefix: "Aceptado", budget: null };
+      // Un programado se cuenta desde que se empezó, no desde que se aceptó (puede ser el día anterior).
+      const started = o.scheduledFor ? reachedAt(o, "PREPARING") : undefined;
+      return {
+        since: started ?? reachedAt(o, "ACCEPTED") ?? o.createdAt,
+        prefix: started ? "Empezado" : "Aceptado",
+        budget: prep ?? DEFAULT_PREP_MINUTES,
+      };
+    }
+    case "ready":
+      return { since: reachedAt(o, "READY") ?? o.createdAt, prefix: "Listo", budget: READY_BUDGET[o.fulfillmentType] };
+    case "out":
+      return { since: reachedAt(o, "PICKED_UP_BY_COURIER") ?? o.createdAt, prefix: "Salió", budget: OUT_BUDGET };
+    default:
+      // Nuevos: lo que corre es el plazo para aceptar (Deadline), que ya avisa en rojo.
+      return { since: o.createdAt, prefix: "Entró", budget: null };
+  }
+}
+
 function OrderCard({
   order: o,
   merchantId,
+  prep,
   showStatus = false,
 }: {
   order: Order;
   merchantId: string;
+  prep: number | null;
   showStatus?: boolean;
 }) {
   const tone = toneOf(o.status);
@@ -376,19 +417,22 @@ function OrderCard({
     (o.paymentMethod === "TRANSFER" || (o.paymentMethod === "CASH" && cashInHand(o)));
   const due = scheduleDue(o);
 
+  // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
+  const allActions = merchantOrderActions(o.status, o.fulfillmentType).filter(
+    (a) => !o.dispatch || !BY_COURIER.includes(a.to),
+  );
+  const cancelLocked = cancelWindowClosed(o) && allActions.some((a) => a.to === "CANCELLED");
+  // Listo para enviar y sin repartidor: lo principal es pedirlo; mandarlo por cuenta propia queda segundo.
+  const courierFirst = o.status === "READY" && o.fulfillmentType === "DELIVERY" && !o.dispatch;
+
   return (
-    <Card
-      className={cn(
-        "gap-0 border-l-4 py-0",
-        TONE[tone].border,
-        (isNew || due) && "ring-2 ring-red-500/40",
-      )}
-    >
-      <CardContent className="grid gap-2.5 p-3 text-sm">
-        {/* Lo primero que se mira: el código y cuánto hace que entró. */}
+    <Card className={cn("gap-0 border-l-4 py-0", TONE[tone].border)}>
+      {/* Una columna minmax(0,1fr): nada de adentro puede ensanchar la tarjeta y quedar cortado. */}
+      <CardContent className="grid grid-cols-1 gap-3 p-3 text-sm break-words">
+        {/* Lo principal: código, importe y cuánto lleva en esta etapa. */}
         <div className="grid gap-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="font-mono text-base font-semibold">
                 {o.code}
               </span>
@@ -408,16 +452,16 @@ function OrderCard({
                 </span>
               )}
             </div>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {final ? (
-                formatDateTime(o.updatedAt)
-              ) : (
-                <Elapsed since={o.createdAt} warn={!waitingSchedule(o)} />
-              )}
+            <span className="shrink-0 text-base font-semibold tabular-nums">
+              {formatARS(o.totalMinor)}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span className="tabular-nums">
+              {final ? formatDateTime(o.updatedAt) : <Elapsed {...stageClock(o, prep)} />}
+            </span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
               {o.fulfillmentType === "PICKUP" ? (
                 <ShoppingBag className="size-3.5" aria-hidden />
               ) : (
@@ -426,9 +470,6 @@ function OrderCard({
               {o.fulfillmentType === "PICKUP" ? "Retira" : "Envío"}
             </span>
             <PaymentChip o={o} />
-            <span className="ml-auto text-sm font-semibold tabular-nums">
-              {formatARS(o.totalMinor)}
-            </span>
           </div>
           {o.scheduledFor && (
             <p className={cn("text-xs font-medium", due && "text-red-700 dark:text-red-300")}>
@@ -457,8 +498,8 @@ function OrderCard({
             ];
             return (
               <li key={item.id}>
-                <span className="font-medium">
-                  {item.quantity}× {item.productName}
+                <span>
+                  <span className="font-semibold tabular-nums">{item.quantity}×</span> {item.productName}
                   {item.variantName && ` (${item.variantName})`}
                 </span>
                 {extras.length > 0 && (
@@ -492,35 +533,41 @@ function OrderCard({
           </div>
         )}
 
-        {/* Cliente y destino, en una línea. */}
-        <p className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{o.customer.name}</span>{" "}
-          <a
-            href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`}
-            className="underline underline-offset-2"
-          >
-            {o.customer.phone}
-          </a>
+        {/* Cliente y destino: la dirección es lo que se mira al despachar. */}
+        <div className="grid gap-0.5 text-xs">
+          <p>
+            <span className="font-medium">{o.customer.name}</span>
+            <span className="text-muted-foreground"> · </span>
+            <a
+              href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`}
+              className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {o.customer.phone}
+            </a>
+          </p>
           {o.delivery && (
-            <>
-              <br />
-              {o.delivery.location ? (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${o.delivery.location.lat},${o.delivery.location.lng}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
-                >
-                  <MapPin className="size-3.5" aria-hidden />
-                  {o.delivery.addressLine}
-                </a>
-              ) : (
-                o.delivery.addressLine
-              )}
-              {o.delivery.addressNotes && ` (${o.delivery.addressNotes})`}
-            </>
+            <p className="flex items-start gap-1">
+              <MapPin className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span>
+                {o.delivery.location ? (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${o.delivery.location.lat},${o.delivery.location.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {o.delivery.addressLine}
+                  </a>
+                ) : (
+                  o.delivery.addressLine
+                )}
+                {o.delivery.addressNotes && (
+                  <span className="text-muted-foreground"> ({o.delivery.addressNotes})</span>
+                )}
+              </span>
+            </p>
           )}
-        </p>
+        </div>
 
         {/* En cocina se puede pedir antes, para que llegue justo; en «Listos» es lo que sigue. */}
         {!final && <DispatchPanel merchantId={merchantId} order={o} early={tone !== "ready"} />}
@@ -539,41 +586,37 @@ function OrderCard({
             />
           )}
 
-        <div className="flex flex-wrap items-start gap-2">
-          <OrderActions
-            merchantId={merchantId}
-            orderId={o.id}
-            // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
-            actions={merchantOrderActions(o.status, o.fulfillmentType).filter(
-              (a) =>
-                (!o.dispatch || !BY_COURIER.includes(a.to)) &&
-                (a.to !== "CANCELLED" || !cancelWindowClosed(o)),
-            )}
-          />
-          {tone === "ready" && (
-            <a
-              href={`/ticket/${merchantId}/${o.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              <Printer aria-hidden /> Imprimir ticket
-            </a>
-          )}
-          {canConfirmPayment && (
-            <PaymentConfirm
-              merchantId={merchantId}
-              orderId={o.id}
-              method={o.paymentMethod as "CASH" | "TRANSFER"}
-              viaCourier={Boolean(o.dispatch?.courier)}
-            />
-          )}
-        </div>
-        {!final && cancelWindowClosed(o) && (
-          <p className="text-xs text-muted-foreground">
-            Ya no lo podés cancelar vos: escribinos con el código.
-          </p>
-        )}
+        <OrderActions
+          merchantId={merchantId}
+          orderId={o.id}
+          actions={allActions.filter((a) => a.to !== "CANCELLED" || !cancelLocked)}
+          demotePrimary={courierFirst ? "Ya salió (lo llevo yo)" : undefined}
+          cancelLockedHint={cancelLocked ? "Ya no lo podés cancelar vos: escribinos con el código del pedido." : undefined}
+          extra={
+            (tone === "ready" || canConfirmPayment) && (
+              <>
+                {tone === "ready" && (
+                  <a
+                    href={`/ticket/${merchantId}/${o.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonVariants({ size: "sm", variant: "outline" })}
+                  >
+                    <Printer aria-hidden /> Imprimir ticket
+                  </a>
+                )}
+                {canConfirmPayment && (
+                  <PaymentConfirm
+                    merchantId={merchantId}
+                    orderId={o.id}
+                    method={o.paymentMethod as "CASH" | "TRANSFER"}
+                    viaCourier={Boolean(o.dispatch?.courier)}
+                  />
+                )}
+              </>
+            )
+          }
+        />
 
         <PaymentDetails o={o} />
       </CardContent>

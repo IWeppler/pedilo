@@ -8,17 +8,27 @@ import { cn } from "@/lib/utils";
 
 export type NavKey = "orders" | "menu" | "promotions" | "banners" | "local" | "couriers" | "reports" | "ratings" | "claims" | "store";
 
-const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string }[] = [
-  { key: "orders", label: "Pedidos", icon: ClipboardList, path: "/orders" },
-  { key: "menu", label: "Catálogo", icon: BookOpen, path: "/menu" },
-  { key: "promotions", label: "Promociones", icon: TicketPercent, path: "/promotions" },
-  { key: "banners", label: "Publicidad", icon: Megaphone, path: "/banners" },
-  { key: "local", label: "Local y entregas", icon: MapPin, path: "/local" },
-  { key: "couriers", label: "Repartidores", icon: Bike, path: "/couriers" },
-  { key: "reports", label: "Reportes", icon: ChartColumn, path: "/reports" },
-  { key: "ratings", label: "Calificaciones", icon: Star, path: "/ratings" },
-  { key: "claims", label: "Reclamos", icon: MessageSquareWarning, path: "/claims" },
-  { key: "store", label: "Mi comercio", icon: Store, path: "" },
+type Group = "operations" | "business" | "performance" | "settings";
+
+/** Grupos del menú: una etiqueta chica arriba de cada uno (con el sidebar colapsado, solo un espacio). */
+const GROUPS: { key: Group; label: string }[] = [
+  { key: "operations", label: "Operaciones" },
+  { key: "business", label: "Mi negocio" },
+  { key: "performance", label: "Rendimiento" },
+  { key: "settings", label: "Configuración" },
+];
+
+const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group: Group }[] = [
+  { key: "orders", label: "Pedidos", icon: ClipboardList, path: "/orders", group: "operations" },
+  { key: "couriers", label: "Repartidores", icon: Bike, path: "/couriers", group: "operations" },
+  { key: "menu", label: "Catálogo", icon: BookOpen, path: "/menu", group: "business" },
+  { key: "promotions", label: "Promociones", icon: TicketPercent, path: "/promotions", group: "business" },
+  { key: "banners", label: "Publicidad", icon: Megaphone, path: "/banners", group: "business" },
+  { key: "local", label: "Local y entregas", icon: MapPin, path: "/local", group: "business" },
+  { key: "reports", label: "Estadísticas", icon: ChartColumn, path: "/reports", group: "performance" },
+  { key: "ratings", label: "Calificaciones", icon: Star, path: "/ratings", group: "performance" },
+  { key: "claims", label: "Reclamos", icon: MessageSquareWarning, path: "/claims", group: "performance" },
+  { key: "store", label: "Mi comercio", icon: Store, path: "", group: "settings" },
 ];
 
 /**
@@ -42,30 +52,43 @@ export function MerchantNav({
   const current = pathname.startsWith(`${base}/branches/`) ? `${base}/local` : pathname;
   const sectionActive = items.find((i) => i.path && (current === base + i.path || current.startsWith(`${base}${i.path}/`)));
 
+  const link = (item: (typeof items)[number]) => {
+    const active = item.key === "store" ? !sectionActive : sectionActive?.key === item.key;
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.key}
+        href={base + item.path}
+        aria-current={active ? "page" : undefined}
+        title={item.label}
+        className={cn(
+          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
+          active
+            ? "bg-foreground font-medium text-background"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span className="md:group-data-[collapsed=true]/sidebar:sr-only">{item.label}</span>
+      </Link>
+    );
+  };
+
   return (
-    <nav
-      aria-label="Secciones del comercio"
-      className="grid gap-0.5"
-    >
-      {items.map((item) => {
-        const active = item.key === "store" ? !sectionActive : sectionActive?.key === item.key;
-        const Icon = item.icon;
+    <nav aria-label="Secciones del comercio" className="grid gap-4">
+      {GROUPS.map((group) => {
+        const list = items.filter((i) => i.group === group.key);
+        if (list.length === 0) return null;
         return (
-          <Link
-            key={item.key}
-            href={base + item.path}
-            aria-current={active ? "page" : undefined}
-            title={item.label}
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
-              active
-                ? "bg-foreground font-medium text-background"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden />
-            <span className="md:group-data-[collapsed=true]/sidebar:sr-only">{item.label}</span>
-          </Link>
+          <div key={group.key} role="group" aria-labelledby={`nav-${group.key}`} className="grid gap-0.5">
+            <p
+              id={`nav-${group.key}`}
+              className="px-3 pb-1 text-xs font-medium text-muted-foreground/80 md:group-data-[collapsed=true]/sidebar:sr-only"
+            >
+              {group.label}
+            </p>
+            {list.map(link)}
+          </div>
         );
       })}
     </nav>

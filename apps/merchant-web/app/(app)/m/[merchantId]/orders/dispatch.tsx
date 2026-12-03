@@ -9,7 +9,7 @@ import {
   type Vehicle,
 } from "@pedilo/domain";
 import { initialFormState, minorToPesosInput } from "@pedilo/web-utils";
-import { Bike } from "lucide-react";
+import { Bike, ChevronDown, LoaderCircle } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -27,11 +27,8 @@ import { useMinutesLeft } from "../order-alerts";
 type Dispatch = NonNullable<MerchantOrder["dispatch"]>;
 
 const REQUESTABLE = ["ACCEPTED", "PREPARING", "READY"];
-const REOFFERABLE: DeliveryStatus[] = [
-  "OFFERED",
-  "OFFER_EXPIRED",
-  "COURIER_CANCELLED",
-];
+/** Estados cuyo motivo ya lo dice el resumen («nadie aceptó») o lo escribió el propio comercio. */
+const QUIET_REASON: DeliveryStatus[] = ["OFFERED", "OFFER_EXPIRED", "CANCELLED"];
 const CANCELLABLE: DeliveryStatus[] = [
   "OFFERED",
   "OFFER_EXPIRED",
@@ -40,10 +37,22 @@ const CANCELLABLE: DeliveryStatus[] = [
   "ARRIVING_PICKUP",
   "DELIVERY_NEEDED",
 ];
+/** Motivo que queda registrado cuando el comercio cancela la búsqueda para llevarlo él. */
+const OWN_DELIVERY_REASON = "Lo lleva el comercio";
 
 /**
- * Repartidor de Pedilo para un pedido con envío (ADR 0014): pedirlo con una tarifa, ver quién lo
- * lleva, subir la tarifa si nadie acepta o cancelar la búsqueda para mandarlo por cuenta propia.
+ * Cuánto subir si nadie aceptó: un 20%, redondeado hacia arriba a $100, y al menos $100 más.
+ * Proporcional a la tarifa de la ciudad, así sirve igual en un pueblo que en una ciudad grande.
+ */
+function raisedFee(feeMinor: number): number {
+  const step = 100_00;
+  return Math.max(feeMinor + step, Math.ceil((feeMinor * 1.2) / step) * step);
+}
+
+/**
+ * Repartidor de Pedilo para un pedido con envío (ADR 0014). La tarifa no se escribe: es la del
+ * envío del pedido (la de la ciudad). Si nadie acepta, un botón la sube; si no, el comercio lo
+ * lleva por su cuenta.
  */
 export function DispatchPanel({
   merchantId,
@@ -59,279 +68,265 @@ export function DispatchPanel({
   const d = order.dispatch;
   if (!d) {
     if (!REQUESTABLE.includes(order.status)) return null;
-    return (
-      <RequestForm
-        merchantId={merchantId}
-        orderId={order.id}
-        suggestedMinor={order.deliveryFeeMinor}
-        early={early}
-      />
-    );
+    return <RequestButton merchantId={merchantId} orderId={order.id} feeMinor={order.deliveryFeeMinor} early={early} />;
   }
   return <DispatchStatus merchantId={merchantId} d={d} />;
 }
 
-function FeeForm({
-  action,
-  suggestedMinor,
-  label,
-  withPinOption,
-  primary = false,
-}: {
-  action: (
-    prev: typeof initialFormState,
-    formData: FormData,
-  ) => Promise<typeof initialFormState>;
-  suggestedMinor: number;
-  label: string;
-  withPinOption?: boolean;
-  primary?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action, initialFormState);
-  return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
-      {withPinOption && (
-        <label
-          className="flex items-center gap-1.5 text-sm"
-          title="El cliente ve un PIN en el seguimiento y se lo da al repartidor al recibir"
-        >
-          <input
-            type="checkbox"
-            name="requirePin"
-            defaultChecked
-            className="size-4 accent-primary"
-          />
-          Pedir PIN
-        </label>
-      )}
-      <label className="flex items-center gap-1.5 text-sm">
-        Pagás $
-        <Input
-          name="fee"
-          inputMode="decimal"
-          defaultValue={minorToPesosInput(suggestedMinor)}
-          className="h-8 w-24"
-          aria-label="Pago al repartidor en pesos"
-        />
-      </label>
-      <Button
-        type="submit"
-        size="sm"
-        variant={primary ? "default" : "outline"}
-        disabled={pending}
-      >
-        <Bike aria-hidden /> {pending ? "…" : label}
-      </Button>
-      {state.message && (
-        <p className="w-full text-xs text-destructive">{state.message}</p>
-      )}
-    </form>
-  );
-}
-
-function RequestForm({
+/**
+ * Pedir repartidor en un clic, con la tarifa de envío del pedido y PIN de entrega. Si el envío
+ * del pedido es $0 (el comercio no lo cobra), no hay nada que sugerir: se escribe cuánto se le paga.
+ */
+function RequestButton({
   merchantId,
   orderId,
-  suggestedMinor,
+  feeMinor,
   early,
 }: {
   merchantId: string;
   orderId: string;
-  suggestedMinor: number;
+  feeMinor: number;
   early: boolean;
 }) {
+  const [state, formAction, pending] = useActionState(requestDispatch.bind(null, merchantId, orderId), initialFormState);
+  if (feeMinor === 0) {
+    return (
+      <form action={formAction} className="grid grid-cols-1 gap-1.5" aria-busy={pending}>
+        <input type="hidden" name="requirePin" value="on" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-sm">
+            Le pagás $
+            <Input name="fee" inputMode="decimal" required className="h-8 w-24" aria-label="Pago al repartidor en pesos" />
+          </label>
+          <Button type="submit" size="sm" variant={early ? "outline" : "default"} disabled={pending}>
+            {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
+            {early ? "Pedir repartidor ya" : "Pedir repartidor"}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">El envío de este pedido es gratis para el cliente: poné cuánto le pagás al repartidor.</p>
+        {state.message && <p className="text-xs text-destructive">{state.message}</p>}
+      </form>
+    );
+  }
   return (
-    <FeeForm
-      action={requestDispatch.bind(null, merchantId, orderId)}
-      suggestedMinor={suggestedMinor}
-      label={early ? "Pedir repartidor ya" : "Pedir repartidor"}
-      primary={!early}
-      withPinOption
-    />
+    <form action={formAction} className="grid grid-cols-1 gap-1" aria-busy={pending}>
+      <input type="hidden" name="fee" value={minorToPesosInput(feeMinor)} />
+      <input type="hidden" name="requirePin" value="on" />
+      <Button
+        type="submit"
+        size={early ? "sm" : "lg"}
+        variant={early ? "outline" : "default"}
+        disabled={pending}
+        className={cn("whitespace-normal", early ? "justify-self-start" : "h-auto min-h-10 w-full py-2")}
+      >
+        {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
+        {early ? "Pedir repartidor ya" : "Pedir repartidor"} · {formatARS(feeMinor)}
+      </Button>
+      {state.message && <p className="text-xs text-destructive">{state.message}</p>}
+    </form>
   );
 }
 
-function DispatchStatus({
+/** Volver a publicar la oferta con una tarifa (más alta si nadie la quiso). */
+function ReofferButton({ merchantId, deliveryId, feeMinor, label }: { merchantId: string; deliveryId: string; feeMinor: number; label: string }) {
+  const [state, formAction, pending] = useActionState(reofferDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  return (
+    <form action={formAction} className="grid grid-cols-1 gap-1" aria-busy={pending}>
+      <input type="hidden" name="fee" value={minorToPesosInput(feeMinor)} />
+      <Button type="submit" size="sm" disabled={pending} className="h-auto min-h-8 w-full whitespace-normal py-1.5">
+        {pending && <LoaderCircle className="animate-spin" aria-hidden />}
+        {label}
+      </Button>
+      {state.message && <p className="text-xs text-destructive">{state.message}</p>}
+    </form>
+  );
+}
+
+/**
+ * «Lo llevo yo»: cancela la búsqueda. Pide confirmar con un segundo toque (no se puede volver a
+ * pedir repartidor para ese pedido), pero no un motivo: el motivo es obvio.
+ */
+function OwnDeliveryButton({
   merchantId,
-  d,
+  deliveryId,
+  confirming,
+  onConfirming,
 }: {
   merchantId: string;
-  d: Dispatch;
+  deliveryId: string;
+  confirming: boolean;
+  onConfirming: (v: boolean) => void;
 }) {
+  const [state, formAction, pending] = useActionState(cancelDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  if (!confirming) {
+    return (
+      <Button type="button" size="sm" variant="outline" className="h-auto min-h-8 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
+        Lo llevo yo
+      </Button>
+    );
+  }
+  return (
+    <form action={formAction} className="col-span-full grid grid-cols-1 gap-1.5" aria-busy={pending}>
+      <input type="hidden" name="reason" value={OWN_DELIVERY_REASON} />
+      <p className="text-xs">Se cancela la búsqueda y el envío lo hacés vos. ¿Seguís?</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-8 whitespace-normal py-1.5">
+          {pending && <LoaderCircle className="animate-spin" aria-hidden />}
+          Sí, lo llevo yo
+        </Button>
+        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal py-1.5" onClick={() => onConfirming(false)}>
+          No
+        </Button>
+      </div>
+      {state.message && <p className="text-xs text-destructive">{state.message}</p>}
+    </form>
+  );
+}
+
+function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) {
   const status = d.status as DeliveryStatus;
-  const searching = status === "OFFERED" || status === "OFFER_EXPIRED";
-  const minutes = useMinutesLeft(
-    status === "OFFERED" ? d.offerExpiresAt : null,
+  const searching = status === "OFFERED";
+  const minutes = useMinutesLeft(searching ? d.offerExpiresAt : null);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [pinState, pinAction, pinPending] = useActionState(resetDispatchPin.bind(null, merchantId, d.id), initialFormState);
+
+  // Hay que hacer algo: nadie aceptó, el repartidor canceló o falta uno. Los botones quedan a la vista.
+  const needsYou = status === "OFFER_EXPIRED" || status === "COURIER_CANCELLED" || status === "DELIVERY_NEEDED";
+  const canLeave = CANCELLABLE.includes(status);
+  const reoffer =
+    status === "OFFER_EXPIRED"
+      ? { feeMinor: raisedFee(d.courierFeeMinor), label: `Subir a ${formatARS(raisedFee(d.courierFeeMinor))}` }
+      : status === "COURIER_CANCELLED"
+        ? { feeMinor: d.courierFeeMinor, label: "Buscar otro" }
+        : null;
+  const hasDetails =
+    Boolean(d.courier) || Boolean(d.pin && status !== "DELIVERED") || (Boolean(d.statusReason) && !QUIET_REASON.includes(status)) || (canLeave && !needsYou);
+  const expanded = (open && hasDetails) || d.pinLocked;
+  const detailsId = `dispatch-${d.id}`;
+
+  const summary = (
+    <span className="min-w-0 flex-1">
+      <span className="font-medium">{status === "OFFER_EXPIRED" ? "Nadie aceptó" : DELIVERY_STATUS_LABELS[status]}</span>
+      {d.courier && <span className="text-muted-foreground"> · {d.courier.name}</span>}
+      <span className="text-muted-foreground">
+        {status === "OFFER_EXPIRED" ? " por " : " · le pagás "}
+        {formatARS(d.courierFeeMinor)}
+      </span>
+      {searching && minutes !== null && <span className="text-muted-foreground"> · vence en {minutes} min</span>}
+    </span>
   );
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelState, cancelAction, cancelPending] = useActionState(
-    cancelDispatch.bind(null, merchantId, d.id),
-    initialFormState,
-  );
-  const [pinState, pinAction, pinPending] = useActionState(
-    resetDispatchPin.bind(null, merchantId, d.id),
-    initialFormState,
+  const icon = (
+    <span className="flex h-5 items-center">
+      {searching ? <SearchingDot still /> : <Bike className="size-4 shrink-0" aria-hidden />}
+    </span>
   );
 
   return (
     <div
       className={cn(
-        "grid gap-1.5 rounded-lg border p-2.5 text-sm",
-        searching
-          ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40"
-          : "bg-muted/40",
+        "grid grid-cols-1 gap-2 rounded-lg border px-2.5 py-2 text-sm",
+        needsYou || d.pinLocked ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40" : "bg-muted/40",
       )}
     >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {searching ? <SearchingDot /> : <Bike className="size-4" aria-hidden />}
-        <span className="font-medium">
-          {searching ? "Buscando repartidor" : DELIVERY_STATUS_LABELS[status]}
-        </span>
-        {status === "OFFERED" && minutes !== null && (
-          <span className="text-muted-foreground">
-            · vence en {minutes} min
-          </span>
-        )}
-        {status === "OFFER_EXPIRED" && (
-          <span className="text-muted-foreground">
-            · nadie lo tomó, subí el pago
-          </span>
-        )}
-        <span className="text-muted-foreground">
-          · pago {formatARS(d.courierFeeMinor)}
-        </span>
-      </p>
-      {d.cashToCollectMinor > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Cobra {formatARS(d.cashToCollectMinor)} en efectivo y te lo trae.
-        </p>
-      )}
-      {d.courier && (
-        <p>
-          {d.courier.name} ({VEHICLE_LABELS[d.courier.vehicle as Vehicle]}) ·{" "}
-          <a
-            href={`tel:${d.courier.phone.replace(/[^\d+]/g, "")}`}
-            className="underline underline-offset-2"
-          >
-            {d.courier.phone}
-          </a>
-          {d.courierLocation && (
-            <>
-              {" · "}
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${d.courierLocation.lat},${d.courierLocation.lng}`}
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-2"
-              >
-                ver dónde está
-              </a>
-              <span className="text-muted-foreground">
-                {" "}
-                ({locationAge(d.courierLocation.recordedAt)})
-              </span>
-            </>
-          )}
-        </p>
-      )}
-      {d.pin && status !== "DELIVERED" && (
-        <p className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground">PIN de entrega:</span>
-          <span className="font-mono font-semibold tracking-widest">
-            {d.pin}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            (lo tiene el cliente; el repartidor no)
-          </span>
-        </p>
-      )}
-      {d.pinLocked && (
-        <form
-          action={pinAction}
-          className="flex flex-wrap items-center gap-2 text-destructive"
+      {hasDetails ? (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          className="flex w-full items-start gap-2 text-left"
         >
-          <span>El repartidor erró el PIN demasiadas veces.</span>
-          <Button
-            type="submit"
-            size="sm"
-            variant="outline"
-            disabled={pinPending}
-          >
-            {pinPending ? "…" : "Desbloquear PIN"}
-          </Button>
-          {pinState.message && (
-            <span className="text-xs">{pinState.message}</span>
-          )}
-        </form>
-      )}
-      {d.statusReason && status !== "OFFERED" && (
-        <p className="text-muted-foreground">Motivo: {d.statusReason}</p>
+          {icon}
+          {summary}
+          <ChevronDown
+            className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out", expanded && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+      ) : (
+        <p className="flex items-start gap-2">
+          {icon}
+          {summary}
+        </p>
       )}
 
-      <div className="flex flex-wrap items-start gap-2">
-        {REOFFERABLE.includes(status) && (
-          <FeeForm
-            action={reofferDispatch.bind(null, merchantId, d.id)}
-            suggestedMinor={d.courierFeeMinor}
-            label={status === "OFFERED" ? "Subir pago" : "Volver a ofertar"}
-          />
-        )}
-        {CANCELLABLE.includes(status) &&
-          (cancelling ? (
-            <form
-              action={cancelAction}
-              className="flex flex-wrap items-center gap-2"
-            >
-              <Input
-                name="reason"
-                required
-                minLength={3}
-                maxLength={300}
-                placeholder="Motivo"
-                className="h-8 w-56"
-                aria-label="Motivo"
-                autoFocus
-              />
-              <Button
-                type="submit"
-                size="sm"
-                variant="destructive"
-                disabled={cancelPending}
-              >
-                {cancelPending ? "…" : "Cancelar reparto"}
+      {/* Lo que hay que decidir, uno al lado del otro y siempre a la vista. */}
+      {needsYou && (reoffer || canLeave) && (
+        <div className="grid grid-cols-2 gap-2">
+          {reoffer && !confirming && (
+            <ReofferButton merchantId={merchantId} deliveryId={d.id} feeMinor={reoffer.feeMinor} label={reoffer.label} />
+          )}
+          {canLeave && (
+            <div className={cn(confirming && "col-span-2")}>
+              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} confirming={confirming} onConfirming={setConfirming} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {expanded && (
+        <div id={detailsId} className="grid grid-cols-1 gap-1.5">
+          {d.courier && (
+            <p>
+              {VEHICLE_LABELS[d.courier.vehicle as Vehicle]} ·{" "}
+              <a href={`tel:${d.courier.phone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-2">
+                {d.courier.phone}
+              </a>
+              {d.courierLocation && (
+                <>
+                  {" · "}
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${d.courierLocation.lat},${d.courierLocation.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                  >
+                    ver dónde está
+                  </a>
+                  <span className="text-muted-foreground"> ({locationAge(d.courierLocation.recordedAt)})</span>
+                </>
+              )}
+            </p>
+          )}
+          {d.pin && status !== "DELIVERED" && (
+            <p title="Lo tiene el cliente y se lo da al repartidor al recibir">
+              <span className="text-muted-foreground">PIN de entrega </span>
+              <span className="font-mono font-semibold tracking-widest">{d.pin}</span>
+            </p>
+          )}
+          {d.pinLocked && (
+            <form action={pinAction} className="flex flex-wrap items-center gap-2 text-destructive">
+              <span>El repartidor erró el PIN demasiadas veces.</span>
+              <Button type="submit" size="sm" variant="outline" disabled={pinPending}>
+                {pinPending && <LoaderCircle className="animate-spin" aria-hidden />}
+                Desbloquear PIN
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setCancelling(false)}
-              >
-                Volver
-              </Button>
+              {pinState.message && <span className="text-xs">{pinState.message}</span>}
             </form>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setCancelling(true)}
-            >
-              Lo mando por mi cuenta
-            </Button>
-          ))}
-      </div>
-      {cancelState.message && (
-        <p className="text-xs text-destructive">{cancelState.message}</p>
+          )}
+          {d.statusReason && !QUIET_REASON.includes(status) && <p className="text-muted-foreground">Motivo: {d.statusReason}</p>}
+          {canLeave && !needsYou && (
+            <div className="grid grid-cols-2 gap-2">
+              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} confirming={confirming} onConfirming={setConfirming} />
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-/** Punto que titila: se está buscando repartidor. Quieto si el sistema pide menos movimiento. */
-export function SearchingDot() {
+/**
+ * Punto de «buscando repartidor». Titila solo en el aviso de arriba del tablero: una animación
+ * constante por tarjeta cansa la vista. Quieto también si el sistema pide menos movimiento.
+ */
+export function SearchingDot({ still = false }: { still?: boolean }) {
   return (
-    <span className="relative flex size-2.5" aria-hidden>
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500 opacity-75 motion-reduce:animate-none" />
+    <span className="relative flex size-2.5 shrink-0" aria-hidden>
+      {!still && (
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-500 opacity-75 motion-reduce:animate-none" />
+      )}
       <span className="relative inline-flex size-2.5 rounded-full bg-amber-500" />
     </span>
   );
