@@ -32,8 +32,9 @@ const Notifications: typeof NotificationsModule | null = (() => {
   }
 })();
 
-/** Mismo id que manda la API (`OFFER_CHANNEL_ID`). */
+/** Mismos ids que manda la API (`OFFER_CHANNEL_ID`, `DELIVERIES_CHANNEL_ID`). */
 const OFFER_CHANNEL_ID = "offers";
+const DELIVERIES_CHANNEL_ID = "deliveries";
 
 // Con la app abierta también se muestra: puede estar en otra pestaña.
 if (Notifications) {
@@ -59,6 +60,13 @@ async function ensureOfferChannel(N: typeof NotificationsModule) {
     sound: "default",
     vibrationPattern: [0, 400, 200, 400],
     lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
+  });
+  // Novedades de tus envíos y tu cuenta (ADR 0054): un envío cancelado, la comida lista, un pago.
+  await N.setNotificationChannelAsync(DELIVERIES_CHANNEL_ID, {
+    name: "Tus envíos",
+    description: "Avisa si se cancela un envío tuyo, si ya está listo para retirar o si un comercio te registró un pago.",
+    importance: N.AndroidImportance.HIGH,
+    sound: "default",
   });
 }
 
@@ -133,9 +141,10 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
     });
     // FCM puede rotar el token: se vuelve a registrar.
     const tokenSub = Notifications.addPushTokenListener(() => register());
-    // Con la app abierta, la oferta aparece en la bandeja sin esperar la próxima consulta.
-    const received = Notifications.addNotificationReceivedListener(() => {
-      void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+    // Con la app abierta, la oferta (o la novedad de un envío) aparece sin esperar la próxima consulta.
+    const received = Notifications.addNotificationReceivedListener((n) => {
+      const url = n.request.content.data?.url;
+      void queryClient.invalidateQueries({ queryKey: url === "/" ? ["courier", "offers"] : ["courier"] });
     });
     return () => {
       cancelled = true;
@@ -152,7 +161,10 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
 
 export const useOfferPush = () => useContext(OfferPushContext);
 
-/** Tocar el aviso de una oferta abre la bandeja. Sin el módulo (Expo Go, web) no hace nada. */
+/**
+ * Tocar un aviso abre su pantalla: la bandeja (ofertas), «En curso» (tus envíos) o el perfil (tu
+ * cuenta con un comercio). Sin el módulo (Expo Go, web) no hace nada.
+ */
 export const OfferNotificationRouter = Notifications ? NotificationRouter : () => null;
 
 function NotificationRouter() {
@@ -160,7 +172,7 @@ function NotificationRouter() {
   const response = Notifications!.useLastNotificationResponse();
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
-    if (url === "/") router.navigate("/");
+    if (url === "/" || url === "/active" || url === "/profile") router.navigate(url);
   }, [response, router]);
   return null;
 }

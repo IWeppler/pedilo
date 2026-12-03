@@ -8,6 +8,7 @@ import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { courierRatingsForAdmin, deliveryRatingStates } from "../ratings/service";
 import {
   acceptOffer,
+  addMerchantCourier,
   cancelDeliveryByMerchant,
   courierUpdateStatus,
   declineOffer,
@@ -19,11 +20,13 @@ import {
   recordCourierPayment,
   resetPinAttempts,
   listCouriersForAdmin,
+  listMerchantCouriers,
   listMerchantDeliveries,
   listMyDeliveries,
   listOffers,
   registerCourier,
   registerCourierPushToken,
+  removeMerchantCourier,
   reofferDelivery,
   unregisterCourierPushToken,
   reviewCourier,
@@ -48,6 +51,19 @@ const courierSchema = z.object({
   available: z.boolean(),
   createdAt: z.string(),
 });
+const myCourierSchema = courierSchema.extend({
+  teams: z
+    .array(z.object({ merchantId: z.uuid(), name: z.string() }))
+    .describe("Comercios que te sumaron a su equipo: ves sus ofertas antes que el resto (ADR 0052)"),
+});
+const merchantCourierSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string(),
+  vehicle: vehicleSchema,
+  available: z.boolean().describe("Puso «Disponible» en la app"),
+  addedAt: z.string(),
+});
 const adminCourierSchema = courierSchema.extend({ userId: z.uuid(), lastSeenAt: z.string().nullable() });
 
 const offerSchema = z.object({
@@ -62,6 +78,7 @@ const offerSchema = z.object({
   cashToCollectMinor: z.number().int().describe("Efectivo a cobrar al cliente (se le debe al comercio)"),
   pickupReady: z.boolean().describe("La comida ya está lista; si no, el comercio la está preparando"),
   expiresAt: z.string().describe("Hora del servidor"),
+  priority: z.boolean().describe("Sos repartidor del comercio y la ves antes que el resto (ADR 0052)"),
 });
 
 const latLngSchema = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -100,6 +117,7 @@ const deliverySchema = z.object({
     .nullable()
     .describe("Última ubicación del repartidor con el reparto en curso. Solo para el comercio (ADR 0022)"),
   offerExpiresAt: z.string().nullable(),
+  priorityUntil: z.string().nullable().describe("Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)"),
   statusReason: z.string().nullable(),
   assignedAt: z.string().nullable(),
   pickedUpAt: z.string().nullable(),
@@ -154,7 +172,7 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
 
   app.get(
     "/courier/me",
-    { onRequest: requireAuth, schema: { tags: ["couriers"], summary: "Mi perfil de repartidor", security, response: { 200: courierSchema, ...errorResponses } } },
+    { onRequest: requireAuth, schema: { tags: ["couriers"], summary: "Mi perfil de repartidor", security, response: { 200: myCourierSchema, ...errorResponses } } },
     (request) => getMyCourier(db, authOf(request).userId),
   );
 
@@ -244,7 +262,8 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       schema: {
         tags: ["couriers"],
         summary: "Aceptar una oferta",
-        description: "Atómico: si dos repartidores aceptan a la vez, gana uno. 409 OFFER_TAKEN u OFFER_EXPIRED.",
+        description:
+          "Atómico: si dos repartidores aceptan a la vez, gana uno. 409 OFFER_TAKEN, OFFER_EXPIRED u OFFER_RESERVED (todavía es para los repartidores del comercio).",
         security,
         params: deliveryParams,
         response: { 200: deliverySchema, ...errorResponses },
@@ -425,6 +444,59 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => resetPinAttempts(db, request.params.merchantId, request.params.deliveryId, authOf(request).userId),
+  );
+
+  // --- Repartidores del comercio (ADR 0052) ---
+
+  app.get(
+    "/merchants/:merchantId/couriers",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["deliveries"],
+        summary: "Repartidores del comercio",
+        description: "Ven primero las ofertas del comercio, durante 90 segundos, antes que el resto de la ciudad.",
+        security,
+        params: z.object({ merchantId: z.uuid() }),
+        response: { 200: z.array(merchantCourierSchema), ...errorResponses },
+      },
+    },
+    (request) => listMerchantCouriers(db, request.params.merchantId, authOf(request).userId),
+  );
+
+  app.post(
+    "/merchants/:merchantId/couriers",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["deliveries"],
+        summary: "Sumar un repartidor al equipo",
+        description: "Solo el dueño. Por teléfono: tiene que estar aprobado en una ciudad donde el comercio tiene local. 404 si no hay uno.",
+        security,
+        params: z.object({ merchantId: z.uuid() }),
+        body: z.object({ phone }),
+        response: { 200: z.array(merchantCourierSchema), ...errorResponses },
+      },
+    },
+    (request) =>
+      addMerchantCourier(db, request.params.merchantId, request.body.phone, { userId: authOf(request).userId, requestId: request.id }),
+  );
+
+  app.delete(
+    "/merchants/:merchantId/couriers/:courierId",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["deliveries"],
+        summary: "Sacar un repartidor del equipo",
+        description: "Solo el dueño. Sigue viendo las ofertas del comercio, pero sin prioridad.",
+        security,
+        params: z.object({ merchantId: z.uuid(), courierId: z.uuid() }),
+        response: { 200: z.array(merchantCourierSchema), ...errorResponses },
+      },
+    },
+    (request) =>
+      removeMerchantCourier(db, request.params.merchantId, request.params.courierId, { userId: authOf(request).userId, requestId: request.id }),
   );
 
   // --- Cuenta comercio ↔ repartidor (ADR 0016) ---

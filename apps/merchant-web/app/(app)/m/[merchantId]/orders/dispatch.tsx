@@ -10,7 +10,7 @@ import {
 } from "@pedilo/domain";
 import { initialFormState, minorToPesosInput } from "@pedilo/web-utils";
 import { Bike, ChevronDown, LoaderCircle } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -187,6 +187,7 @@ function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) 
   const status = d.status as DeliveryStatus;
   const searching = status === "OFFERED";
   const minutes = useMinutesLeft(searching ? d.offerExpiresAt : null);
+  const teamFirst = useUntil(searching ? d.priorityUntil : null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pinState, pinAction, pinPending] = useActionState(resetDispatchPin.bind(null, merchantId, d.id), initialFormState);
@@ -213,7 +214,11 @@ function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) 
         {status === "OFFER_EXPIRED" ? " por " : " · le pagás "}
         {formatARS(d.courierFeeMinor)}
       </span>
-      {searching && minutes !== null && <span className="text-muted-foreground"> · vence en {minutes} min</span>}
+      {teamFirst ? (
+        <span className="text-muted-foreground"> · primero a tu equipo</span>
+      ) : (
+        searching && minutes !== null && <span className="text-muted-foreground"> · vence en {minutes} min</span>
+      )}
     </span>
   );
   const icon = (
@@ -321,6 +326,21 @@ function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) 
  * Punto de «buscando repartidor». Titila solo en el aviso de arriba del tablero: una animación
  * constante por tarjeta cansa la vista. Quieto también si el sistema pide menos movimiento.
  */
+const TICK_MS = 5_000;
+function subscribeTick(onChange: () => void) {
+  const id = window.setInterval(onChange, TICK_MS);
+  return () => window.clearInterval(id);
+}
+// Redondeado a 5 s: el snapshot es estable entre renders.
+const tickSnapshot = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
+const tickServerSnapshot = () => null;
+
+/** true hasta la hora indicada (la prioridad de tu equipo dura 90 s, ADR 0052), con 5 s de margen. */
+function useUntil(until: string | null | undefined): boolean {
+  const now = useSyncExternalStore(subscribeTick, tickSnapshot, tickServerSnapshot);
+  return Boolean(until) && now !== null && new Date(until!).getTime() > now;
+}
+
 export function SearchingDot({ still = false }: { still?: boolean }) {
   return (
     <span className="relative flex size-2.5 shrink-0" aria-hidden>

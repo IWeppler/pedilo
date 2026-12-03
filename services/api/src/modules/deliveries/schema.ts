@@ -99,6 +99,11 @@ export const deliveries = pgTable(
     dropoffPin: text("dropoff_pin"),
     pinAttempts: smallint("pin_attempts").notNull().default(0),
     offerExpiresAt: timestamp("offer_expires_at", { withTimezone: true }),
+    /**
+     * Hasta acá la oferta es solo para los repartidores del comercio (ADR 0052). Null = abierta a
+     * todos los de la ciudad.
+     */
+    priorityUntil: timestamp("priority_until", { withTimezone: true }),
     assignedAt: timestamp("assigned_at", { withTimezone: true }),
     pickedUpAt: timestamp("picked_up_at", { withTimezone: true }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
@@ -124,6 +129,25 @@ export const deliveries = pgTable(
       sql`${t.status} NOT IN ('ASSIGNED', 'ARRIVING_PICKUP', 'PICKED_UP', 'ARRIVING_DROPOFF', 'DELIVERED') OR ${t.courierId} IS NOT NULL`,
     ),
   ],
+);
+
+/**
+ * Repartidores del comercio (ADR 0052): ven primero sus ofertas, durante 90 segundos, antes que el
+ * resto de la ciudad. Los agrega y los saca el dueño.
+ */
+export const merchantCouriers = pgTable(
+  "merchant_couriers",
+  {
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    courierId: uuid("courier_id")
+      .notNull()
+      .references(() => courierProfiles.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.merchantId, t.courierId] }), index("merchant_couriers_courier_idx").on(t.courierId)],
 );
 
 /** Historial inmutable del delivery. `event_id` deduplica reintentos de la app (SPEC §9.3). */

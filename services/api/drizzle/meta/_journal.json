@@ -316,6 +316,20 @@
       "when": 1796312990807,
       "tag": "0044_envio_gratis_comercio",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796321027071,
+      "tag": "0045_repartidores_del_comercio",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796324034654,
+      "tag": "0046_recargo_envio",
+      "breakpoints": true
     }
   ]
 }

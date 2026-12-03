@@ -20,14 +20,27 @@ import { useTheme } from "@/lib/theme";
 // La pantalla de inicio queda hasta que cargan las tipografías.
 void SplashScreen.preventAutoHideAsync();
 
-/** Tocar un aviso abre la pantalla que trae (p. ej. el seguimiento del pedido con el reclamo). */
+/**
+ * Tocar un aviso abre la pantalla que trae (el seguimiento del pedido). Con la app abierta, un aviso
+ * de un pedido lo vuelve a traer al momento, sin esperar la próxima consulta.
+ */
 function NotificationRouter() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
     if (typeof url === "string" && url.startsWith("/order/")) router.push(url as never);
   }, [response, router]);
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      const url = n.request.content.data?.url;
+      if (typeof url === "string" && url.startsWith("/order/")) {
+        void queryClient.invalidateQueries({ queryKey: ["order", url.slice("/order/".length)] });
+      }
+    });
+    return () => sub.remove();
+  }, [queryClient]);
   return null;
 }
 

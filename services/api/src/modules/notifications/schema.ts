@@ -41,6 +41,10 @@ export const NotificationKind = {
   LEAK_CHECK: "LEAK_CHECK",
   /** Pedido programado: al comercio, una hora antes del horario (se descarta si ya avanzó). */
   SCHEDULED_REMINDER: "SCHEDULED_REMINDER",
+  /** Al cliente: su pedido cambió de estado o el repartidor está llegando (ADR 0054). */
+  ORDER_STATUS: "ORDER_STATUS",
+  /** Al repartidor: novedades de un envío suyo o de su cuenta con un comercio (ADR 0054). */
+  DELIVERY_UPDATE: "DELIVERY_UPDATE",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

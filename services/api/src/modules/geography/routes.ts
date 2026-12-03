@@ -5,7 +5,16 @@ import { errorResponses } from "../../lib/errors";
 import { idParamsSchema, nameSchema, nonEmptyPatch, slugSchema, timezoneSchema } from "../../lib/schemas";
 import type { Db } from "../../db/client";
 import { authOf, requireAdmin } from "../identity/auth-plugin";
-import { createCity, getCity, listActiveCities, listAllCities, updateCity } from "./service";
+import {
+  clearDeliverySurcharge,
+  createCity,
+  getCity,
+  listActiveCities,
+  listAllCities,
+  listDeliverySurcharges,
+  setDeliverySurcharge,
+  updateCity,
+} from "./service";
 
 const citySchema = z.object({
   id: z.uuid(),
@@ -28,6 +37,16 @@ const createCityBody = z.object({
 });
 
 const updateCityBody = nonEmptyPatch(createCityBody.partial());
+
+const surchargeListSchema = z.array(
+  z.object({
+    city: z.object({ id: z.uuid(), name: z.string(), province: z.string() }),
+    surcharge: z
+      .object({ percent: z.number().int(), reason: z.enum(["RAIN", "DEMAND"]), endsAt: z.string() })
+      .nullable()
+      .describe("null = sin recargo ahora"),
+  }),
+);
 
 export const geographyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   app.get(
@@ -105,5 +124,59 @@ export const geographyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
     },
     (request) =>
       updateCity(db, request.params.id, request.body, { userId: authOf(request).userId, requestId: request.id }),
+  );
+
+  // --- Recargo del envío por lluvia o demanda (ADR 0053) ---
+
+  app.get(
+    "/admin/delivery-surcharges",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Recargo del envío por ciudad",
+        description: "Ciudades activas con su recargo vigente (lluvia o demanda), si tienen.",
+        security: [{ bearerAuth: [] }],
+        response: { 200: surchargeListSchema, ...errorResponses },
+      },
+    },
+    () => listDeliverySurcharges(db),
+  );
+
+  app.put(
+    "/admin/cities/:id/delivery-surcharge",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Prender o cambiar el recargo del envío de una ciudad",
+        description:
+          "Mientras dura, el envío de los pedidos de la ciudad sube ese porcentaje (redondeado para arriba a $50). Los envíos de $0 no cambian. Dura como mucho 24 horas.",
+        security: [{ bearerAuth: [] }],
+        params: idParamsSchema,
+        body: z.object({
+          percent: z.number().int().min(1).max(200),
+          reason: z.enum(["RAIN", "DEMAND"]),
+          endsAt: z.iso.datetime({ offset: true }).describe("Se apaga solo a esta hora"),
+        }),
+        response: { 200: surchargeListSchema, ...errorResponses },
+      },
+    },
+    (request) => setDeliverySurcharge(db, request.params.id, request.body, { userId: authOf(request).userId, requestId: request.id }),
+  );
+
+  app.delete(
+    "/admin/cities/:id/delivery-surcharge",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Apagar el recargo del envío de una ciudad",
+        security: [{ bearerAuth: [] }],
+        params: idParamsSchema,
+        response: { 200: surchargeListSchema, ...errorResponses },
+      },
+    },
+    (request) => clearDeliverySurcharge(db, request.params.id, { userId: authOf(request).userId, requestId: request.id }),
   );
 };
