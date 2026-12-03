@@ -309,6 +309,13 @@
       "when": 1796298214430,
       "tag": "0043_origen_de_pedidos",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796312990807,
+      "tag": "0044_envio_gratis_comercio",
+      "breakpoints": true
     }
   ]
 }

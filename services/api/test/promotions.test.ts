@@ -295,3 +295,89 @@ describe("promos de Pedilo (ADR 0047)", () => {
     expect(list.find((p: { code: string | null }) => p.code === "PEDILO10")).toMatchObject({ redemptionsCount: 1, fundedMinor: 90_000 });
   });
 });
+
+describe("envío gratis del comercio", () => {
+  let shopId: string;
+  let shopBranch: string;
+  let zone: string;
+  let helado: string; // $6.000
+  const shopPromo = (payload: Body) => req("POST", `/v1/merchants/${shopId}/promotions`, { token: owner, payload });
+  const body = (fulfillmentType: "DELIVERY" | "PICKUP", couponCode?: string) => ({
+    merchantSlug: "heladeria-envio",
+    branchId: shopBranch,
+    fulfillmentType,
+    ...(fulfillmentType === "DELIVERY" && { deliveryZoneId: zone, deliveryAddress: { line: "Belgrano 456" } }),
+    items: [{ productId: helado, modifiers: [], quantity: 2 }],
+    ...(couponCode && { couponCode }),
+  });
+
+  beforeAll(async () => {
+    const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Heladerías" } })).json().id;
+    shopId = (
+      await req("POST", "/v1/merchants", {
+        token: owner,
+        payload: { displayName: "Heladería Envío", legalName: "Ana Gómez", taxId: "20-12345678-6", categoryId: rubro, contactPhone: "3491 123456" },
+      })
+    ).json().id;
+    shopBranch = (
+      await req("POST", `/v1/merchants/${shopId}/branches`, {
+        token: owner,
+        payload: { name: "Centro", cityId, addressLine: "San Martín 500", phone: "3491 111222", acceptsPickup: true, acceptsDelivery: true },
+      })
+    ).json().id;
+    const allDay = Array.from({ length: 7 }, (_, weekday) => ({ weekday, opensAt: "00:00", closesAt: "24:00" }));
+    await req("PUT", `/v1/merchants/${shopId}/branches/${shopBranch}/hours`, { token: owner, payload: { ranges: allDay } });
+    zone = (await req("POST", `/v1/merchants/${shopId}/branches/${shopBranch}/zones`, { token: owner, payload: { name: "Tostado", feeMinor: 120_000 } })).json().id;
+    await req("POST", `/v1/merchants/${shopId}/submit`, { token: owner });
+    await req("POST", `/v1/admin/merchants/${shopId}/approve`, { token: admin });
+    helado = (
+      await req("POST", `/v1/merchants/${shopId}/menu/products`, { token: owner, payload: { name: "Cuarto de helado", priceMinor: 600_000, variants: [], modifierGroups: [] } })
+    ).json().id;
+  });
+
+  it("valida: sin valor ni productos", async () => {
+    expect((await shopPromo({ kind: "OFFER", title: "Envío gratis", discountType: "FREE_DELIVERY", value: 0, productIds: [helado] })).statusCode).toBe(400);
+    const created = await shopPromo({ kind: "OFFER", title: "Envío gratis desde $10.000", discountType: "FREE_DELIVERY", value: 500, minSubtotalMinor: 1_000_000 });
+    expect(created.statusCode).toBe(201);
+    // El valor no cuenta: se guarda en 0.
+    expect(created.json()).toMatchObject({ discountType: "FREE_DELIVERY", value: 0, label: "Envío gratis", productIds: null, live: true });
+    const menu = (await req("GET", "/v1/public/merchants/heladeria-envio")).json();
+    expect(menu.offers[0]).toMatchObject({ label: "Envío gratis" });
+  });
+
+  it("descuenta el envío, conserva su costo y no baja la comisión", async () => {
+    const res = await req("POST", "/v1/public/orders", {
+      token: await ctx.customerToken(),
+      headers: { "idempotency-key": `envio-${++seq}-${Date.now()}` },
+      payload: body("DELIVERY"),
+    });
+    expect(res.statusCode).toBe(201);
+    // El envío queda en $1.200 (es lo que se le ofrece al repartidor) y el descuento lo cubre.
+    expect(res.json().order).toMatchObject({
+      subtotalMinor: 1_200_000,
+      deliveryFeeMinor: 120_000,
+      discountMinor: 120_000,
+      promotion: { label: "Envío gratis", freeDelivery: true },
+    });
+    const orders = (await req("GET", `/v1/merchants/${shopId}/orders?scope=active`, { token: owner })).json() as Array<{
+      id: string;
+      commission: { basisMinor: number };
+    }>;
+    // La comisión es sobre los productos: el envío regalado no la baja.
+    expect(orders.find((o) => o.id === res.json().order.id)!.commission.basisMinor).toBe(1_200_000);
+  });
+
+  it("no aplica a un retiro ni debajo del mínimo; Pedilo no regala un envío ya regalado", async () => {
+    const customer = await ctx.customerToken();
+    expect((await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("PICKUP") })).json()).toMatchObject({ discountMinor: 0, promotion: null });
+
+    // Un cupón de envío gratis de Pedilo no suma nada encima: el comercio ya lo regaló.
+    const quoted = (await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("DELIVERY", "ENVIOGRATIS") })).json();
+    expect(quoted).toMatchObject({ discountMinor: 120_000, promotion: { freeDelivery: true }, couponError: { reason: "COUPON_NOT_APPLICABLE" } });
+
+    const coupon = await shopPromo({ kind: "COUPON", code: "HELADOGRATIS", title: "Envío gratis con cupón", discountType: "FREE_DELIVERY", value: 0 });
+    expect(coupon.statusCode, coupon.body).toBe(201);
+    const pickupCoupon = (await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("PICKUP", "HELADOGRATIS") })).json();
+    expect(pickupCoupon.couponError).toMatchObject({ reason: "COUPON_NOT_APPLICABLE", message: "Este cupón es de envío gratis: elegí envío" });
+  });
+});

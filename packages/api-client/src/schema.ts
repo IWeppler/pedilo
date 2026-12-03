@@ -5154,10 +5154,10 @@ export interface paths {
                                 title: string;
                                 label: string;
                                 /**
-                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                                  * @enum {string}
                                  */
-                                discountType: "PERCENT" | "FIXED" | "NXM";
+                                discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                                 value: number;
                                 payQuantity: number | null;
                                 productIds: string[] | null;
@@ -5243,10 +5243,10 @@ export interface paths {
                                 title: string;
                                 label: string;
                                 /**
-                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                                  * @enum {string}
                                  */
-                                discountType: "PERCENT" | "FIXED" | "NXM";
+                                discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                                 value: number;
                                 payQuantity: number | null;
                                 productIds: string[] | null;
@@ -6948,10 +6948,10 @@ export interface paths {
                                 title: string;
                                 label: string;
                                 /**
-                                 * @description NXM: lleva N, paga M (2x1, 3x2)
+                                 * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                                  * @enum {string}
                                  */
-                                discountType: "PERCENT" | "FIXED" | "NXM";
+                                discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                                 value: number;
                                 payQuantity: number | null;
                                 productIds: string[] | null;
@@ -15698,10 +15698,12 @@ export interface paths {
                                 } | null;
                                 promotion: {
                                     title: string;
-                                    /** @description «20% off» */
+                                    /** @description «20% off», «Envío gratis» */
                                     label: string;
                                     /** @description Código del cupón, si fue uno */
                                     code: string | null;
+                                    /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                    freeDelivery: boolean;
                                 } | null;
                                 deliveryFeeMinor: number;
                                 /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -16013,10 +16015,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -16203,10 +16207,12 @@ export interface paths {
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             totalMinor: number;
+                            /** @description `freeDelivery`: el descuento del comercio es el envío */
                             promotion: {
                                 title: string;
                                 label: string;
                                 code: string | null;
+                                freeDelivery: boolean;
                             } | null;
                             platformPromotion: {
                                 title: string;
@@ -16574,10 +16580,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -17184,10 +17192,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -17576,10 +17586,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -17821,10 +17833,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -18159,10 +18173,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -18418,10 +18434,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -18688,10 +18706,12 @@ export interface paths {
                             } | null;
                             promotion: {
                                 title: string;
-                                /** @description «20% off» */
+                                /** @description «20% off», «Envío gratis» */
                                 label: string;
                                 /** @description Código del cupón, si fue uno */
                                 code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
                             /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
@@ -19224,10 +19244,10 @@ export interface paths {
                             code: string | null;
                             title: string;
                             /**
-                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                              * @enum {string}
                              */
-                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
                             /** @description Solo N×M: cuántas paga */
@@ -19371,10 +19391,11 @@ export interface paths {
                         code?: string | null;
                         title: string;
                         /**
-                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                          * @enum {string}
                          */
-                        discountType: "PERCENT" | "FIXED" | "NXM";
+                        discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
+                        /** @description 0 en envío gratis */
                         value: number;
                         /** @description Solo N×M: cuántas paga (menos que `value`) */
                         payQuantity?: number | null;
@@ -19410,10 +19431,10 @@ export interface paths {
                             code: string | null;
                             title: string;
                             /**
-                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                              * @enum {string}
                              */
-                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
                             /** @description Solo N×M: cuántas paga */
@@ -19571,10 +19592,11 @@ export interface paths {
                         code?: string | null;
                         title: string;
                         /**
-                         * @description NXM: lleva N, paga M (2x1, 3x2)
+                         * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                          * @enum {string}
                          */
-                        discountType: "PERCENT" | "FIXED" | "NXM";
+                        discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
+                        /** @description 0 en envío gratis */
                         value: number;
                         /** @description Solo N×M: cuántas paga (menos que `value`) */
                         payQuantity?: number | null;
@@ -19610,10 +19632,10 @@ export interface paths {
                             code: string | null;
                             title: string;
                             /**
-                             * @description NXM: lleva N, paga M (2x1, 3x2)
+                             * @description NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)
                              * @enum {string}
                              */
-                            discountType: "PERCENT" | "FIXED" | "NXM";
+                            discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
                             /** @description Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva */
                             value: number;
                             /** @description Solo N×M: cuántas paga */

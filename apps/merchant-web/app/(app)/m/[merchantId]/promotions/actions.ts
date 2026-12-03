@@ -17,9 +17,12 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
   const values = formValues(formData);
   const kind = text(formData, "kind") === "COUPON" ? "COUPON" : "OFFER";
   const type = text(formData, "discountType");
-  const discountType = type === "FIXED" ? "FIXED" : type === "NXM" ? "NXM" : "PERCENT";
-  const value =
-    discountType === "PERCENT"
+  const discountType = type === "FIXED" ? "FIXED" : type === "NXM" ? "NXM" : type === "FREE_DELIVERY" ? "FREE_DELIVERY" : "PERCENT";
+  // Envío gratis: sin monto ni productos (vale para todo el pedido con envío).
+  const freeDelivery = discountType === "FREE_DELIVERY";
+  const value = freeDelivery
+    ? 0
+    : discountType === "PERCENT"
       ? optionalInt(formData, "percent")
       : discountType === "NXM"
         ? optionalInt(formData, "buyQuantity")
@@ -28,7 +31,7 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
   const minSubtotal = optionalMoney(formData, "minSubtotal");
   const maxDiscount = discountType === "PERCENT" ? optionalMoney(formData, "maxDiscount") : undefined;
   const scope = text(formData, "scope");
-  const productIds = scope === "PRODUCTS" ? formData.getAll("productIds").map(String) : null;
+  const productIds = !freeDelivery && scope === "PRODUCTS" ? formData.getAll("productIds").map(String) : null;
 
   const fieldErrors: Record<string, string> = {};
   if (value === undefined || Number.isNaN(value)) {

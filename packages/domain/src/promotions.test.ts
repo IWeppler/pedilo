@@ -9,6 +9,7 @@ import {
   offerUnitPrice,
   platformDiscountLabel,
   type PromotionRule,
+  splitMerchantDiscount,
 } from "./promotions";
 
 const lines = [
@@ -79,6 +80,29 @@ describe("promociones (ADR 0030)", () => {
     expect(evaluatePromotion(nxm(2, 1, ["coca"]), empanadas)).toEqual({ ok: false, reason: "NO_ELIGIBLE_ITEMS" });
     expect(discountLabel(nxm(2, 1))).toBe("2x1");
     expect(offerUnitPrice(nxm(2, 1), "emp-carne", 100_000)).toBeNull();
+  });
+});
+
+describe("envío gratis del comercio", () => {
+  const free = rule({ discountType: "FREE_DELIVERY", value: 0, minSubtotalMinor: 1_000_000 });
+
+  it("descuenta el envío si hay envío y llega al mínimo", () => {
+    expect(evaluatePromotion(free, lines, { deliveryFeeMinor: 120_000 })).toEqual({ ok: true, discountMinor: 120_000 });
+    expect(evaluatePromotion(free, lines)).toEqual({ ok: false, reason: "NO_DELIVERY_FEE" });
+    expect(evaluatePromotion(free, [{ productId: "coca", totalMinor: 300_000 }], { deliveryFeeMinor: 120_000 })).toEqual({ ok: false, reason: "MIN_NOT_MET" });
+    expect(discountLabel(free)).toBe("Envío gratis");
+  });
+
+  it("compite con las otras ofertas: gana la que más ahorra", () => {
+    const tenPercent = rule({ value: 10 }); // $2.100 sobre $21.000
+    expect(bestPromotion([free, tenPercent], lines, { deliveryFeeMinor: 120_000 })!.rule).toBe(tenPercent);
+    expect(bestPromotion([free, tenPercent], lines, { deliveryFeeMinor: 300_000 })!.rule).toBe(free);
+  });
+
+  it("el descuento del envío no baja la base de productos", () => {
+    expect(splitMerchantDiscount("FREE_DELIVERY", 120_000)).toEqual({ productsMinor: 0, deliveryMinor: 120_000 });
+    expect(splitMerchantDiscount("PERCENT", 210_000)).toEqual({ productsMinor: 210_000, deliveryMinor: 0 });
+    expect(splitMerchantDiscount(null, 0)).toEqual({ productsMinor: 0, deliveryMinor: 0 });
   });
 });
 

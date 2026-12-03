@@ -88,13 +88,14 @@ async function Ticket({ params }: Pick<PageProps<"/ticket/[merchantId]/[orderId]
           {o.deliveryFeeMinor > 0 && (
             <p className="flex justify-between">
               <span>Envío</span>
-              <span className="tabular-nums">{formatARS(o.deliveryFeeMinor)}</span>
+              {/* Envío gratis del comercio: que quien entrega vea que el envío no se cobra. */}
+              <span className="tabular-nums">{o.promotion?.freeDelivery ? "Gratis" : formatARS(o.deliveryFeeMinor)}</span>
             </p>
           )}
-          {o.discountMinor + o.platformDiscountMinor > 0 && (
+          {(o.promotion?.freeDelivery ? 0 : o.discountMinor) + o.platformDiscountMinor > 0 && (
             <p className="flex justify-between">
               <span>Descuentos</span>
-              <span className="tabular-nums">−{formatARS(o.discountMinor + o.platformDiscountMinor)}</span>
+              <span className="tabular-nums">−{formatARS((o.promotion?.freeDelivery ? 0 : o.discountMinor) + o.platformDiscountMinor)}</span>
             </p>
           )}
           {o.serviceFeeMinor > 0 && (

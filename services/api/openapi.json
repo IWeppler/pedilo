@@ -13750,9 +13750,10 @@
                                 "enum": [
                                   "PERCENT",
                                   "FIXED",
-                                  "NXM"
+                                  "NXM",
+                                  "FREE_DELIVERY"
                                 ],
-                                "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                                "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                               },
                               "value": {
                                 "type": "integer",
@@ -14032,9 +14033,10 @@
                             "enum": [
                               "PERCENT",
                               "FIXED",
-                              "NXM"
+                              "NXM",
+                              "FREE_DELIVERY"
                             ],
-                            "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                            "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                           },
                           "value": {
                             "type": "integer",
@@ -19292,9 +19294,10 @@
                             "enum": [
                               "PERCENT",
                               "FIXED",
-                              "NXM"
+                              "NXM",
+                              "FREE_DELIVERY"
                             ],
-                            "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                            "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                           },
                           "value": {
                             "type": "integer",
@@ -42631,7 +42634,7 @@
                                 },
                                 "label": {
                                   "type": "string",
-                                  "description": "«20% off»"
+                                  "description": "«20% off», «Envío gratis»"
                                 },
                                 "code": {
                                   "description": "Código del cupón, si fue uno",
@@ -42639,12 +42642,17 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "freeDelivery": {
+                                  "type": "boolean",
+                                  "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                                 }
                               },
                               "required": [
                                 "title",
                                 "label",
-                                "code"
+                                "code",
+                                "freeDelivery"
                               ],
                               "additionalProperties": false
                             },
@@ -43607,7 +43615,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -43615,12 +43623,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -44355,19 +44368,24 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "`freeDelivery`: el descuento del comercio es el envío"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -45371,7 +45389,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -45379,12 +45397,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -47140,7 +47163,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -47148,12 +47171,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -48278,7 +48306,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -48286,12 +48314,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -49142,7 +49175,7 @@
                               },
                               "label": {
                                 "type": "string",
-                                "description": "«20% off»"
+                                "description": "«20% off», «Envío gratis»"
                               },
                               "code": {
                                 "description": "Código del cupón, si fue uno",
@@ -49150,12 +49183,17 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "freeDelivery": {
+                                "type": "boolean",
+                                "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                               }
                             },
                             "required": [
                               "title",
                               "label",
-                              "code"
+                              "code",
+                              "freeDelivery"
                             ],
                             "additionalProperties": false
                           },
@@ -50462,7 +50500,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -50470,12 +50508,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -51377,7 +51420,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -51385,12 +51428,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -52327,7 +52375,7 @@
                             },
                             "label": {
                               "type": "string",
-                              "description": "«20% off»"
+                              "description": "«20% off», «Envío gratis»"
                             },
                             "code": {
                               "description": "Código del cupón, si fue uno",
@@ -52335,12 +52383,17 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "freeDelivery": {
+                              "type": "boolean",
+                              "description": "El descuento del comercio es el envío: se muestra el envío tachado"
                             }
                           },
                           "required": [
                             "title",
                             "label",
-                            "code"
+                            "code",
+                            "freeDelivery"
                           ],
                           "additionalProperties": false
                         },
@@ -53810,9 +53863,10 @@
                         "enum": [
                           "PERCENT",
                           "FIXED",
-                          "NXM"
+                          "NXM",
+                          "FREE_DELIVERY"
                         ],
-                        "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                        "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                       },
                       "value": {
                         "type": "integer",
@@ -54207,14 +54261,16 @@
                     "enum": [
                       "PERCENT",
                       "FIXED",
-                      "NXM"
+                      "NXM",
+                      "FREE_DELIVERY"
                     ],
-                    "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                    "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                   },
                   "value": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100000000
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "0 en envío gratis"
                   },
                   "payQuantity": {
                     "description": "Solo N×M: cuántas paga (menos que `value`)",
@@ -54379,9 +54435,10 @@
                       "enum": [
                         "PERCENT",
                         "FIXED",
-                        "NXM"
+                        "NXM",
+                        "FREE_DELIVERY"
                       ],
-                      "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                      "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                     },
                     "value": {
                       "type": "integer",
@@ -54777,14 +54834,16 @@
                     "enum": [
                       "PERCENT",
                       "FIXED",
-                      "NXM"
+                      "NXM",
+                      "FREE_DELIVERY"
                     ],
-                    "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                    "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                   },
                   "value": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100000000
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "0 en envío gratis"
                   },
                   "payQuantity": {
                     "description": "Solo N×M: cuántas paga (menos que `value`)",
@@ -54959,9 +55018,10 @@
                       "enum": [
                         "PERCENT",
                         "FIXED",
-                        "NXM"
+                        "NXM",
+                        "FREE_DELIVERY"
                       ],
-                      "description": "NXM: lleva N, paga M (2x1, 3x2)"
+                      "description": "NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)"
                     },
                     "value": {
                       "type": "integer",

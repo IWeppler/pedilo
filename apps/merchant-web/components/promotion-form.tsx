@@ -15,7 +15,7 @@ export interface PromotionValues {
   kind: "OFFER" | "COUPON";
   code: string | null;
   title: string;
-  discountType: "PERCENT" | "FIXED" | "NXM";
+  discountType: "PERCENT" | "FIXED" | "NXM" | "FREE_DELIVERY";
   value: number;
   payQuantity: number | null;
   productIds: string[] | null;
@@ -54,6 +54,7 @@ export function PromotionForm({
   );
   const [scope, setScope] = useState<"ALL" | "PRODUCTS">((v?.scope as "ALL" | "PRODUCTS") ?? (promotion?.productIds ? "PRODUCTS" : "ALL"));
   const coupon = kind === "COUPON";
+  const freeDelivery = discountType === "FREE_DELIVERY";
   const selected = new Set(promotion?.productIds ?? []);
   const active = v ? v.active === "on" : (promotion?.active ?? true);
 
@@ -92,6 +93,7 @@ export function PromotionForm({
               ["PERCENT", "Porcentaje"],
               ["FIXED", "Monto fijo"],
               ["NXM", "2x1, 3x2…"],
+              ["FREE_DELIVERY", "Envío gratis"],
             ] as const
           ).map(([id, label]) => (
             <label key={id} className="flex items-center gap-2">
@@ -100,7 +102,12 @@ export function PromotionForm({
             </label>
           ))}
         </div>
-        {discountType === "PERCENT" ? (
+        {freeDelivery ? (
+          <p className="text-sm text-muted-foreground">
+            El cliente no paga el envío en los pedidos con envío (en los de retiro no aplica). Podés pedir un mínimo de compra más abajo, por
+            ejemplo «envío gratis desde $15.000».
+          </p>
+        ) : discountType === "PERCENT" ? (
           <div className="flex flex-wrap gap-4">
             <FormField id="percent" label="Porcentaje" error={err.percent}>
               <div className="flex items-center gap-2">
@@ -166,7 +173,7 @@ export function PromotionForm({
         )}
       </fieldset>
 
-      <fieldset className="grid gap-3">
+      <fieldset className="grid gap-3" hidden={freeDelivery}>
         <legend className="mb-1 text-sm font-medium">Aplica a</legend>
         <div className="flex flex-wrap gap-4 text-sm">
           {(
@@ -252,7 +259,11 @@ export function PromotionForm({
         Activa (si la desactivás, deja de aplicarse y desaparece de la app)
       </label>
 
-      <p className="text-sm text-muted-foreground">El descuento lo pagás vos: la comisión de Pedilo se calcula sobre lo que cobrás después del descuento.</p>
+      <p className="text-sm text-muted-foreground">
+        {freeDelivery
+          ? "El envío lo regalás vos: al repartidor le pagás su tarifa igual. La comisión de Pedilo no cambia, porque se calcula sobre los productos."
+          : "El descuento lo pagás vos: la comisión de Pedilo se calcula sobre lo que cobrás después del descuento."}
+      </p>
 
       <div className="flex gap-2">
         <SubmitButton>{promotion ? "Guardar cambios" : coupon ? "Crear cupón" : "Crear oferta"}</SubmitButton>

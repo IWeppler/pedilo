@@ -289,7 +289,7 @@ export default function OrderScreen() {
             </View>
           ))}
           <View style={[styles.divider, { backgroundColor: t.border }]} />
-          {o.discountMinor > 0 && (
+          {o.discountMinor > 0 && !o.promotion?.freeDelivery && (
             <View style={styles.rowBetween}>
               <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
                 {o.promotion?.code ? `Cupón ${o.promotion.code}` : (o.promotion?.title ?? "Descuento")}
@@ -300,7 +300,15 @@ export default function OrderScreen() {
           {o.deliveryFeeMinor > 0 && (
             <View style={styles.rowBetween}>
               <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Envío</Text>
-              <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+              {o.promotion?.freeDelivery ? (
+                // Envío gratis del comercio: el costo tachado y «Gratis».
+                <Text style={{ fontSize: 15 }}>
+                  <Text style={{ color: t.muted, textDecorationLine: "line-through" }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+                  <Text style={{ color: t.success, fontWeight: "600" }}> Gratis</Text>
+                </Text>
+              ) : (
+                <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+              )}
             </View>
           )}
           {o.platformDiscountMinor > 0 && (

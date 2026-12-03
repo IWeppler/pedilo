@@ -23,6 +23,8 @@ import {
   PaymentStatus,
   type PricedProduct,
   priceSelection,
+  splitMerchantDiscount,
+  FREE_DELIVERY_LABEL,
 } from "@pedilo/domain";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, sql } from "drizzle-orm";
 
@@ -129,7 +131,8 @@ export interface OrderDto {
   /** Descuento de una promo del comercio (ADR 0030). */
   discountMinor: number;
   /** Promo aplicada: título, «20% off» y el código si fue un cupón. */
-  promotion: { title: string; label: string; code: string | null } | null;
+  /** `freeDelivery`: el descuento del comercio es el envío. */
+  promotion: { title: string; label: string; code: string | null; freeDelivery: boolean } | null;
   /** Promo de Pedilo (ADR 0047): se suma a la del comercio; la paga Pedilo. */
   platformDiscountMinor: number;
   platformPromotion: { title: string; label: string; code: string | null } | null;
@@ -210,7 +213,9 @@ function toOrderDto(
       })),
     subtotalMinor: o.subtotalMinor,
     discountMinor: o.discountMinor,
-    promotion: o.promotionLabel ? { title: o.promotionTitle ?? o.promotionLabel, label: o.promotionLabel, code: o.couponCode } : null,
+    promotion: o.promotionLabel
+      ? { title: o.promotionTitle ?? o.promotionLabel, label: o.promotionLabel, code: o.couponCode, freeDelivery: o.promotionLabel === FREE_DELIVERY_LABEL }
+      : null,
     platformDiscountMinor: o.platformDiscountMinor,
     platformPromotion: o.platformPromotionLabel
       ? { title: o.platformPromotionTitle ?? o.platformPromotionLabel, label: o.platformPromotionLabel, code: o.platformCouponCode }
@@ -490,10 +495,14 @@ export async function createOrder(
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
     lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
+    deliveryFeeMinor,
     couponCode: platformCode ? null : input.couponCode,
     now,
   });
   const discountMinor = promo?.discountMinor ?? 0;
+  // Envío gratis del comercio: cubre el envío, no los productos (no toca la comisión ni la base de
+  // la promo de Pedilo, y Pedilo no regala un envío que ya regaló el comercio).
+  const merchantSplit = splitMerchantDiscount(promo?.discountType, discountMinor);
   // Promo de Pedilo (ADR 0047), encima de la del comercio.
   const platformPromo = await resolvePlatformPromotion(db, {
     merchantId: merchant.id,
@@ -501,8 +510,8 @@ export async function createOrder(
     customerUserId: opts.customerUserId ?? null,
     firstOrder: await isFirstOrder(db, opts.customerUserId ?? null),
     subtotalMinor,
-    merchantDiscountMinor: discountMinor,
-    deliveryFeeMinor,
+    merchantDiscountMinor: merchantSplit.productsMinor,
+    deliveryFeeMinor: deliveryFeeMinor - merchantSplit.deliveryMinor,
     couponCode: platformCode ? input.couponCode : null,
     now,
   });
@@ -516,7 +525,7 @@ export async function createOrder(
 
   // Comisión con el plan y el pricing de este momento: queda congelada en el pedido. La paga el
   // comercio sobre lo que cobra: subtotal menos su descuento (SPEC §6.2, base comisionable).
-  const commission = await quoteOrderCommission(db, merchant, subtotalMinor - discountMinor, now);
+  const commission = await quoteOrderCommission(db, merchant, subtotalMinor - merchantSplit.productsMinor, now);
 
   try {
     const orderId = await db.transaction(async (tx) => {
@@ -680,7 +689,8 @@ export interface OrderQuote {
   /** Tarifa de servicio (ADR 0049); 0 mientras no se cobra. */
   serviceFeeMinor: number;
   totalMinor: number;
-  promotion: { title: string; label: string; code: string | null } | null;
+  /** `freeDelivery`: el descuento es el envío (el cliente lo ve tachado). */
+  promotion: { title: string; label: string; code: string | null; freeDelivery: boolean } | null;
   /** Promo de Pedilo (ADR 0047), encima de la del comercio. */
   platformPromotion: { title: string; label: string; code: string | null } | null;
   /** Ingresó un cupón válido, pero la oferta vigente descuenta más: se aplica la oferta. */
@@ -706,6 +716,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     merchantId: merchant.id,
     customerUserId,
     lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
+    deliveryFeeMinor,
     now,
   };
   let couponError: OrderQuote["couponError"] = null;
@@ -724,14 +735,15 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   }
   const promo = resolved.applied;
   const discountMinor = promo?.discountMinor ?? 0;
+  const merchantSplit = splitMerchantDiscount(promo?.discountType, discountMinor);
   const platformReq = {
     merchantId: merchant.id,
     cityId: branch.cityId,
     customerUserId,
     firstOrder: await isFirstOrder(db, customerUserId),
     subtotalMinor,
-    merchantDiscountMinor: discountMinor,
-    deliveryFeeMinor,
+    merchantDiscountMinor: merchantSplit.productsMinor,
+    deliveryFeeMinor: deliveryFeeMinor - merchantSplit.deliveryMinor,
     now,
   };
   let platformPromo: OrderPlatformPromotion | null;
@@ -750,7 +762,7 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     deliveryFeeMinor,
     serviceFeeMinor,
     totalMinor: subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor,
-    promotion: promo ? { title: promo.title, label: promo.label, code: promo.code } : null,
+    promotion: promo ? { title: promo.title, label: promo.label, code: promo.code, freeDelivery: merchantSplit.deliveryMinor > 0 } : null,
     platformPromotion: platformPromo ? { title: platformPromo.title, label: platformPromo.label, code: platformPromo.code } : null,
     couponOutdone: resolved.couponOutdone,
     couponError,

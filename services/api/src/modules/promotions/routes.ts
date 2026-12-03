@@ -10,7 +10,9 @@ import { createPromotion, listMerchantPromotions, trackOffer, updatePromotion } 
 
 const security = [{ bearerAuth: [] }];
 const kindSchema = z.enum([PromotionKind.OFFER, PromotionKind.COUPON]);
-const discountTypeSchema = z.enum([DiscountType.PERCENT, DiscountType.FIXED, DiscountType.NXM]).describe("NXM: lleva N, paga M (2x1, 3x2)");
+const discountTypeSchema = z
+  .enum([DiscountType.PERCENT, DiscountType.FIXED, DiscountType.NXM, DiscountType.FREE_DELIVERY])
+  .describe("NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)");
 const money = z.number().int().min(0).max(100_000_000);
 
 export const promotionSchema = z.object({
@@ -54,7 +56,7 @@ const promotionBody = z.object({
   code: z.string().trim().max(20).nullable().optional().describe("Solo cupones: 3 a 20 letras o números"),
   title: z.string().trim().min(3).max(60),
   discountType: discountTypeSchema,
-  value: z.number().int().min(1).max(100_000_000),
+  value: z.number().int().min(0).max(100_000_000).describe("0 en envío gratis"),
   payQuantity: z.number().int().min(1).max(9).nullable().optional().describe("Solo N×M: cuántas paga (menos que `value`)"),
   productIds: z.array(z.uuid()).max(200).nullable().optional().describe("null u omitido = todo el menú"),
   minSubtotalMinor: money.optional(),
