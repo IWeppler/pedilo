@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { badRequest, errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { getMerchantAccess } from "../merchants/service";
 import { customersReport, operationsReport } from "./insights";
+import { merchantMarketingReport, merchantProductsReport, merchantSalesReport } from "./merchant";
 import { addDays, daysBetween, localToday, salesReport } from "./sales";
 import { merchantEarnings } from "./service";
 
@@ -78,6 +80,44 @@ const salesReportSchema = z.object({
   offers: placementSchema.describe("Ofertas de los comercios en la home (ADR 0030)"),
 });
 
+const merchantRangeQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
+
+const moneyCount = { orders: z.number().int(), salesMinor: z.number().int() };
+
+const merchantSalesSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  totals: salesTotalsSchema,
+  previous: salesTotalsSchema.extend({ from: z.string(), to: z.string() }).describe("Período anterior de igual duración"),
+  days: z.array(z.object({ date: z.string(), ...moneyCount })),
+  byPaymentMethod: z.array(z.object({ method: z.enum(["CASH", "TRANSFER", "MERCADO_PAGO"]), ...moneyCount })),
+  byFulfillment: z.array(z.object({ type: z.enum(["DELIVERY", "PICKUP"]), ...moneyCount })),
+  lost: z
+    .object({ rejected: z.number().int(), cancelled: z.number().int(), expired: z.number().int(), placed: z.number().int() })
+    .describe("Pedidos que llegaron en el período (fechados al llegar) y no se completaron"),
+});
+
+const merchantProductsSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  products: z.array(
+    z.object({
+      productId: z.uuid().nullable().describe("null si ya no está en el catálogo"),
+      name: z.string(),
+      section: z.string().nullable(),
+      units: z.number().int(),
+      salesMinor: z.number().int(),
+      orders: z.number().int(),
+    }),
+  ),
+  sections: z.array(z.object({ name: z.string(), units: z.number().int(), salesMinor: z.number().int() })),
+  unsold: z.array(z.object({ productId: z.uuid(), name: z.string(), section: z.string().nullable() })),
+  trend: z.object({
+    weeks: z.array(z.string()).describe("Lunes de cada semana"),
+    products: z.array(z.object({ productId: z.uuid().nullable(), name: z.string(), units: z.array(z.number().int()) })),
+  }),
+});
+
 const rangeQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional(), cityId: z.uuid().optional() });
 
 const rate = z.number().nullable().describe("Proporción 0–1; null sin base");
@@ -89,6 +129,8 @@ const customersReportSchema = z.object({
   activeCustomers: z.number().int().describe("Clientes con al menos un pedido completado en el período"),
   newCustomers: z.number().int().describe("Su primer pedido completado cayó en el período"),
   returningCustomers: z.number().int().describe("Ya habían comprado antes del período"),
+  repeatCustomers: z.number().int().describe("Compraron dos veces o más dentro del período"),
+  oneTimeCustomers: z.number().int().describe("Clientes nuevos del período que, hasta hoy, no volvieron a comprar"),
   orders: z.number().int(),
   ordersPerCustomer: z.number().nullable(),
   medianDaysBetweenOrders: z.number().nullable().describe("Mediana de días entre dos pedidos seguidos del mismo cliente"),
@@ -148,6 +190,30 @@ const operationsReportSchema = z.object({
       averageRating: z.number().nullable(),
     }),
   ),
+});
+
+const merchantMarketingSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  banners: placementSchema,
+  offers: placementSchema,
+  promotions: z.object({
+    merchantDiscountMinor: z.number().int().describe("Descuentos que pagó el comercio"),
+    platformDiscountMinor: z.number().int().describe("Descuentos que pagó Pedilo (crédito en la liquidación)"),
+    couponOrders: z.number().int(),
+    couponSalesMinor: z.number().int(),
+    items: z.array(
+      z.object({
+        id: z.uuid(),
+        title: z.string(),
+        paidBy: z.enum(["MERCHANT", "PEDILO"]),
+        coupon: z.string().nullable(),
+        uses: z.number().int(),
+        salesMinor: z.number().int(),
+        discountMinor: z.number().int(),
+      }),
+    ),
+  }),
 });
 
 export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> = async (app, { db, timeZone }) => {
@@ -230,4 +296,53 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
     if (span > 365) throw badRequest("El período no puede pasar de 366 días");
     return { from, to, cityId: query.cityId, timeZone };
   }
+
+  // --- Panel de comercios: solo los miembros del comercio (404 si no lo es) ---
+
+  const merchantRange = async (request: { params: { merchantId: string }; query: z.infer<typeof merchantRangeQuery> }, userId: string) => {
+    await getMerchantAccess(db, request.params.merchantId, userId);
+    return { ...range(request.query), merchantId: request.params.merchantId };
+  };
+  const merchantSchema = (summary: string, description: string, response: z.ZodType) => ({
+    onRequest: requireAuth,
+    schema: {
+      tags: ["reports"],
+      summary,
+      description: `${description} Pedidos completados, fechados el día en que se completaron; ventas sobre el subtotal. Sin fechas: los últimos 30 días.`,
+      security: [{ bearerAuth: [] }],
+      params: z.object({ merchantId: z.uuid() }),
+      querystring: merchantRangeQuery,
+      response: { 200: response, ...errorResponses },
+    },
+  });
+
+  app.get(
+    "/merchants/:merchantId/reports/sales",
+    merchantSchema("Ventas del comercio", "Por día, medio de pago y forma de entrega, con el período anterior y los pedidos perdidos.", merchantSalesSchema),
+    async (request) => merchantSalesReport(db, await merchantRange(request, authOf(request).userId)),
+  );
+
+  app.get(
+    "/merchants/:merchantId/reports/products",
+    merchantSchema("Productos del comercio", "Unidades y facturación por producto y sección, los que no se vendieron y la evolución semanal de los 5 que más facturaron.", merchantProductsSchema),
+    async (request) => merchantProductsReport(db, await merchantRange(request, authOf(request).userId)),
+  );
+
+  app.get(
+    "/merchants/:merchantId/reports/customers",
+    merchantSchema("Clientes del comercio", "Nuevos, recurrentes, retención, frecuencia y días y horarios. Solo cantidades, sin datos de los clientes.", customersReportSchema),
+    async (request) => customersReport(db, await merchantRange(request, authOf(request).userId)),
+  );
+
+  app.get(
+    "/merchants/:merchantId/reports/marketing",
+    merchantSchema("Publicidad y promociones del comercio", "Banners y ofertas de la home (impresiones, clics, pedidos atribuidos) y uso de cada promoción.", merchantMarketingSchema),
+    async (request) => merchantMarketingReport(db, await merchantRange(request, authOf(request).userId)),
+  );
+
+  app.get(
+    "/merchants/:merchantId/reports/quality",
+    merchantSchema("Calidad del servicio del comercio", "Pedidos aceptados, perdidos y vencidos, tiempos, reclamos y calificaciones, sobre los pedidos que llegaron en el período.", operationsReportSchema),
+    async (request) => operationsReport(db, await merchantRange(request, authOf(request).userId)),
+  );
 };

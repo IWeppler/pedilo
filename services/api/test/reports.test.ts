@@ -316,3 +316,52 @@ describe("origen de los pedidos: banners y ofertas de la home (ADR 0050)", () =>
     expect(await sourceOf(id)).toEqual({ kind: null, id: null });
   });
 });
+
+describe("reportes del panel de comercios", () => {
+  const mine = (path: string, token = owner) => req("GET", `/v1/merchants/${merchantId}/reports/${path}`, { token });
+
+  it("ventas: cierran con las del admin (hay un solo comercio) y separan medio de pago y entrega", async () => {
+    const admin_ = (await req("GET", "/v1/admin/reports/sales", { token: admin })).json();
+    const res = await mine("sales");
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.totals).toEqual(admin_.totals);
+    expect(body.days.reduce((s: number, d: { orders: number }) => s + d.orders, 0)).toBe(body.totals.orders);
+    const cash = body.byPaymentMethod.find((p: { method: string }) => p.method === "CASH");
+    expect(cash.salesMinor).toBe(body.totals.salesMinor); // todos los pedidos del test son en efectivo
+    expect(body.byFulfillment.find((f: { type: string }) => f.type === "PICKUP").orders).toBe(body.totals.orders);
+    expect(body.lost.rejected).toBe(1);
+  });
+
+  it("productos: unidades y facturación por producto y sección", async () => {
+    const sales = (await mine("sales")).json();
+    const body = (await mine("products")).json();
+    expect(body.products).toEqual([expect.objectContaining({ productId: pizzaId, name: "Muzzarella", orders: sales.totals.orders })]);
+    expect(body.products[0].salesMinor).toBe(sales.totals.salesMinor);
+    expect(body.products[0].units).toBe(sales.totals.salesMinor / 900_000);
+    expect(body.sections).toEqual([expect.objectContaining({ name: "Sin sección", units: body.products[0].units })]);
+    expect(body.unsold).toEqual([]);
+    expect(body.trend.products[0].units.reduce((a: number, b: number) => a + b, 0)).toBe(body.products[0].units);
+  });
+
+  it("clientes, publicidad y promociones, y calidad", async () => {
+    const customers = (await mine("customers")).json();
+    expect(customers.activeCustomers).toBeGreaterThan(0);
+    expect(customers.repeatCustomers).toBeGreaterThan(0);
+
+    const marketing = (await mine("marketing")).json();
+    expect(marketing.banners.orders).toBeGreaterThanOrEqual(1);
+    expect(marketing.offers.items[0]).toMatchObject({ title: "10% en todo", orders: 1 });
+    const offer = marketing.promotions.items.find((p: { title: string }) => p.title === "10% en todo");
+    expect(offer).toMatchObject({ paidBy: "MERCHANT", coupon: null });
+    expect(offer.uses).toBeGreaterThanOrEqual(1);
+    expect(marketing.promotions.merchantDiscountMinor).toBeGreaterThan(0);
+
+    const quality = (await mine("quality")).json();
+    expect(quality.outcomes.placed).toBeGreaterThan(quality.outcomes.completed);
+  });
+
+  it("un extraño no ve los reportes del comercio", async () => {
+    for (const path of ["sales", "products", "customers", "marketing", "quality"]) expect((await mine(path, stranger)).statusCode).toBe(404);
+  });
+});

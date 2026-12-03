@@ -28,7 +28,9 @@ const RETENTION_DAYS = [30, 60, 90] as const;
 interface Range {
   from: string;
   to: string;
-  cityId?: string;
+  cityId?: string | undefined;
+  /** Solo los pedidos de este comercio (el reporte del panel de comercios). */
+  merchantId?: string | undefined;
   timeZone: string;
 }
 
@@ -43,6 +45,10 @@ export interface CustomersReport {
   newCustomers: number;
   /** Ya habían comprado antes del período y volvieron a comprar. */
   returningCustomers: number;
+  /** Compraron dos veces o más dentro del período. */
+  repeatCustomers: number;
+  /** Clientes nuevos del período que, hasta hoy, no volvieron a comprar. */
+  oneTimeCustomers: number;
   orders: number;
   ordersPerCustomer: number | null;
   /** Mediana de días entre dos pedidos seguidos del mismo cliente, dentro del período. */
@@ -62,7 +68,7 @@ export interface CustomersReport {
   byCategory: { name: string; customers: number; orders: number; ordersPerCustomer: number }[];
 }
 
-export async function customersReport(db: DbOrTx, { from, to, cityId, timeZone }: Range): Promise<CustomersReport> {
+export async function customersReport(db: DbOrTx, { from, to, cityId, merchantId, timeZone }: Range): Promise<CustomersReport> {
   const completedAt = sql<Date>`(select min(${orderEvents.createdAt}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.toStatus} in ('DELIVERED', 'PICKED_UP'))`;
   const completedDay = sql<string>`to_char((${completedAt} at time zone ${timeZone})::date, 'YYYY-MM-DD')`;
   const placedLocal = sql`(${orders.createdAt} at time zone ${timeZone})`;
@@ -81,7 +87,13 @@ export async function customersReport(db: DbOrTx, { from, to, cityId, timeZone }
     .innerJoin(branches, eq(branches.id, orders.branchId))
     .innerJoin(merchants, eq(merchants.id, orders.merchantId))
     .innerJoin(categories, eq(categories.id, merchants.categoryId))
-    .where(and(inArray(orders.status, COMPLETED), cityId ? eq(branches.cityId, cityId) : undefined));
+    .where(
+      and(
+        inArray(orders.status, COMPLETED),
+        cityId ? eq(branches.cityId, cityId) : undefined,
+        merchantId ? eq(orders.merchantId, merchantId) : undefined,
+      ),
+    );
 
   const all = rows.filter((r) => r.day !== null).sort((a, b) => a.day.localeCompare(b.day));
   const inPeriod = all.filter((r) => r.day >= from && r.day <= to);
@@ -162,6 +174,8 @@ export async function customersReport(db: DbOrTx, { from, to, cityId, timeZone }
     activeCustomers: active.length,
     newCustomers: newOnes.length,
     returningCustomers: active.length - newOnes.length,
+    repeatCustomers: [...perCustomer.values()].filter((c) => c.orders >= 2).length,
+    oneTimeCustomers: newOnes.filter((c) => daysByCustomer.get(c)!.length === 1).length,
     orders: inPeriod.length,
     ordersPerCustomer: active.length > 0 ? inPeriod.length / active.length : null,
     medianDaysBetweenOrders: median(gaps),
@@ -225,7 +239,7 @@ export interface OperationsReport {
   }[];
 }
 
-export async function operationsReport(db: DbOrTx, { from, to, cityId, timeZone }: Range): Promise<OperationsReport> {
+export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantId, timeZone }: Range): Promise<OperationsReport> {
   const first = (statuses: OrderStatus[]) =>
     sql`(select min(${orderEvents.createdAt}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${inArray(orderEvents.toStatus, statuses)})`;
   const placedAt = first([OrderStatus.PLACED]);
@@ -234,6 +248,7 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, timeZone 
   const filters: (SQL | undefined)[] = [
     sql`(${placedAt} at time zone ${timeZone})::date between ${from}::date and ${to}::date`,
     cityId ? eq(branches.cityId, cityId) : undefined,
+    merchantId ? eq(orders.merchantId, merchantId) : undefined,
   ];
 
   const rows = await db
