@@ -44,7 +44,7 @@ const AR_TZ = "America/Argentina/Buenos_Aires";
 export default function ReportsPage({ params, searchParams }: Props) {
   return (
     <>
-      <PageHeader title="Reportes" />
+      <PageHeader title="Estadísticas" />
       <Suspense fallback={<TableSkeleton rows={6} />}>
         <Reports params={params} searchParams={searchParams} />
       </Suspense>
