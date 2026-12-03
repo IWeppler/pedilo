@@ -50,10 +50,10 @@ export const promotions = pgTable(
     uniqueIndex("promotions_code_unique").on(t.merchantId, t.code).where(sql`${t.code} IS NOT NULL`),
     check("promotions_kind_check", sql`${t.kind} IN ('OFFER', 'COUPON')`),
     check("promotions_code_check", sql`(${t.kind} = 'COUPON') = (${t.code} IS NOT NULL)`),
-    check("promotions_discount_type_check", sql`${t.discountType} IN ('PERCENT', 'FIXED', 'NXM')`),
+    check("promotions_discount_type_check", sql`${t.discountType} IN ('PERCENT', 'FIXED', 'NXM', 'FREE_DELIVERY')`),
     check(
       "promotions_value_check",
-      sql`(${t.discountType} = 'PERCENT' AND ${t.value} BETWEEN 1 AND 90 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'FIXED' AND ${t.value} > 0 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'NXM' AND ${t.value} BETWEEN 2 AND 10 AND ${t.payQuantity} BETWEEN 1 AND ${t.value} - 1)`,
+      sql`(${t.discountType} = 'PERCENT' AND ${t.value} BETWEEN 1 AND 90 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'FIXED' AND ${t.value} > 0 AND ${t.payQuantity} IS NULL) OR (${t.discountType} = 'NXM' AND ${t.value} BETWEEN 2 AND 10 AND ${t.payQuantity} BETWEEN 1 AND ${t.value} - 1) OR (${t.discountType} = 'FREE_DELIVERY' AND ${t.value} = 0 AND ${t.payQuantity} IS NULL)`,
     ),
     check("promotions_limits_check", sql`${t.minSubtotalMinor} >= 0 AND (${t.maxDiscountMinor} IS NULL OR ${t.maxDiscountMinor} > 0)`),
     check(

@@ -161,6 +161,14 @@ async function validInput(db: DbOrTx, merchantId: string, input: PromotionInput)
   if (input.discountType === DiscountType.PERCENT && (input.value < 1 || input.value > 90)) {
     throw badRequest("El porcentaje tiene que estar entre 1 y 90", { field: "value" });
   }
+  if (input.discountType === DiscountType.FIXED && input.value < 1) {
+    throw badRequest("El monto tiene que ser mayor a cero", { field: "value" });
+  }
+  // Envío gratis: no tiene valor ni productos; vale para todo el pedido (con un mínimo opcional).
+  const freeDelivery = input.discountType === DiscountType.FREE_DELIVERY;
+  if (freeDelivery && input.productIds && input.productIds.length > 0) {
+    throw badRequest("El envío gratis vale para todo el pedido: no se elige productos", { field: "productIds" });
+  }
   const nxm = input.discountType === DiscountType.NXM;
   if (nxm && (input.value < 2 || input.value > NXM_MAX_BUY)) {
     throw badRequest(`En un N×M se llevan entre 2 y ${NXM_MAX_BUY} unidades`, { field: "value" });
@@ -171,7 +179,7 @@ async function validInput(db: DbOrTx, merchantId: string, input: PromotionInput)
   const startsAt = input.startsAt ? new Date(input.startsAt) : new Date();
   const endsAt = input.endsAt ? new Date(input.endsAt) : null;
   if (endsAt && endsAt <= startsAt) throw badRequest("La fecha de fin tiene que ser posterior a la de inicio", { field: "endsAt" });
-  const productIds = input.productIds ?? null;
+  const productIds = freeDelivery ? null : (input.productIds ?? null);
   if (productIds) {
     if (productIds.length === 0) throw badRequest("Elegí al menos un producto, o que aplique a todo el menú", { field: "productIds" });
     const own = await productIdsOfMerchant(db, merchantId, productIds);
@@ -183,7 +191,7 @@ async function validInput(db: DbOrTx, merchantId: string, input: PromotionInput)
       code,
       title: input.title.trim(),
       discountType: input.discountType,
-      value: input.value,
+      value: freeDelivery ? 0 : input.value,
       payQuantity: nxm ? input.payQuantity! : null,
       allProducts: productIds === null,
       minSubtotalMinor: input.minSubtotalMinor ?? 0,
@@ -330,6 +338,8 @@ export type CouponError = (typeof CouponError)[keyof typeof CouponError];
 export interface OrderPromotion {
   promotionId: string;
   kind: PromotionKind;
+  /** Con `FREE_DELIVERY` el descuento cubre el envío, no los productos (ver `splitMerchantDiscount`). */
+  discountType: DiscountType;
   label: string;
   title: string;
   code: string | null;
@@ -360,7 +370,15 @@ const couponFail = (reason: CouponError, message: string, extra: Record<string, 
  */
 export async function resolveOrderPromotion(
   db: DbOrTx,
-  req: { merchantId: string; customerUserId: string | null; lines: DiscountLine[]; couponCode?: string | null | undefined; now?: Date },
+  req: {
+    merchantId: string;
+    customerUserId: string | null;
+    lines: DiscountLine[];
+    /** Costo de envío del pedido: lo necesita el envío gratis. */
+    deliveryFeeMinor: number;
+    couponCode?: string | null | undefined;
+    now?: Date;
+  },
 ): Promise<ResolvedPromotion> {
   const now = req.now ?? new Date();
   const offers = await liveOffers(db, [req.merchantId], now);
@@ -372,10 +390,12 @@ export async function resolveOrderPromotion(
   const best = bestPromotion(
     usable.map((o) => ({ ...toRule(o.row, o.productIds), source: o.row })),
     req.lines,
+    { deliveryFeeMinor: req.deliveryFeeMinor },
   );
   const fromRow = (row: PromotionRow, discountMinor: number): OrderPromotion => ({
     promotionId: row.id,
     kind: row.kind,
+    discountType: row.discountType,
     label: discountLabel(row),
     title: row.title,
     code: row.code,
@@ -400,11 +420,13 @@ export async function resolveOrderPromotion(
     throw couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón");
   }
   const productIds = coupon.allProducts ? null : ((await productsOf(db, [coupon.id])).get(coupon.id) ?? []);
-  const result = evaluatePromotion(toRule(coupon, productIds), req.lines);
+  const result = evaluatePromotion(toRule(coupon, productIds), req.lines, { deliveryFeeMinor: req.deliveryFeeMinor });
   if (!result.ok) {
     throw result.reason === "MIN_NOT_MET"
       ? couponFail(CouponError.COUPON_MIN_NOT_MET, "Tu pedido no llega al mínimo de este cupón", { minSubtotalMinor: coupon.minSubtotalMinor })
-      : couponFail(CouponError.COUPON_NOT_APPLICABLE, "Este cupón no aplica a los productos de tu pedido");
+      : result.reason === "NO_DELIVERY_FEE"
+        ? couponFail(CouponError.COUPON_NOT_APPLICABLE, "Este cupón es de envío gratis: elegí envío")
+        : couponFail(CouponError.COUPON_NOT_APPLICABLE, "Este cupón no aplica a los productos de tu pedido");
   }
   if (offer && offer.discountMinor >= result.discountMinor) return { applied: offer, couponOutdone: true };
   return { applied: fromRow(coupon, result.discountMinor), couponOutdone: false };

@@ -77,7 +77,12 @@ const orderSchema = z.object({
     .nullable()
     .describe("Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"),
   promotion: z
-    .object({ title: z.string(), label: z.string().describe("«20% off»"), code: z.string().nullable().describe("Código del cupón, si fue uno") })
+    .object({
+      title: z.string(),
+      label: z.string().describe("«20% off», «Envío gratis»"),
+      code: z.string().nullable().describe("Código del cupón, si fue uno"),
+      freeDelivery: z.boolean().describe("El descuento del comercio es el envío: se muestra el envío tachado"),
+    })
     .nullable(),
   deliveryFeeMinor: z.number().int(),
   serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
@@ -386,7 +391,10 @@ export const orderRoutes: FastifyPluginAsyncZod<{
             deliveryFeeMinor: z.number().int(),
             serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
             totalMinor: z.number().int(),
-            promotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),
+            promotion: z
+              .object({ title: z.string(), label: z.string(), code: z.string().nullable(), freeDelivery: z.boolean() })
+              .nullable()
+              .describe("`freeDelivery`: el descuento del comercio es el envío"),
             platformPromotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),
             couponOutdone: z.boolean(),
             couponError: z.object({ reason: z.string(), message: z.string() }).nullable(),

@@ -767,14 +767,20 @@ export default function CartScreen() {
           <SectionTitle t={t}>Resumen</SectionTitle>
           <Card t={t} padded>
             <SummaryRow label="Productos" value={formatARSWhole(subtotalMinor)} />
-            {discount > 0 && quote.data?.promotion && (
+            {/* Envío gratis del comercio: se ve en la fila del envío, no como otro descuento. */}
+            {discount > 0 && quote.data?.promotion && !quote.data.promotion.freeDelivery && (
               <SummaryRow
                 label={quote.data.promotion.code ? `Cupón ${quote.data.promotion.code}` : quote.data.promotion.title}
                 value={`−${formatARSWhole(discount)}`}
                 tone="success"
               />
             )}
-            {mode === "DELIVERY" && <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />}
+            {mode === "DELIVERY" &&
+              (quote.data?.promotion?.freeDelivery ? (
+                <SummaryRow label={`Envío (${quote.data.promotion.title})`} value="Gratis" tone="success" />
+              ) : (
+                <SummaryRow label="Envío" value={deliveryFee === 0 ? "Gratis" : formatARSWhole(deliveryFee)} />
+              ))}
             {platformDiscount > 0 && quote.data?.platformPromotion && (
               <SummaryRow
                 label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Pedilo)`}

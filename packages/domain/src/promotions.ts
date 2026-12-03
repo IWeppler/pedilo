@@ -11,8 +11,13 @@ import { divideRoundHalfUp, formatARSWhole } from "./money";
 export const PromotionKind = { OFFER: "OFFER", COUPON: "COUPON" } as const;
 export type PromotionKind = (typeof PromotionKind)[keyof typeof PromotionKind];
 
-/** `NXM`: lleva N, paga M (2x1, 3x2) en los productos alcanzados; gratis las unidades más baratas. */
-export const DiscountType = { PERCENT: "PERCENT", FIXED: "FIXED", NXM: "NXM" } as const;
+/**
+ * `NXM`: lleva N, paga M (2x1, 3x2) en los productos alcanzados; gratis las unidades más baratas.
+ * `FREE_DELIVERY`: el comercio regala el envío. El pedido conserva su costo de envío (es lo que se
+ * le ofrece al repartidor) y el descuento lo cubre; no baja la base de la comisión, que es sobre
+ * los productos.
+ */
+export const DiscountType = { PERCENT: "PERCENT", FIXED: "FIXED", NXM: "NXM", FREE_DELIVERY: "FREE_DELIVERY" } as const;
 export type DiscountType = (typeof DiscountType)[keyof typeof DiscountType];
 
 /** Límites de una promo: porcentaje entre 1 y 90; un monto fijo, positivo. */
@@ -23,7 +28,7 @@ export const NXM_MAX_BUY = 10;
 
 export interface PromotionRule {
   discountType: DiscountType;
-  /** Porcentaje (1–90), monto en centavos o, en N×M, cuántas lleva (N). */
+  /** Porcentaje (1–90), monto en centavos, en N×M cuántas lleva (N) o 0 en envío gratis. */
   value: number;
   /** Solo N×M: cuántas paga (M, menos que N). */
   payQuantity?: number | null | undefined;
@@ -45,15 +50,25 @@ export interface DiscountLine {
 
 export type DiscountResult =
   | { ok: true; discountMinor: number }
-  | { ok: false; reason: "MIN_NOT_MET" | "NO_ELIGIBLE_ITEMS" };
+  | { ok: false; reason: "MIN_NOT_MET" | "NO_ELIGIBLE_ITEMS" | "NO_DELIVERY_FEE" };
+
+/** Lo que la promo necesita saber del pedido además de sus productos. */
+export interface DiscountContext {
+  /** Costo de envío del pedido (0 si retira o la zona no cobra). */
+  deliveryFeeMinor?: number;
+}
 
 /**
  * Cuánto descuenta la promo en este pedido. Porcentaje con redondeo half-up (la regla única de
  * Pedilo) y nunca más que lo que suman los productos alcanzados ni que el tope.
  */
-export function evaluatePromotion(rule: PromotionRule, lines: readonly DiscountLine[]): DiscountResult {
+export function evaluatePromotion(rule: PromotionRule, lines: readonly DiscountLine[], ctx: DiscountContext = {}): DiscountResult {
   const subtotal = lines.reduce((s, l) => s + l.totalMinor, 0);
   if (subtotal < rule.minSubtotalMinor) return { ok: false, reason: "MIN_NOT_MET" };
+  if (rule.discountType === DiscountType.FREE_DELIVERY) {
+    const fee = ctx.deliveryFeeMinor ?? 0;
+    return fee > 0 ? { ok: true, discountMinor: fee } : { ok: false, reason: "NO_DELIVERY_FEE" };
+  }
   const scope = rule.productIds ? new Set(rule.productIds) : null;
   const eligible = lines.filter((l) => !scope || scope.has(l.productId)).reduce((s, l) => s + l.totalMinor, 0);
   if (eligible <= 0) return { ok: false, reason: "NO_ELIGIBLE_ITEMS" };
@@ -95,17 +110,33 @@ function nxmDiscount(buy: number, pay: number, lines: readonly DiscountLine[]): 
 }
 
 /** La que más descuenta entre varias (empate: la primera). `null` si ninguna aplica. */
-export function bestPromotion<R extends PromotionRule>(rules: readonly R[], lines: readonly DiscountLine[]): { rule: R; discountMinor: number } | null {
+export function bestPromotion<R extends PromotionRule>(
+  rules: readonly R[],
+  lines: readonly DiscountLine[],
+  ctx: DiscountContext = {},
+): { rule: R; discountMinor: number } | null {
   let best: { rule: R; discountMinor: number } | null = null;
   for (const rule of rules) {
-    const r = evaluatePromotion(rule, lines);
+    const r = evaluatePromotion(rule, lines, ctx);
     if (r.ok && (!best || r.discountMinor > best.discountMinor)) best = { rule, discountMinor: r.discountMinor };
   }
   return best;
 }
 
-/** «20% off», «$2.000 off». */
+/**
+ * Cómo se reparte el descuento del comercio: sobre los productos (baja la base de la comisión y
+ * es la base de la promo de Pedilo) o sobre el envío (lo cubre el comercio; el repartidor cobra igual).
+ */
+export function splitMerchantDiscount(discountType: DiscountType | null | undefined, discountMinor: number): { productsMinor: number; deliveryMinor: number } {
+  return discountType === DiscountType.FREE_DELIVERY ? { productsMinor: 0, deliveryMinor: discountMinor } : { productsMinor: discountMinor, deliveryMinor: 0 };
+}
+
+/** Etiqueta del envío gratis del comercio: la copia que guarda el pedido permite reconocerlo. */
+export const FREE_DELIVERY_LABEL = "Envío gratis";
+
+/** «20% off», «$2.000 off», «2x1», «Envío gratis». */
 export function discountLabel(rule: Pick<PromotionRule, "discountType" | "value" | "payQuantity">): string {
+  if (rule.discountType === DiscountType.FREE_DELIVERY) return FREE_DELIVERY_LABEL;
   if (rule.discountType === DiscountType.NXM) return `${rule.value}x${rule.payQuantity ?? rule.value}`;
   return rule.discountType === DiscountType.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
 }
