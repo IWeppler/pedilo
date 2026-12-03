@@ -4,6 +4,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollVie
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { trackBanner } from "@/lib/api";
+import { rememberSource } from "@/lib/attribution";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface CarouselBanner {
@@ -23,7 +24,8 @@ function markSeen(id: string | undefined) {
 
 /**
  * Banners de los comercios (ADR 0048): 2:1, con la etiqueta «Publicidad» para que nunca se
- * confundan con contenido de Pedilo. Cuenta una impresión cuando el banner se ve y un clic al tocarlo.
+ * confundan con contenido de Pedilo. Cuenta una impresión cuando el banner se ve y un clic al tocarlo;
+ * el toque queda como origen del próximo pedido en ese comercio (ADR 0050).
  */
 export function BannerCarousel({ banners, onOpen }: { banners: CarouselBanner[]; onOpen: (slug: string) => void }) {
   const t = useTheme();
@@ -51,6 +53,7 @@ export function BannerCarousel({ banners, onOpen }: { banners: CarouselBanner[];
           accessibilityLabel={`Publicidad de ${b.merchant.name}: ${b.title}`}
           onPress={() => {
             trackBanner(b.id, "click");
+            rememberSource("BANNER", b.id, b.merchant.slug);
             onOpen(b.merchant.slug);
           }}
           style={[styles.card, { width: cardWidth, backgroundColor: t.surface }]}

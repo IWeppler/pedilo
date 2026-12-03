@@ -42155,6 +42155,28 @@
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                   },
+                  "source": {
+                    "description": "De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido",
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "BANNER",
+                          "OFFER"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ]
+                  },
                   "items": {
                     "minItems": 1,
                     "maxItems": 50,
@@ -44167,6 +44189,28 @@
                     "type": "string",
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  "source": {
+                    "description": "De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido",
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "BANNER",
+                          "OFFER"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ]
                   },
                   "items": {
                     "minItems": 1,
@@ -56784,6 +56828,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/public/offers/{promotionId}/events": {
+      "post": {
+        "summary": "Registrar una impresión o un clic de una oferta de la home",
+        "tags": [
+          "promotions"
+        ],
+        "description": "Contador por día, como los banners. Si la oferta no existe no pasa nada: es una métrica.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "impression",
+                      "click"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "promotionId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
           }
         }
       }
@@ -72073,12 +72165,30 @@
                             "null"
                           ]
                         },
+                        "orders": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Pedidos completados que llegaron desde acá (ADR 0050)"
+                        },
+                        "salesMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "conversion": {
+                          "description": "Pedidos / clics (0–1)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "items": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "bannerId": {
+                              "id": {
                                 "type": "string",
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -72105,15 +72215,35 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "orders": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "salesMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "conversion": {
+                                "description": "Pedidos / clics (0–1)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
-                              "bannerId",
+                              "id",
                               "title",
                               "merchantName",
                               "impressions",
                               "clicks",
-                              "ctr"
+                              "ctr",
+                              "orders",
+                              "salesMinor",
+                              "conversion"
                             ],
                             "additionalProperties": false
                           }
@@ -72123,9 +72253,128 @@
                         "impressions",
                         "clicks",
                         "ctr",
+                        "orders",
+                        "salesMinor",
+                        "conversion",
                         "items"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "Banners publicitarios (ADR 0048)"
+                    },
+                    "offers": {
+                      "type": "object",
+                      "properties": {
+                        "impressions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "clicks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "ctr": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "orders": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Pedidos completados que llegaron desde acá (ADR 0050)"
+                        },
+                        "salesMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "conversion": {
+                          "description": "Pedidos / clics (0–1)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "merchantName": {
+                                "type": "string"
+                              },
+                              "impressions": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "clicks": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "ctr": {
+                                "description": "Clics / impresiones (0–1)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "orders": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "salesMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "conversion": {
+                                "description": "Pedidos / clics (0–1)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "merchantName",
+                              "impressions",
+                              "clicks",
+                              "ctr",
+                              "orders",
+                              "salesMinor",
+                              "conversion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "impressions",
+                        "clicks",
+                        "ctr",
+                        "orders",
+                        "salesMinor",
+                        "conversion",
+                        "items"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Ofertas de los comercios en la home (ADR 0030)"
                     }
                   },
                   "required": [
@@ -72136,7 +72385,8 @@
                     "previous",
                     "byCategory",
                     "byMerchant",
-                    "banners"
+                    "banners",
+                    "offers"
                   ],
                   "additionalProperties": false
                 }

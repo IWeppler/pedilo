@@ -33,6 +33,7 @@ import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
+import { isMerchantBanner } from "../ads/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee, quoteOrderCommission } from "../billing/service";
 import {
@@ -63,7 +64,7 @@ import {
   resolvePlatformPromotion,
   reversePlatformPromotion,
 } from "../promotions/platform";
-import { redeemPromotion, resolveOrderPromotion, reverseOrderPromotion } from "../promotions/service";
+import { isMerchantOffer, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion } from "../promotions/service";
 import {
   LeakCheckAnswer,
   type OrderActorType,
@@ -75,6 +76,7 @@ import {
   type OrderItemRow,
   type OrderRow,
   orders,
+  OrderSourceKind,
   type TransferDetails,
 } from "./schema";
 
@@ -360,6 +362,8 @@ export interface CreateOrderInput {
   ageConfirmed?: boolean | undefined;
   /** Inicio de la franja (ISO). Sin esto, lo antes posible. */
   scheduledFor?: string | undefined;
+  /** Banner u oferta que el cliente tocó antes de pedir (ADR 0050). Se ignora si no es de este comercio. */
+  source?: { kind: OrderSourceKind; id: string } | undefined;
   items: Array<{
     productId: string;
     variantId?: string | null | undefined;
@@ -403,6 +407,7 @@ export async function createOrder(
   const now = opts.now ?? new Date();
   const branch = merchant.branches.find((b) => b.id === input.branchId);
   if (!branch) throw badRequest("Sucursal inválida", { field: "branchId" });
+  const source = await resolveSource(db, input.source, merchant.id);
 
   let scheduledFor: Date | null = null;
   if (input.scheduledFor) {
@@ -577,6 +582,8 @@ export async function createOrder(
           deliveryFeeMinor,
           serviceFeeMinor,
           totalMinor,
+          sourceKind: source?.kind ?? null,
+          sourceId: source?.id ?? null,
           idempotencyKey,
           // Con tarjeta el plazo para aceptar corre desde que se aprueba el pago.
           acceptDeadlineAt: digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor),
@@ -1969,4 +1976,14 @@ export async function cancelOrderByAdmin(
     return row.id;
   });
   return loadOrder(db, id);
+}
+
+/**
+ * Origen del pedido (ADR 0050), solo si el banner o la oferta son de ese comercio. Un origen que no
+ * corresponde se descarta sin error: es una métrica y nunca puede impedir un pedido.
+ */
+async function resolveSource(db: DbOrTx, source: CreateOrderInput["source"], merchantId: string): Promise<CreateOrderInput["source"]> {
+  if (!source) return undefined;
+  const ok = source.kind === OrderSourceKind.BANNER ? await isMerchantBanner(db, source.id, merchantId) : await isMerchantOffer(db, source.id, merchantId);
+  return ok ? source : undefined;
 }

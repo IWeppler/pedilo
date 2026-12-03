@@ -1,6 +1,6 @@
 import type { DiscountType, PlatformBenefit, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
@@ -62,6 +62,23 @@ export const promotions = pgTable(
     ),
     check("promotions_dates_check", sql`${t.endsAt} IS NULL OR ${t.endsAt} > ${t.startsAt}`),
   ],
+);
+
+/**
+ * Impresiones y clics por día de las ofertas en la home de la app (un registro por promo y día,
+ * hora de Argentina), como `ad_banner_stats` para los banners.
+ */
+export const promotionOfferStats = pgTable(
+  "promotion_offer_stats",
+  {
+    promotionId: uuid("promotion_id")
+      .notNull()
+      .references(() => promotions.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.promotionId, t.day] })],
 );
 
 /** Productos de una promo que no es para todo el menú. */

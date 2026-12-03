@@ -243,6 +243,12 @@ const createOrderBody = z.object({
     .datetime({ offset: true })
     .optional()
     .describe("Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible"),
+  source: z
+    .object({ kind: z.enum(["BANNER", "OFFER"]), id: z.uuid() })
+    .optional()
+    .describe(
+      "De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido",
+    ),
   items: z
     .array(
       z.object({

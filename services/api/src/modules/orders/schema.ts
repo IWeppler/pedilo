@@ -85,6 +85,14 @@ export const orders = pgTable(
     serviceFeeMinor: integer("service_fee_minor").notNull().default(0),
     totalMinor: integer("total_minor").notNull(),
 
+    /**
+     * De dónde vino el pedido (ADR 0050): el banner publicitario o la oferta de la home que el
+     * cliente tocó antes de pedir en ese comercio (último toque, hasta 24 h). Null = sin origen.
+     * Dato, sin FK: el banner o la promo son de otros módulos y pueden borrarse.
+     */
+    sourceKind: text("source_kind").$type<OrderSourceKind>(),
+    sourceId: uuid("source_id"),
+
     idempotencyKey: text("idempotency_key").notNull(),
 
     /** Pedido programado: inicio de la franja de 30 min (ADR 0011). Null = lo antes posible. */
@@ -128,6 +136,12 @@ export const orders = pgTable(
     index("orders_accept_deadline_idx").on(t.acceptDeadlineAt).where(sql`${t.status} = 'PLACED'`),
     // Cupos por franja de los pedidos programados.
     index("orders_branch_slot_idx").on(t.branchId, t.scheduledFor).where(sql`${t.scheduledFor} IS NOT NULL`),
+    // Métricas: pedidos que trajo cada banner u oferta.
+    index("orders_source_idx").on(t.sourceKind, t.sourceId).where(sql`${t.sourceKind} IS NOT NULL`),
+    check(
+      "orders_source_check",
+      sql`(${t.sourceKind} IS NULL AND ${t.sourceId} IS NULL) OR (${t.sourceKind} IN ('BANNER', 'OFFER') AND ${t.sourceId} IS NOT NULL)`,
+    ),
     check("orders_leak_check_answer_check", sql`${t.leakCheckAnswer} IS NULL OR ${t.leakCheckAnswer} IN ('DELIVERED', 'NOT_DELIVERED')`),
     check("orders_payment_method_check", sql`${t.paymentMethod} IN ('CASH', 'TRANSFER', 'MERCADO_PAGO')`),
     check("orders_transfer_details_check", sql`${t.paymentMethod} <> 'TRANSFER' OR ${t.transferDetails} IS NOT NULL`),
@@ -146,6 +160,9 @@ export const orders = pgTable(
     ),
   ],
 );
+
+export const OrderSourceKind = { BANNER: "BANNER", OFFER: "OFFER" } as const;
+export type OrderSourceKind = (typeof OrderSourceKind)[keyof typeof OrderSourceKind];
 
 export const LeakCheckAnswer = { DELIVERED: "DELIVERED", NOT_DELIVERED: "NOT_DELIVERED" } as const;
 export type LeakCheckAnswer = (typeof LeakCheckAnswer)[keyof typeof LeakCheckAnswer];

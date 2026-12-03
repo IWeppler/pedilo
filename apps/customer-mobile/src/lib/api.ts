@@ -125,6 +125,11 @@ export function trackBanner(bannerId: string, kind: "impression" | "click") {
   void api.POST("/v1/public/banners/{bannerId}/events", { params: { path: { bannerId } }, body: { kind } }).catch(() => undefined);
 }
 
+/** Impresión o toque de una oferta de la home. Si falla no pasa nada: es una métrica. */
+export function trackOffer(promotionId: string, kind: "impression" | "click") {
+  void api.POST("/v1/public/offers/{promotionId}/events", { params: { path: { promotionId } }, body: { kind } }).catch(() => undefined);
+}
+
 /** «Platos para probar»: productos con foto de los comercios de la ciudad (ADR 0028). */
 export function useCityDishes(citySlug: string | null) {
   return useQuery({

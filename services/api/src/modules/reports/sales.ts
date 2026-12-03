@@ -1,11 +1,12 @@
 import { OrderStatus } from "@pedilo/domain";
-import { and, count, eq, gte, inArray, lt, min, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, exists, gte, inArray, lt, min, sql, type SQL } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
 import { adBanners, adBannerStats } from "../ads/schema";
 import { categories } from "../catalog/schema";
 import { branches, merchants } from "../merchants/schema";
-import { orderEvents, orders } from "../orders/schema";
+import { orderEvents, orders, type OrderSourceKind } from "../orders/schema";
+import { promotionOfferStats, promotions } from "../promotions/schema";
 
 /**
  * Métricas de ventas para el admin, de todos los comercios. Todo sale de datos que ya existen:
@@ -14,7 +15,9 @@ import { orderEvents, orders } from "../orders/schema";
  *   descuentos, sin envío ni tarifa de servicio): lo que vendió el comercio.
  * - **Ticket promedio** = ventas / pedidos.
  * - **Rubro**: el rubro actual del comercio (el pedido no guarda en cuál estaba al venderse).
- * - **Banners**: impresiones y clics por día que cuenta la app (`ad_banner_stats`).
+ * - **Banners y ofertas de la home**: impresiones y clics por día que cuenta la app
+ *   (`ad_banner_stats`, `promotion_offer_stats`), y los pedidos completados que trajo cada uno: los
+ *   que el cliente hizo en ese comercio después de tocarlo (`orders.source_*`, ADR 0050).
  */
 
 const COMPLETED = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
@@ -38,14 +41,30 @@ export interface SalesByMerchant extends SalesTotals {
   categoryName: string;
 }
 
-export interface BannerMetrics {
-  bannerId: string;
+/** Un banner o una oferta de la home: lo que se vio, lo que se tocó y lo que se vendió por eso. */
+export interface PlacementMetrics {
+  id: string;
   title: string;
   merchantName: string;
   impressions: number;
   clicks: number;
   /** Clics / impresiones (0–1); null sin impresiones. */
   ctr: number | null;
+  /** Pedidos completados que llegaron desde acá, y sus ventas (subtotal). */
+  orders: number;
+  salesMinor: number;
+  /** Pedidos / clics (0–1); null sin clics. */
+  conversion: number | null;
+}
+
+export interface PlacementSummary {
+  impressions: number;
+  clicks: number;
+  ctr: number | null;
+  orders: number;
+  salesMinor: number;
+  conversion: number | null;
+  items: PlacementMetrics[];
 }
 
 export interface SalesReport {
@@ -56,7 +75,8 @@ export interface SalesReport {
   previous: SalesTotals & { from: string; to: string };
   byCategory: SalesByCategory[];
   byMerchant: SalesByMerchant[];
-  banners: { impressions: number; clicks: number; ctr: number | null; items: BannerMetrics[] };
+  banners: PlacementSummary;
+  offers: PlacementSummary;
 }
 
 export async function salesReport(
@@ -67,11 +87,14 @@ export async function salesReport(
   const previousTo = addDays(from, -1);
   const previousFrom = addDays(from, -days);
 
-  const [current, previous, banners] = await Promise.all([
-    salesByMerchant(db, { from, to, cityId, timeZone }),
-    salesByMerchant(db, { from: previousFrom, to: previousTo, cityId, timeZone }),
-    bannerMetrics(db, { from, to, cityId }),
+  const [rows, previousRows, bannerStats, offerStats] = await Promise.all([
+    completedSales(db, { from, to, cityId, timeZone }),
+    completedSales(db, { from: previousFrom, to: previousTo, cityId, timeZone }),
+    bannerViews(db, { from, to, cityId }),
+    offerViews(db, { from, to, cityId }),
   ]);
+  const current = byMerchantRows(rows);
+  const previous = byMerchantRows(previousRows);
 
   const categoryMap = new Map<string, SalesByCategory>();
   for (const m of current) {
@@ -81,9 +104,6 @@ export async function salesReport(
     c.salesMinor += m.salesMinor;
     categoryMap.set(m.categoryId, c);
   }
-
-  const impressions = banners.reduce((s, b) => s + b.impressions, 0);
-  const clicks = banners.reduce((s, b) => s + b.clicks, 0);
 
   return {
     from,
@@ -95,12 +115,16 @@ export async function salesReport(
     byMerchant: current
       .map((m) => withTicket({ merchantId: m.merchantId, name: m.merchantName, categoryName: m.categoryName, orders: m.orders, salesMinor: m.salesMinor, averageTicketMinor: null }))
       .sort(bySales),
-    banners: { impressions, clicks, ctr: ratio(clicks, impressions), items: banners },
+    banners: await placements(bannerStats, attributed(rows, "BANNER"), (ids) => bannerInfo(db, ids)),
+    offers: await placements(offerStats, attributed(rows, "OFFER"), (ids) => offerInfo(db, ids)),
   };
 }
 
-/** Pedidos completados y ventas por comercio, con la fecha local de cuando se completaron. */
-async function salesByMerchant(db: DbOrTx, { from, to, cityId, timeZone }: { from: string; to: string; cityId?: string; timeZone: string }) {
+/**
+ * Pedidos completados y ventas por comercio y por origen, con la fecha local de cuando se
+ * completaron. Una sola consulta para las tablas por comercio y la atribución de banners y ofertas.
+ */
+async function completedSales(db: DbOrTx, { from, to, cityId, timeZone }: { from: string; to: string; cityId?: string; timeZone: string }) {
   // Margen de un día a cada lado para cualquier zona horaria; después se filtra por fecha local.
   const since = new Date(new Date(`${from}T00:00:00Z`).getTime() - DAY_MS);
   const until = new Date(new Date(`${to}T00:00:00Z`).getTime() + 2 * DAY_MS);
@@ -125,6 +149,8 @@ async function salesByMerchant(db: DbOrTx, { from, to, cityId, timeZone }: { fro
       merchantName: merchants.displayName,
       categoryId: categories.id,
       categoryName: categories.name,
+      sourceKind: orders.sourceKind,
+      sourceId: orders.sourceId,
       orders: count(),
       salesMinor: sql<number>`coalesce(sum(${orders.subtotalMinor}), 0)`.mapWith(Number),
     })
@@ -134,14 +160,76 @@ async function salesByMerchant(db: DbOrTx, { from, to, cityId, timeZone }: { fro
     .innerJoin(merchants, eq(merchants.id, orders.merchantId))
     .innerJoin(categories, eq(categories.id, merchants.categoryId))
     .where(and(...filters))
-    .groupBy(merchants.id, categories.id);
+    .groupBy(merchants.id, categories.id, orders.sourceKind, orders.sourceId);
+}
+
+type SalesRow = Awaited<ReturnType<typeof completedSales>>[number];
+
+/** Junta las filas de un mismo comercio (vienen separadas por origen). */
+function byMerchantRows(rows: SalesRow[]) {
+  const map = new Map<string, Omit<SalesRow, "sourceKind" | "sourceId">>();
+  for (const r of rows) {
+    const m = map.get(r.merchantId) ?? { ...r, orders: 0, salesMinor: 0 };
+    m.orders += r.orders;
+    m.salesMinor += r.salesMinor;
+    map.set(r.merchantId, m);
+  }
+  return [...map.values()];
+}
+
+/** Pedidos y ventas por banner u oferta de origen. */
+function attributed(rows: SalesRow[], kind: OrderSourceKind) {
+  const map = new Map<string, { orders: number; salesMinor: number }>();
+  for (const r of rows) {
+    if (r.sourceKind !== kind || !r.sourceId) continue;
+    const a = map.get(r.sourceId) ?? { orders: 0, salesMinor: 0 };
+    a.orders += r.orders;
+    a.salesMinor += r.salesMinor;
+    map.set(r.sourceId, a);
+  }
+  return map;
+}
+
+interface Views {
+  id: string;
+  title: string;
+  merchantName: string;
+  impressions: number;
+  clicks: number;
+}
+
+/**
+ * Une lo que se vio con lo que se vendió. Un banner u oferta puede tener pedidos sin impresiones en
+ * el período (lo tocaron el día anterior): se busca su nombre aparte.
+ */
+async function placements(
+  views: Views[],
+  sales: Map<string, { orders: number; salesMinor: number }>,
+  info: (ids: string[]) => Promise<Omit<Views, "impressions" | "clicks">[]>,
+): Promise<PlacementSummary> {
+  const known = new Set(views.map((v) => v.id));
+  const missing = [...sales.keys()].filter((id) => !known.has(id));
+  const extra = missing.length ? (await info(missing)).map((i) => ({ ...i, impressions: 0, clicks: 0 })) : [];
+
+  const items = [...views, ...extra]
+    .map((v) => {
+      const s = sales.get(v.id) ?? { orders: 0, salesMinor: 0 };
+      return { ...v, ...s, ctr: ratio(v.clicks, v.impressions), conversion: ratio(s.orders, v.clicks) };
+    })
+    .sort((a, b) => b.orders - a.orders || b.clicks - a.clicks || b.impressions - a.impressions);
+
+  const total = (k: "impressions" | "clicks" | "orders" | "salesMinor") => items.reduce((acc, i) => acc + i[k], 0);
+  const impressions = total("impressions");
+  const clicks = total("clicks");
+  const orders = total("orders");
+  return { impressions, clicks, ctr: ratio(clicks, impressions), orders, salesMinor: total("salesMinor"), conversion: ratio(orders, clicks), items };
 }
 
 /** Impresiones y clics de cada banner en el período (los días de las estadísticas ya son locales). */
-async function bannerMetrics(db: DbOrTx, { from, to, cityId }: { from: string; to: string; cityId?: string }): Promise<BannerMetrics[]> {
-  const rows = await db
+async function bannerViews(db: DbOrTx, { from, to, cityId }: { from: string; to: string; cityId?: string }): Promise<Views[]> {
+  return db
     .select({
-      bannerId: adBanners.id,
+      id: adBanners.id,
       title: adBanners.title,
       merchantName: merchants.displayName,
       impressions: sql<number>`coalesce(sum(${adBannerStats.impressions}), 0)`.mapWith(Number),
@@ -152,9 +240,41 @@ async function bannerMetrics(db: DbOrTx, { from, to, cityId }: { from: string; t
     .innerJoin(merchants, eq(merchants.id, adBanners.merchantId))
     .where(and(sql`${adBannerStats.day} BETWEEN ${from}::date AND ${to}::date`, cityId ? eq(adBanners.cityId, cityId) : undefined))
     .groupBy(adBanners.id, merchants.id);
-
-  return rows.map((r) => ({ ...r, ctr: ratio(r.clicks, r.impressions) })).sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
 }
+
+/** Lo mismo para las ofertas de la home. La ciudad sale de las sucursales del comercio. */
+async function offerViews(db: DbOrTx, { from, to, cityId }: { from: string; to: string; cityId?: string }): Promise<Views[]> {
+  const inCity = cityId
+    ? exists(db.select({ one: sql`1` }).from(branches).where(and(eq(branches.merchantId, promotions.merchantId), eq(branches.cityId, cityId))))
+    : undefined;
+  return db
+    .select({
+      id: promotions.id,
+      title: promotions.title,
+      merchantName: merchants.displayName,
+      impressions: sql<number>`coalesce(sum(${promotionOfferStats.impressions}), 0)`.mapWith(Number),
+      clicks: sql<number>`coalesce(sum(${promotionOfferStats.clicks}), 0)`.mapWith(Number),
+    })
+    .from(promotionOfferStats)
+    .innerJoin(promotions, eq(promotions.id, promotionOfferStats.promotionId))
+    .innerJoin(merchants, eq(merchants.id, promotions.merchantId))
+    .where(and(sql`${promotionOfferStats.day} BETWEEN ${from}::date AND ${to}::date`, inCity))
+    .groupBy(promotions.id, merchants.id);
+}
+
+const bannerInfo = (db: DbOrTx, ids: string[]) =>
+  db
+    .select({ id: adBanners.id, title: adBanners.title, merchantName: merchants.displayName })
+    .from(adBanners)
+    .innerJoin(merchants, eq(merchants.id, adBanners.merchantId))
+    .where(inArray(adBanners.id, ids));
+
+const offerInfo = (db: DbOrTx, ids: string[]) =>
+  db
+    .select({ id: promotions.id, title: promotions.title, merchantName: merchants.displayName })
+    .from(promotions)
+    .innerJoin(merchants, eq(merchants.id, promotions.merchantId))
+    .where(inArray(promotions.id, ids));
 
 function sum(rows: { orders: number; salesMinor: number }[]): SalesTotals {
   const orders = rows.reduce((s, r) => s + r.orders, 0);

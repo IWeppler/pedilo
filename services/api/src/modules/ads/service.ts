@@ -412,3 +412,12 @@ export async function trackBanner(db: Db, bannerId: string, kind: "impression" |
 }
 
 export { BANNER };
+
+/** El banner existe y es de ese comercio (para atribuirle un pedido, ADR 0050). */
+export async function isMerchantBanner(db: DbOrTx, bannerId: string, merchantId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: adBanners.id })
+    .from(adBanners)
+    .where(and(eq(adBanners.id, bannerId), eq(adBanners.merchantId, merchantId)));
+  return Boolean(row);
+}

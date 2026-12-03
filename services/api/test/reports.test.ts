@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 
 import { adBanners, adBannerStats } from "../src/modules/ads/schema";
-import { orderEvents } from "../src/modules/orders/schema";
+import { orderEvents, orders } from "../src/modules/orders/schema";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 let ctx: TestContext;
@@ -28,7 +28,7 @@ const req = (method: "GET" | "POST" | "PUT", url: string, opts: { token?: string
 
 let keySeq = 0;
 /** Pedido de `quantity` pizzas de $9.000 (retiro, efectivo). */
-const order = async (quantity: number, token = buyer) => {
+const order = async (quantity: number, token = buyer, extra: Body = {}) => {
   const res = await req("POST", "/v1/public/orders", {
     token,
     headers: { "idempotency-key": `reports-${++keySeq}-${Date.now()}` },
@@ -37,6 +37,7 @@ const order = async (quantity: number, token = buyer) => {
       branchId,
       fulfillmentType: "PICKUP",
       items: [{ productId: pizzaId, modifiers: [], quantity }],
+      ...extra,
     },
   });
   expect(res.statusCode).toBe(201);
@@ -169,7 +170,7 @@ describe("métricas de ventas del admin", () => {
     const { banners } = (await sales()).json();
     expect(banners).toMatchObject({ impressions: 200, clicks: 10, ctr: 0.05 });
     expect(banners.items).toEqual([
-      expect.objectContaining({ bannerId: banner!.id, title: "2x1 en pizzas", merchantName: "La Esquina Reportes", ctr: 0.05 }),
+      expect.objectContaining({ id: banner!.id, title: "2x1 en pizzas", merchantName: "La Esquina Reportes", ctr: 0.05, orders: 0 }),
     ]);
   });
 
@@ -248,5 +249,70 @@ describe("métricas de clientes y de operación del admin", () => {
   it("solo para admins", async () => {
     expect((await get("customers", "", owner)).statusCode).toBe(403);
     expect((await get("operations", "", owner)).statusCode).toBe(403);
+  });
+});
+
+describe("origen de los pedidos: banners y ofertas de la home (ADR 0050)", () => {
+  const sales = () => req("GET", "/v1/admin/reports/sales", { token: admin });
+  const sourceOf = async (orderId: string) =>
+    (await ctx.db.select({ kind: orders.sourceKind, id: orders.sourceId }).from(orders).where(eq(orders.id, orderId)))[0];
+  let bannerId: string;
+
+  beforeAll(async () => {
+    [{ id: bannerId }] = (await ctx.db
+      .insert(adBanners)
+      .values({ merchantId, cityId, title: "Pizza los martes", startsAt: new Date(Date.now() - 86_400_000), endsAt: new Date(Date.now() + 86_400_000) })
+      .returning({ id: adBanners.id })) as [{ id: string }];
+  });
+
+  it("guarda el banner de origen y le atribuye la venta cuando se completa", async () => {
+    const before = (await sales()).json().banners.items.find((b: { id: string }) => b.id === bannerId)?.orders ?? 0;
+    const id = await order(2, buyer, { source: { kind: "BANNER", id: bannerId } });
+    expect(await sourceOf(id)).toEqual({ kind: "BANNER", id: bannerId });
+    await complete(id);
+
+    const { banners } = (await sales()).json();
+    const item = banners.items.find((b: { id: string }) => b.id === bannerId);
+    // Sin impresiones en el período igual aparece: llegó un pedido desde ahí.
+    expect(item).toMatchObject({ title: "Pizza los martes", orders: before + 1, salesMinor: 1_800_000 });
+    expect(banners.orders).toBeGreaterThanOrEqual(1);
+  });
+
+  it("un origen que no es de este comercio se ignora sin hacer fallar el pedido", async () => {
+    const ajeno = await order(1, buyer, { source: { kind: "BANNER", id: "00000000-0000-4000-8000-000000000000" } });
+    expect(await sourceOf(ajeno)).toEqual({ kind: null, id: null });
+  });
+
+  it("ofertas: cuenta impresiones y clics, y atribuye el pedido", async () => {
+    const offerId = (
+      await req("POST", `/v1/merchants/${merchantId}/promotions`, {
+        token: owner,
+        payload: { kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10 },
+      })
+    ).json().id as string;
+    for (const kind of ["impression", "impression", "impression", "impression", "click"]) {
+      expect((await req("POST", `/v1/public/offers/${offerId}/events`, { payload: { kind } })).statusCode).toBe(204);
+    }
+    // Una oferta que no existe no rompe nada.
+    expect((await req("POST", "/v1/public/offers/00000000-0000-4000-8000-000000000000/events", { payload: { kind: "click" } })).statusCode).toBe(204);
+
+    const id = await order(1, buyer, { source: { kind: "OFFER", id: offerId } });
+    await complete(id);
+
+    const { offers } = (await sales()).json();
+    expect(offers.items).toEqual([
+      expect.objectContaining({ id: offerId, title: "10% en todo", impressions: 4, clicks: 1, ctr: 0.25, orders: 1, salesMinor: 900_000, conversion: 1 }),
+    ]);
+  });
+
+  it("un cupón no cuenta como oferta de la home", async () => {
+    const couponId = (
+      await req("POST", `/v1/merchants/${merchantId}/promotions`, {
+        token: owner,
+        payload: { kind: "COUPON", code: "HOLA", title: "Cupón", discountType: "PERCENT", value: 5 },
+      })
+    ).json().id as string;
+    const id = await order(1, buyer, { source: { kind: "OFFER", id: couponId } });
+    expect(await sourceOf(id)).toEqual({ kind: null, id: null });
   });
 });
