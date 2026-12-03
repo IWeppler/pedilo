@@ -2,8 +2,10 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
-import { errorResponses } from "../../lib/errors";
-import { authOf, requireAuth } from "../identity/auth-plugin";
+import { badRequest, errorResponses } from "../../lib/errors";
+import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { customersReport, operationsReport } from "./insights";
+import { addDays, daysBetween, localToday, salesReport } from "./sales";
 import { merchantEarnings } from "./service";
 
 const totalsSchema = z.object({
@@ -36,6 +38,109 @@ const earningsSchema = z.object({
   ),
 });
 
+const salesTotalsSchema = z.object({
+  orders: z.number().int().describe("Pedidos completados (entregados o retirados)"),
+  salesMinor: z.number().int().describe("Suma de los subtotales: productos, sin envío ni tarifa de servicio"),
+  averageTicketMinor: z.number().int().nullable().describe("Ventas / pedidos; null sin pedidos"),
+});
+
+const salesReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  timeZone: z.string(),
+  totals: salesTotalsSchema,
+  previous: salesTotalsSchema.extend({ from: z.string(), to: z.string() }).describe("Período anterior de igual duración"),
+  byCategory: z.array(salesTotalsSchema.extend({ categoryId: z.uuid(), name: z.string(), merchants: z.number().int() })),
+  byMerchant: z.array(salesTotalsSchema.extend({ merchantId: z.uuid(), name: z.string(), categoryName: z.string() })),
+  banners: z.object({
+    impressions: z.number().int(),
+    clicks: z.number().int(),
+    ctr: z.number().nullable(),
+    items: z.array(
+      z.object({
+        bannerId: z.uuid(),
+        title: z.string(),
+        merchantName: z.string(),
+        impressions: z.number().int(),
+        clicks: z.number().int(),
+        ctr: z.number().nullable().describe("Clics / impresiones (0–1)"),
+      }),
+    ),
+  }),
+});
+
+const rangeQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional(), cityId: z.uuid().optional() });
+
+const rate = z.number().nullable().describe("Proporción 0–1; null sin base");
+const countsSchema = z.object({ customers: z.number().int(), orders: z.number().int() });
+
+const customersReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  activeCustomers: z.number().int().describe("Clientes con al menos un pedido completado en el período"),
+  newCustomers: z.number().int().describe("Su primer pedido completado cayó en el período"),
+  returningCustomers: z.number().int().describe("Ya habían comprado antes del período"),
+  orders: z.number().int(),
+  ordersPerCustomer: z.number().nullable(),
+  medianDaysBetweenOrders: z.number().nullable().describe("Mediana de días entre dos pedidos seguidos del mismo cliente"),
+  registered: countsSchema,
+  guests: countsSchema,
+  frequency: z.array(z.object({ label: z.string(), customers: z.number().int() })),
+  months: z.array(z.object({ month: z.string(), newCustomers: z.number().int(), activeCustomers: z.number().int(), orders: z.number().int() })),
+  cohorts: z.array(
+    z.object({
+      month: z.string(),
+      customers: z.number().int(),
+      retention: z.array(z.object({ days: z.number().int(), eligible: z.number().int(), rate })),
+    }),
+  ),
+  heatmap: z.array(z.object({ weekday: z.number().int().describe("1 = lunes … 7 = domingo"), hour: z.number().int(), orders: z.number().int() })),
+  byCategory: z.array(z.object({ name: z.string(), customers: z.number().int(), orders: z.number().int(), ordersPerCustomer: z.number() })),
+});
+
+const durationsSchema = z.object({ median: z.number().nullable(), p90: z.number().nullable(), count: z.number().int() });
+
+const operationsReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  outcomes: z.object({
+    placed: z.number().int(),
+    accepted: z.number().int(),
+    completed: z.number().int(),
+    rejected: z.number().int(),
+    cancelled: z.number().int(),
+    expired: z.number().int(),
+    deliveryFailed: z.number().int(),
+    inProgress: z.number().int(),
+  }),
+  times: z.object({ acceptance: durationsSchema, preparation: durationsSchema, delivery: durationsSchema, total: durationsSchema }),
+  claims: z.object({ orders: z.number().int(), rate }),
+  ratings: z.object({ count: z.number().int(), average: z.number().nullable() }),
+  bySchedule: z.array(
+    z.object({
+      kind: z.enum(["IMMEDIATE", "SCHEDULED"]),
+      placed: z.number().int(),
+      completed: z.number().int(),
+      cancelledOrRejected: z.number().int(),
+      averageTicketMinor: z.number().int().nullable(),
+    }),
+  ),
+  byMerchant: z.array(
+    z.object({
+      merchantId: z.uuid(),
+      name: z.string(),
+      placed: z.number().int(),
+      acceptanceRate: rate,
+      lostRate: rate.describe("Rechazados + cancelados + vencidos, sobre los que llegaron"),
+      expired: z.number().int(),
+      medianAcceptanceMinutes: z.number().nullable(),
+      medianPreparationMinutes: z.number().nullable(),
+      claims: z.number().int(),
+      averageRating: z.number().nullable(),
+    }),
+  ),
+});
+
 export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> = async (app, { db, timeZone }) => {
   app.get(
     "/merchants/:merchantId/reports/earnings",
@@ -55,4 +160,65 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
     (request) =>
       merchantEarnings(db, request.params.merchantId, authOf(request).userId, { days: request.query.days, timeZone }),
   );
+
+  app.get(
+    "/admin/reports/sales",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Métricas de ventas: totales, por rubro, por comercio y banners",
+        description:
+          "Pedidos completados entre `from` y `to` (inclusive, zona horaria de la liquidación). Ventas y ticket promedio sobre el subtotal. Sin fechas: los últimos 30 días. Máximo 366 días.",
+        security: [{ bearerAuth: [] }],
+        querystring: rangeQuery,
+        response: { 200: salesReportSchema, ...errorResponses },
+      },
+    },
+    (request) => salesReport(db, range(request.query)),
+  );
+
+  app.get(
+    "/admin/reports/customers",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Métricas de clientes: nuevos, recurrentes, retención, frecuencia y horarios",
+        description:
+          "Sobre pedidos completados, fechados el día en que se completaron. Un cliente es el usuario con cuenta (los invitados se agrupan por teléfono). Retención por cohorte mensual del primer pedido: de los clientes cuyo primer pedido ya tiene 30/60/90 días, qué parte volvió a comprar dentro de ese plazo.",
+        security: [{ bearerAuth: [] }],
+        querystring: rangeQuery,
+        response: { 200: customersReportSchema, ...errorResponses },
+      },
+    },
+    (request) => customersReport(db, range(request.query)),
+  );
+
+  app.get(
+    "/admin/reports/operations",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Métricas de operación: resultados de los pedidos, tiempos, reclamos y calificaciones",
+        description:
+          "Sobre los pedidos que llegaron al comercio en el período (fechados al llegar), terminen como terminen. Tiempos en minutos, de los pedidos inmediatos salvo la aceptación.",
+        security: [{ bearerAuth: [] }],
+        querystring: rangeQuery,
+        response: { 200: operationsReportSchema, ...errorResponses },
+      },
+    },
+    (request) => operationsReport(db, range(request.query)),
+  );
+
+  /** Período del reporte: sin fechas, los últimos 30 días hasta hoy. */
+  function range(query: z.infer<typeof rangeQuery>) {
+    const to = query.to ?? localToday(timeZone);
+    const from = query.from ?? addDays(to, -29);
+    const span = daysBetween(from, to);
+    if (span < 0) throw badRequest("La fecha de inicio es posterior a la de fin");
+    if (span > 365) throw badRequest("El período no puede pasar de 366 días");
+    return { from, to, cityId: query.cityId, timeZone };
+  }
 };
