@@ -6,13 +6,12 @@ import {
   ORDER_STATUS_LABELS,
 } from "@pedilo/domain";
 import { formatDateTime, formatSlot } from "@pedilo/web-utils";
-import { Bike, MapPin, Printer, ShoppingBag } from "lucide-react";
+import { Bike, MapPin, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMyMerchant, merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -24,6 +23,7 @@ import { DispatchPanel, SearchingDot } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
 import { PaymentConfirm } from "./payment-confirm";
+import { PrintButton, PrintSettingsButton } from "./print";
 
 type Props = PageProps<"/m/[merchantId]/orders">;
 
@@ -157,7 +157,7 @@ async function Orders({
 
   return (
     <>
-      <PageHeader title="Pedidos" />
+      <PageHeader title="Pedidos" actions={<PrintSettingsButton />} />
       <div data-wide className="flex flex-wrap items-center gap-2">
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"
@@ -416,6 +416,7 @@ function OrderCard({
     o.paymentStatus === "PENDING" &&
     (o.paymentMethod === "TRANSFER" || (o.paymentMethod === "CASH" && cashInHand(o)));
   const due = scheduleDue(o);
+  const kitchen = tone === "accepted" || tone === "preparing";
 
   // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
   const allActions = merchantOrderActions(o.status, o.fulfillmentType).filter(
@@ -592,19 +593,13 @@ function OrderCard({
           actions={allActions.filter((a) => a.to !== "CANCELLED" || !cancelLocked)}
           demotePrimary={courierFirst ? "Ya salió (lo llevo yo)" : undefined}
           cancelLockedHint={cancelLocked ? "Ya no lo podés cancelar vos: escribinos con el código del pedido." : undefined}
+          printOn={o.scheduledFor ? "PREPARING" : "ACCEPTED"}
           extra={
-            (tone === "ready" || canConfirmPayment) && (
+            (kitchen || tone === "ready" || canConfirmPayment) && (
               <>
-                {tone === "ready" && (
-                  <a
-                    href={`/ticket/${merchantId}/${o.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    <Printer aria-hidden /> Imprimir ticket
-                  </a>
-                )}
+                {/* En cocina, la comanda; listo para salir, el ticket de la bolsa. */}
+                {kitchen && <PrintButton merchantId={merchantId} orderId={o.id} kind="kitchen" label="Comanda" />}
+                {tone === "ready" && <PrintButton merchantId={merchantId} orderId={o.id} kind="ticket" label="Ticket" />}
                 {canConfirmPayment && (
                   <PaymentConfirm
                     merchantId={merchantId}
