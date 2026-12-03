@@ -479,7 +479,9 @@ export async function createOrder(
   }
 
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);
+  // Con recargo por lluvia o demanda (ADR 0053), el envío de la zona ya viene subido.
   const deliveryFeeMinor = zone?.feeMinor ?? 0;
+  const deliverySurchargeMinor = zone ? zone.feeMinor - zone.baseFeeMinor : 0;
   if (zone && subtotalMinor < zone.minOrderMinor) {
     throw conflict("No llegás al pedido mínimo de la zona", {
       reason: "MIN_ORDER_NOT_MET",
@@ -589,6 +591,7 @@ export async function createOrder(
           platformPromotionTitle: platformPromo?.title ?? null,
           platformCouponCode: platformPromo?.code ?? null,
           deliveryFeeMinor,
+          deliverySurchargeMinor,
           serviceFeeMinor,
           totalMinor,
           sourceKind: source?.kind ?? null,
@@ -1245,6 +1248,7 @@ async function applyTransition(
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
   }
   await enqueueStatusEmail(tx, row, to, actor, refundDigital);
+  await enqueueStatusPush(tx, row, to, actor, refundDigital);
   // Control de fugas (ADR 0038): un rato después, se le pregunta al cliente si se lo entregaron igual.
   if (actor.actorType === "MERCHANT" && (to === OrderStatus.REJECTED || to === OrderStatus.CANCELLED) && row.status !== OrderStatus.PENDING_PAYMENT) {
     await enqueueNotification(tx, {
@@ -1305,6 +1309,56 @@ async function enqueueStatusEmail(
       reason: kind === "ORDER_EXPIRED" ? null : actor.reason,
       refund,
     },
+  });
+}
+
+/** Todos los avisos de estado de un pedido comparten tag: el nuevo reemplaza al anterior en el celular. */
+const orderPushTag = (orderId: string) => `order-${orderId}`;
+
+/**
+ * Aviso push al cliente cuando su pedido cambia de estado (ADR 0054). Solo los cambios que le
+ * importan: preparar o marcar listo un envío no le cambia nada. Si cancela él, no se le avisa.
+ */
+async function enqueueStatusPush(
+  tx: Tx,
+  row: OrderRow,
+  to: OrderStatus,
+  actor: { actorType: OrderActorType; reason: string | null },
+  refund: boolean,
+): Promise<void> {
+  if (row.status === OrderStatus.PENDING_PAYMENT || actor.actorType === "CUSTOMER") return;
+  const merchant = row.merchantName;
+  const refundNote = refund ? " Te devolvemos el pago con tarjeta." : "";
+  const why = actor.reason ? ` Motivo: ${actor.reason}.` : "";
+  const message: { title: string; body: string } | null =
+    to === OrderStatus.ACCEPTED
+      ? {
+          title: `${merchant} aceptó tu pedido`,
+          body: row.scheduledFor ? "Lo van a tener para el horario que elegiste." : "Ya lo están preparando.",
+        }
+      : to === OrderStatus.READY_FOR_PICKUP
+        ? { title: "Tu pedido está listo para retirar", body: `Pasá por ${merchant} y decí el código ${row.code}.` }
+        : to === OrderStatus.PICKED_UP_BY_COURIER
+          ? { title: "Tu pedido va en camino", body: `Salió de ${merchant}. Seguilo en la app.` }
+          : to === OrderStatus.DELIVERED
+            ? { title: "¡Llegó tu pedido!", body: `Contanos cómo estuvo ${merchant}.` }
+            : to === OrderStatus.DELIVERY_FAILED
+              ? { title: "No pudieron entregar tu pedido", body: `${actor.reason ?? "Hubo un problema con la entrega"}. Escribile a ${merchant}.` }
+              : to === OrderStatus.REJECTED
+                ? { title: `${merchant} no pudo tomar tu pedido`, body: `${why.trim() || "Probá con otro comercio."}${refundNote}`.trim() }
+                : to === OrderStatus.CANCELLED
+                  ? { title: `${merchant} canceló tu pedido`, body: `${why.trim()}${refundNote}`.trim() || "Abrí el pedido para ver el detalle." }
+                  : to === OrderStatus.EXPIRED
+                    ? { title: "Tu pedido no se aceptó a tiempo", body: `${merchant} no respondió.${refundNote}`.trim() }
+                    : null;
+  if (!message) return;
+  await skipPendingNotifications(tx, orderPushTag(row.id), "El pedido cambió de nuevo");
+  await enqueueNotification(tx, {
+    kind: "ORDER_STATUS",
+    audience: "CUSTOMER",
+    merchantId: row.merchantId,
+    orderId: row.id,
+    payload: { ...message, url: `/order/${row.id}`, tag: orderPushTag(row.id) },
   });
 }
 
@@ -1387,6 +1441,23 @@ const REQUESTABLE: OrderStatus[] = [OrderStatus.ACCEPTED, OrderStatus.PREPARING,
  */
 export async function applyDeliveryEvent(tx: Tx, event: DeliveryStatusEvent): Promise<void> {
   if (!event.orderId) return;
+  // El repartidor avisó que está llegando (ADR 0054): no cambia el pedido, pero el cliente sale a recibirlo.
+  if (event.to === DeliveryStatus.ARRIVING_DROPOFF) {
+    const [o] = await tx
+      .select({ id: orders.id, merchantId: orders.merchantId, status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, event.orderId));
+    if (o?.status === OrderStatus.PICKED_UP_BY_COURIER) {
+      await skipPendingNotifications(tx, orderPushTag(o.id), "El pedido cambió de nuevo");
+      await enqueueNotification(tx, {
+        kind: "ORDER_STATUS",
+        audience: "CUSTOMER",
+        merchantId: o.merchantId,
+        orderId: o.id,
+        payload: { title: "Tu repartidor está llegando", body: "Salí a recibirlo.", url: `/order/${o.id}`, tag: orderPushTag(o.id) },
+      });
+    }
+  }
   const target = orderStatusForDeliveryStatus(event.to);
   if (!target) return;
   const [row] = await tx.select().from(orders).where(eq(orders.id, event.orderId)).for("update");

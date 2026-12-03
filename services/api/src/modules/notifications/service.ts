@@ -1,5 +1,5 @@
 import { formatARS } from "@pedilo/domain";
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { getMerchantAccess } from "../merchants/service";
@@ -126,7 +126,15 @@ export async function enqueueNotification(
  */
 export async function enqueueCourierNotifications(
   tx: DbOrTx,
-  n: { kind: NotificationKind; merchantId: string; orderId: string | null; courierIds: string[]; payload: PushPayload },
+  n: {
+    kind: NotificationKind;
+    merchantId: string;
+    orderId: string | null;
+    courierIds: string[];
+    payload: PushPayload;
+    /** Mandarlo recién a esta hora (por defecto, ya). */
+    sendAt?: Date;
+  },
 ): Promise<void> {
   if (n.courierIds.length === 0) return;
   await tx.insert(notificationOutbox).values(
@@ -137,6 +145,7 @@ export async function enqueueCourierNotifications(
       orderId: n.orderId,
       courierId,
       payload: n.payload,
+      ...(n.sendAt && { nextAttemptAt: n.sendAt }),
     })),
   );
 }
@@ -150,6 +159,23 @@ export async function skipPendingNotifications(tx: DbOrTx, tag: string, reason: 
     .update(notificationOutbox)
     .set({ status: OutboxStatus.SKIPPED, lastError: reason })
     .where(and(eq(notificationOutbox.status, OutboxStatus.PENDING), sql`${notificationOutbox.payload}->>'tag' = ${tag}`));
+}
+
+/**
+ * Adelanta los avisos todavía sin mandar con este tag (p. ej. terminó antes la prioridad de los
+ * repartidores del comercio, ADR 0052): salen en la próxima vuelta del worker.
+ */
+export async function releasePendingNotifications(tx: DbOrTx, tag: string, now = new Date()): Promise<void> {
+  await tx
+    .update(notificationOutbox)
+    .set({ nextAttemptAt: now })
+    .where(
+      and(
+        eq(notificationOutbox.status, OutboxStatus.PENDING),
+        sql`${notificationOutbox.payload}->>'tag' = ${tag}`,
+        gt(notificationOutbox.nextAttemptAt, now),
+      ),
+    );
 }
 
 /** El repartidor registra su celular (Expo Push). Si el token era de otro repartidor, pasa a ser suyo. */

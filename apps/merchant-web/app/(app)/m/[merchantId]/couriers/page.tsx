@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { merchantCall } from "@/lib/api";
 
 import { PaymentForm } from "./payment-form";
+import { Team } from "./team";
 
 type Props = PageProps<"/m/[merchantId]/couriers">;
 
@@ -26,10 +27,12 @@ export default function CouriersPage({ params, searchParams }: Props) {
  */
 async function Couriers({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
-  const balances = await merchantCall(
-    (api) => api.GET("/v1/merchants/{merchantId}/courier-balances", { params: { path: { merchantId } } }),
-    { notFoundOn404: true },
-  );
+  const [balances, team] = await Promise.all([
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/courier-balances", { params: { path: { merchantId } } }), {
+      notFoundOn404: true,
+    }),
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/couriers", { params: { path: { merchantId } } })),
+  ]);
   const selectedId = typeof query.courier === "string" ? query.courier : balances[0]?.courier.id;
   const account = selectedId
     ? await merchantCall((api) =>
@@ -41,8 +44,23 @@ async function Couriers({ params, searchParams }: Pick<Props, "params" | "search
     <>
       <PageHeader
         title="Repartidores"
-        description="Lo que les debés por envíos y lo que te deben por efectivo cobrado a clientes."
+        description="Tu equipo y las cuentas con cada repartidor: lo que les debés por envíos y lo que te deben por efectivo cobrado."
       />
+
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle>Tus repartidores</CardTitle>
+          <CardDescription>
+            Cuando pedís repartidor, la oferta les llega primero a ellos: durante 90 segundos nadie más la ve. Si nadie del equipo la toma,
+            sigue para todos los repartidores de la ciudad.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Team merchantId={merchantId} couriers={team} />
+        </CardContent>
+      </Card>
+
+      <h2 className="mb-2 text-sm font-medium text-muted-foreground">Cuentas</h2>
 
       {balances.length === 0 ? (
         <p className="text-sm text-muted-foreground">Todavía no trabajaste con repartidores de Pedilo.</p>

@@ -6,7 +6,8 @@ import { Platform } from "react-native";
 import { api } from "./api";
 
 /**
- * Avisos del pedido al celular (Expo Push, ADR 0020): por ahora, novedades de reclamos.
+ * Avisos del pedido al celular (Expo Push): cambios de estado y el repartidor llegando (ADR 0054),
+ * y novedades de reclamos (ADR 0020).
  *
  * Funciona en un build propio de la app con un proyecto de EAS (`extra.eas.projectId`). En Expo
  * Go (Android, desde el SDK 53) o en un emulador no hay token: se omite sin molestar al usuario.

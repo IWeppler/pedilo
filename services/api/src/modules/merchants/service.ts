@@ -25,7 +25,7 @@ import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { slugify } from "../../lib/slug";
 import { type Actor, recordAudit } from "../audit/service";
 import { getCategory } from "../catalog/service";
-import { findActiveCityBySlug, getCity } from "../geography/service";
+import { activeSurcharges, findActiveCityBySlug, getCity, surchargedFee } from "../geography/service";
 import { getUserSummaries } from "../identity/service";
 import {
   branchClosures,
@@ -1007,7 +1007,11 @@ export interface PublicBranchDto {
   closures: Array<{ startsOn: string; endsOn: string; reason: string }>;
   /** Pedidos programados. Las franjas disponibles salen de GET .../slots. */
   scheduling: SchedulingDto;
-  zones: Array<Pick<DeliveryZoneDto, "id" | "name" | "description" | "feeMinor" | "minOrderMinor" | "maxDistanceM">>;
+  /**
+   * `feeMinor` ya trae el recargo por lluvia o demanda de la ciudad, si hay (ADR 0053).
+   * `baseFeeMinor` es el envío del comercio sin recargo: solo para uso interno, no sale en la API.
+   */
+  zones: Array<Pick<DeliveryZoneDto, "id" | "name" | "description" | "feeMinor" | "minOrderMinor" | "maxDistanceM"> & { baseFeeMinor: number }>;
 }
 
 export interface PublicMerchantDto {
@@ -1043,7 +1047,8 @@ function closedToday(b: BranchDto, now: Date): { reason: string; endsOn: string 
   return c ? { reason: c.reason, endsOn: c.endsOn } : null;
 }
 
-function toPublicBranch(b: BranchDto, now: Date): PublicBranchDto {
+function toPublicBranch(b: BranchDto, now: Date, surcharges: Map<string, number>): PublicBranchDto {
+  const percent = surcharges.get(b.cityId) ?? 0;
   return {
     id: b.id,
     name: b.name,
@@ -1062,7 +1067,15 @@ function toPublicBranch(b: BranchDto, now: Date): PublicBranchDto {
     scheduling: b.scheduling,
     zones: b.zones
       .filter((z) => z.active)
-      .map(({ id, name, description, feeMinor, minOrderMinor, maxDistanceM }) => ({ id, name, description, feeMinor, minOrderMinor, maxDistanceM })),
+      .map(({ id, name, description, feeMinor, minOrderMinor, maxDistanceM }) => ({
+        id,
+        name,
+        description,
+        feeMinor: surchargedFee(feeMinor, percent),
+        baseFeeMinor: feeMinor,
+        minOrderMinor,
+        maxDistanceM,
+      })),
   };
 }
 
@@ -1081,6 +1094,7 @@ export async function findApprovedMerchantBySlug(
     .where(and(eq(merchants.slug, slug), eq(merchants.status, MerchantStatus.APPROVED)));
   if (!row) return null;
   const detail = await loadDetail(db, row);
+  const surcharges = await activeSurcharges(db, [...new Set(detail.branches.map((b) => b.cityId))], now);
   return {
     id: row.id,
     slug: row.slug,
@@ -1090,7 +1104,7 @@ export async function findApprovedMerchantBySlug(
     logoUrl: mediaUrl(row.logoPath),
     coverUrl: mediaUrl(row.coverPath),
     prepMinutes: row.prepMinutes,
-    branches: detail.branches.filter((b) => b.active).map((b) => toPublicBranch(b, now)),
+    branches: detail.branches.filter((b) => b.active).map((b) => toPublicBranch(b, now, surcharges)),
   };
 }
 
@@ -1147,10 +1161,11 @@ export async function listApprovedMerchantsInCity(
       ),
     );
 
+  const surcharges = await activeSurcharges(db, [city.id], now);
   const result: CityMerchantDto[] = [];
   for (const { merchant } of rows) {
     const detail = await loadDetail(db, merchant);
-    const here = detail.branches.filter((b) => b.active && b.cityId === city.id).map((b) => toPublicBranch(b, now));
+    const here = detail.branches.filter((b) => b.active && b.cityId === city.id).map((b) => toPublicBranch(b, now, surcharges));
     const fees = here.filter((b) => b.acceptsDelivery).flatMap((b) => b.zones.map((z) => z.feeMinor));
     const openNow = here.some((b) => b.openNow);
     // La apertura más próxima entre sus sucursales de la ciudad.

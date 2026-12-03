@@ -5,7 +5,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { customerPushTokens, emailOutbox, notificationOutbox } from "../src/db/schema";
 import { escalateOverdueClaims, openClaim } from "../src/modules/claims/service";
@@ -223,6 +223,11 @@ describe("evidencia", () => {
 
 describe("avisos de reclamos (ADR 0020)", () => {
   const outboxFor = (orderId: string) => ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, orderId));
+  const skipOrderStatus = (orderId: string) =>
+    ctx.db
+      .update(notificationOutbox)
+      .set({ status: "SKIPPED" })
+      .where(and(eq(notificationOutbox.orderId, orderId), eq(notificationOutbox.kind, "ORDER_STATUS")));
 
   it("reclamo nuevo → comercio; propuesta → cliente (a su celular registrado)", async () => {
     const o = await completedOrder();
@@ -249,7 +254,9 @@ describe("avisos de reclamos (ADR 0020)", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0]!.data).toMatchObject({ title: "Respuesta a tu reclamo", body: expect.stringContaining("devolución parcial de $ 1.500") });
 
-    // El worker manda el aviso del cliente a su celular; un token dado de baja se borra.
+    // El worker manda el aviso del cliente a su celular; un token dado de baja se borra. Los avisos
+    // del estado del pedido (ADR 0054) se dejan de lado: este test es de reclamos.
+    await skipOrderStatus(o.orderId);
     const sent: string[] = [];
     const sender: ExpoPushSender = {
       send: async (t, payload) => {
@@ -260,7 +267,7 @@ describe("avisos de reclamos (ADR 0020)", () => {
     await processOutbox(ctx.db, null, new Date(), 50, sender);
     expect(sent).toEqual([`${token}|Respuesta a tu reclamo`]);
     expect(await ctx.db.select().from(customerPushTokens).where(eq(customerPushTokens.orderId, o.orderId))).toHaveLength(0);
-    const after = (await outboxFor(o.orderId)).find((r) => r.audience === "CUSTOMER")!;
+    const after = (await outboxFor(o.orderId)).find((r) => r.kind === "CLAIM_UPDATE")!;
     expect(after.status).toBe("SKIPPED");
   });
 
@@ -268,8 +275,9 @@ describe("avisos de reclamos (ADR 0020)", () => {
     const o = await completedOrder();
     const claimId = (await customer(o.orderId, o.token).open({ reason: "DELAY", description: "Tardó dos horas en llegar" })).json().id;
     await merchantPost(claimId, "messages", { body: "Perdón, tuvimos un problema" });
+    await skipOrderStatus(o.orderId);
     await processOutbox(ctx.db, null, new Date(), 50, { send: async () => ({ ok: true }) });
-    const row = (await outboxFor(o.orderId)).find((r) => r.audience === "CUSTOMER")!;
+    const row = (await outboxFor(o.orderId)).find((r) => r.kind === "CLAIM_UPDATE")!;
     expect(row).toMatchObject({ status: "SKIPPED", lastError: "El cliente no registró su celular" });
   });
 });

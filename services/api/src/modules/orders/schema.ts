@@ -60,6 +60,8 @@ export const orders = pgTable(
 
     subtotalMinor: integer("subtotal_minor").notNull(),
     deliveryFeeMinor: integer("delivery_fee_minor").notNull(),
+    /** Parte del envío que fue recargo por lluvia o demanda (ADR 0053); 0 sin recargo. Ya está en `delivery_fee_minor`. */
+    deliverySurchargeMinor: integer("delivery_surcharge_minor").notNull().default(0),
     /** Descuento de una promo del comercio (ADR 0030); 0 sin promo. */
     discountMinor: integer("discount_minor").notNull().default(0),
     /** Promo aplicada (dato: la promo es de otro módulo) y su texto al momento de pedir. */
@@ -156,7 +158,7 @@ export const orders = pgTable(
     ),
     check(
       "orders_amounts_check",
-      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.platformDiscountMinor} >= 0 AND ${t.serviceFeeMinor} >= 0 AND ${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} - ${t.platformDiscountMinor} + ${t.deliveryFeeMinor} + ${t.serviceFeeMinor}`,
+      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.deliverySurchargeMinor} BETWEEN 0 AND ${t.deliveryFeeMinor} AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.platformDiscountMinor} >= 0 AND ${t.serviceFeeMinor} >= 0 AND ${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} - ${t.platformDiscountMinor} + ${t.deliveryFeeMinor} + ${t.serviceFeeMinor}`,
     ),
   ],
 );

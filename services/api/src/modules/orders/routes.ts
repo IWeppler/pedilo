@@ -161,6 +161,7 @@ const deliverySchema = z.object({
   pinLocked: z.boolean().describe("Demasiados intentos: el comercio tiene que desbloquearlo"),
   courierLocation: courierLocationSchema.nullable().describe("Última ubicación del repartidor con el reparto en curso (ADR 0022)"),
   offerExpiresAt: z.string().nullable(),
+  priorityUntil: z.string().nullable().describe("Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052)"),
   statusReason: z.string().nullable(),
   assignedAt: z.string().nullable(),
   pickedUpAt: z.string().nullable(),

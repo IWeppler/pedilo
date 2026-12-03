@@ -8,8 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
 import { Icon } from "@/components/icon";
-import { Card, Loading } from "@/components/ui";
-import { api, type Offer, useMe, useOffers } from "@/lib/api";
+import { Badge, Card, Loading } from "@/components/ui";
+import { api, type Courier, type Offer, useMe, useOffers } from "@/lib/api";
 import { useOfferPush } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -36,7 +36,8 @@ export default function OffersScreen() {
   const toggle = useMutation({
     mutationFn: (next: boolean) => unwrap(api.PATCH("/v1/courier/me", { body: { available: next } })),
     onSuccess: (data) => {
-      queryClient.setQueryData(["courier", "me"], data);
+      // El PATCH no trae los equipos: se conservan los que ya estaban.
+      queryClient.setQueryData<Courier | null>(["courier", "me"], (old) => (old ? { ...old, ...data } : old));
       void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
     },
     // Si la API respondió, su mensaje dice qué pasó; si no llegó a responder, es la conexión.
@@ -62,6 +63,8 @@ export default function OffersScreen() {
           ? "Otro repartidor la aceptó primero."
           : reason === "OFFER_EXPIRED"
             ? "La oferta venció."
+            : reason === "OFFER_RESERVED"
+              ? "Por ahora la oferta es para los repartidores del comercio. Si nadie la toma, te aparece."
             : err instanceof ApiError
               ? err.message
               : "Sin conexión: para aceptar una oferta necesitás señal.",
@@ -164,6 +167,8 @@ function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy
   const left = useMinutesLeft(o.expiresAt);
   return (
     <Card>
+      {/* Sos del equipo del comercio (ADR 0052): la ves antes que el resto. */}
+      {o.priority && <Badge label="Para vos primero" tone="success" />}
       <View style={styles.row}>
         <View>
           <Text style={[styles.fee, { color: t.text }]}>{formatARS(o.courierFeeMinor + o.tipMinor)}</Text>

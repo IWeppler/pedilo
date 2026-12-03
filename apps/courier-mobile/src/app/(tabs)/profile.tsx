@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { PickupRating } from "@/components/pickup-rating";
 import { Text } from "@/components/text";
 import { Button, Card, Field, Loading } from "@/components/ui";
-import { api, useBalances, useMe, useMyDeliveries } from "@/lib/api";
+import { api, type Courier, useBalances, useMe, useMyDeliveries } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { font, space, useTheme } from "@/lib/theme";
 
@@ -28,7 +28,7 @@ export default function ProfileScreen() {
   const save = useMutation({
     mutationFn: (minFeeMinor: number) => unwrap(api.PATCH("/v1/courier/me", { body: { minFeeMinor } })),
     onSuccess: (data) => {
-      queryClient.setQueryData(["courier", "me"], data);
+      queryClient.setQueryData<Courier | null>(["courier", "me"], (old) => (old ? { ...old, ...data } : old));
       setMinFee(null);
     },
   });
@@ -68,6 +68,16 @@ export default function ProfileScreen() {
           )}
           {save.isError && <Text style={{ color: t.danger }}>No pudimos guardar. Revisá tu conexión.</Text>}
         </Card>
+
+        {/* Comercios que te sumaron a su equipo (ADR 0052). Una API anterior no manda el campo. */}
+        {(c.teams ?? []).length > 0 && (
+          <Card>
+            <Text style={{ color: t.text, fontWeight: "700" }}>Sos repartidor de {c.teams.map((m) => m.name).join(", ")}</Text>
+            <Text style={{ color: t.muted, fontSize: 13 }}>
+              Sus pedidos te llegan primero: durante 90 segundos nadie más los ve. Si no los tomás, siguen para todos.
+            </Text>
+          </Card>
+        )}
 
         {ratings.data && ratings.data.count > 0 && (
           <>

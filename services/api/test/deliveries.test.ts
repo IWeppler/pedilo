@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { courierLocations, courierPushTokens, deliveryEvents, notificationOutbox } from "../src/db/schema";
+import { courierLocations, courierPushTokens, deliveries, deliveryEvents, notificationOutbox } from "../src/db/schema";
 import { expireOffers, purgeStaleCourierLocations } from "../src/modules/deliveries/service";
 import { type ExpoPushSender, processOutbox } from "../src/modules/notifications/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
@@ -21,7 +21,7 @@ let cityId: string;
 let productId: string;
 
 type Body = Record<string, unknown>;
-const req = (method: "GET" | "POST" | "PUT" | "PATCH", url: string, opts: { token?: string; payload?: Body; headers?: Record<string, string> } = {}) =>
+const req = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, opts: { token?: string; payload?: Body; headers?: Record<string, string> } = {}) =>
   ctx.app.inject({
     method,
     url,
@@ -787,5 +787,165 @@ describe("calificaciones del reparto (ADR 0044)", () => {
     const top = listed.find((c) => c.rating.summary?.count === 7)!;
     expect(top.rating.recent.map((r) => r.kind)).toEqual(expect.arrayContaining(["COURIER_BY_CUSTOMER", "COURIER_BY_MERCHANT"]));
     expect(top.rating.recent[0]!.reference).toEqual(expect.any(String));
+  });
+});
+
+describe("repartidores del comercio: 90 s de prioridad (ADR 0052)", () => {
+  let c1Id: string;
+  let c2Id: string;
+  const team = () => req("GET", `/v1/merchants/${merchantId}/couriers`, { token: owner });
+  const offerIds = async (token: string) => ((await offers(token)).json() as Array<{ id: string }>).map((o) => o.id);
+  const merchantDelivery = async (deliveryId: string) =>
+    ((await req("GET", `/v1/merchants/${merchantId}/deliveries`, { token: owner })).json() as Array<{ id: string; priorityUntil: string | null }>).find(
+      (d) => d.id === deliveryId,
+    )!;
+  const pushTo = async (courierId: string, orderId: string) =>
+    (await ctx.db.select().from(notificationOutbox)).filter((n) => n.courierId === courierId && n.orderId === orderId && n.status === "PENDING");
+
+  beforeAll(async () => {
+    c1Id = (await req("PATCH", "/v1/courier/me", { token: c1, payload: { phone: "3491 400-111", available: true } })).json().id;
+    c2Id = (await req("PATCH", "/v1/courier/me", { token: c2, payload: { phone: "3491 400-222", available: true } })).json().id;
+  });
+
+  it("el dueño suma a su repartidor por teléfono; el repartidor ve que es del equipo", async () => {
+    const stranger = (await ctx.tokenFor()).token;
+    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: stranger, payload: { phone: "3491 400-111" } })).statusCode).toBe(404);
+    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 999-999" } })).statusCode).toBe(404);
+
+    // Con otro formato (+54 9) también lo encuentra.
+    const added = await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "+54 9 3491 400111" } });
+    expect(added.statusCode).toBe(200);
+    expect(added.json()).toEqual([expect.objectContaining({ id: c1Id, available: true })]);
+    // Repetido no duplica.
+    expect((await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 400-111" } })).json()).toHaveLength(1);
+    expect((await req("GET", "/v1/courier/me", { token: c1 })).json().teams).toEqual([{ merchantId, name: "Pizzería Centro" }]);
+    expect((await req("GET", "/v1/courier/me", { token: c2 })).json().teams).toEqual([]);
+  });
+
+  it("durante la prioridad solo la ve el equipo; al resto le avisa después", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    const until = (await merchantDelivery(deliveryId)).priorityUntil;
+    expect(until).not.toBeNull();
+    const ms = new Date(until!).getTime() - Date.now();
+    expect(ms).toBeGreaterThan(80_000);
+    expect(ms).toBeLessThanOrEqual(90_000);
+
+    const mine = ((await offers(c1)).json() as Array<{ id: string; priority: boolean }>).find((o) => o.id === deliveryId);
+    expect(mine?.priority).toBe(true);
+    expect(await offerIds(c2)).not.toContain(deliveryId);
+    const early = await accept(c2, deliveryId);
+    expect(early.statusCode).toBe(409);
+    expect(early.json().error.details.reason).toBe("OFFER_RESERVED");
+
+    // Aviso: al equipo ya; al resto, cuando termina la prioridad.
+    const [toC1] = await pushTo(c1Id, orderId);
+    const [toC2] = await pushTo(c2Id, orderId);
+    expect(toC1!.payload).toMatchObject({ title: expect.stringContaining("Para vos primero") });
+    expect(toC1!.nextAttemptAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(toC2!.nextAttemptAt.toISOString()).toBe(until);
+
+    // Pasada la ventana, la ve cualquiera (y sin la marca de prioridad).
+    await ctx.db.update(deliveries).set({ priorityUntil: new Date(Date.now() - 1000) }).where(eq(deliveries.id, deliveryId));
+    expect(await offerIds(c2)).toContain(deliveryId);
+    expect(((await offers(c1)).json() as Array<{ id: string; priority: boolean }>).find((o) => o.id === deliveryId)?.priority).toBe(false);
+    expect((await accept(c2, deliveryId)).statusCode).toBe(200);
+  });
+
+  it("si el equipo la rechaza, se abre a todos sin esperar", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    expect(await offerIds(c2)).not.toContain(deliveryId);
+    expect((await req("POST", `/v1/courier/offers/${deliveryId}/decline`, { token: c1 })).statusCode).toBe(204);
+    expect(await offerIds(c2)).toContain(deliveryId);
+    const [toC2] = await pushTo(c2Id, orderId);
+    expect(toC2!.nextAttemptAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect((await accept(c2, deliveryId)).statusCode).toBe(200);
+  });
+
+  it("el repartidor del equipo la toma en la ventana; sacado del equipo, ya no tiene prioridad", async () => {
+    const first = await offeredOrder();
+    expect((await accept(c1, first.deliveryId)).statusCode).toBe(200);
+
+    expect((await req("DELETE", `/v1/merchants/${merchantId}/couriers/${c1Id}`, { token: c2 })).statusCode).toBe(404);
+    expect((await req("DELETE", `/v1/merchants/${merchantId}/couriers/${c1Id}`, { token: owner })).json()).toEqual([]);
+    expect((await team()).json()).toEqual([]);
+    const second = await offeredOrder();
+    expect((await merchantDelivery(second.deliveryId)).priorityUntil).toBeNull();
+    expect(await offerIds(c2)).toContain(second.deliveryId);
+  });
+});
+
+describe("avisos push al cliente y al repartidor (ADR 0054)", () => {
+  type Row = typeof notificationOutbox.$inferSelect;
+  const outbox = async (filter: (n: Row) => boolean) => (await ctx.db.select().from(notificationOutbox)).filter(filter);
+  const toCustomer = (orderId: string) => (n: Row) => n.audience === "CUSTOMER" && n.orderId === orderId && n.kind === "ORDER_STATUS";
+  const titles = (rows: Row[]) => rows.map((r) => r.payload.title);
+  const pendingTitles = async (orderId: string) => titles(await outbox((n) => toCustomer(orderId)(n) && n.status === "PENDING"));
+  let c2Id: string;
+
+  beforeAll(async () => {
+    c2Id = (await req("GET", "/v1/courier/me", { token: c2 })).json().id;
+  });
+
+  it("el cliente se entera de cada paso; un aviso nuevo reemplaza al que no salió", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    expect(await pendingTitles(orderId)).toEqual(["Pizzería Centro aceptó tu pedido"]);
+    expect((await accept(c2, deliveryId)).statusCode).toBe(200);
+
+    // El comercio marca listo: al cliente no le cambia nada; al repartidor, que ya puede pasar.
+    expect((await transition(orderId, "READY")).statusCode).toBe(200);
+    const ready = await outbox((n) => n.courierId === c2Id && n.orderId === orderId && n.kind === "DELIVERY_UPDATE");
+    expect(ready).toEqual([expect.objectContaining({ status: "PENDING", payload: expect.objectContaining({ title: expect.stringContaining("Listo para retirar"), url: "/active", channelId: "deliveries" }) })]);
+    expect(await pendingTitles(orderId)).toEqual(["Pizzería Centro aceptó tu pedido"]);
+
+    await courierStatus(c2, deliveryId, "PICKED_UP");
+    expect(await pendingTitles(orderId)).toEqual(["Tu pedido va en camino"]);
+    await courierStatus(c2, deliveryId, "ARRIVING_DROPOFF");
+    expect(await pendingTitles(orderId)).toEqual(["Tu repartidor está llegando"]);
+    await courierStatus(c2, deliveryId, "DELIVERED", undefined, undefined, await pinOf(deliveryId));
+    expect(await pendingTitles(orderId)).toEqual(["¡Llegó tu pedido!"]);
+    // Todos con el mismo tag, para que el celular muestre solo el último.
+    const all = await outbox(toCustomer(orderId));
+    expect(new Set(all.map((r) => r.payload.tag))).toEqual(new Set([`order-${orderId}`]));
+    expect(all.every((r) => r.payload.url === `/order/${orderId}`)).toBe(true);
+  });
+
+  it("si cancelan un envío que ya tomó, al repartidor le avisa que no lo retire; al cliente, que se canceló", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    await accept(c2, deliveryId);
+    expect((await transition(orderId, "CANCELLED", "Nos quedamos sin muzzarella")).statusCode).toBe(200);
+    const toCourier = await outbox((n) => n.courierId === c2Id && n.orderId === orderId && n.kind === "DELIVERY_UPDATE");
+    expect(toCourier[0]!.payload).toMatchObject({ title: expect.stringContaining("Se canceló el envío"), body: expect.stringContaining("no lo retires") });
+    expect(await pendingTitles(orderId)).toEqual(["Pizzería Centro canceló tu pedido"]);
+    expect((await outbox(toCustomer(orderId))).at(-1)!.payload.body).toContain("Nos quedamos sin muzzarella");
+  });
+
+  it("si el cliente cancela, no se le avisa a él", async () => {
+    const placed = await req("POST", "/v1/public/orders", {
+      token: buyer,
+      headers: { "idempotency-key": `own-cancel-${Date.now()}` },
+      payload: {
+        merchantSlug: "pizzeria-centro",
+        branchId,
+        fulfillmentType: "PICKUP",
+        items: [{ productId, modifiers: [], quantity: 1 }],
+      },
+    });
+    const { order, trackingToken } = placed.json() as { order: { id: string }; trackingToken: string };
+    const cancel = await req("POST", `/v1/public/orders/${order.id}/cancel`, {
+      headers: { "x-order-token": trackingToken },
+      payload: { reason: "Me equivoqué" },
+    });
+    expect(cancel.json()).toMatchObject({ status: "CANCELLED" });
+    expect(await outbox(toCustomer(order.id))).toEqual([]);
+  });
+
+  it("el comercio registra un pago: el repartidor recibe el aviso", async () => {
+    const res = await req("POST", `/v1/merchants/${merchantId}/courier-balances/${c2Id}/payments`, {
+      token: owner,
+      payload: { direction: "TO_COURIER", amountMinor: 250_000 },
+    });
+    expect(res.statusCode).toBe(201);
+    const paid = await outbox((n) => n.courierId === c2Id && n.kind === "DELIVERY_UPDATE" && n.orderId === null);
+    expect(paid.at(-1)!.payload).toMatchObject({ title: expect.stringMatching(/^Pizzería Centro te pagó \$ ?2\.500/), url: "/profile" });
   });
 });
