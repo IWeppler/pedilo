@@ -24,7 +24,16 @@ const PHASE: Record<string, { label: string; tone: "default" | "secondary" | "ou
   ENDED: { label: "Terminado", tone: "outline" },
 };
 
-export default async function BannersPage({ params }: Props) {
+// Todo dentro de <Suspense>: con Cache Components, leer `params` afuera rompe el build.
+export default function BannersPage({ params }: Props) {
+  return (
+    <Suspense fallback={<TableSkeleton rows={3} />}>
+      <Content params={params} />
+    </Suspense>
+  );
+}
+
+async function Content({ params }: Pick<Props, "params">) {
   const { merchantId } = await params;
   return (
     <>
