@@ -1,16 +1,28 @@
+import { Suspense } from "react";
+
 import { BannerEditor } from "@/components/banner-editor";
 import { PageHeader } from "@/components/page-header";
+import { TableSkeleton } from "@/components/table-skeleton";
 
 import { saveBanner } from "../actions";
 import { bannerEditorData } from "../shared";
 
-export default async function NewBannerPage({ params }: PageProps<"/m/[merchantId]/banners/new">) {
-  const { merchantId } = await params;
-  const { cities, specs } = await bannerEditorData(merchantId);
+type Props = PageProps<"/m/[merchantId]/banners/new">;
+
+// Los datos van dentro de <Suspense>: con Cache Components, leerlos afuera rompe el build.
+export default function NewBannerPage({ params }: Props) {
   return (
     <>
       <PageHeader title="Nuevo banner" description="Se guarda como borrador. Cuando esté listo, envialo a revisión desde la lista." />
-      <BannerEditor action={saveBanner.bind(null, merchantId, null)} cities={cities} specs={specs} cancelHref={`/m/${merchantId}/banners`} />
+      <Suspense fallback={<TableSkeleton rows={4} />}>
+        <Editor params={params} />
+      </Suspense>
     </>
   );
+}
+
+async function Editor({ params }: Pick<Props, "params">) {
+  const { merchantId } = await params;
+  const { cities, specs } = await bannerEditorData(merchantId);
+  return <BannerEditor action={saveBanner.bind(null, merchantId, null)} cities={cities} specs={specs} cancelHref={`/m/${merchantId}/banners`} />;
 }
