@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgePercent, Ban, Bike, MapPin, Megaphone, MessageSquareWarning, ReceiptText, Store, Tags, type LucideIcon } from "lucide-react";
+import { BadgePercent, Ban, Bike, HandCoins, MapPin, Megaphone, MessageSquareWarning, ReceiptText, Store, Tags, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/merchants", label: "Comercios", icon: Store },
   { href: "/settlements", label: "Liquidaciones", icon: ReceiptText },
+  { href: "/fees", label: "Tarifas", icon: HandCoins },
   { href: "/couriers", label: "Repartidores", icon: Bike },
   { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
   { href: "/cancellations", label: "Cancelaciones", icon: Ban },

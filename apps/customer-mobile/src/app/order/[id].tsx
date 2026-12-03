@@ -311,6 +311,12 @@ export default function OrderScreen() {
               <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
             </View>
           )}
+          {o.serviceFeeMinor > 0 && (
+            <View style={styles.rowBetween}>
+              <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Tarifa de servicio</Text>
+              <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.serviceFeeMinor)}</Text>
+            </View>
+          )}
           <View style={styles.rowBetween}>
             <Text style={[styles.total, { color: t.text }]}>Total</Text>
             <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
