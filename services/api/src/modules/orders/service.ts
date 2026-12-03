@@ -426,6 +426,11 @@ export async function createOrder(
     ) {
       throw conflict("Ese horario ya no está disponible. Elegí otro.", { reason: "SLOT_UNAVAILABLE" });
     }
+  } else if (merchant.paused) {
+    throw conflict("El comercio pausó los pedidos por un rato. Probá en unos minutos.", {
+      reason: "MERCHANT_PAUSED",
+      schedulingAvailable: branch.scheduling.enabled,
+    });
   } else if (!branch.openNow) {
     throw conflict("El comercio está cerrado en este momento", {
       reason: "BRANCH_CLOSED",

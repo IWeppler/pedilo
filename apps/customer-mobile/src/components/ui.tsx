@@ -29,10 +29,11 @@ export function ErrorState({ message, onRetry, retryLabel = "Reintentar" }: { me
   );
 }
 
-export function Badge({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "success" | "danger" }) {
+export function Badge({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "success" | "danger" | "accent" }) {
   const t = useTheme();
   const colors = {
     neutral: { bg: t.surface, fg: t.muted },
+    accent: { bg: t.accentSoft, fg: t.accent },
     success: { bg: t.successBg, fg: t.success },
     danger: { bg: t.dangerBg, fg: t.danger },
   }[tone];

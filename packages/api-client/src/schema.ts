@@ -2562,6 +2562,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -2787,6 +2798,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             /** @enum {string} */
                             role: "OWNER" | "OPERATOR";
                         }[];
@@ -2877,6 +2899,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -3119,6 +3152,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -3285,6 +3329,160 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/merchants/{merchantId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Abierto, con demora o pausado (ADR 0056)
+         * @description Cualquier miembro, con el comercio aprobado. PAUSED: no toma pedidos para ya hasta que lo saquen. DELAYED: suma minutos al tiempo estimado durante una hora y termina sola.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mode: "OPEN";
+                    } | {
+                        /** @enum {string} */
+                        mode: "PAUSED";
+                    } | {
+                        /** @enum {string} */
+                        mode: "DELAYED";
+                        delayMinutes: 15 | 30 | 45;
+                    };
+                };
+            };
+            responses: {
+                /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Pausado desde (manual); null = toma pedidos */
+                            pausedAt: string | null;
+                            /** @description Demora vigente; null = sin demora */
+                            delay: {
+                                minutes: number;
+                                /** @description Termina sola a esta hora */
+                                until: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/merchants/{merchantId}/payment-settings": {
         parameters: {
             query?: never;
@@ -3360,6 +3558,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -3593,6 +3802,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -3809,6 +4029,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -4040,6 +4271,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -5559,8 +5801,12 @@ export interface paths {
                             minDeliveryFeeMinor: number | null;
                             logoUrl: string | null;
                             coverUrl: string | null;
-                            /** @description Minutos de preparación; null = sin cargar */
+                            /** @description Minutos de preparación, con la demora sumada; null = sin cargar */
                             prepMinutes: number | null;
+                            /** @description Pausado por el comercio: va con los cerrados y no se puede pedir para ya (ADR 0056) */
+                            paused: boolean;
+                            /** @description Demora vigente en minutos (ya sumada); null = sin demora */
+                            delayMinutes: number | null;
                             /** @description Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre */
                             opensNext: {
                                 /** @description 0 = hoy, 1 = mañana… */
@@ -5839,6 +6085,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             owner: {
                                 /** Format: uuid */
                                 id: string;
@@ -5946,6 +6203,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -6183,6 +6451,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -6567,6 +6846,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -6802,6 +7092,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -7043,6 +7344,17 @@ export interface paths {
                             reviewedAt: string | null;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
                             branches: {
                                 /** Format: uuid */
                                 id: string;
@@ -7264,8 +7576,12 @@ export interface paths {
                                 };
                                 logoUrl: string | null;
                                 coverUrl: string | null;
-                                /** @description Minutos de preparación de un pedido típico (ADR 0029) */
+                                /** @description Minutos de preparación de un pedido típico, con la demora sumada (ADR 0029) */
                                 prepMinutes: number | null;
+                                /** @description Pausado por el comercio: no se puede pedir para ya (ADR 0056) */
+                                paused: boolean;
+                                /** @description Demora vigente en minutos (ya sumada); null = sin demora */
+                                delayMinutes: number | null;
                                 branches: {
                                     /** Format: uuid */
                                     id: string;

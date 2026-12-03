@@ -5820,6 +5820,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -6143,6 +6188,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
@@ -6524,6 +6570,51 @@
                       "updatedAt": {
                         "type": "string"
                       },
+                      "availability": {
+                        "type": "object",
+                        "properties": {
+                          "pausedAt": {
+                            "description": "Pausado desde (manual); null = toma pedidos",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "delay": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "until": {
+                                    "type": "string",
+                                    "description": "Termina sola a esta hora"
+                                  }
+                                },
+                                "required": [
+                                  "minutes",
+                                  "until"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Demora vigente; null = sin demora"
+                          }
+                        },
+                        "required": [
+                          "pausedAt",
+                          "delay"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                      },
                       "role": {
                         "type": "string",
                         "enum": [
@@ -6551,6 +6642,7 @@
                       "reviewedAt",
                       "createdAt",
                       "updatedAt",
+                      "availability",
                       "role"
                     ],
                     "additionalProperties": false
@@ -6771,6 +6863,51 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
                     },
                     "branches": {
                       "type": "array",
@@ -7102,6 +7239,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -7555,6 +7693,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -7878,11 +8061,372 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/merchants/{merchantId}/availability": {
+      "put": {
+        "summary": "Abierto, con demora o pausado (ADR 0056)",
+        "tags": [
+          "merchants"
+        ],
+        "description": "Cualquier miembro, con el comercio aprobado. PAUSED: no toma pedidos para ya hasta que lo saquen. DELAYED: suma minutos al tiempo estimado durante una hora y termina sola.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "OPEN"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "PAUSED"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "DELAYED"
+                        ]
+                      },
+                      "delayMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [
+                              15
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              30
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              45
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "delayMinutes"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "merchantId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pausa y demora por mucho trabajo (ADR 0056)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pausedAt": {
+                      "description": "Pausado desde (manual); null = toma pedidos",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delay": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "minutes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "until": {
+                              "type": "string",
+                              "description": "Termina sola a esta hora"
+                            }
+                          },
+                          "required": [
+                            "minutes",
+                            "until"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Demora vigente; null = sin demora"
+                    }
+                  },
+                  "required": [
+                    "pausedAt",
+                    "delay"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Pausa y demora por mucho trabajo (ADR 0056)"
                 }
               }
             }
@@ -8339,6 +8883,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -8662,6 +9251,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
@@ -9066,6 +9656,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -9389,6 +10024,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
@@ -9790,6 +10426,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -10113,6 +10794,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
@@ -10505,6 +11187,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -10828,6 +11555,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes"
@@ -14628,7 +15356,24 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Minutos de preparación; null = sin cargar"
+                        "description": "Minutos de preparación, con la demora sumada; null = sin cargar"
+                      },
+                      "paused": {
+                        "type": "boolean",
+                        "description": "Pausado por el comercio: va con los cerrados y no se puede pedir para ya (ADR 0056)"
+                      },
+                      "delayMinutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Demora vigente en minutos (ya sumada); null = sin demora"
                       },
                       "opensNext": {
                         "anyOf": [
@@ -14845,6 +15590,8 @@
                       "logoUrl",
                       "coverUrl",
                       "prepMinutes",
+                      "paused",
+                      "delayMinutes",
                       "opensNext",
                       "schedulingEnabled",
                       "isNew",
@@ -15411,6 +16158,51 @@
                       "updatedAt": {
                         "type": "string"
                       },
+                      "availability": {
+                        "type": "object",
+                        "properties": {
+                          "pausedAt": {
+                            "description": "Pausado desde (manual); null = toma pedidos",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "delay": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "until": {
+                                    "type": "string",
+                                    "description": "Termina sola a esta hora"
+                                  }
+                                },
+                                "required": [
+                                  "minutes",
+                                  "until"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Demora vigente; null = sin demora"
+                          }
+                        },
+                        "required": [
+                          "pausedAt",
+                          "delay"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                      },
                       "owner": {
                         "anyOf": [
                           {
@@ -15471,6 +16263,7 @@
                       "reviewedAt",
                       "createdAt",
                       "updatedAt",
+                      "availability",
                       "owner",
                       "branchCount"
                     ],
@@ -15725,6 +16518,51 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
                     },
                     "branches": {
                       "type": "array",
@@ -16084,6 +16922,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -16476,6 +17315,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -16834,6 +17718,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -17524,6 +18409,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -17882,6 +18812,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -18274,6 +19205,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -18632,6 +19608,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -19044,6 +20021,51 @@
                     "updatedAt": {
                       "type": "string"
                     },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
                     "branches": {
                       "type": "array",
                       "items": {
@@ -19402,6 +20424,7 @@
                     "reviewedAt",
                     "createdAt",
                     "updatedAt",
+                    "availability",
                     "branches",
                     "onboarding",
                     "strikes",
@@ -19710,7 +20733,24 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Minutos de preparación de un pedido típico (ADR 0029)"
+                          "description": "Minutos de preparación de un pedido típico, con la demora sumada (ADR 0029)"
+                        },
+                        "paused": {
+                          "type": "boolean",
+                          "description": "Pausado por el comercio: no se puede pedir para ya (ADR 0056)"
+                        },
+                        "delayMinutes": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente en minutos (ya sumada); null = sin demora"
                         },
                         "branches": {
                           "type": "array",
@@ -19961,6 +21001,8 @@
                         "logoUrl",
                         "coverUrl",
                         "prepMinutes",
+                        "paused",
+                        "delayMinutes",
                         "branches"
                       ],
                       "additionalProperties": false

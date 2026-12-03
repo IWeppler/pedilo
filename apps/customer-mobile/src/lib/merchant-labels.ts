@@ -30,7 +30,12 @@ export function opensLabel(next: { inDays: number; weekday: number; time: string
 }
 
 /** Cerrado ahora: cuándo abre y, si acepta programados, la invitación a programar. */
-export function closedLabel(m: { opensNext: { inDays: number; weekday: number; time: string } | null; schedulingEnabled: boolean }): string {
-  const opens = opensLabel(m.opensNext) ?? "Cerrado";
+export function closedLabel(m: {
+  opensNext: { inDays: number; weekday: number; time: string } | null;
+  schedulingEnabled: boolean;
+  paused?: boolean;
+}): string {
+  // Pausado por mucho trabajo (ADR 0056): no se sabe cuándo vuelve.
+  const opens = m.paused ? "Pausado por un rato" : (opensLabel(m.opensNext) ?? "Cerrado");
   return m.schedulingEnabled ? `${opens} · Programá tu pedido` : opens;
 }

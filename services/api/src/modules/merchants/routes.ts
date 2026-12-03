@@ -30,6 +30,7 @@ import {
   replaceBranchHours,
   submitMerchant,
   updateBranch,
+  setMerchantAvailability,
   updateMerchantProfile,
   setMerchantImage,
   updatePaymentSettings,
@@ -42,6 +43,22 @@ import {
 
 const statusSchema = z.enum(Object.values(MerchantStatus) as [MerchantStatus, ...MerchantStatus[]]);
 const roleSchema = z.enum(["OWNER", "OPERATOR"]);
+
+const availabilitySchema = z
+  .object({
+    pausedAt: z.string().nullable().describe("Pausado desde (manual); null = toma pedidos"),
+    delay: z
+      .object({ minutes: z.number().int(), until: z.string().describe("Termina sola a esta hora") })
+      .nullable()
+      .describe("Demora vigente; null = sin demora"),
+  })
+  .describe("Pausa y demora por mucho trabajo (ADR 0056)");
+
+const availabilityBody = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("OPEN") }),
+  z.object({ mode: z.literal("PAUSED") }),
+  z.object({ mode: z.literal("DELAYED"), delayMinutes: z.union([z.literal(15), z.literal(30), z.literal(45)]) }),
+]);
 
 const merchantSchema = z.object({
   id: z.uuid(),
@@ -66,7 +83,9 @@ const merchantSchema = z.object({
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  availability: availabilitySchema,
 });
+
 
 const openingRangeSchema = z.object({
   weekday: z.number().int().min(0).max(6).describe("0 = domingo … 6 = sábado"),
@@ -285,6 +304,24 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => updateMerchantProfile(db, request.params.merchantId, request.body, actorOf(request)),
+  );
+
+  app.put(
+    "/merchants/:merchantId/availability",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["merchants"],
+        summary: "Abierto, con demora o pausado (ADR 0056)",
+        description:
+          "Cualquier miembro, con el comercio aprobado. PAUSED: no toma pedidos para ya hasta que lo saquen. DELAYED: suma minutos al tiempo estimado durante una hora y termina sola.",
+        security,
+        params: merchantParams,
+        body: availabilityBody,
+        response: { 200: availabilitySchema, ...errorResponses },
+      },
+    },
+    (request) => setMerchantAvailability(db, request.params.merchantId, request.body, actorOf(request)),
   );
 
   app.put(
@@ -523,7 +560,9 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               minDeliveryFeeMinor: z.number().int().nullable(),
               logoUrl: z.string().nullable(),
               coverUrl: z.string().nullable(),
-              prepMinutes: z.number().int().nullable().describe("Minutos de preparación; null = sin cargar"),
+              prepMinutes: z.number().int().nullable().describe("Minutos de preparación, con la demora sumada; null = sin cargar"),
+              paused: z.boolean().describe("Pausado por el comercio: va con los cerrados y no se puede pedir para ya (ADR 0056)"),
+              delayMinutes: z.number().int().nullable().describe("Demora vigente en minutos (ya sumada); null = sin demora"),
               opensNext: z
                 .object({
                   inDays: z.number().int().describe("0 = hoy, 1 = mañana…"),

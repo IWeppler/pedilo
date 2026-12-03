@@ -595,7 +595,7 @@ function MerchantRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[m.displayName, m.isNew ? "nuevo en Pedilo" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
+      accessibilityLabel={[m.displayName, m.isNew ? "nuevo en Pedilo" : null, m.openNow && m.delayMinutes != null ? "con demora" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
       style={({ pressed }) => [styles.merchant, { opacity: pressed ? 0.6 : 1 }]}
     >
       <View style={[styles.merchantLogo, { backgroundColor: t.surface }]}>
@@ -610,6 +610,11 @@ function MerchantRow({
           <Text style={[styles.merchantName, { color: t.text }]} numberOfLines={1}>
             {m.displayName}
           </Text>
+          {m.openNow && m.delayMinutes != null && (
+            <View style={[styles.newTag, { backgroundColor: t.accentSoft }]}>
+              <Text style={[styles.newTagText, { color: t.accent }]}>Con demora</Text>
+            </View>
+          )}
           {m.offer && (
             <View style={[styles.newTag, { backgroundColor: t.accent }]}>
               <Text style={[styles.newTagText, { color: t.accentText }]}>{m.offer.label}</Text>

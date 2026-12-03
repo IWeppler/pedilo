@@ -43,6 +43,7 @@ const ICONS = {
   info: { ios: "info.circle", android: "info" },
   ticket: { ios: "ticket", android: "confirmation_number" },
   bell: { ios: "bell", android: "notifications" },
+  sound: { ios: "speaker.wave.2.fill", android: "volume_up" },
   person: { ios: "person.crop.circle", android: "account_circle" },
   star: { ios: "star.fill", android: "star" },
   logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },

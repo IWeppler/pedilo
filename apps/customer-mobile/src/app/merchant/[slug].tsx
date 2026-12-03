@@ -206,10 +206,20 @@ export default function MerchantScreen() {
               <View style={styles.badges}>
                 {branch && (
                   <Badge
-                    label={branch.openNow ? "Abierto ahora" : branch.closedToday ? `Cerrado hoy · ${branch.closedToday.reason}` : "Cerrado ahora"}
-                    tone={branch.openNow ? "success" : branch.closedToday ? "danger" : "neutral"}
+                    label={
+                      merchant.paused
+                        ? "Pausado por un rato"
+                        : branch.openNow
+                          ? "Abierto ahora"
+                          : branch.closedToday
+                            ? `Cerrado hoy · ${branch.closedToday.reason}`
+                            : "Cerrado ahora"
+                    }
+                    tone={merchant.paused ? "neutral" : branch.openNow ? "success" : branch.closedToday ? "danger" : "neutral"}
                   />
                 )}
+                {/* Mucho trabajo (ADR 0056): el tiempo de abajo ya trae la demora sumada. */}
+                {branch?.openNow && merchant.delayMinutes != null && <Badge label="Con demora" tone="accent" />}
                 {category && <Text style={[styles.meta, { color: t.muted }]}>{category.name}</Text>}
               </View>
               {branch && (

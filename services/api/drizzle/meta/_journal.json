@@ -330,6 +330,13 @@
       "when": 1796324034654,
       "tag": "0046_recargo_envio",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796334700024,
+      "tag": "0047_pausa_y_demora",
+      "breakpoints": true
     }
   ]
 }

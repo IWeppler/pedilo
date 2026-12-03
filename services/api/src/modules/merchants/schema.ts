@@ -54,6 +54,14 @@ export const merchants = pgTable(
      * el tiempo estimado con esto (ADR 0029). Más adelante se puede calcular con el historial.
      */
     prepMinutes: integer("prep_minutes"),
+    /**
+     * Pausa manual del comercio cuando hay mucho trabajo (ADR 0056): no toma pedidos para ya y en
+     * la app aparece con los cerrados. Dura hasta que el comercio la saca.
+     */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** Demora: minutos que se suman al tiempo estimado hasta `delay_until`; termina sola. */
+    delayMinutes: integer("delay_minutes"),
+    delayUntil: timestamp("delay_until", { withTimezone: true }),
     status: text("status").$type<MerchantStatus>().notNull().default("DRAFT"),
     /** Motivo del último rechazo o de la suspensión (lo ve el comercio). */
     rejectionReason: text("rejection_reason"),
@@ -71,6 +79,7 @@ export const merchants = pgTable(
     ),
     check("merchants_tax_id_check", sql`${t.taxId} ~ '^[0-9]{11}$'`),
     check("merchants_prep_minutes_check", sql`${t.prepMinutes} IS NULL OR ${t.prepMinutes} BETWEEN 5 AND 120`),
+    check("merchants_delay_check", sql`(${t.delayMinutes} IS NULL) = (${t.delayUntil} IS NULL) AND (${t.delayMinutes} IS NULL OR ${t.delayMinutes} BETWEEN 5 AND 60)`),
     check("merchants_payment_method_check", sql`${t.acceptsCash} OR ${t.acceptsTransfer}`),
     check(
       "merchants_transfer_details_check",

@@ -12,7 +12,7 @@ import {
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,6 +20,7 @@ import { Text } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
 import { ClaimSection } from "@/components/claim-section";
 import { LeakCheckCard } from "@/components/leak-check-card";
+import { OrderCelebration } from "@/components/order-celebration";
 import { RatingCard } from "@/components/rating-card";
 import { TransferReceipt } from "@/components/transfer-receipt";
 import { CourierMap } from "@/components/courier-map";
@@ -58,7 +59,7 @@ const STATUS_ICON: Partial<Record<Status, IconName>> = {
 export default function OrderScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
+  const { id, rate, celebrate } = useLocalSearchParams<{ id: string; rate?: string; celebrate?: string }>();
   const { tokenFor } = useMyOrders();
   // Calificación (ADR 0031): si ya calificó o hasta cuándo puede, sale de «Mis pedidos».
   const mine = useAccountOrders(true).data?.find((o) => o.id === id);
@@ -68,6 +69,7 @@ export default function OrderScreen() {
   useEffect(() => {
     if (token) void registerOrderForPush(id, token);
   }, [id, token]);
+  const celebration = useCelebration(id, celebrate === "1", order.data?.status);
   const queryClient = useQueryClient();
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Cancelar pide un segundo toque para confirmar (no se usan diálogos del sistema).
@@ -382,8 +384,32 @@ export default function OrderScreen() {
         <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
         {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}
       </ScrollView>
+      {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
     </SafeAreaView>
   );
+}
+
+/** Pedidos ya celebrados en esta sesión: volver a la pantalla no repite la celebración. */
+const celebrated = new Set<string>();
+
+/**
+ * Cuándo mostrar «¡Pedido confirmado!»: recién hecho con efectivo o transferencia (`celebrate`),
+ * o con tarjeta cuando el pago se aprueba y el pedido deja de esperar el pago.
+ */
+function useCelebration(orderId: string, justPlaced: boolean, status: Status | undefined) {
+  const [show, setShow] = useState(false);
+  const previous = useRef<Status | undefined>(undefined);
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = status;
+    if (!status || celebrated.has(orderId)) return;
+    const paidNow = was === "PENDING_PAYMENT" && status !== "PENDING_PAYMENT" && !FAILED.includes(status);
+    if ((justPlaced && !FAILED.includes(status)) || paidNow) {
+      celebrated.add(orderId);
+      setShow(true);
+    }
+  }, [orderId, justPlaced, status]);
+  return { show, done: () => setShow(false) };
 }
 
 function TransferRow({ t, label, value }: { t: Theme; label: string; value: string }) {

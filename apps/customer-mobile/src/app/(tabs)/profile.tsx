@@ -1,7 +1,7 @@
 import { addressTitle } from "@pedilo/domain";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
@@ -9,6 +9,7 @@ import { Text } from "@/components/text";
 import { useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
+import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, ciudad, avisos). */
@@ -18,6 +19,7 @@ export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const profile = useCustomerProfile(true).data;
   const { city } = useCity();
+  const sounds = useSoundsEnabled();
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
@@ -47,7 +49,20 @@ export default function ProfileScreen() {
             onPress={() => router.push("/address")}
           />
           <Item icon="map" label="Ciudad" detail={city?.name ?? "Sin elegir"} onPress={() => router.push("/city")} />
-          <Item icon="bell" label="Avisos" detail="Cómo van tus pedidos" onPress={() => router.push("/notifications")} last />
+          <Item icon="bell" label="Avisos" detail="Cómo van tus pedidos" onPress={() => router.push("/notifications")} />
+          <View style={styles.item}>
+            <Icon name="sound" size={22} color={t.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.itemLabel, { color: t.text }]}>Sonidos y vibración</Text>
+              <Text style={{ color: t.muted, fontSize: 13 }}>Al confirmar un pedido</Text>
+            </View>
+            <Switch
+              value={sounds}
+              onValueChange={setSoundsEnabled}
+              accessibilityLabel="Sonidos y vibración"
+              trackColor={{ true: t.accent, false: t.border }}
+            />
+          </View>
         </Group>
 
         <Group>

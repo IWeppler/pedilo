@@ -90,7 +90,9 @@ const publicMenuSchema = z.object({
     payment: z.object({ cash: z.boolean(), transfer: z.boolean(), card: z.boolean().describe("Tarjeta con Mercado Pago") }).describe("Medios de pago que acepta"),
     logoUrl: z.string().nullable(),
     coverUrl: z.string().nullable(),
-    prepMinutes: z.number().int().nullable().describe("Minutos de preparación de un pedido típico (ADR 0029)"),
+    prepMinutes: z.number().int().nullable().describe("Minutos de preparación de un pedido típico, con la demora sumada (ADR 0029)"),
+    paused: z.boolean().describe("Pausado por el comercio: no se puede pedir para ya (ADR 0056)"),
+    delayMinutes: z.number().int().nullable().describe("Demora vigente en minutos (ya sumada); null = sin demora"),
     branches: z.array(
       z.object({
         id: z.uuid(),
