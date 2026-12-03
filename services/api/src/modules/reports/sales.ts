@@ -81,7 +81,7 @@ export interface SalesReport {
 
 export async function salesReport(
   db: DbOrTx,
-  { from, to, cityId, timeZone }: { from: string; to: string; cityId?: string; timeZone: string },
+  { from, to, cityId, timeZone }: { from: string; to: string; cityId?: string | undefined; timeZone: string },
 ): Promise<SalesReport> {
   const days = daysBetween(from, to) + 1;
   const previousTo = addDays(from, -1);
@@ -124,7 +124,10 @@ export async function salesReport(
  * Pedidos completados y ventas por comercio y por origen, con la fecha local de cuando se
  * completaron. Una sola consulta para las tablas por comercio y la atribución de banners y ofertas.
  */
-async function completedSales(db: DbOrTx, { from, to, cityId, timeZone }: { from: string; to: string; cityId?: string; timeZone: string }) {
+export async function completedSales(
+  db: DbOrTx,
+  { from, to, cityId, merchantId, timeZone }: { from: string; to: string; cityId?: string | undefined; merchantId?: string | undefined; timeZone: string },
+) {
   // Margen de un día a cada lado para cualquier zona horaria; después se filtra por fecha local.
   const since = new Date(new Date(`${from}T00:00:00Z`).getTime() - DAY_MS);
   const until = new Date(new Date(`${to}T00:00:00Z`).getTime() + 2 * DAY_MS);
@@ -141,6 +144,7 @@ async function completedSales(db: DbOrTx, { from, to, cityId, timeZone }: { from
     inArray(orders.status, COMPLETED),
     sql`${localDay} BETWEEN ${from}::date AND ${to}::date`,
     cityId ? eq(branches.cityId, cityId) : undefined,
+    merchantId ? eq(orders.merchantId, merchantId) : undefined,
   ];
 
   return db
@@ -178,7 +182,7 @@ function byMerchantRows(rows: SalesRow[]) {
 }
 
 /** Pedidos y ventas por banner u oferta de origen. */
-function attributed(rows: SalesRow[], kind: OrderSourceKind) {
+export function attributed(rows: SalesRow[], kind: OrderSourceKind) {
   const map = new Map<string, { orders: number; salesMinor: number }>();
   for (const r of rows) {
     if (r.sourceKind !== kind || !r.sourceId) continue;
@@ -202,7 +206,7 @@ interface Views {
  * Une lo que se vio con lo que se vendió. Un banner u oferta puede tener pedidos sin impresiones en
  * el período (lo tocaron el día anterior): se busca su nombre aparte.
  */
-async function placements(
+export async function placements(
   views: Views[],
   sales: Map<string, { orders: number; salesMinor: number }>,
   info: (ids: string[]) => Promise<Omit<Views, "impressions" | "clicks">[]>,
@@ -226,7 +230,10 @@ async function placements(
 }
 
 /** Impresiones y clics de cada banner en el período (los días de las estadísticas ya son locales). */
-async function bannerViews(db: DbOrTx, { from, to, cityId }: { from: string; to: string; cityId?: string }): Promise<Views[]> {
+export async function bannerViews(
+  db: DbOrTx,
+  { from, to, cityId, merchantId }: { from: string; to: string; cityId?: string | undefined; merchantId?: string | undefined },
+): Promise<Views[]> {
   return db
     .select({
       id: adBanners.id,
@@ -238,12 +245,21 @@ async function bannerViews(db: DbOrTx, { from, to, cityId }: { from: string; to:
     .from(adBannerStats)
     .innerJoin(adBanners, eq(adBanners.id, adBannerStats.bannerId))
     .innerJoin(merchants, eq(merchants.id, adBanners.merchantId))
-    .where(and(sql`${adBannerStats.day} BETWEEN ${from}::date AND ${to}::date`, cityId ? eq(adBanners.cityId, cityId) : undefined))
+    .where(
+      and(
+        sql`${adBannerStats.day} BETWEEN ${from}::date AND ${to}::date`,
+        cityId ? eq(adBanners.cityId, cityId) : undefined,
+        merchantId ? eq(adBanners.merchantId, merchantId) : undefined,
+      ),
+    )
     .groupBy(adBanners.id, merchants.id);
 }
 
 /** Lo mismo para las ofertas de la home. La ciudad sale de las sucursales del comercio. */
-async function offerViews(db: DbOrTx, { from, to, cityId }: { from: string; to: string; cityId?: string }): Promise<Views[]> {
+export async function offerViews(
+  db: DbOrTx,
+  { from, to, cityId, merchantId }: { from: string; to: string; cityId?: string | undefined; merchantId?: string | undefined },
+): Promise<Views[]> {
   const inCity = cityId
     ? exists(db.select({ one: sql`1` }).from(branches).where(and(eq(branches.merchantId, promotions.merchantId), eq(branches.cityId, cityId))))
     : undefined;
@@ -258,18 +274,24 @@ async function offerViews(db: DbOrTx, { from, to, cityId }: { from: string; to: 
     .from(promotionOfferStats)
     .innerJoin(promotions, eq(promotions.id, promotionOfferStats.promotionId))
     .innerJoin(merchants, eq(merchants.id, promotions.merchantId))
-    .where(and(sql`${promotionOfferStats.day} BETWEEN ${from}::date AND ${to}::date`, inCity))
+    .where(
+      and(
+        sql`${promotionOfferStats.day} BETWEEN ${from}::date AND ${to}::date`,
+        inCity,
+        merchantId ? eq(promotions.merchantId, merchantId) : undefined,
+      ),
+    )
     .groupBy(promotions.id, merchants.id);
 }
 
-const bannerInfo = (db: DbOrTx, ids: string[]) =>
+export const bannerInfo = (db: DbOrTx, ids: string[]) =>
   db
     .select({ id: adBanners.id, title: adBanners.title, merchantName: merchants.displayName })
     .from(adBanners)
     .innerJoin(merchants, eq(merchants.id, adBanners.merchantId))
     .where(inArray(adBanners.id, ids));
 
-const offerInfo = (db: DbOrTx, ids: string[]) =>
+export const offerInfo = (db: DbOrTx, ids: string[]) =>
   db
     .select({ id: promotions.id, title: promotions.title, merchantName: merchants.displayName })
     .from(promotions)
