@@ -35126,6 +35126,560 @@
         }
       }
     },
+    "/v1/admin/service-fee": {
+      "get": {
+        "summary": "Tarifa de servicio al cliente",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa por pedido, en centavos"
+                    },
+                    "startsAt": {
+                      "description": "Desde cuándo se cobra; null = todavía no",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Si hoy se cobra"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "startsAt",
+                    "active",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Cambiar la tarifa de servicio al cliente",
+        "tags": [
+          "billing"
+        ],
+        "description": "Los pedidos ya hechos conservan la tarifa con la que se crearon.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "startsAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amountMinor",
+                  "startsAt"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa por pedido, en centavos"
+                    },
+                    "startsAt": {
+                      "description": "Desde cuándo se cobra; null = todavía no",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Si hoy se cobra"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amountMinor",
+                    "startsAt",
+                    "active",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/settlements": {
       "get": {
         "summary": "Liquidaciones de todos los comercios (vencidas primero)",
@@ -37577,9 +38131,10 @@
                               "ACCRUED",
                               "ADJUSTMENT",
                               "PROMO_CREDIT",
-                              "AD_FEE"
+                              "AD_FEE",
+                              "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -39571,9 +40126,10 @@
                               "ACCRUED",
                               "ADJUSTMENT",
                               "PROMO_CREDIT",
-                              "AD_FEE"
+                              "AD_FEE",
+                              "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -40385,9 +40941,10 @@
                               "ACCRUED",
                               "ADJUSTMENT",
                               "PROMO_CREDIT",
-                              "AD_FEE"
+                              "AD_FEE",
+                              "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -41191,9 +41748,10 @@
                               "ACCRUED",
                               "ADJUSTMENT",
                               "PROMO_CREDIT",
-                              "AD_FEE"
+                              "AD_FEE",
+                              "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -42078,11 +42636,17 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "serviceFeeMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                        },
                         "totalMinor": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "subtotal − descuento + envío"
+                          "description": "subtotal − descuentos + envío + tarifa de servicio"
                         },
                         "events": {
                           "type": "array",
@@ -42294,6 +42858,7 @@
                         "platformPromotion",
                         "promotion",
                         "deliveryFeeMinor",
+                        "serviceFeeMinor",
                         "totalMinor",
                         "events",
                         "acceptDeadlineAt",
@@ -43047,11 +43612,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -43397,6 +43968,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -43712,6 +44284,12 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -43809,6 +44387,7 @@
                     "discountMinor",
                     "platformDiscountMinor",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "promotion",
                     "platformPromotion",
@@ -44775,11 +45354,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -45125,6 +45710,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -46537,11 +47123,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -46753,6 +47345,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -47668,11 +48261,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -47884,6 +48483,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -48525,11 +49125,17 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "serviceFeeMinor": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      },
                       "totalMinor": {
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "subtotal − descuento + envío"
+                        "description": "subtotal − descuentos + envío + tarifa de servicio"
                       },
                       "events": {
                         "type": "array",
@@ -49151,6 +49757,7 @@
                       "platformPromotion",
                       "promotion",
                       "deliveryFeeMinor",
+                      "serviceFeeMinor",
                       "totalMinor",
                       "events",
                       "acceptDeadlineAt",
@@ -49838,11 +50445,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -50108,6 +50721,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -50746,11 +51360,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -51016,6 +51636,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",
@@ -51689,11 +52310,17 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "serviceFeeMinor": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                    },
                     "totalMinor": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "subtotal − descuento + envío"
+                      "description": "subtotal − descuentos + envío + tarifa de servicio"
                     },
                     "events": {
                       "type": "array",
@@ -52279,6 +52906,7 @@
                     "platformPromotion",
                     "promotion",
                     "deliveryFeeMinor",
+                    "serviceFeeMinor",
                     "totalMinor",
                     "events",
                     "acceptDeadlineAt",

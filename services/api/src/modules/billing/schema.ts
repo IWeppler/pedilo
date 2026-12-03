@@ -1,6 +1,6 @@
 import type { CommissionBracket, MerchantCategory, MinorUnits, PlanCode, PlanTerms } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // Solo para FKs (excepción documentada en ARCHITECTURE §4).
 import { merchants } from "../merchants/schema";
@@ -58,6 +58,11 @@ export const CommissionEntryKind = {
   PROMO_CREDIT: "PROMO_CREDIT",
   /** Cargo por publicidad (banner aprobado, ADR 0048): positivo, sin pedido. */
   AD_FEE: "AD_FEE",
+  /**
+   * Tarifa de servicio que el cliente pagó en efectivo o por transferencia (ADR 0049): la cobró el
+   * comercio y se la debe a Pedilo. Positivo, uno por pedido. Con tarjeta la retiene el split.
+   */
+  SERVICE_FEE: "SERVICE_FEE",
 } as const;
 export type CommissionEntryKind = (typeof CommissionEntryKind)[keyof typeof CommissionEntryKind];
 
@@ -85,9 +90,11 @@ export const commissionEntries = pgTable(
     uniqueIndex("commission_entries_accrued_unique").on(t.orderId).where(sql`${t.kind} = 'ACCRUED'`),
     // Crédito por la promo de Pedilo del pedido (ADR 0047): uno por pedido.
     uniqueIndex("commission_entries_promo_credit_unique").on(t.orderId).where(sql`${t.kind} = 'PROMO_CREDIT'`),
+    // Tarifa de servicio cobrada por el comercio (ADR 0049): una por pedido.
+    uniqueIndex("commission_entries_service_fee_unique").on(t.orderId).where(sql`${t.kind} = 'SERVICE_FEE'`),
     index("commission_entries_merchant_idx").on(t.merchantId, t.createdAt),
-    check("commission_entries_kind_check", sql`${t.kind} IN ('ACCRUED', 'ADJUSTMENT', 'PROMO_CREDIT', 'AD_FEE')`),
-    check("commission_entries_order_check", sql`${t.kind} NOT IN ('ACCRUED', 'PROMO_CREDIT') OR ${t.orderId} IS NOT NULL`),
+    check("commission_entries_kind_check", sql`${t.kind} IN ('ACCRUED', 'ADJUSTMENT', 'PROMO_CREDIT', 'AD_FEE', 'SERVICE_FEE')`),
+    check("commission_entries_order_check", sql`${t.kind} NOT IN ('ACCRUED', 'PROMO_CREDIT', 'SERVICE_FEE') OR ${t.orderId} IS NOT NULL`),
     check("commission_entries_amount_check", sql`${t.amountMinor} <> 0`),
   ],
 );
@@ -166,3 +173,25 @@ export type SettlementPaymentRow = typeof settlementPayments.$inferSelect;
 export type PricingVersionRow = typeof pricingVersions.$inferSelect;
 export type MerchantPlanRow = typeof merchantPlans.$inferSelect;
 export type CommissionEntryRow = typeof commissionEntries.$inferSelect;
+
+/**
+ * Tarifa de servicio que paga el cliente en cada pedido (ADR 0049). Una sola fila; se edita desde
+ * el admin. Sin `startsAt` (o con fecha futura) no se cobra: así arranca el piloto. Cada pedido
+ * guarda la tarifa con la que se hizo.
+ */
+export const serviceFeeSettings = pgTable(
+  "service_fee_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    /** Monto por pedido, en centavos. */
+    amountMinor: integer("amount_minor").notNull(),
+    /** Desde cuándo se cobra; null = todavía no. */
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    updatedBy: uuid("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("service_fee_settings_single_row_check", sql`${t.id} = 1`),
+    check("service_fee_settings_amount_check", sql`${t.amountMinor} BETWEEN 0 AND 10000000`),
+  ],
+);

@@ -22,6 +22,7 @@ import {
   type MerchantPlanRow,
   pricingVersions,
   type PricingVersionRow,
+  serviceFeeSettings,
 } from "./schema";
 
 /**
@@ -238,6 +239,79 @@ export async function creditPlatformPromotion(
       description: `Promo de Pedilo, pedido ${order.code}`,
     })
     .onConflictDoNothing();
+}
+
+/**
+ * Tarifa de servicio (ADR 0049) de un pedido que el cliente pagó en efectivo o por transferencia:
+ * la cobró el comercio, así que entra a su cuenta como deuda. Idempotente.
+ */
+export async function accrueServiceFee(
+  tx: DbOrTx,
+  order: { id: string; code: string; merchantId: string; serviceFeeMinor: number },
+): Promise<void> {
+  if (order.serviceFeeMinor <= 0) return;
+  await tx
+    .insert(commissionEntries)
+    .values({
+      merchantId: order.merchantId,
+      orderId: order.id,
+      kind: "SERVICE_FEE",
+      amountMinor: order.serviceFeeMinor,
+      description: `Tarifa de servicio, pedido ${order.code}`,
+    })
+    .onConflictDoNothing();
+}
+
+// ---------------------------------------------------------------------------
+// Tarifa de servicio (ADR 0049)
+
+export interface ServiceFeeSettingsDto {
+  amountMinor: number;
+  startsAt: string | null;
+  /** Si hoy se está cobrando. */
+  active: boolean;
+  updatedAt: string | null;
+}
+
+/** Valor inicial si la fila no existe (la siembra la migración): $300, sin fecha de inicio. */
+const DEFAULT_SERVICE_FEE_MINOR = 30_000;
+
+export async function getServiceFeeSettings(db: DbOrTx, now = new Date()): Promise<ServiceFeeSettingsDto> {
+  const [row] = await db.select().from(serviceFeeSettings).where(eq(serviceFeeSettings.id, 1));
+  const amountMinor = row?.amountMinor ?? DEFAULT_SERVICE_FEE_MINOR;
+  const startsAt = row?.startsAt ?? null;
+  return {
+    amountMinor,
+    startsAt: startsAt?.toISOString() ?? null,
+    active: startsAt !== null && startsAt <= now && amountMinor > 0,
+    updatedAt: row?.updatedAt.toISOString() ?? null,
+  };
+}
+
+/** Lo que paga hoy un pedido nuevo: 0 si todavía no empezó a cobrarse. */
+export async function currentServiceFee(db: DbOrTx, now = new Date()): Promise<number> {
+  const s = await getServiceFeeSettings(db, now);
+  return s.active ? s.amountMinor : 0;
+}
+
+/** El admin cambia el monto o la fecha de inicio. Los pedidos ya hechos conservan su tarifa. */
+export async function updateServiceFeeSettings(
+  db: Db,
+  input: { amountMinor: number; startsAt: string | null },
+  actor: Actor,
+): Promise<ServiceFeeSettingsDto> {
+  return db.transaction(async (tx) => {
+    const before = await getServiceFeeSettings(tx);
+    const values = {
+      amountMinor: input.amountMinor,
+      startsAt: input.startsAt ? new Date(input.startsAt) : null,
+      updatedBy: actor.userId,
+      updatedAt: new Date(),
+    };
+    await tx.insert(serviceFeeSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: serviceFeeSettings.id, set: values });
+    await recordAudit(tx, actor, { action: "service_fee.update", entityType: "service_fee_settings", entityId: "global", before, after: input });
+    return getServiceFeeSettings(tx);
+  });
 }
 
 /** Cargo por publicidad (ADR 0048): va a la liquidación semanal como cualquier deuda. */

@@ -12,7 +12,9 @@ import {
   getActivePricing,
   getMerchantBilling,
   getMerchantBillingForAdmin,
+  getServiceFeeSettings,
   listPricingVersions,
+  updateServiceFeeSettings,
 } from "./service";
 import {
   closeSettlementWeek,
@@ -121,7 +123,12 @@ const billingSchema = z.object({
   entries: z.array(
     z.object({
       id: z.uuid(),
-      kind: z.enum(["ACCRUED", "ADJUSTMENT", "PROMO_CREDIT", "AD_FEE"]).describe("PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)"),
+      kind: z
+        .enum(["ACCRUED", "ADJUSTMENT", "PROMO_CREDIT", "AD_FEE", "SERVICE_FEE"])
+        .describe(
+          "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). " +
+            "SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)",
+        ),
       amountMinor: z.number().int(),
       description: z.string(),
       orderId: z.uuid().nullable(),
@@ -154,6 +161,43 @@ export const billingRoutes: FastifyPluginAsyncZod<{ db: Db; settlement?: Settlem
     },
     (request) =>
       getSettlementForMerchant(db, request.params.merchantId, request.params.settlementId, authOf(request).userId),
+  );
+
+  // --- Tarifa de servicio al cliente (ADR 0049) ---
+
+  const serviceFeeSchema = z.object({
+    amountMinor: z.number().int().describe("Tarifa por pedido, en centavos"),
+    startsAt: z.string().nullable().describe("Desde cuándo se cobra; null = todavía no"),
+    active: z.boolean().describe("Si hoy se cobra"),
+    updatedAt: z.string().nullable(),
+  });
+
+  app.get(
+    "/admin/service-fee",
+    {
+      onRequest: requireAdmin,
+      schema: { tags: ["billing"], summary: "Tarifa de servicio al cliente", security, response: { 200: serviceFeeSchema, ...errorResponses } },
+    },
+    () => getServiceFeeSettings(db),
+  );
+
+  app.put(
+    "/admin/service-fee",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["billing"],
+        summary: "Cambiar la tarifa de servicio al cliente",
+        description: "Los pedidos ya hechos conservan la tarifa con la que se crearon.",
+        security,
+        body: z.object({
+          amountMinor: z.number().int().min(0).max(10_000_000),
+          startsAt: z.iso.datetime({ offset: true }).nullable(),
+        }),
+        response: { 200: serviceFeeSchema, ...errorResponses },
+      },
+    },
+    (request) => updateServiceFeeSettings(db, request.body, actorOf(request)),
   );
 
   app.get(

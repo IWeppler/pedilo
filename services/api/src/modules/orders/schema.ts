@@ -70,13 +70,19 @@ export const orders = pgTable(
     couponCode: text("coupon_code"),
     /**
      * Promo de Pedilo (ADR 0047): se suma a la del comercio y la paga Pedilo (crédito en la
-     * liquidación). 0 sin promo. total = subtotal − descuento − descuento de Pedilo + envío.
+     * liquidación). 0 sin promo. total = subtotal − descuento − descuento de Pedilo + envío +
+     * tarifa de servicio.
      */
     platformDiscountMinor: integer("platform_discount_minor").notNull().default(0),
     platformPromotionId: uuid("platform_promotion_id"),
     platformPromotionLabel: text("platform_promotion_label"),
     platformPromotionTitle: text("platform_promotion_title"),
     platformCouponCode: text("platform_coupon_code"),
+    /**
+     * Tarifa de servicio que paga el cliente (ADR 0049), congelada al crear el pedido. Es de Pedilo:
+     * con tarjeta la retiene el split; en efectivo o transferencia queda como deuda del comercio.
+     */
+    serviceFeeMinor: integer("service_fee_minor").notNull().default(0),
     totalMinor: integer("total_minor").notNull(),
 
     idempotencyKey: text("idempotency_key").notNull(),
@@ -136,7 +142,7 @@ export const orders = pgTable(
     ),
     check(
       "orders_amounts_check",
-      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.platformDiscountMinor} >= 0 AND ${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} - ${t.platformDiscountMinor} + ${t.deliveryFeeMinor}`,
+      sql`${t.subtotalMinor} >= 0 AND ${t.deliveryFeeMinor} >= 0 AND ${t.discountMinor} BETWEEN 0 AND ${t.subtotalMinor} AND ${t.platformDiscountMinor} >= 0 AND ${t.serviceFeeMinor} >= 0 AND ${t.totalMinor} >= 0 AND ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} - ${t.platformDiscountMinor} + ${t.deliveryFeeMinor} + ${t.serviceFeeMinor}`,
     ),
   ],
 );
