@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { categoryIcon, foodTypeEmoji, Icon, type IconName, rubroEmoji } from "@/components/icon";
+import { OfferRow } from "@/components/offer-row";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
 import { Button, ErrorState, Loading } from "@/components/ui";
@@ -227,26 +228,7 @@ export default function HomeScreen() {
         {browsing && (banners.data?.length ?? 0) > 0 && <BannerCarousel banners={banners.data!} onOpen={openMerchant} />}
 
         {/* Ofertas de los comercios (ADR 0030): arriba, para que se vean */}
-        {browsing && (offers.data?.length ?? 0) > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.row, { marginTop: space.lg }]}
-            decelerationRate="fast"
-          >
-            {offers.data!.map((o) => (
-              <OfferCard
-                key={o.offer.id}
-                title={o.offer.title}
-                label={o.offer.label}
-                merchantName={o.merchant.name}
-                minSubtotalMinor={o.offer.minSubtotalMinor}
-                logoUrl={o.merchant.logoUrl}
-                onPress={() => openMerchant(o.merchant.slug)}
-              />
-            ))}
-          </ScrollView>
-        )}
+        {browsing && (offers.data?.length ?? 0) > 0 && <OfferRow offers={offers.data!} onOpen={openMerchant} />}
 
         {/* ¿Cómo estuvo? Un pedido terminado sin calificar (ADR 0031) */}
         {browsing && toRate && (
@@ -430,54 +412,6 @@ function FoodTypePill({ label, emoji, selected, onPress }: { label: string; emoj
       <Text style={[styles.pillText, { color: selected ? t.text : t.muted, fontWeight: selected ? "700" : "500" }]} numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
-  );
-}
-
-/**
- * Oferta de un comercio en el banner del inicio: el descuento grande en tomate, qué es y dónde. Es
- * la única pieza de color fuerte de la pantalla.
- */
-function OfferCard({
-  title,
-  label,
-  merchantName,
-  minSubtotalMinor,
-  logoUrl,
-  onPress,
-}: {
-  title: string;
-  label: string;
-  merchantName: string;
-  minSubtotalMinor: number;
-  logoUrl: string | null;
-  onPress: () => void;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label} en ${merchantName}: ${title}`}
-      style={({ pressed }) => [styles.offer, { backgroundColor: t.accent, opacity: pressed ? 0.88 : 1 }]}
-    >
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[styles.offerLabel, { color: t.accentText }]} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text style={[styles.offerTitle, { color: t.accentText }]} numberOfLines={2}>
-          {title}
-        </Text>
-        <Text style={[styles.offerMeta, { color: t.accentText }]} numberOfLines={1}>
-          {merchantName}
-          {minSubtotalMinor > 0 ? ` · desde ${formatARSWhole(minSubtotalMinor)}` : ""}
-        </Text>
-      </View>
-      {logoUrl && (
-        <View style={styles.offerLogo}>
-          <Photo url={logoUrl} style={StyleSheet.absoluteFill} />
-        </View>
-      )}
     </Pressable>
   );
 }
@@ -774,11 +708,6 @@ const styles = StyleSheet.create({
   pillEmoji: { fontSize: 28, lineHeight: 34 },
   pillText: { fontSize: 13, lineHeight: 16, textAlign: "center" },
 
-  offer: { width: 300, minHeight: 116, borderRadius: radius.lg, padding: space.lg, flexDirection: "row", alignItems: "center", gap: space.md },
-  offerLabel: { fontFamily: font.display, fontSize: 28, lineHeight: 30, fontWeight: "800", letterSpacing: -0.6 },
-  offerTitle: { fontSize: 15, fontWeight: "700" },
-  offerMeta: { fontSize: 13, opacity: 0.85 },
-  offerLogo: { width: 56, height: 56, borderRadius: radius.md, overflow: "hidden", backgroundColor: "#ffffff" },
   rateNudge: { marginHorizontal: space.lg, marginTop: space.lg, borderRadius: radius.md, padding: space.md, gap: 4 },
   rateNudgeTitle: { fontSize: 15, fontWeight: "700" },
   rateNudgeStars: { flexDirection: "row", gap: space.sm },

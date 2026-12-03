@@ -20,6 +20,7 @@ import { ProductTile } from "@/components/product-tile";
 import { describeSlot, SlotPicker } from "@/components/slot-picker";
 import { Button, Centered, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
+import { forgetSource, sourceFor } from "@/lib/attribution";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useDeliveryAddress } from "@/lib/addresses";
@@ -182,8 +183,10 @@ export default function CartScreen() {
   });
 
   const submit = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      // Banner u oferta que trajo al cliente a este comercio (ADR 0050), si lo hay.
+      const source = await sourceFor(cart!.merchantSlug);
+      return unwrap(
         api.POST("/v1/public/orders", {
           params: { header: { "idempotency-key": idempotencyKey } },
           body: {
@@ -204,6 +207,7 @@ export default function CartScreen() {
             ...(cashPaysWith !== null && !cashShort && { cashPaysWithMinor: cashPaysWith }),
             ...(ageRestricted && { ageConfirmed: ageOk }),
             ...(timing === "LATER" && slot && { scheduledFor: slot }),
+            ...(source && { source }),
             items: cart!.lines.map((l) => ({
               productId: l.productId,
               variantId: l.variantId,
@@ -213,8 +217,10 @@ export default function CartScreen() {
             })),
           },
         }),
-      ),
+      );
+    },
     onSuccess: ({ order, trackingToken }) => {
+      forgetSource();
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
       clear();
       router.replace({ pathname: "/order/[id]", params: { id: order.id } });

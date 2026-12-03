@@ -16,7 +16,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
-import { type PromotionRow, promotionProducts, promotionRedemptions, promotions } from "./schema";
+import { type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
 
 /**
  * Promociones del comercio (SPEC §12.4, ADR 0030).
@@ -447,4 +447,33 @@ export async function reverseOrderPromotion(tx: Tx, orderId: string, now = new D
       .set({ redemptionsCount: sql`greatest(${promotions.redemptionsCount} - 1, 0)` })
       .where(eq(promotions.id, r.promotionId));
   }
+}
+
+/** La oferta (no un cupón) existe y es de ese comercio (para atribuirle un pedido, ADR 0050). */
+export async function isMerchantOffer(db: DbOrTx, promotionId: string, merchantId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: promotions.id })
+    .from(promotions)
+    .where(and(eq(promotions.id, promotionId), eq(promotions.merchantId, merchantId), eq(promotions.kind, PromotionKind.OFFER)));
+  return Boolean(row);
+}
+
+/** Impresión o clic de una oferta en la home: contador del día (hora de Argentina). Ignora las que no existen. */
+export async function trackOffer(db: Db, promotionId: string, kind: "impression" | "click", now = new Date()): Promise<void> {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(now);
+  const [exists] = await db
+    .select({ id: promotions.id })
+    .from(promotions)
+    .where(and(eq(promotions.id, promotionId), eq(promotions.kind, PromotionKind.OFFER)));
+  if (!exists) return;
+  await db
+    .insert(promotionOfferStats)
+    .values({ promotionId, day, impressions: kind === "impression" ? 1 : 0, clicks: kind === "click" ? 1 : 0 })
+    .onConflictDoUpdate({
+      target: [promotionOfferStats.promotionId, promotionOfferStats.day],
+      set:
+        kind === "impression"
+          ? { impressions: sql`${promotionOfferStats.impressions} + 1` }
+          : { clicks: sql`${promotionOfferStats.clicks} + 1` },
+    });
 }

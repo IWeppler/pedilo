@@ -15595,6 +15595,13 @@ export interface paths {
                          * @description Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible
                          */
                         scheduledFor?: string;
+                        /** @description De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido */
+                        source?: {
+                            /** @enum {string} */
+                            kind: "BANNER" | "OFFER";
+                            /** Format: uuid */
+                            id: string;
+                        };
                         items: {
                             /** Format: uuid */
                             productId: string;
@@ -16158,6 +16165,13 @@ export interface paths {
                          * @description Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible
                          */
                         scheduledFor?: string;
+                        /** @description De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido */
+                        source?: {
+                            /** @enum {string} */
+                            kind: "BANNER" | "OFFER";
+                            /** Format: uuid */
+                            id: string;
+                        };
                         items: {
                             /** Format: uuid */
                             productId: string;
@@ -20235,6 +20249,52 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/offers/{promotionId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una impresión o un clic de una oferta de la home
+         * @description Contador por día, como los banners. Si la oferta no existe no pasa nada: es una métrica.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    promotionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "impression" | "click";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -26308,19 +26368,54 @@ export interface paths {
                                 name: string;
                                 categoryName: string;
                             }[];
+                            /** @description Banners publicitarios (ADR 0048) */
                             banners: {
                                 impressions: number;
                                 clicks: number;
                                 ctr: number | null;
+                                /** @description Pedidos completados que llegaron desde acá (ADR 0050) */
+                                orders: number;
+                                salesMinor: number;
+                                /** @description Pedidos / clics (0–1) */
+                                conversion: number | null;
                                 items: {
                                     /** Format: uuid */
-                                    bannerId: string;
+                                    id: string;
                                     title: string;
                                     merchantName: string;
                                     impressions: number;
                                     clicks: number;
                                     /** @description Clics / impresiones (0–1) */
                                     ctr: number | null;
+                                    orders: number;
+                                    salesMinor: number;
+                                    /** @description Pedidos / clics (0–1) */
+                                    conversion: number | null;
+                                }[];
+                            };
+                            /** @description Ofertas de los comercios en la home (ADR 0030) */
+                            offers: {
+                                impressions: number;
+                                clicks: number;
+                                ctr: number | null;
+                                /** @description Pedidos completados que llegaron desde acá (ADR 0050) */
+                                orders: number;
+                                salesMinor: number;
+                                /** @description Pedidos / clics (0–1) */
+                                conversion: number | null;
+                                items: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    title: string;
+                                    merchantName: string;
+                                    impressions: number;
+                                    clicks: number;
+                                    /** @description Clics / impresiones (0–1) */
+                                    ctr: number | null;
+                                    orders: number;
+                                    salesMinor: number;
+                                    /** @description Pedidos / clics (0–1) */
+                                    conversion: number | null;
                                 }[];
                             };
                         };

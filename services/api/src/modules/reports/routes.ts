@@ -44,6 +44,28 @@ const salesTotalsSchema = z.object({
   averageTicketMinor: z.number().int().nullable().describe("Ventas / pedidos; null sin pedidos"),
 });
 
+const placementSchema = z.object({
+  impressions: z.number().int(),
+  clicks: z.number().int(),
+  ctr: z.number().nullable(),
+  orders: z.number().int().describe("Pedidos completados que llegaron desde acá (ADR 0050)"),
+  salesMinor: z.number().int(),
+  conversion: z.number().nullable().describe("Pedidos / clics (0–1)"),
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      merchantName: z.string(),
+      impressions: z.number().int(),
+      clicks: z.number().int(),
+      ctr: z.number().nullable().describe("Clics / impresiones (0–1)"),
+      orders: z.number().int(),
+      salesMinor: z.number().int(),
+      conversion: z.number().nullable().describe("Pedidos / clics (0–1)"),
+    }),
+  ),
+});
+
 const salesReportSchema = z.object({
   from: z.string(),
   to: z.string(),
@@ -52,21 +74,8 @@ const salesReportSchema = z.object({
   previous: salesTotalsSchema.extend({ from: z.string(), to: z.string() }).describe("Período anterior de igual duración"),
   byCategory: z.array(salesTotalsSchema.extend({ categoryId: z.uuid(), name: z.string(), merchants: z.number().int() })),
   byMerchant: z.array(salesTotalsSchema.extend({ merchantId: z.uuid(), name: z.string(), categoryName: z.string() })),
-  banners: z.object({
-    impressions: z.number().int(),
-    clicks: z.number().int(),
-    ctr: z.number().nullable(),
-    items: z.array(
-      z.object({
-        bannerId: z.uuid(),
-        title: z.string(),
-        merchantName: z.string(),
-        impressions: z.number().int(),
-        clicks: z.number().int(),
-        ctr: z.number().nullable().describe("Clics / impresiones (0–1)"),
-      }),
-    ),
-  }),
+  banners: placementSchema.describe("Banners publicitarios (ADR 0048)"),
+  offers: placementSchema.describe("Ofertas de los comercios en la home (ADR 0030)"),
 });
 
 const rangeQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional(), cityId: z.uuid().optional() });

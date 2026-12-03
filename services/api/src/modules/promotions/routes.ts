@@ -6,7 +6,7 @@ import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { createPlatformPromotion, listPlatformPromotions, updatePlatformPromotion } from "./platform";
-import { createPromotion, listMerchantPromotions, updatePromotion } from "./service";
+import { createPromotion, listMerchantPromotions, trackOffer, updatePromotion } from "./service";
 
 const security = [{ bearerAuth: [] }];
 const kindSchema = z.enum([PromotionKind.OFFER, PromotionKind.COUPON]);
@@ -169,6 +169,24 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       },
     },
     (request) => updatePlatformPromotion(db, request.params.promotionId, request.body, actorOf(request)),
+  );
+
+  app.post(
+    "/public/offers/:promotionId/events",
+    {
+      schema: {
+        tags: ["promotions"],
+        summary: "Registrar una impresión o un clic de una oferta de la home",
+        description: "Contador por día, como los banners. Si la oferta no existe no pasa nada: es una métrica.",
+        params: z.object({ promotionId: z.uuid() }),
+        body: z.object({ kind: z.enum(["impression", "click"]) }),
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      await trackOffer(db, request.params.promotionId, request.body.kind);
+      return reply.code(204).send(null);
+    },
   );
 };
 

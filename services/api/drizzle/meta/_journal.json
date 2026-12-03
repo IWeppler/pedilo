@@ -302,6 +302,13 @@
       "when": 1796262888257,
       "tag": "0042_tarifa_de_servicio",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796298214430,
+      "tag": "0043_origen_de_pedidos",
+      "breakpoints": true
     }
   ]
 }
