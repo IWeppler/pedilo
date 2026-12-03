@@ -230,6 +230,22 @@ describe("cobro con split", () => {
     expect((await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor).toBe(before);
   });
 
+  it("la tarifa de servicio (ADR 0049) va en el split junto con la comisión, y tampoco es deuda", async () => {
+    const fee = (payload: Record<string, unknown>) => req("PUT", "/v1/admin/service-fee", { token: admin, payload });
+    await fee({ amountMinor: 30000, startsAt: new Date(Date.now() - 60_000).toISOString() });
+    try {
+      const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
+      const o = await paidOrder();
+      expect(o.totalMinor).toBe(1_030_000);
+      // $10.300 en total: $300 de comisión (3% de $10.000) + $300 de tarifa de servicio.
+      expect(fake.calls.create.at(-1)).toMatchObject({ amount: 10_300, fee: 600 });
+      for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) await transition(o.orderId, to);
+      expect((await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor).toBe(before);
+    } finally {
+      await fee({ amountMinor: 30000, startsAt: null });
+    }
+  });
+
   it("sin pagar a los 30 minutos, el pedido vence", async () => {
     const { order } = (await cardOrder()).json() as { order: { id: string } };
     expect(await expireUnpaidOrders(ctx.db, new Date(Date.now() + UNPAID_ORDER_TTL_MS + 1000))).toBeGreaterThanOrEqual(1);

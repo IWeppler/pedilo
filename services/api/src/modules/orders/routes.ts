@@ -80,7 +80,8 @@ const orderSchema = z.object({
     .object({ title: z.string(), label: z.string().describe("«20% off»"), code: z.string().nullable().describe("Código del cupón, si fue uno") })
     .nullable(),
   deliveryFeeMinor: z.number().int(),
-  totalMinor: z.number().int().describe("subtotal − descuento + envío"),
+  serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
+  totalMinor: z.number().int().describe("subtotal − descuentos + envío + tarifa de servicio"),
   events: z.array(
     z.object({
       fromStatus: statusSchema.nullable(),
@@ -377,6 +378,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
             discountMinor: z.number().int(),
             platformDiscountMinor: z.number().int().describe("Descuento de la promo de Pedilo (ADR 0047)"),
             deliveryFeeMinor: z.number().int(),
+            serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
             totalMinor: z.number().int(),
             promotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),
             platformPromotion: z.object({ title: z.string(), label: z.string(), code: z.string().nullable() }).nullable(),

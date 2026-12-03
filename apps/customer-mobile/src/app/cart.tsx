@@ -776,6 +776,10 @@ export default function CartScreen() {
                 tone="success"
               />
             )}
+            {/* Tarifa de Pedilo (ADR 0049): a la vista, nunca escondida en el total. */}
+            {(quote.data?.serviceFeeMinor ?? 0) > 0 && (
+              <SummaryRow label="Tarifa de servicio" value={formatARSWhole(quote.data!.serviceFeeMinor)} />
+            )}
             <View style={[styles.divider, { backgroundColor: t.border }]} />
             <SummaryRow label="Total" value={formatARSWhole(total)} strong />
           </Card>

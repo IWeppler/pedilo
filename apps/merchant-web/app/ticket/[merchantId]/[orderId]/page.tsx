@@ -97,6 +97,12 @@ async function Ticket({ params }: Pick<PageProps<"/ticket/[merchantId]/[orderId]
               <span className="tabular-nums">−{formatARS(o.discountMinor + o.platformDiscountMinor)}</span>
             </p>
           )}
+          {o.serviceFeeMinor > 0 && (
+            <p className="flex justify-between">
+              <span>Tarifa de servicio</span>
+              <span className="tabular-nums">{formatARS(o.serviceFeeMinor)}</span>
+            </p>
+          )}
           <p className="flex justify-between text-[15px] font-bold">
             <span>Total</span>
             <span className="tabular-nums">{formatARS(o.totalMinor)}</span>

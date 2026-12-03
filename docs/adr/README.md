@@ -52,6 +52,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0046](0046-combos.md) | Combos: producto del menú armado con otros, a precio fijo | Aceptada |
 | [0047](0047-promos-de-pedilo.md) | Promos pagadas por Pedilo: se suman y se acreditan en la liquidación | Aceptada |
 | [0048](0048-banners-con-moderacion.md) | Banners de los comercios con moderación y cobro en la liquidación | Aceptada |
+| [0049](0049-tarifa-de-servicio.md) | Tarifa de servicio que paga el cliente en cada pedido | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

@@ -243,8 +243,9 @@ export async function payOrder(
     .where(and(eq(payments.orderId, orderId), inArray(payments.status, [PaymentStatus.APPROVED, PaymentStatus.PENDING])));
   if (inFlight) throw conflict("Ya hay un pago en curso o aprobado para este pedido", { reason: "PAYMENT_IN_PROGRESS" });
 
-  // Comisión del pedido (snapshot, ADR 0012). Nunca igual o mayor al total.
-  const fee = Math.max(0, Math.min(order.commission?.amountMinor ?? 0, order.totalMinor - 1));
+  // Comisión del pedido (snapshot, ADR 0012) + tarifa de servicio (ADR 0049): las retiene el split.
+  // Nunca igual o mayor al total.
+  const fee = Math.max(0, Math.min((order.commission?.amountMinor ?? 0) + order.serviceFeeMinor, order.totalMinor - 1));
   const { token: sellerAccess } = await sellerToken(db, ctx, order.merchantId);
 
   let row: PaymentRow;

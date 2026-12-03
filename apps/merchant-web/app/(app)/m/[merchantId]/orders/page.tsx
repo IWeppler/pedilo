@@ -652,6 +652,20 @@ function PaymentDetails({ o }: { o: Order }) {
               </span>
             </li>
           )}
+          {o.serviceFeeMinor > 0 && (
+            <li className="flex justify-between gap-3">
+              <span>
+                Tarifa de servicio (es de Pedilo
+                {o.paymentMethod === "MERCADO_PAGO"
+                  ? ", ya la retuvo Mercado Pago"
+                  : ": va a tu liquidación"}
+                )
+              </span>
+              <span className="tabular-nums">
+                {formatARS(o.serviceFeeMinor)}
+              </span>
+            </li>
+          )}
           <li className="flex justify-between gap-3 font-medium text-foreground">
             <span>Total</span>
             <span className="tabular-nums">{formatARS(o.totalMinor)}</span>

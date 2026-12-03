@@ -13117,6 +13117,268 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/service-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tarifa de servicio al cliente */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Tarifa por pedido, en centavos */
+                            amountMinor: number;
+                            /** @description Desde cuándo se cobra; null = todavía no */
+                            startsAt: string | null;
+                            /** @description Si hoy se cobra */
+                            active: boolean;
+                            updatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * Cambiar la tarifa de servicio al cliente
+         * @description Los pedidos ya hechos conservan la tarifa con la que se crearon.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amountMinor: number;
+                        startsAt: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Tarifa por pedido, en centavos */
+                            amountMinor: number;
+                            /** @description Desde cuándo se cobra; null = todavía no */
+                            startsAt: string | null;
+                            /** @description Si hoy se cobra */
+                            active: boolean;
+                            updatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settlements": {
         parameters: {
             query?: never;
@@ -14046,10 +14308,10 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
-                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE";
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -14665,10 +14927,10 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
-                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE";
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -14915,10 +15177,10 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
-                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE";
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -15164,10 +15426,10 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048)
+                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
-                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE";
+                                kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
                                 amountMinor: number;
                                 description: string;
                                 orderId: string | null;
@@ -15435,7 +15697,9 @@ export interface paths {
                                     code: string | null;
                                 } | null;
                                 deliveryFeeMinor: number;
-                                /** @description subtotal − descuento + envío */
+                                /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                                serviceFeeMinor: number;
+                                /** @description subtotal − descuentos + envío + tarifa de servicio */
                                 totalMinor: number;
                                 events: {
                                     fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -15748,7 +16012,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -15920,6 +16186,8 @@ export interface paths {
                             /** @description Descuento de la promo de Pedilo (ADR 0047) */
                             platformDiscountMinor: number;
                             deliveryFeeMinor: number;
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
                             totalMinor: number;
                             promotion: {
                                 title: string;
@@ -16298,7 +16566,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -16906,7 +17176,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -17296,7 +17568,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -17539,7 +17813,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -17875,7 +18151,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -18132,7 +18410,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
@@ -18400,7 +18680,9 @@ export interface paths {
                                 code: string | null;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description subtotal − descuento + envío */
+                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
                             events: {
                                 fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;

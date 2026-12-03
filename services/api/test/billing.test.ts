@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LAUNCH_PRICING_HYPOTHESIS } from "@pedilo/domain";
 
 import { commissionEntries, pricingVersions } from "../src/db/schema";
-import { accrueOrderCommission, getActivePricing } from "../src/modules/billing/service";
+import { accrueOrderCommission, accrueServiceFee, getActivePricing } from "../src/modules/billing/service";
 import { closeSettlementWeek, listSettlementsForAdmin } from "../src/modules/billing/settlements";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -335,5 +335,73 @@ describe("liquidación semanal (ADR 0013)", () => {
     expect((await req("POST", "/v1/admin/settlements/close", { token: owner })).statusCode).toBe(403);
     await expect(ctx.db.execute(sql`update settlements set total_minor = 1`)).rejects.toThrow();
     await expect(ctx.db.execute(sql`delete from settlement_payments`)).rejects.toThrow();
+  });
+});
+
+describe("tarifa de servicio al cliente (ADR 0049)", () => {
+  const settings = (token = admin) => req("GET", "/v1/admin/service-fee", { token });
+  const save = (payload: Body, token = admin) => req("PUT", "/v1/admin/service-fee", { token, payload });
+  const quote = () =>
+    req("POST", "/v1/public/orders/quote", {
+      token: buyer,
+      payload: { merchantSlug: "la-esquina", branchId, fulfillmentType: "PICKUP", items: [{ productId: pizzaId, modifiers: [], quantity: 1 }] },
+    });
+  const feeEntries = async (orderId: string) =>
+    (await billing()).json().entries.filter((e: { kind: string; orderId: string | null }) => e.kind === "SERVICE_FEE" && e.orderId === orderId);
+
+  afterAll(async () => {
+    await save({ amountMinor: 30000, startsAt: null });
+  });
+
+  it("la migración la deja en $300 sin fecha de inicio: no se cobra; solo el admin la ve", async () => {
+    expect((await settings()).json()).toMatchObject({ amountMinor: 30000, startsAt: null, active: false });
+    expect((await settings(owner)).statusCode).toBe(403);
+    expect((await quote()).json()).toMatchObject({ serviceFeeMinor: 0, totalMinor: 900000 });
+    const created = (await order(1)).json().order;
+    expect(created).toMatchObject({ serviceFeeMinor: 0, totalMinor: 900000 });
+    await transition(created.id, "REJECTED");
+  });
+
+  it("con fecha futura todavía no se cobra", async () => {
+    const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+    const res = await save({ amountMinor: 30000, startsAt });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ active: false, startsAt });
+    expect((await quote()).json().serviceFeeMinor).toBe(0);
+    expect((await save({ amountMinor: -1, startsAt: null })).statusCode).toBe(400);
+    expect((await save({ amountMinor: 30000, startsAt: null }, owner)).statusCode).toBe(403);
+  });
+
+  it("desde que rige: se suma al total, no entra en la comisión y en efectivo queda como deuda del comercio", async () => {
+    await save({ amountMinor: 30000, startsAt: new Date(Date.now() - 60_000).toISOString() });
+    expect((await settings()).json().active).toBe(true);
+    expect((await quote()).json()).toMatchObject({ subtotalMinor: 900000, serviceFeeMinor: 30000, totalMinor: 930000 });
+
+    const created = (await order(1)).json().order;
+    expect(created).toMatchObject({ subtotalMinor: 900000, serviceFeeMinor: 30000, totalMinor: 930000 });
+    const list = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json();
+    expect(list.find((o: { id: string }) => o.id === created.id).commission.basisMinor).toBe(900000);
+
+    // Recién al completarse entra a la cuenta del comercio, una sola vez.
+    expect(await feeEntries(created.id)).toEqual([]);
+    await complete(created.id);
+    expect(await feeEntries(created.id)).toEqual([
+      expect.objectContaining({ amountMinor: 30000, description: expect.stringMatching(/^Tarifa de servicio, pedido P-/) }),
+    ]);
+    await accrueServiceFee(ctx.db, { id: created.id, code: created.code, merchantId, serviceFeeMinor: 30000 });
+    expect(await feeEntries(created.id)).toHaveLength(1);
+  });
+
+  it("el pedido conserva su tarifa aunque después cambie; un pedido rechazado no la debe", async () => {
+    const created = (await order(1)).json().order;
+    await save({ amountMinor: 50000, startsAt: new Date(Date.now() - 60_000).toISOString() });
+    await transition(created.id, "REJECTED");
+    expect(await feeEntries(created.id)).toEqual([]);
+
+    const kept = (await order(1)).json().order;
+    expect(kept.serviceFeeMinor).toBe(50000);
+    await save({ amountMinor: 30000, startsAt: null });
+    await complete(kept.id);
+    expect((await feeEntries(kept.id))[0].amountMinor).toBe(50000);
   });
 });

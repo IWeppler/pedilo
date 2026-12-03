@@ -34,7 +34,7 @@ import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { type Actor, recordAudit } from "../audit/service";
-import { accrueOrderCommission, creditPlatformPromotion, quoteOrderCommission } from "../billing/service";
+import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee, quoteOrderCommission } from "../billing/service";
 import {
   cancelDeliveriesForOrder,
   markPickupReady,
@@ -132,6 +132,8 @@ export interface OrderDto {
   platformDiscountMinor: number;
   platformPromotion: { title: string; label: string; code: string | null } | null;
   deliveryFeeMinor: number;
+  /** Tarifa de servicio de Pedilo (ADR 0049); 0 en pedidos anteriores o durante el piloto. */
+  serviceFeeMinor: number;
   totalMinor: number;
   events: Array<{ fromStatus: OrderStatus | null; toStatus: OrderStatus; actorType: OrderActorType; reason: string | null; createdAt: string }>;
   /** Hasta cuándo el comercio puede aceptarlo (null en pedidos viejos). */
@@ -212,6 +214,7 @@ function toOrderDto(
       ? { title: o.platformPromotionTitle ?? o.platformPromotionLabel, label: o.platformPromotionLabel, code: o.platformCouponCode }
       : null,
     deliveryFeeMinor: o.deliveryFeeMinor,
+    serviceFeeMinor: o.serviceFeeMinor,
     totalMinor: o.totalMinor,
     events: events
       .filter((e) => e.orderId === o.id)
@@ -499,7 +502,9 @@ export async function createOrder(
     now,
   });
   const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
-  const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor;
+  // Tarifa de servicio (ADR 0049): la paga el cliente y es de Pedilo. No entra en la comisión.
+  const serviceFeeMinor = await currentServiceFee(db, now);
+  const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor;
   if (paymentMethod === PaymentMethod.CASH && input.cashPaysWithMinor != null && input.cashPaysWithMinor < totalMinor) {
     throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
   }
@@ -570,6 +575,7 @@ export async function createOrder(
           platformPromotionTitle: platformPromo?.title ?? null,
           platformCouponCode: platformPromo?.code ?? null,
           deliveryFeeMinor,
+          serviceFeeMinor,
           totalMinor,
           idempotencyKey,
           // Con tarjeta el plazo para aceptar corre desde que se aprueba el pago.
@@ -664,6 +670,8 @@ export interface OrderQuote {
   discountMinor: number;
   platformDiscountMinor: number;
   deliveryFeeMinor: number;
+  /** Tarifa de servicio (ADR 0049); 0 mientras no se cobra. */
+  serviceFeeMinor: number;
   totalMinor: number;
   promotion: { title: string; label: string; code: string | null } | null;
   /** Promo de Pedilo (ADR 0047), encima de la del comercio. */
@@ -727,12 +735,14 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     platformPromo = await resolvePlatformPromotion(db, platformReq);
   }
   const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
+  const serviceFeeMinor = await currentServiceFee(db, now);
   return {
     subtotalMinor,
     discountMinor,
     platformDiscountMinor,
     deliveryFeeMinor,
-    totalMinor: subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor,
+    serviceFeeMinor,
+    totalMinor: subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor,
     promotion: promo ? { title: promo.title, label: promo.label, code: promo.code } : null,
     platformPromotion: platformPromo ? { title: platformPromo.title, label: platformPromo.label, code: platformPromo.code } : null,
     couponOutdone: resolved.couponOutdone,
@@ -832,6 +842,8 @@ export interface OrderClaimSummary {
   paymentMethod: PaymentMethod;
   subtotalMinor: number;
   totalMinor: number;
+  /** Tarifa de servicio de Pedilo (ADR 0049): con tarjeta va en el split. */
+  serviceFeeMinor: number;
   /** Cuándo llegó a su estado final (null si sigue en curso). */
   finishedAt: Date | null;
   commission: {
@@ -861,6 +873,7 @@ async function claimSummary(db: DbOrTx, row: OrderRow): Promise<OrderClaimSummar
     paymentMethod: row.paymentMethod,
     subtotalMinor: row.subtotalMinor,
     totalMinor: row.totalMinor,
+    serviceFeeMinor: row.serviceFeeMinor,
     finishedAt: last?.at ?? null,
     commission:
       row.pricingVersionId && row.commissionPlan && row.commissionCategory && row.commissionBasisMinor !== null && row.commissionMinor !== null
@@ -1199,8 +1212,10 @@ async function applyTransition(
   });
   // Venta concluida: se devenga la comisión en el ledger (SPEC §6.3), en la misma transacción.
   // Con tarjeta la comisión ya la retuvo el split (application_fee): no es deuda del comercio.
+  // Lo mismo con la tarifa de servicio (ADR 0049): en efectivo o transferencia la cobró el comercio.
   if ((to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) && row.paymentMethod !== PaymentMethod.MERCADO_PAGO) {
     await accrueOrderCommission(tx, updated!);
+    await accrueServiceFee(tx, updated!);
   }
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
