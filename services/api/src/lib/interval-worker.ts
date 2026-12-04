@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import type { FastifyBaseLogger } from "fastify";
 
 /**
@@ -28,6 +29,7 @@ export function startIntervalWorker(opts: {
       if (total > 0) log.info({ worker: name, processed: total }, "worker procesó elementos");
     } catch (err) {
       log.error({ err, worker: name }, "falló el worker; se reintenta en el próximo ciclo");
+      Sentry.captureException(err, { tags: { worker: name } });
     }
   };
 
