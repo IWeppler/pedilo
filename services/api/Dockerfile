@@ -25,4 +25,4 @@ USER node
 EXPOSE 4000
 
 # node directo (sin npm) para que SIGTERM llegue al proceso y cierre ordenado.
-CMD ["node", "--import", "tsx", "src/server.ts"]
+CMD ["node", "--import", "tsx", "--import", "./src/instrument.ts", "src/server.ts"]

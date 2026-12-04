@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { randomUUID } from "node:crypto";
 
 import cors from "@fastify/cors";
@@ -86,6 +87,8 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     trustProxy: config.trustProxyHops ? (_address: string, hop: number) => hop < config.trustProxyHops! : false,
   }).withTypeProvider<ZodTypeProvider>();
 
+  // Errores 5xx de las rutas a Sentry (ADR 0061). Sin `Sentry.init` no hace nada.
+  Sentry.setupFastifyErrorHandler(app);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
