@@ -132,6 +132,8 @@ export interface paths {
                             phone: string;
                             /** @description El de la cuenta (Google, Apple o email) */
                             email: string | null;
+                            /** @description «No compartir datos de uso» (backlog 19.7) */
+                            analyticsOptOut: boolean;
                             /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
                             addresses: {
                                 /** Format: uuid */
@@ -273,6 +275,8 @@ export interface paths {
                             phone: string;
                             /** @description El de la cuenta (Google, Apple o email) */
                             email: string | null;
+                            /** @description «No compartir datos de uso» (backlog 19.7) */
+                            analyticsOptOut: boolean;
                             /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
                             addresses: {
                                 /** Format: uuid */
@@ -514,6 +518,166 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer/me/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Compartir o no datos de uso
+         * @description «No compartir datos de uso» (backlog 19.7, ADR 0062). Con `optOut: true` la API deja de mandar a PostHog los eventos de los pedidos de esta cuenta; la app apaga su propio envío aparte.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        optOut: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            displayName: string;
+                            phone: string;
+                            /** @description El de la cuenta (Google, Apple o email) */
+                            email: string | null;
+                            /** @description «No compartir datos de uso» (backlog 19.7) */
+                            analyticsOptOut: boolean;
+                            /** @description Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5 */
+                            addresses: {
+                                /** Format: uuid */
+                                id: string;
+                                /**
+                                 * @description Casa, Trabajo u Otra
+                                 * @enum {string}
+                                 */
+                                label: "HOME" | "WORK" | "OTHER";
+                                /** @description Nombre de una «Otra»; null en Casa y Trabajo */
+                                name: string | null;
+                                line: string;
+                                notes: string | null;
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

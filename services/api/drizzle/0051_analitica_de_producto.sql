@@ -1,0 +1,1 @@
+ALTER TABLE "customer_profiles" ADD COLUMN "analytics_opt_out" boolean DEFAULT false NOT NULL;

@@ -21,6 +21,7 @@ import { describeSlot, SlotPicker } from "@/components/slot-picker";
 import { Button, Centered, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
 import { forgetSource, sourceFor } from "@/lib/attribution";
+import { track } from "@/lib/analytics";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useDeliveryAddress } from "@/lib/addresses";
@@ -183,8 +184,23 @@ export default function CartScreen() {
     open: Boolean(branch?.openNow),
   });
 
+  // Embudo (ADR 0062): abrió el carrito con algo adentro, una vez por visita.
+  const viewedCart = cart?.merchantSlug;
+  useEffect(() => {
+    if (viewedCart) track("cart_viewed", { merchant_slug: viewedCart, items: itemCount, subtotal_minor: subtotalMinor });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewedCart]);
+
   const submit = useMutation({
     mutationFn: async () => {
+      track("checkout_submitted", {
+        merchant_slug: cart!.merchantSlug,
+        payment_method: paymentMethod,
+        fulfillment: mode!,
+        total_minor: quote.data?.totalMinor ?? subtotalMinor,
+        scheduled: timing === "LATER",
+        has_coupon: couponUsable,
+      });
       // Banner u oferta que trajo al cliente a este comercio (ADR 0050), si lo hay.
       const source = await sourceFor(cart!.merchantSlug);
       return unwrap(
@@ -234,6 +250,11 @@ export default function CartScreen() {
       if (paymentMethod === "MERCADO_PAGO") void openCardPayment(order.id, trackingToken);
     },
     onError: (err) => {
+      track("checkout_failed", {
+        merchant_slug: cart?.merchantSlug ?? "",
+        error_code:
+          err instanceof ApiError ? ((err.details as { reason?: string } | undefined)?.reason ?? err.code ?? String(err.status)) : "NETWORK",
+      });
       // La sesión venció o falta el registro: se resuelve y el carrito queda como estaba.
       if (err instanceof ApiError && err.status === 401) {
         setError("Tu sesión venció. Entrá de nuevo para confirmar el pedido.");

@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from "react";
 
+import { track } from "./analytics";
 import { kv } from "./storage";
 
 /**
@@ -32,7 +33,7 @@ interface CartContextValue {
   itemCount: number;
   subtotalMinor: number;
   /** Agrega una línea. Si el carrito es de otro comercio, lo reemplaza (la UI pide confirmación antes). */
-  add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">) => void;
+  add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">, source?: "detail" | "quick_add") => void;
   /** Reemplaza una línea (al editarla desde la ficha), en el mismo lugar del pedido. */
   replace: (key: string, line: Omit<CartLine, "key">) => void;
   setQuantity: (key: string, quantity: number) => void;
@@ -59,7 +60,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     kv.set(STORAGE_KEY, cart ? JSON.stringify(cart) : "").catch(() => {});
   }, [cart, loaded]);
 
-  const add = useCallback<CartContextValue["add"]>((merchant, line) => {
+  const add = useCallback<CartContextValue["add"]>((merchant, line, source = "detail") => {
+    track("product_added", {
+      merchant_slug: merchant.merchantSlug,
+      product_id: line.productId,
+      quantity: line.quantity,
+      unit_price_minor: line.unitPriceMinor,
+      source,
+    });
     const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setCart((current) => {
       const same = current && current.merchantSlug === merchant.merchantSlug && current.branchId === merchant.branchId;

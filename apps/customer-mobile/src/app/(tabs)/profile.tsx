@@ -1,4 +1,6 @@
 import { addressTitle } from "@pedilo/domain";
+import { unwrap } from "@pedilo/api-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
@@ -6,7 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
 import { Text } from "@/components/text";
-import { useCustomerProfile } from "@/lib/api";
+import { setAnalyticsOptOut } from "@/lib/analytics";
+import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
@@ -20,6 +23,15 @@ export default function ProfileScreen() {
   const profile = useCustomerProfile(true).data;
   const { city } = useCity();
   const sounds = useSoundsEnabled();
+  const queryClient = useQueryClient();
+  // «No compartir datos de uso» (backlog 19.7, ADR 0062): se apaga en el celular al instante y en la API.
+  const shareUsage = useMutation({
+    mutationFn: (share: boolean) => unwrap(api.PUT("/v1/customer/me/analytics", { body: { optOut: !share } })),
+    onMutate: (share) => setAnalyticsOptOut(!share),
+    onSuccess: (data) => queryClient.setQueryData(["customer", "me"], data),
+    onError: () => setAnalyticsOptOut(profile?.analyticsOptOut ?? false),
+  });
+  const sharing = shareUsage.isPending ? shareUsage.variables : !(profile?.analyticsOptOut ?? false);
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
@@ -60,6 +72,25 @@ export default function ProfileScreen() {
               value={sounds}
               onValueChange={setSoundsEnabled}
               accessibilityLabel="Sonidos y vibración"
+              trackColor={{ true: t.accent, false: t.border }}
+            />
+          </View>
+        </Group>
+
+        <Group>
+          <View style={styles.item}>
+            <Icon name="chart" size={22} color={t.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.itemLabel, { color: t.text }]}>Compartir datos de uso</Text>
+              <Text style={{ color: t.muted, fontSize: 13 }}>
+                Qué pantallas usás, sin tu nombre, teléfono ni dirección. Nos ayuda a mejorar la app.
+              </Text>
+            </View>
+            <Switch
+              value={sharing}
+              onValueChange={(v) => shareUsage.mutate(v)}
+              disabled={!profile}
+              accessibilityLabel="Compartir datos de uso"
               trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
