@@ -29434,6 +29434,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pedidos en vivo y alertas
+         * @description Pedidos en curso por estado, pedidos esperando al comercio (`alert`: nadie del comercio lo vio en 3 minutos; llamar al comercio), reembolsos bloqueados o en revisión manual y webhooks de Mercado Pago con error o trabados. Liviano: el panel lo consulta cada pocos segundos (ADR 0060).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            generatedAt: string;
+                            activeByStatus: {
+                                status: string;
+                                count: number;
+                            }[];
+                            waiting: {
+                                /** Format: uuid */
+                                orderId: string;
+                                code: string;
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    /** @description Teléfono de contacto del comercio */
+                                    phone: string;
+                                };
+                                totalMinor: number;
+                                scheduledFor: string | null;
+                                /** @description Cuándo llegó al comercio */
+                                placedAt: string;
+                                acceptDeadlineAt: string | null;
+                                /** @description Cuándo lo vio el comercio; null si todavía no */
+                                seenAt: string | null;
+                                /** @description Nadie del comercio lo vio en 3 minutos */
+                                alert: boolean;
+                            }[];
+                            alertCount: number;
+                            blockedRefunds: {
+                                /** Format: uuid */
+                                paymentId: string;
+                                /** Format: uuid */
+                                orderId: string;
+                                code: string;
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    /** @description Teléfono de contacto del comercio */
+                                    phone: string;
+                                };
+                                /** @description REFUND_BLOCKED o MANUAL_REVIEW */
+                                status: string;
+                                amountMinor: number;
+                                refundedMinor: number;
+                                lastError: string | null;
+                                updatedAt: string;
+                            }[];
+                            webhookErrors: {
+                                /** Format: uuid */
+                                id: string;
+                                topic: string;
+                                dataId: string;
+                                error: string | null;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/merchants/{merchantId}/reports/sales": {
         parameters: {
             query?: never;
