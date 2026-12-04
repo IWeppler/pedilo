@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, notInAr
 
 import type { DbOrTx } from "../../db/client";
 import { merchants } from "../merchants/schema";
+import { UNSEEN_ALERT_MS } from "../notifications/service";
 import { orderEvents, orders } from "../orders/schema";
 import { mpWebhookEvents, payments, refunds } from "../payments/schema";
 
@@ -16,8 +17,6 @@ import { mpWebhookEvents, payments, refunds } from "../payments/schema";
  * - **Webhooks con error**: avisos de Mercado Pago que fallaron o siguen sin procesar.
  */
 
-/** Pasado este tiempo sin que el comercio vea el pedido, se avisa al admin (backlog 12.2). */
-export const UNSEEN_ALERT_MS = 3 * 60 * 1000;
 /** Un webhook sin procesar pasado este tiempo cuenta como trabado. */
 const WEBHOOK_STUCK_MS = 5 * 60 * 1000;
 /** Ventana de los webhooks con error que se muestran. */

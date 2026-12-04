@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, mpWebhookEvents, notificationOutbox, orderEvents, orders, payments, products, pushSubscriptions, users } from "../src/db/schema";
+import { adminPushSubscriptions, branches, customerAddresses, customerProfiles, deliveryZones, merchantRatings, mpWebhookEvents, notificationOutbox, orderEvents, orders, payments, products, pushSubscriptions, users } from "../src/db/schema";
 import { MAX_ATTEMPTS, processOutbox, type PushResult, type PushSender } from "../src/modules/notifications/service";
 import {
   createOrder,
@@ -443,7 +443,9 @@ describe("avisos push (outbox)", () => {
     };
     return { sender, sent };
   };
-  const outboxFor = async (orderId: string) => (await ctx.db.select().from(notificationOutbox).where(eq(notificationOutbox.orderId, orderId)))[0]!;
+  // El aviso al comercio; cada pedido deja también la alerta al admin (ADR 0060), que sale a los 3 minutos.
+  const outboxFor = async (orderId: string) =>
+    (await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, orderId), eq(notificationOutbox.kind, "ORDER_PLACED"))))[0]!;
   const clearSubs = () => ctx.db.delete(pushSubscriptions).where(eq(pushSubscriptions.merchantId, merchantId));
   // Vacía lo que hayan dejado tests anteriores.
   const drain = () => processOutbox(ctx.db, null, new Date(Date.now() + 3_600_000), 1000);
@@ -492,6 +494,8 @@ describe("avisos push (outbox)", () => {
     await register(sub(4));
     const { order } = (await placeOrder(pickupBody())).json();
     const { sender, sent } = fakeSender(() => ({ ok: false, gone: false, error: "HTTP 503" }));
+    // Las alertas al admin (ADR 0060) saldrían en el medio al avanzar el reloj: este test es del aviso al comercio.
+    await ctx.db.update(notificationOutbox).set({ status: "SKIPPED" }).where(and(eq(notificationOutbox.kind, "ORDER_UNSEEN"), eq(notificationOutbox.status, "PENDING")));
 
     let now = new Date();
     for (let i = 1; i <= MAX_ATTEMPTS; i++) {
@@ -1197,5 +1201,45 @@ describe("pedidos en vivo y alertas del admin (ADR 0060)", () => {
     const ids = board.webhookErrors.map((w: { dataId: string }) => w.dataId);
     expect(ids).toEqual(expect.arrayContaining(["111", "222"]));
     expect(ids).not.toContain("333");
+  });
+
+  it("alerta por push al admin a los 3 minutos, solo si el comercio no lo vio (ADR 0060)", async () => {
+    const pushes: Array<{ endpoint: string; title: string }> = [];
+    const sender: PushSender = {
+      send: async (s, payload) => {
+        pushes.push({ endpoint: s.endpoint, title: payload.title });
+        return { ok: true };
+      },
+    };
+    // Vacía lo que hayan dejado tests anteriores.
+    await processOutbox(ctx.db, null, new Date(Date.now() + 3_600_000), 1000);
+
+    const endpoint = "https://push.example.com/admin-1";
+    const subscription = { endpoint, keys: { p256dh: "p256dh-admin-key", auth: "auth-admin" } };
+    expect((await req("POST", "/v1/admin/push-subscriptions", { token: owner, payload: subscription })).statusCode).toBe(403);
+    expect((await req("POST", "/v1/admin/push-subscriptions", { token: admin, payload: subscription })).statusCode).toBe(204);
+
+    const unseen = (await placeOrder(pickupBody())).json().order as { id: string; code: string };
+    const seen = (await placeOrder(pickupBody())).json().order as { id: string; code: string };
+    await req("POST", `/v1/merchants/${merchantId}/orders/ack`, { token: owner, payload: { orderIds: [seen.id] } });
+
+    // Antes de los 3 minutos no sale nada al admin.
+    await processOutbox(ctx.db, sender, new Date(), 1000);
+    expect(pushes.filter((p) => p.endpoint === endpoint)).toEqual([]);
+
+    await processOutbox(ctx.db, sender, new Date(Date.now() + 3 * 60 * 1000 + 1000), 1000);
+    expect(pushes.filter((p) => p.endpoint === endpoint)).toEqual([{ endpoint, title: `Pedido sin ver · ${unseen.code}` }]);
+    const [skipped] = await ctx.db
+      .select()
+      .from(notificationOutbox)
+      .where(and(eq(notificationOutbox.orderId, seen.id), eq(notificationOutbox.kind, "ORDER_UNSEEN")));
+    expect(skipped).toMatchObject({ status: "SKIPPED", audience: "ADMIN" });
+
+    expect((await req("POST", "/v1/admin/push-subscriptions/test", { token: admin })).statusCode).toBe(202);
+    await processOutbox(ctx.db, sender, new Date(), 1000);
+    expect(pushes.filter((p) => p.endpoint === endpoint).map((p) => p.title)).toContain("Aviso de prueba");
+
+    expect((await req("POST", "/v1/admin/push-subscriptions/remove", { token: admin, payload: { endpoint } })).statusCode).toBe(204);
+    expect(await ctx.db.select().from(adminPushSubscriptions)).toEqual([]);
   });
 });

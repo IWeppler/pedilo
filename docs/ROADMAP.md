@@ -63,7 +63,7 @@ Falta:
 - 🟡 Pago con Mercado Pago y reembolsos (E5): Split 1:1 con OAuth, cobro, webhook y reembolsos en la API, Card Payment Brick en la app y conexión en el panel ([ADR 0021](adr/0021-mercado-pago-split.md)). Falta la prueba real con túnel https: liquidación, reembolso total/parcial y saldo insuficiente → puerta **G1**.
 - ✅ Planes, comisiones y ledger (E9): pricing versionado en la base, plan por comercio con historial, comisión por tramos y tope congelada en cada pedido, devengo al completar, ajustes del admin, simulador ([ADR 0012](adr/0012-planes-comisiones-y-ledger.md)).
 - ✅ Liquidación semanal: corte los lunes, vencimiento, pagos parciales registrados por el admin, estado derivado y todo append-only ([ADR 0013](adr/0013-liquidacion-semanal.md)).
-- ✅ Pedidos en vivo y alertas del admin: pedidos que el comercio no vio en 3 minutos (aviso en el navbar con sonido), reembolsos bloqueados y webhooks de Mercado Pago con error ([ADR 0060](adr/0060-pedidos-en-vivo-y-alertas-del-admin.md)).
+- ✅ Pedidos en vivo y alertas del admin: pedidos que el comercio no vio en 3 minutos (aviso en el navbar con sonido y Web Push con la pestaña cerrada), reembolsos bloqueados y webhooks de Mercado Pago con error ([ADR 0060](adr/0060-pedidos-en-vivo-y-alertas-del-admin.md)).
 - ⬜ Mora escalonada (SPEC §8.4, requiere validación legal), anulación de pagos, cobro de la mensualidad.
 
 ## Fase 3 — Reparto (E6)

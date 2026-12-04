@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { PushSetup } from "./push-setup";
+
 /**
  * Pedidos en vivo y alertas (ADR 0060): lo que hay que atender ahora. Se recarga sola cada 15 s.
  * Un pedido que el comercio no vio en 3 minutos es alerta: hay que llamarlo.
@@ -24,6 +26,7 @@ export default function LivePage() {
         description="Pedidos esperando al comercio, reembolsos bloqueados y webhooks de Mercado Pago con error. Se actualiza sola cada 15 segundos."
       />
       <LiveRefresh />
+      <PushSetup />
       <Suspense fallback={<TableSkeleton />}>
         <LiveSection />
       </Suspense>
