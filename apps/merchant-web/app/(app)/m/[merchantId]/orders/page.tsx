@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { BoardTabs } from "./board-tabs";
 import { CourierRating } from "./courier-rating";
 import { Deadline } from "./deadline";
+import { OrderChatButton } from "./chat";
 import { DispatchPanel, SearchingDot } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
@@ -568,6 +569,13 @@ function OrderCard({
             </p>
           )}
         </div>
+
+        {/* Chat con el cliente (ADR 0058): mientras el pedido sigue, o si dejó algo sin leer. */}
+        {(!final || o.chatUnread > 0) && o.status !== "PENDING_PAYMENT" && (
+          <div>
+            <OrderChatButton merchantId={merchantId} orderId={o.id} unread={o.chatUnread} />
+          </div>
+        )}
 
         {/* En cocina se puede pedir antes, para que llegue justo; en «Listos» es lo que sigue. */}
         {!final && <DispatchPanel merchantId={merchantId} order={o} early={tone !== "ready"} />}

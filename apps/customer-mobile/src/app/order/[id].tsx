@@ -3,7 +3,6 @@ import {
   CUSTOMER_ORDER_STATUS_LABELS,
   CUSTOMER_TRACKING_STATUSES,
   customerCanCancel,
-  customerOrderStep,
   type DeliveryStatus,
   formatARSWhole,
   isOrderFinal,
@@ -13,8 +12,8 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
@@ -23,11 +22,13 @@ import { LeakCheckCard } from "@/components/leak-check-card";
 import { OrderCelebration } from "@/components/order-celebration";
 import { RatingCard } from "@/components/rating-card";
 import { TransferReceipt } from "@/components/transfer-receipt";
-import { CourierMap } from "@/components/courier-map";
+import { OrderMap } from "@/components/order-map";
 import { describeSlot } from "@/components/slot-picker";
 import { Badge, Button, ErrorState, Loading } from "@/components/ui";
 import { api, useAccountOrders, useOrder } from "@/lib/api";
-import { locationAgeLabel } from "@/lib/courier-location";
+import { API_URL } from "@/lib/config";
+import { googleMapsUrl, locationAgeLabel } from "@/lib/courier-location";
+import { useLiveChannel } from "@/lib/live";
 import { openCardPayment } from "@/lib/card-payment";
 import { useMyOrders } from "@/lib/my-orders";
 import { registerOrderForPush } from "@/lib/push";
@@ -38,22 +39,37 @@ type Status = Order["status"];
 /** Todas las sucursales están hoy en Argentina; el pedido no trae la zona horaria. */
 const ORDER_TIMEZONE = "America/Argentina/Buenos_Aires";
 
-// Sin un paso «Aceptado»: el cliente ve el pedido confirmado desde que llega al comercio (ADR 0008).
-const PICKUP_STEPS: Status[] = ["PLACED", "PREPARING", "READY_FOR_PICKUP", "PICKED_UP"];
-const DELIVERY_STEPS: Status[] = ["PLACED", "PREPARING", "READY", "PICKED_UP_BY_COURIER", "DELIVERED"];
+/** Cuánto tapa la hoja al mapa: sus bordes redondeados quedan sobre el mapa. */
+const SHEET_OVERLAP = 20;
+
+// Barra de progreso (ADR 0057): cuatro pasos con ícono. Sin un paso «Aceptado»: el cliente ve el
+// pedido confirmado desde que llega al comercio (ADR 0008).
+const PROGRESS: Record<"PICKUP" | "DELIVERY", { icon: IconName; label: string }[]> = {
+  DELIVERY: [
+    { icon: "check", label: "Confirmado" },
+    { icon: "food", label: "En preparación" },
+    { icon: "delivery", label: "En camino" },
+    { icon: "home", label: "Entregado" },
+  ],
+  PICKUP: [
+    { icon: "check", label: "Confirmado" },
+    { icon: "food", label: "En preparación" },
+    { icon: "pickup", label: "Listo para retirar" },
+    { icon: "check", label: "Retirado" },
+  ],
+};
+const PROGRESS_STEP: Partial<Record<Status, number>> = {
+  PLACED: 0,
+  ACCEPTED: 0,
+  PREPARING: 1,
+  READY: 1,
+  READY_FOR_PICKUP: 2,
+  PICKED_UP_BY_COURIER: 2,
+  PICKED_UP: 3,
+  DELIVERED: 3,
+};
 const FAILED: Status[] = ["REJECTED", "CANCELLED", "EXPIRED", "DELIVERY_FAILED"];
 const COMPLETED: Status[] = ["PICKED_UP", "DELIVERED"];
-
-const STATUS_ICON: Partial<Record<Status, IconName>> = {
-  PLACED: "check",
-  ACCEPTED: "check",
-  PREPARING: "food",
-  READY: "pickup",
-  READY_FOR_PICKUP: "pickup",
-  PICKED_UP_BY_COURIER: "delivery",
-  PICKED_UP: "check",
-  DELIVERED: "check",
-};
 
 /** Seguimiento de un pedido hecho desde este teléfono (se actualiza solo cada 10 s). */
 export default function OrderScreen() {
@@ -64,16 +80,28 @@ export default function OrderScreen() {
   // Calificación (ADR 0031): si ya calificó o hasta cuándo puede, sale de «Mis pedidos».
   const mine = useAccountOrders(true).data?.find((o) => o.id === id);
   const token = tokenFor(id);
-  const order = useOrder(id, token);
+  const queryClient = useQueryClient();
+  // En vivo (ADR 0059): estado, hora, repartidor, su ubicación y mensajes nuevos llegan solos.
+  const live = useLiveChannel(
+    token ? `${API_URL}/v1/public/orders/${id}/live` : null,
+    () => ({ "x-order-token": token! }),
+    (name) => {
+      void queryClient.invalidateQueries({ queryKey: ["order", id] });
+      if (name === "chat") void queryClient.invalidateQueries({ queryKey: ["chat", id] });
+    },
+  );
+  const order = useOrder(id, token, live);
   // Avisos de este pedido al celular (reclamos, ADR 0020). En Expo Go no hace nada.
   useEffect(() => {
     if (token) void registerOrderForPush(id, token);
   }, [id, token]);
   const celebration = useCelebration(id, celebrate === "1", order.data?.status);
-  const queryClient = useQueryClient();
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Cancelar pide un segundo toque para confirmar (no se usan diálogos del sistema).
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
 
   const cancel = useMutation({
     mutationFn: () =>
@@ -109,54 +137,90 @@ export default function OrderScreen() {
   }
 
   const o = order.data;
-  const steps = o.fulfillmentType === "PICKUP" ? PICKUP_STEPS : DELIVERY_STEPS;
   const failed = FAILED.includes(o.status);
   const completed = COMPLETED.includes(o.status);
-  const currentIndex = steps.indexOf(customerOrderStep(o.status));
   const final = isOrderFinal(o.status);
+  const courier = o.tracking?.courier ?? null;
+  const courierLocation = o.tracking?.courierLocation ?? null;
 
-  const hero = failed
-    ? { bg: t.dangerBg, fg: t.danger, iconBg: t.danger, iconFg: "#ffffff" }
-    : completed
-      ? { bg: t.successBg, fg: t.success, iconBg: t.success, iconFg: "#ffffff" }
-      : { bg: t.primary, fg: t.primaryText, iconBg: "rgba(255,255,255,0.14)", iconFg: t.primaryText };
+  // Mapa arriba (ADR 0057): el local, la casa y el repartidor. En web o sin ubicaciones, sin mapa.
+  const mapStore = o.branchLocation;
+  const mapHome = o.fulfillmentType === "DELIVERY" ? (o.delivery?.location ?? null) : null;
+  const showMap = Platform.OS !== "web" && !failed && (mapStore !== null || mapHome !== null);
+  const mapHeight = Math.round(height * 0.4);
+
+  // Retiro listo: la franja es «ya»; se dice en el mensaje, no como horario.
+  const eta = o.eta && o.eta.from !== o.eta.to ? o.eta : null;
+  const doneAt = completed ? [...o.events].reverse().find((e) => e.toStatus === o.status)?.createdAt : undefined;
+  const message = statusMessage(o);
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Volver"
-          onPress={back}
-          hitSlop={8}
-          style={[styles.backButton, { backgroundColor: t.surface }]}
-        >
-          <Icon name="back" size={20} color={t.text} />
-        </Pressable>
-        <Text style={[styles.topTitle, { color: t.text }]}>Pedido {o.code}</Text>
-        <View style={styles.backButton} />
-      </View>
+    <View style={[styles.screen, { backgroundColor: t.background }]}>
+      {showMap ? (
+        <View style={{ height: mapHeight }}>
+          <OrderMap store={mapStore} home={mapHome} courier={courierLocation} courierName={courier?.name ?? null} bottomInset={SHEET_OVERLAP} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={back}
+            hitSlop={8}
+            style={[styles.backButton, styles.floatingBack, { top: insets.top + space.sm, backgroundColor: t.card }]}
+          >
+            <Icon name="back" size={20} color={t.text} />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            onPress={back}
+            hitSlop={8}
+            style={[styles.backButton, { backgroundColor: t.surface }]}
+          >
+            <Icon name="back" size={20} color={t.text} />
+          </Pressable>
+          <Text style={[styles.topTitle, { color: t.text }]}>Pedido {o.code}</Text>
+          <View style={styles.backButton} />
+        </View>
+      )}
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        style={[styles.sheet, showMap && { marginTop: -SHEET_OVERLAP, backgroundColor: t.background }]}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
         refreshControl={<RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={t.primary} />}
       >
-        {/* Estado actual */}
-        <View style={[styles.hero, { backgroundColor: hero.bg }]}>
-          <View style={[styles.heroIcon, { backgroundColor: hero.iconBg }]}>
-            <Icon name={failed ? "warning" : (STATUS_ICON[o.status] ?? "clock")} size={34} color={hero.iconFg} />
-          </View>
-          <View style={styles.heroBody}>
-            <Text style={[styles.heroMerchant, { color: hero.fg }]} numberOfLines={1}>
-              {o.merchant.name}
+        {showMap && <View style={[styles.grabber, { backgroundColor: t.border }]} />}
+
+        {/* Qué está pasando, cuándo llega y en qué paso va */}
+        <View style={styles.header}>
+          <Text style={[styles.overline, { color: t.muted }]} numberOfLines={1}>
+            {o.merchant.name} · Pedido {o.code}
+          </Text>
+          <Text
+            style={[styles.headline, { color: failed ? t.danger : t.text }]}
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+          >
+            {headline(o)}
+          </Text>
+          {eta && (
+            <View style={styles.etaRow}>
+              <Badge label={eta.late ? "Con demora" : "A tiempo"} tone={eta.late ? "accent" : "success"} />
+              <Text style={[styles.etaText, { color: t.text }]}>
+                {o.fulfillmentType === "PICKUP" ? "Para retirar" : "Llega"} {timeOf(eta.from)} – {timeOf(eta.to)}
+              </Text>
+            </View>
+          )}
+          {doneAt && (
+            <Text style={[styles.etaText, { color: t.text }]}>
+              {o.status === "DELIVERED" ? "Llegó" : "Lo retiraste"} a las {timeOf(doneAt)}
             </Text>
-            <Text style={[styles.heroStatus, { color: hero.fg }]} accessibilityLiveRegion="polite">
-              {CUSTOMER_ORDER_STATUS_LABELS[o.status]}
-            </Text>
-            {statusMessage(o) && <Text style={[styles.heroMessage, { color: hero.fg }]}>{statusMessage(o)}</Text>}
-          </View>
+          )}
+          {!failed && o.status !== "PENDING_PAYMENT" && <Progress o={o} t={t} />}
+          {message && <Text style={[styles.message, { color: t.muted }]}>{message}</Text>}
+          {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
         </View>
-        {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
 
         {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
         {o.status === "PENDING_PAYMENT" && (
@@ -166,30 +230,46 @@ export default function OrderScreen() {
           />
         )}
 
-        {/* Repartidor de Pedilo y PIN de entrega (ADR 0016) */}
-        {o.tracking && (o.tracking.pin || o.tracking.courier) && (
+        {/* Repartidor de Pedilo y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
+        {o.tracking && (o.tracking.pin || courier) && (
           <Card t={t} padded>
-            {o.tracking.courier && (
+            {courier && (
               <View style={styles.rowStart}>
-                <Icon name="delivery" size={20} color={t.text} />
-                <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]}>
-                  Te lo lleva {o.tracking.courier.name} ({VEHICLE_LABELS[o.tracking.courier.vehicle as Vehicle].toLowerCase()})
-                </Text>
+                <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
+                  <Icon name="person" size={22} color={t.text} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.infoTitle, { color: t.text }]}>{courier.name}</Text>
+                  <Text style={[styles.meta, { color: t.muted }]}>
+                    {[
+                      courier.rating ? `★ ${courier.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}` : null,
+                      courier.deliveries > 0 ? `${courier.deliveries} ${courier.deliveries === 1 ? "entrega" : "entregas"}` : "Nuevo en Pedilo",
+                      VEHICLE_LABELS[courier.vehicle as Vehicle],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </View>
               </View>
             )}
-            {/* Seguimiento en vivo (ADR 0022): desde que el repartidor retiró el pedido. */}
-            {o.tracking.courier && o.tracking.courierLocation ? (
-              <View style={{ gap: space.xs }}>
-                <CourierMap location={o.tracking.courierLocation} courierName={o.tracking.courier.name} destination={o.delivery?.location ?? null} />
-                <Text style={[styles.meta, { color: t.muted }]}>
-                  Ubicación de {o.tracking.courier.name} {locationAgeLabel(o.tracking.courierLocation.recordedAt)}
-                </Text>
-              </View>
-            ) : (
-              o.tracking.courier &&
-              CUSTOMER_TRACKING_STATUSES.includes(o.tracking.status as DeliveryStatus) && (
-                <Text style={[styles.meta, { color: t.muted }]}>Ya está en camino. Cuando tengamos su ubicación la vas a ver acá en el mapa.</Text>
-              )
+            {courier && courierLocation && Platform.OS === "web" && (
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(googleMapsUrl(courierLocation))}>
+                <Text style={[styles.infoTitle, { color: t.primary }]}>Ver dónde está {courier.name} en el mapa</Text>
+              </Pressable>
+            )}
+            {courier && courierLocation && Platform.OS !== "web" && (
+              <Text style={[styles.meta, { color: t.muted }]}>Ubicación en el mapa {locationAgeLabel(courierLocation.recordedAt)}</Text>
+            )}
+            {courier && !courierLocation && CUSTOMER_TRACKING_STATUSES.includes(o.tracking.status as DeliveryStatus) && (
+              <Text style={[styles.meta, { color: t.muted }]}>Ya está en camino. Cuando tengamos su ubicación la vas a ver en el mapa.</Text>
+            )}
+            {o.chat.courier?.open && (
+              <ChatLink
+                t={t}
+                label={`Escribile a ${o.chat.courier.name}`}
+                unread={o.chat.courier.unread}
+                onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "COURIER" } })}
+              />
             )}
             {o.tracking.pin && (
               <View style={{ gap: 4 }}>
@@ -199,15 +279,6 @@ export default function OrderScreen() {
                 </Text>
               </View>
             )}
-          </Card>
-        )}
-
-        {/* Progreso */}
-        {!failed && (
-          <Card t={t}>
-            {steps.map((s, i) => (
-              <Step key={s} label={CUSTOMER_ORDER_STATUS_LABELS[s]} state={i < currentIndex || (i === currentIndex && completed) ? "done" : i === currentIndex ? "current" : "pending"} last={i === steps.length - 1} t={t} />
-            ))}
           </Card>
         )}
 
@@ -267,8 +338,32 @@ export default function OrderScreen() {
           </>
         )}
 
-        {/* Detalle */}
-        <Text style={[styles.section, { color: t.text }]}>Detalle</Text>
+        {/* Chat con el comercio (ADR 0058): sin teléfonos de por medio */}
+        {o.chat.merchant && (o.chat.merchant.open || o.chat.merchant.unread > 0) && (
+          <ChatLink
+            t={t}
+            label={`Escribile a ${o.merchant.name}`}
+            unread={o.chat.merchant.unread}
+            onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "MERCHANT" } })}
+          />
+        )}
+
+        {/* Detalle: cerrado, para que no compita con el seguimiento */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: detailOpen }}
+          onPress={() => setDetailOpen((v) => !v)}
+          style={[styles.detailToggle, { backgroundColor: t.surface }]}
+        >
+          <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]}>
+            Detalle del pedido · {o.items.reduce((n, i) => n + i.quantity, 0)} {o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "producto" : "productos"}
+          </Text>
+          <Text style={[styles.infoTitle, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
+          <View style={{ transform: [{ rotate: detailOpen ? "180deg" : "0deg" }] }}>
+            <Icon name="chevronDown" size={18} color={t.muted} />
+          </View>
+        </Pressable>
+        {detailOpen && (
         <Card t={t} padded>
           {o.items.map((item) => (
             <View key={item.id} style={styles.item}>
@@ -332,6 +427,7 @@ export default function OrderScreen() {
             <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
           </View>
         </Card>
+        )}
 
         {/* Acciones */}
         {customerCanCancel(o.status) &&
@@ -385,7 +481,7 @@ export default function OrderScreen() {
         {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}
       </ScrollView>
       {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -423,6 +519,101 @@ function TransferRow({ t, label, value }: { t: Theme; label: string; value: stri
   );
 }
 
+/** «21:05» en la hora de las sucursales. */
+const timeOf = (iso: string) =>
+  new Intl.DateTimeFormat("es-AR", { timeZone: ORDER_TIMEZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+
+/** Qué está pasando, en palabras del cliente; con repartidor de Pedilo, según su etapa. */
+function headline(o: Order): string {
+  const courier = o.tracking?.courier?.name;
+  const delivery = o.tracking?.status as DeliveryStatus | undefined;
+  switch (o.status) {
+    case "PENDING_PAYMENT":
+      return "Falta el pago";
+    case "PLACED":
+    case "ACCEPTED":
+      return o.scheduledFor ? "Pedido programado" : "Pedido confirmado";
+    case "PREPARING":
+      return "Están preparando tu pedido";
+    case "READY":
+      if (courier && delivery === "ARRIVING_PICKUP") return `${courier} está llegando al local`;
+      if (courier) return `${courier} va a buscar tu pedido`;
+      if (delivery === "OFFERED" || delivery === "OFFER_EXPIRED" || delivery === "DELIVERY_NEEDED") return "Listo, buscando repartidor";
+      return "Tu pedido está listo";
+    case "READY_FOR_PICKUP":
+      return "Listo para retirar";
+    case "PICKED_UP_BY_COURIER":
+      if (courier && delivery === "ARRIVING_DROPOFF") return `${courier} está llegando`;
+      return courier ? `${courier} va hacia vos` : "Tu pedido va en camino";
+    case "DELIVERED":
+      return "¡Llegó tu pedido!";
+    case "PICKED_UP":
+      return "Retiraste tu pedido";
+    default:
+      return CUSTOMER_ORDER_STATUS_LABELS[o.status];
+  }
+}
+
+/** Barra de 4 pasos: los hechos llenos y la mitad del tramo que sigue, como «en eso». */
+function Progress({ o, t }: { o: Order; t: Theme }) {
+  const steps = PROGRESS[o.fulfillmentType];
+  const current = PROGRESS_STEP[o.status] ?? 0;
+  const done = COMPLETED.includes(o.status);
+  return (
+    <View
+      style={styles.progress}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Paso ${current + 1} de ${steps.length}: ${steps[current]!.label}`}
+    >
+      {steps.map((step, i) => {
+        const reached = i <= current;
+        return (
+          <View key={i} style={[styles.progressStep, i === steps.length - 1 && { flex: 0 }]}>
+            <View style={[styles.progressDot, { backgroundColor: reached ? t.primary : t.surface }]}>
+              <Icon name={step.icon} size={16} color={reached ? t.primaryText : t.muted} />
+            </View>
+            {i < steps.length - 1 && (
+              <View style={[styles.progressBar, { backgroundColor: t.surface }]}>
+                <View
+                  style={{
+                    width: i < current ? "100%" : i === current && !done ? "50%" : "0%",
+                    height: "100%",
+                    backgroundColor: t.primary,
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Acceso a una conversación del pedido, con los mensajes sin leer. */
+function ChatLink({ t, label, unread, onPress }: { t: Theme; label: string; unread: number; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={unread > 0 ? `${label}. ${unread} ${unread === 1 ? "mensaje nuevo" : "mensajes nuevos"}` : label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chatLink, { backgroundColor: t.surface, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <Icon name="chat" size={20} color={t.text} />
+      <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]} numberOfLines={1}>
+        {label}
+      </Text>
+      {unread > 0 && (
+        <View style={[styles.unread, { backgroundColor: t.accent }]}>
+          <Text style={styles.unreadText}>{unread > 9 ? "9+" : unread}</Text>
+        </View>
+      )}
+      <Icon name="chevronRight" size={18} color={t.muted} />
+    </Pressable>
+  );
+}
+
 /** Texto de ayuda según el estado. */
 function statusMessage(o: Order): string | null {
   if (FAILED.includes(o.status)) return o.statusReason ? `Motivo: ${o.statusReason}` : null;
@@ -452,61 +643,36 @@ function Card({ t, padded, children }: { t: Theme; padded?: boolean; children: R
   return <View style={[styles.card, padded && styles.cardPadded, { backgroundColor: t.surface }]}>{children}</View>;
 }
 
-function Step({ label, state, last, t }: { label: string; state: "done" | "current" | "pending"; last: boolean; t: Theme }) {
-  const active = state !== "pending";
-  return (
-    <View style={styles.step}>
-      <View style={styles.stepRail}>
-        <View
-          style={[
-            styles.stepDot,
-            state === "done" && { backgroundColor: t.primary, borderColor: t.primary },
-            state === "current" && { backgroundColor: t.background, borderColor: t.primary },
-            state === "pending" && { backgroundColor: "transparent", borderColor: t.border },
-          ]}
-        >
-          {state === "done" && <Icon name="check" size={14} color={t.primaryText} />}
-          {state === "current" && <View style={[styles.stepInner, { backgroundColor: t.primary }]} />}
-        </View>
-        {!last && <View style={[styles.stepLine, { backgroundColor: state === "done" ? t.primary : t.border }]} />}
-      </View>
-      <Text
-        style={[
-          styles.stepLabel,
-          { color: active ? t.text : t.muted, fontWeight: state === "current" ? "800" : active ? "600" : "400" },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: space.lg, paddingTop: space.sm, gap: space.md, paddingBottom: space.xl },
 
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.sm },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingBottom: space.sm },
+  floatingBack: { position: "absolute", left: space.lg, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  sheet: { flex: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginTop: -space.xs },
+  header: { gap: space.sm },
+  overline: { fontSize: 13, fontWeight: "600" },
+  headline: { fontFamily: font.display, fontSize: 26, fontWeight: "800", letterSpacing: -0.4 },
+  etaRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  etaText: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  message: { fontSize: 15 },
+  progress: { flexDirection: "row", alignItems: "center", marginVertical: space.xs },
+  progressStep: { flex: 1, flexDirection: "row", alignItems: "center" },
+  progressDot: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  progressBar: { flex: 1, height: 4, borderRadius: 2, marginHorizontal: 4, overflow: "hidden" },
+  chatLink: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
+  unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  unreadText: { color: "#ffffff", fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  detailToggle: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   backButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   topTitle: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },
 
-  hero: { flexDirection: "row", alignItems: "center", gap: space.lg, borderRadius: radius.lg, padding: space.lg },
-  heroIcon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  heroBody: { flex: 1, gap: 2 },
-  heroMerchant: { fontSize: 13, fontWeight: "600", opacity: 0.9 },
-  heroStatus: { fontFamily: font.display, fontSize: 24, fontWeight: "800" },
-  heroMessage: { fontSize: 14, opacity: 0.95 },
   autoRefresh: { fontSize: 12, textAlign: "center", marginTop: -space.xs },
 
   card: { borderRadius: radius.lg, paddingHorizontal: space.md },
   cardPadded: { paddingVertical: space.md, gap: space.md },
 
-  step: { flexDirection: "row", gap: space.md },
-  stepRail: { alignItems: "center", width: 26 },
-  stepDot: { width: 26, height: 26, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center", marginTop: space.md },
-  stepInner: { width: 10, height: 10, borderRadius: radius.pill },
-  stepLine: { width: 2, flex: 1, minHeight: 14 },
-  stepLabel: { fontSize: 15, paddingTop: space.md + 3, paddingBottom: space.sm, flex: 1 },
 
   infoRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   infoIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },

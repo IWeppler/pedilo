@@ -54,6 +54,7 @@ function Routes() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="register" />
+        <Stack.Screen name="chat/[deliveryId]" />
       </Stack.Protected>
       {/* Los avisos push solo existen en el celular; en web esta API no está. */}
       {signedIn && Platform.OS !== "web" && <OfferNotificationRouter />}

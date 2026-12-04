@@ -124,6 +124,13 @@ export const orders = pgTable(
      * lo pasa a EXPIRED (SPEC §7.1 paso 7). Null en pedidos anteriores a esta columna.
      */
     acceptDeadlineAt: timestamp("accept_deadline_at", { withTimezone: true }),
+    /**
+     * Hora estimada de llegada o de retiro (ADR 0057): la franja de ahora, que se recalcula en cada
+     * etapa, y el final de la primera que se prometió (para saber si viene con demora).
+     */
+    etaFrom: timestamp("eta_from", { withTimezone: true }),
+    etaTo: timestamp("eta_to", { withTimezone: true }),
+    etaPromisedTo: timestamp("eta_promised_to", { withTimezone: true }),
     /** Primera vez que el comercio lo marcó como visto (o lo aceptó/rechazó). Apaga la alarma (SPEC §10). */
     acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
     ...timestamps,

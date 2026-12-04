@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 
 import {
+  MIN_RATINGS_PUBLIC,
   ACTIVE_COURIER_STATUSES,
   canRevealDropoffAddress,
   COURIER_LOCATION_MAX_AGE_MS,
@@ -12,12 +13,14 @@ import {
   formatARS,
   type Vehicle,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, notExists, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
+import { publishLive } from "../../lib/live-events";
 import { type Actor, recordAudit } from "../audit/service";
 import { branches } from "../merchants/schema";
+import { deliveryRatings } from "../ratings/schema";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
 import { NotificationKind } from "../notifications/schema";
 import {
@@ -111,7 +114,18 @@ async function changeStatus(
   for (const listener of listeners) {
     await listener(tx, { deliveryId: row.id, orderId: row.orderId, from: row.status, to, reason: actor.reason ?? null });
   }
+  await publishDeliveryLive(tx, row);
   return updated;
+}
+
+/** En vivo (ADR 0059): el tablero del comercio, el seguimiento del cliente y la app del repartidor. */
+async function publishDeliveryLive(tx: DbOrTx, row: Pick<DeliveryRow, "merchantId" | "orderId" | "courierId">) {
+  await publishLive(
+    tx,
+    { topic: `merchant:${row.merchantId}`, event: { type: "orders", ...(row.orderId && { orderId: row.orderId }) } },
+    ...(row.orderId ? [{ topic: `order:${row.orderId}` as const, event: { type: "order" as const, orderId: row.orderId } }] : []),
+    ...(row.courierId ? [{ topic: `courier:${row.courierId}` as const, event: { type: "deliveries" as const } }] : []),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -787,6 +801,7 @@ export async function acceptOffer(db: Db, userId: string, deliveryId: string, no
     for (const listener of listeners) {
       await listener(tx, { deliveryId, orderId: won.orderId, from: DeliveryStatus.OFFERED, to: DeliveryStatus.ASSIGNED, reason: null });
     }
+    await publishDeliveryLive(tx, won);
   });
   return deliveryDto(db, deliveryId, true);
 }
@@ -930,7 +945,11 @@ export async function resetPinAttempts(db: Db, merchantId: string, deliveryId: s
 export interface CustomerDeliveryInfo {
   status: DeliveryStatus;
   pin: string | null;
-  courier: { name: string; vehicle: Vehicle } | null;
+  /**
+   * Quién lo lleva: primer nombre, vehículo, su promedio como lo califican los clientes (desde
+   * `MIN_RATINGS_PUBLIC` calificaciones) y cuántos envíos entregó. Nunca su teléfono.
+   */
+  courier: { name: string; vehicle: Vehicle; rating: { average: number; count: number } | null; deliveries: number } | null;
   /** Dónde está el repartidor: solo con el paquete ya retirado y un punto reciente (ADR 0022). */
   courierLocation: CourierLocationDto | null;
 }
@@ -951,8 +970,29 @@ export async function getCustomerDeliveryInfo(db: DbOrTx, orderId: string): Prom
     status: row.status,
     pin: row.pinRequired && open ? row.dropoffPin : null,
     // Solo el primer nombre: el cliente no necesita el teléfono del repartidor.
-    courier: courier ? { name: courier.displayName.split(" ")[0]!, vehicle: courier.vehicle } : null,
+    courier: courier
+      ? { name: courier.displayName.split(" ")[0]!, vehicle: courier.vehicle, ...(await courierReputation(db, courier.id)) }
+      : null,
     courierLocation: tracking ? (locations.get(row.courierId!) ?? null) : null,
+  };
+}
+
+/** Promedio de los clientes (desde el mínimo público) y envíos entregados de un repartidor. */
+async function courierReputation(db: DbOrTx, courierId: string) {
+  const [[stars], [done]] = await Promise.all([
+    db
+      .select({ average: sql<number | null>`avg(${deliveryRatings.stars})::float`, count: sql<number>`count(*)::int` })
+      .from(deliveryRatings)
+      .where(and(eq(deliveryRatings.courierId, courierId), eq(deliveryRatings.kind, "COURIER_BY_CUSTOMER"))),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(deliveries)
+      .where(and(eq(deliveries.courierId, courierId), eq(deliveries.status, DeliveryStatus.DELIVERED))),
+  ]);
+  const count = stars?.count ?? 0;
+  return {
+    rating: count >= MIN_RATINGS_PUBLIC && stars?.average != null ? { average: Math.round(stars.average * 10) / 10, count } : null,
+    deliveries: done?.count ?? 0,
   };
 }
 
@@ -1040,6 +1080,12 @@ export async function updateCourierLocation(
       setWhere: sql`excluded.recorded_at > ${courierLocations.recordedAt}`,
     });
   await db.update(courierProfiles).set({ lastSeenAt: now }).where(eq(courierProfiles.id, courier.id));
+  // El mapa del cliente se mueve en vivo (ADR 0059): solo con el pedido ya en camino.
+  const following = await db
+    .select({ orderId: deliveries.orderId })
+    .from(deliveries)
+    .where(and(eq(deliveries.courierId, courier.id), inArray(deliveries.status, [...CUSTOMER_TRACKING_STATUSES]), isNotNull(deliveries.orderId)));
+  await publishLive(db, ...following.map((f) => ({ topic: `order:${f.orderId}` as const, event: { type: "order" as const, orderId: f.orderId! } })));
   return { sharing: true };
 }
 

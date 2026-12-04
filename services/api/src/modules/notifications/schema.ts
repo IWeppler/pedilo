@@ -45,6 +45,8 @@ export const NotificationKind = {
   ORDER_STATUS: "ORDER_STATUS",
   /** Al repartidor: novedades de un envío suyo o de su cuenta con un comercio (ADR 0054). */
   DELIVERY_UPDATE: "DELIVERY_UPDATE",
+  /** Mensaje nuevo en el chat del pedido (ADR 0058), para cualquiera de las tres partes. */
+  CHAT_MESSAGE: "CHAT_MESSAGE",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

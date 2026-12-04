@@ -19,6 +19,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 
+import { LIVE_CHAT_EVENT } from "./live";
+import { liveUrl } from "./live-actions";
 import { acknowledgeOrders } from "./orders/actions";
 
 /**
@@ -66,6 +68,8 @@ interface AlertsState {
 }
 
 const PULSE_MS = 5_000;
+/** Con el canal en vivo abierto, el pulso queda de respaldo. */
+const PULSE_LIVE_MS = 60_000;
 const BEEP_EVERY_MS = 4_000;
 const SOUND_KEY = "pedilo.alerts.sound";
 const BASE_TITLE = "Pedilo Comercios";
@@ -97,6 +101,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const notifications = useSyncExternalStore(subscribePrefs, notificationPermission, () => "unsupported" as const);
   const [acking, startAck] = useTransition();
   const lastVersion = useRef<string | null>(null);
+  const live = useRef(false);
   const notified = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
 
@@ -124,18 +129,61 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       } catch {
         // Sin conexión: se reintenta en el próximo ciclo.
       }
-      if (!stopped) timer = window.setTimeout(check, PULSE_MS);
+      // Con el canal en vivo abierto, el pulso es solo un respaldo.
+      if (!stopped) timer = window.setTimeout(check, live.current ? PULSE_LIVE_MS : PULSE_MS);
+    };
+
+    // Canal en vivo (SSE, ADR 0059): un aviso dispara el pulso ya, con su sonido y su refresco.
+    let source: EventSource | null = null;
+    let retry: number | undefined;
+    let backoff = 5_000;
+    let soon: number | undefined;
+    const pulseSoon = () => {
+      window.clearTimeout(soon);
+      soon = window.setTimeout(() => void check(), 250);
+    };
+    const connect = async () => {
+      if (stopped || typeof EventSource === "undefined") return;
+      const url = await liveUrl(merchantId);
+      if (stopped) return;
+      if (!url) {
+        retry = window.setTimeout(() => void connect(), (backoff = Math.min(backoff * 2, 120_000)));
+        return;
+      }
+      source = new EventSource(url);
+      source.addEventListener("ready", () => {
+        live.current = true;
+        backoff = 5_000;
+      });
+      source.addEventListener("orders", pulseSoon);
+      source.addEventListener("chat", (e) => {
+        pulseSoon();
+        window.dispatchEvent(new CustomEvent(LIVE_CHAT_EVENT, { detail: JSON.parse((e as MessageEvent<string>).data) }));
+      });
+      source.onerror = () => {
+        // Cortes cortos los reconecta el navegador; si se cerró (p. ej. venció el pase), uno nuevo.
+        if (source?.readyState !== EventSource.CLOSED) return;
+        live.current = false;
+        source = null;
+        retry = window.setTimeout(() => void connect(), backoff);
+        backoff = Math.min(backoff * 2, 120_000);
+      };
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") void check();
     };
 
     void check();
+    void connect();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      window.clearTimeout(retry);
+      window.clearTimeout(soon);
+      source?.close();
+      live.current = false;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
     };

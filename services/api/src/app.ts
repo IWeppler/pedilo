@@ -25,6 +25,9 @@ import multipart from "@fastify/multipart";
 import { configureMedia, createLocalStorage, createSupabaseStorage, MAX_UPLOAD_BYTES, media } from "./lib/media";
 import { billingRoutes } from "./modules/billing/routes";
 import { catalogRoutes } from "./modules/catalog/routes";
+import { chatRoutes } from "./modules/chat/routes";
+import { liveRoutes } from "./modules/live/routes";
+import type { LiveHub } from "./lib/live-events";
 import { claimRoutes } from "./modules/claims/routes";
 import { deliveryRoutes } from "./modules/deliveries/routes";
 import { onDeliveryStatusChange } from "./modules/deliveries/service";
@@ -63,6 +66,8 @@ export interface AppDeps {
   accountDeletion?: AccountDeletionConfig;
   /** Catálogo maestro (ADR 0042). Ausente = sus rutas responden 503. Los tests pasan uno falso. */
   masterCatalog?: MasterCatalog | null;
+  /** Actualizaciones en vivo (SSE, ADR 0059). Ausente = sus rutas responden 503 y las apps consultan solas. */
+  live?: LiveHub | null;
 }
 
 export const API_VERSION = "0.1.0";
@@ -71,7 +76,7 @@ export const API_VERSION = "0.1.0";
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, live = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -190,6 +195,8 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(adsRoutes, { prefix: "/v1", db });
   await app.register(ratingRoutes, { prefix: "/v1", db });
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
+  await app.register(chatRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
+  await app.register(liveRoutes, { prefix: "/v1", db, hub: live, orderTokenSecret: config.orderTokenSecret });
   await app.register(reportRoutes, { prefix: "/v1", db, timeZone: (config.settlement ?? DEFAULT_SETTLEMENT_CONFIG).timeZone });
   await app.register(notificationRoutes, { prefix: "/v1", db, vapidPublicKey: config.push?.vapid?.publicKey ?? null });
   // Pedidos → pagos (pedido pagado que no sigue: devolución) y pagos → reclamos (devolución

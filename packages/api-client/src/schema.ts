@@ -11551,6 +11551,8 @@ export interface paths {
                                 stars: number | null;
                                 ratableUntil: string | null;
                             };
+                            /** @description Mensajes del cliente sin leer (ADR 0058) */
+                            chatUnread: number;
                         }[];
                     };
                 };
@@ -16900,6 +16902,13 @@ export interface paths {
                                 }[];
                                 /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                                 acceptDeadlineAt: string | null;
+                                /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                                eta: {
+                                    from: string;
+                                    to: string;
+                                    /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                    late: boolean;
+                                } | null;
                                 /** @description Cuándo el comercio lo vio por primera vez */
                                 acknowledgedAt: string | null;
                                 /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -17217,6 +17226,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -17246,6 +17262,25 @@ export interface paths {
                                 /** @description Hasta cuándo puede contestar; null si ya contestó o pasó el plazo */
                                 askableUntil: string | null;
                             } | null;
+                            /** @description Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer */
+                            chat: {
+                                /** @description Con el comercio; null mientras espera el pago */
+                                merchant: {
+                                    open: boolean;
+                                    unread: number;
+                                } | null;
+                                /** @description Con el repartidor de Pedilo, desde que lo toma */
+                                courier: {
+                                    open: boolean;
+                                    unread: number;
+                                    name: string;
+                                } | null;
+                            };
+                            /** @description Dónde está el local, para el mapa del seguimiento (ADR 0057) */
+                            branchLocation: {
+                                lat: number;
+                                lng: number;
+                            } | null;
                             tracking: {
                                 status: string;
                                 /** @description Dáselo al repartidor al recibir el pedido */
@@ -17253,6 +17288,13 @@ export interface paths {
                                 courier: {
                                     name: string;
                                     vehicle: string;
+                                    /** @description Promedio de los clientes; null hasta tener el mínimo para mostrarlo */
+                                    rating: {
+                                        average: number;
+                                        count: number;
+                                    } | null;
+                                    /** @description Envíos que entregó */
+                                    deliveries: number;
                                 } | null;
                                 /** @description Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022) */
                                 courierLocation: {
@@ -17782,6 +17824,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -17811,6 +17860,25 @@ export interface paths {
                                 /** @description Hasta cuándo puede contestar; null si ya contestó o pasó el plazo */
                                 askableUntil: string | null;
                             } | null;
+                            /** @description Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer */
+                            chat: {
+                                /** @description Con el comercio; null mientras espera el pago */
+                                merchant: {
+                                    open: boolean;
+                                    unread: number;
+                                } | null;
+                                /** @description Con el repartidor de Pedilo, desde que lo toma */
+                                courier: {
+                                    open: boolean;
+                                    unread: number;
+                                    name: string;
+                                } | null;
+                            };
+                            /** @description Dónde está el local, para el mapa del seguimiento (ADR 0057) */
+                            branchLocation: {
+                                lat: number;
+                                lng: number;
+                            } | null;
                             tracking: {
                                 status: string;
                                 /** @description Dáselo al repartidor al recibir el pedido */
@@ -17818,6 +17886,13 @@ export interface paths {
                                 courier: {
                                     name: string;
                                     vehicle: string;
+                                    /** @description Promedio de los clientes; null hasta tener el mínimo para mostrarlo */
+                                    rating: {
+                                        average: number;
+                                        count: number;
+                                    } | null;
+                                    /** @description Envíos que entregó */
+                                    deliveries: number;
                                 } | null;
                                 /** @description Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022) */
                                 courierLocation: {
@@ -18394,6 +18469,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -18788,6 +18870,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -19035,6 +19124,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -19139,6 +19235,8 @@ export interface paths {
                                 stars: number | null;
                                 ratableUntil: string | null;
                             } | null;
+                            /** @description Mensajes del cliente sin leer (ADR 0058) */
+                            chatUnread: number;
                         }[];
                     };
                 };
@@ -19377,6 +19475,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -19638,6 +19743,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -19910,6 +20022,13 @@ export interface paths {
                             }[];
                             /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
                             acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
                             /** @description Cuándo el comercio lo vio por primera vez */
                             acknowledgedAt: string | null;
                             /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
@@ -27305,6 +27424,1205 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/orders/{orderId}/chat/{thread}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer una conversación del pedido (cliente)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-order-token": string;
+                };
+                path: {
+                    orderId: string;
+                    thread: "MERCHANT" | "COURIER";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Escribir en una conversación del pedido (cliente)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-order-token": string;
+                };
+                path: {
+                    orderId: string;
+                    thread: "MERCHANT" | "COURIER";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/orders/{orderId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer el chat con el cliente (comercio)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Escribirle al cliente (comercio)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/deliveries/{deliveryId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer el chat con el cliente (repartidor)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Escribirle al cliente (repartidor)
+         * @description Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». Escribir con la conversación cerrada: 409 CHAT_CLOSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            thread: "MERCHANT" | "COURIER";
+                            /** @description Se puede escribir; cerrada = el pedido (o el envío) terminó y queda para leer */
+                            open: boolean;
+                            /** @description Con quién se habla: el comercio o el primer nombre del repartidor o del cliente */
+                            counterpart: string;
+                            orderCode: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                from: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                mine: boolean;
+                                body: string;
+                                /** @description Se ocultó un teléfono, un mail o un link */
+                                hidden: boolean;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/orders/{orderId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seguimiento del pedido en vivo (cliente)
+         * @description Server-Sent Events (ADR 0059). Manda `ready` al conectarse, un latido cada 25 s y eventos de «algo cambió» (`orders`, `order`, `chat`, `deliveries`, `offers`): el cliente vuelve a pedir el dato a la API. Se cierra sola cada 30 min (EventSource reconecta). 503 si el servidor no tiene el canal: seguir consultando. El token va en `x-order-token` o, desde un navegador, en `?token=`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    token?: string;
+                };
+                header?: {
+                    "x-order-token"?: string;
+                };
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/live/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pase para conectarse al tablero en vivo (dura 2 min) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ticket: string;
+                            expiresAt: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tablero del comercio en vivo
+         * @description Server-Sent Events (ADR 0059). Manda `ready` al conectarse, un latido cada 25 s y eventos de «algo cambió» (`orders`, `order`, `chat`, `deliveries`, `offers`): el cliente vuelve a pedir el dato a la API. Se cierra sola cada 30 min (EventSource reconecta). 503 si el servidor no tiene el canal: seguir consultando. Con el pase de `POST /merchants/{merchantId}/live/ticket`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    ticket: string;
+                };
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courier/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis envíos, ofertas y chats en vivo (repartidor)
+         * @description Server-Sent Events (ADR 0059). Manda `ready` al conectarse, un latido cada 25 s y eventos de «algo cambió» (`orders`, `order`, `chat`, `deliveries`, `offers`): el cliente vuelve a pedir el dato a la API. Se cierra sola cada 30 min (EventSource reconecta). 503 si el servidor no tiene el canal: seguir consultando.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;

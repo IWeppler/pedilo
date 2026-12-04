@@ -28,6 +28,8 @@ const ICONS = {
   clock: { ios: "clock", android: "schedule" },
   grid: { ios: "square.grid.2x2.fill", android: "category" },
   back: { ios: "chevron.left", android: "arrow_back" },
+  chat: { ios: "bubble.left.and.bubble.right.fill", android: "chat" },
+  send: { ios: "paperplane.fill", android: "send" },
   add: { ios: "plus", android: "add" },
   remove: { ios: "minus", android: "remove" },
   close: { ios: "xmark", android: "close" },

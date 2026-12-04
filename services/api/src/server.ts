@@ -1,4 +1,5 @@
 import { buildApp } from "./app";
+import { createLiveHub } from "./lib/live-events";
 import { createTokenVerifier } from "./auth";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
@@ -19,7 +20,13 @@ import { deleteAuthUser } from "./lib/supabase-admin";
 import { createSupabaseMasterCatalog } from "./modules/master-catalog/client";
 
 const config = loadConfig();
-const { db, close } = createDb(config.databaseUrl, config.dbPoolMax);
+const { db, listen, close } = createDb(config.databaseUrl, config.dbPoolMax);
+// Canal en vivo (SSE, ADR 0059): una conexión con LISTEN. Si la base no lo permite (p. ej. un
+// pooler en modo transacción), las apps siguen consultando solas.
+const live = await createLiveHub(listen).catch((err: unknown) => {
+  console.warn("Sin actualizaciones en vivo: no se pudo escuchar el canal de Postgres.", err);
+  return null;
+});
 const tokenVerifier = await createTokenVerifier(config);
 const mp = config.mercadoPago;
 const paymentsCtx: PaymentsContext | null = mp
@@ -37,6 +44,7 @@ const app = await buildApp({
   tokenVerifier,
   payments: paymentsCtx && mp ? { ctx: paymentsCtx, webhookSecret: mp.webhookSecret, panelUrl: mp.panelUrl } : null,
   masterCatalog: config.masterCatalog ? createSupabaseMasterCatalog(config.masterCatalog) : null,
+  live,
   accountDeletion: {
     authInSupabase: config.auth.mode === "supabase",
     deleteAuthUser: config.supabaseAdmin ? (userId) => deleteAuthUser(config.supabaseAdmin!, userId) : null,
@@ -95,6 +103,7 @@ const shutdown = async (signal: string) => {
   app.log.info({ signal }, "cerrando");
   await Promise.all(workers.map((w) => w.stop()));
   await app.close();
+  await live?.close();
   await close();
   process.exit(0);
 };

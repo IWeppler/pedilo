@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { OrderLimits } from "../../config";
 import type { Db } from "../../db/client";
+import { customerChatSummary, lastMerchantChatMessage, merchantUnreadByOrder } from "../chat/service";
 import { AppError, badRequest, ErrorCode, errorResponses } from "../../lib/errors";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { deliveryRatingStates, ratingsForOrders } from "../ratings/service";
@@ -97,6 +98,14 @@ const orderSchema = z.object({
     }),
   ),
   acceptDeadlineAt: z.string().nullable().describe("Hasta cuándo el comercio puede aceptarlo; después vence solo"),
+  eta: z
+    .object({
+      from: z.string(),
+      to: z.string(),
+      late: z.boolean().describe("La franja se corrió más de 5 min de la prometida, o ya pasó"),
+    })
+    .nullable()
+    .describe("Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago"),
   acknowledgedAt: z.string().nullable().describe("Cuándo el comercio lo vio por primera vez"),
   scheduledFor: z.string().nullable().describe("Pedido programado: inicio de la franja de 30 min. null = lo antes posible"),
   transfer: z
@@ -189,13 +198,32 @@ const leakCheckSchema = z
   .describe("Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido");
 
 /** Lo que ve el cliente: el pedido y, si va con repartidor de Pedilo, su PIN y quién lo lleva. */
+const chatSummarySchema = z.object({ open: z.boolean(), unread: z.number().int() });
+
 const customerOrderSchema = orderSchema.extend({
   leakCheck: leakCheckSchema,
+  chat: z
+    .object({
+      merchant: chatSummarySchema.nullable().describe("Con el comercio; null mientras espera el pago"),
+      courier: chatSummarySchema.extend({ name: z.string() }).nullable().describe("Con el repartidor de Pedilo, desde que lo toma"),
+    })
+    .describe("Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer"),
+  branchLocation: latLngSchema.nullable().describe("Dónde está el local, para el mapa del seguimiento (ADR 0057)"),
   tracking: z
     .object({
       status: z.string(),
       pin: z.string().nullable().describe("Dáselo al repartidor al recibir el pedido"),
-      courier: z.object({ name: z.string(), vehicle: z.string() }).nullable(),
+      courier: z
+        .object({
+          name: z.string(),
+          vehicle: z.string(),
+          rating: z
+            .object({ average: z.number(), count: z.number().int() })
+            .nullable()
+            .describe("Promedio de los clientes; null hasta tener el mínimo para mostrarlo"),
+          deliveries: z.number().int().describe("Envíos que entregó"),
+        })
+        .nullable(),
       courierLocation: courierLocationSchema
         .nullable()
         .describe("Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022)"),
@@ -368,8 +396,10 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         response: { 200: customerOrderSchema, 404: errorResponses[404] },
       },
     },
-    async (request) =>
-      forCustomer(await getOrderForCustomer(db, request.params.orderId, request.headers["x-order-token"], orderTokenSecret)),
+    async (request) => {
+      const order = forCustomer(await getOrderForCustomer(db, request.params.orderId, request.headers["x-order-token"], orderTokenSecret));
+      return { ...order, chat: await customerChatSummary(db, order.id) };
+    },
   );
 
   app.post(
@@ -484,10 +514,12 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         response: { 200: customerOrderSchema, ...errorResponses },
       },
     },
-    async (request) =>
-      forCustomer(
+    async (request) => {
+      const order = forCustomer(
         await uploadTransferReceipt(db, request.params.orderId, request.headers["x-order-token"], orderTokenSecret, await readUpload(request)),
-      ),
+      );
+      return { ...order, chat: await customerChatSummary(db, order.id) };
+    },
   );
 
   app.post(
@@ -645,18 +677,30 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         security,
         params: merchantParams,
         querystring: z.object({ scope: z.enum(["active", "done"]).default("active") }),
-        response: { 200: z.array(merchantOrderWithDeliverySchema.extend({ courierRating: merchantCourierRatingSchema })), ...errorResponses },
+        response: {
+          200: z.array(
+            merchantOrderWithDeliverySchema.extend({
+              courierRating: merchantCourierRatingSchema,
+              chatUnread: z.number().int().describe("Mensajes del cliente sin leer (ADR 0058)"),
+            }),
+          ),
+          ...errorResponses,
+        },
       },
     },
     async (request) => {
       const list = await listMerchantOrders(db, request.params.merchantId, authOf(request).userId, request.query.scope);
       const ids = list.flatMap((o) => (o.dispatch ? [o.dispatch.id] : []));
-      const states = new Map(
-        (await deliveryRatingStates(db, DeliveryRatingKind.COURIER_BY_MERCHANT, { ids })).map((s) => [s.deliveryId, s]),
-      );
+      const [states, unread] = await Promise.all([
+        deliveryRatingStates(db, DeliveryRatingKind.COURIER_BY_MERCHANT, { ids }).then((r) => new Map(r.map((s) => [s.deliveryId, s]))),
+        merchantUnreadByOrder(
+          db,
+          list.map((o) => o.id),
+        ),
+      ]);
       return list.map((o) => {
         const s = o.dispatch ? states.get(o.dispatch.id) : undefined;
-        return { ...o, courierRating: s ? { stars: s.stars, ratableUntil: s.ratableUntil } : null };
+        return { ...o, courierRating: s ? { stars: s.stars, ratableUntil: s.ratableUntil } : null, chatUnread: unread.get(o.id) ?? 0 };
       });
     },
   );
@@ -768,7 +812,11 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         },
       },
     },
-    (request) => getMerchantOrdersPulse(db, request.params.merchantId, authOf(request).userId),
+    async (request) => {
+      const pulse = await getMerchantOrdersPulse(db, request.params.merchantId, authOf(request).userId);
+      // Un mensaje nuevo del cliente también refresca el tablero (ADR 0058).
+      return { ...pulse, version: `${pulse.version}|${await lastMerchantChatMessage(db, request.params.merchantId)}` };
+    },
   );
 
   app.post(

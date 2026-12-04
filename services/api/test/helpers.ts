@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import type { FastifyInstance } from "fastify";
 
 import { type AppDeps, buildApp } from "../src/app";
+import { createLiveHub, type LiveHub } from "../src/lib/live-events";
 import type { Db } from "../src/db/client";
 import { MIGRATIONS_FOLDER } from "../src/db/paths";
 import * as schema from "../src/db/schema";
@@ -14,6 +15,7 @@ import { generateDevKeyPair, signDevToken } from "../src/modules/identity/dev-ke
 import { createLocalVerifier } from "../src/modules/identity/token-verifier";
 
 export interface TestContext {
+  live: LiveHub;
   app: FastifyInstance;
   db: Db;
   /** Token de un usuario nuevo (se crea en la base al primer request). */
@@ -38,10 +40,16 @@ export async function createTestContext(
   await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
 
   const keys = await generateDevKeyPair();
+  // Canal en vivo (ADR 0059) con el LISTEN de PGlite.
+  const live = await createLiveHub(async (channel, onPayload) => {
+    const off = await client.listen(channel, onPayload);
+    return () => off();
+  });
   const app = await buildApp({
     config: { env: "test", logLevel: "silent", corsOrigins: [], orderTokenSecret: "test-order-token-secret", ...configOverrides },
     db,
     tokenVerifier: createLocalVerifier(keys.publicKey),
+    live,
     ...extra,
   });
   await app.ready();
@@ -58,6 +66,7 @@ export async function createTestContext(
   return {
     app,
     db,
+    live,
     tokenFor,
     async adminToken() {
       const { token, userId } = await tokenFor();
@@ -74,6 +83,7 @@ export async function createTestContext(
     },
     async close() {
       await app.close();
+      await live.close();
       await client.close();
     },
   };
