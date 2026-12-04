@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { setAnalyticsSink } from "../src/lib/analytics";
+
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Cuentas de clientes (ADR 0026): perfil, «mis pedidos» y pedir solo con cuenta registrada. */
@@ -191,5 +193,55 @@ describe("cuentas de clientes (ADR 0026)", () => {
     expect((await req("DELETE", `/v1/customer/me/addresses/${home.id}`, { token })).statusCode).toBe(204);
     expect((await me()).addresses).toHaveLength(4);
     expect((await add({ label: "HOME", line: "Nueva casa 1" })).statusCode).toBe(201);
+  });
+});
+
+describe("analítica de producto (ADR 0062)", () => {
+  type Captured = { distinctId: string; event: string; properties: Record<string, unknown> };
+  let captured: Captured[];
+  beforeAll(() => {
+    captured = [];
+    setAnalyticsSink({ capture: (e) => void captured.push(e), shutdown: async () => {} });
+  });
+  afterAll(() => setAnalyticsSink(null));
+
+  const register = async () => {
+    const { token, userId } = await ctx.tokenFor();
+    await req("PUT", "/v1/customer/me", { token, payload: { displayName: "Ana Gómez", phone: "3491 555-111" } });
+    return { token, userId };
+  };
+
+  it("el pedido que llega al comercio manda order_placed con el id del cliente y sin datos personales", async () => {
+    const { token, userId } = await register();
+    const res = await placeOrder(token);
+    expect(res.statusCode).toBe(201);
+    const placed = captured.filter((e) => e.event === "order_placed" && e.properties.order_id === res.json().order.id);
+    expect(placed).toHaveLength(1);
+    expect(placed[0]!.distinctId).toBe(userId);
+    expect(placed[0]!.properties).toMatchObject({ payment_method: "CASH", fulfillment: "PICKUP", scheduled: false, app: "api" });
+    expect(placed[0]!.properties).toMatchObject({ merchant_slug: "kiosco-cuentas", city_slug: expect.any(String) });
+    const raw = JSON.stringify(placed[0]);
+    expect(raw).not.toContain("Ana");
+    expect(raw).not.toContain("3491");
+  });
+
+  it("con «No compartir datos de uso» no sale nada; se puede volver a activar", async () => {
+    const { token } = await register();
+    const off = await req("PUT", "/v1/customer/me/analytics", { token, payload: { optOut: true } });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().analyticsOptOut).toBe(true);
+    const before = captured.length;
+    expect((await placeOrder(token)).statusCode).toBe(201);
+    expect(captured.length).toBe(before);
+
+    await req("PUT", "/v1/customer/me/analytics", { token, payload: { optOut: false } });
+    expect((await req("GET", "/v1/customer/me", { token })).json().analyticsOptOut).toBe(false);
+    expect((await placeOrder(token)).statusCode).toBe(201);
+    expect(captured.length).toBe(before + 1);
+  });
+
+  it("sin perfil, 404", async () => {
+    const { token } = await ctx.tokenFor();
+    expect((await req("PUT", "/v1/customer/me/analytics", { token, payload: { optOut: true } })).statusCode).toBe(404);
   });
 });

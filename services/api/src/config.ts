@@ -60,6 +60,12 @@ const envSchema = z
     RESEND_API_KEY: z.string().min(10).optional(),
     EMAIL_FROM: z.string().min(3).optional(),
     EMAIL_REPLY_TO: z.email().optional(),
+    /**
+     * Analítica de producto (ADR 0062). Sin POSTHOG_API_KEY la API no manda eventos. La clave es la
+     * del proyecto («phc_…»), la misma que usan las apps: es pública, solo sirve para mandar eventos.
+     */
+    POSTHOG_API_KEY: z.string().min(10).optional(),
+    POSTHOG_HOST: z.url().default("https://us.i.posthog.com"),
     /** URL pública de la app del cliente (web): el email lleva un botón a `/order/{id}`. Sin esto, sin botón. */
     CUSTOMER_APP_URL: z.url().optional(),
     /**
@@ -147,6 +153,8 @@ export interface Config {
   } | null;
   media: { driver: "local"; dir: string } | { driver: "supabase"; url: string; secretKey: string; bucket: string };
   /** Administración de Supabase Auth (borrar usuarios): con SUPABASE_URL y SUPABASE_SECRET_KEY. */
+  /** PostHog (ADR 0062). null = sin analítica. */
+  analytics: { apiKey: string; host: string } | null;
   supabaseAdmin: { url: string; secretKey: string } | null;
   /** Catálogo maestro (ADR 0042). */
   masterCatalog: { url: string; key: string } | null;
@@ -228,6 +236,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       env.MEDIA_STORAGE === "supabase"
         ? { driver: "supabase", url: env.SUPABASE_URL!.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY!, bucket: env.SUPABASE_STORAGE_BUCKET }
         : { driver: "local", dir: env.MEDIA_LOCAL_DIR },
+    analytics: env.POSTHOG_API_KEY ? { apiKey: env.POSTHOG_API_KEY, host: env.POSTHOG_HOST.replace(/\/+$/, "") } : null,
     supabaseAdmin:
       env.SUPABASE_URL && env.SUPABASE_SECRET_KEY ? { url: env.SUPABASE_URL.replace(/\/+$/, ""), secretKey: env.SUPABASE_SECRET_KEY } : null,
     masterCatalog:

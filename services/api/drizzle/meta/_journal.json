@@ -358,6 +358,13 @@
       "when": 1796414003193,
       "tag": "0050_alertas_del_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796418993128,
+      "tag": "0051_analitica_de_producto",
+      "breakpoints": true
     }
   ]
 }

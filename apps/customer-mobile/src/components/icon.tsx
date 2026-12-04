@@ -49,6 +49,7 @@ const ICONS = {
   person: { ios: "person.crop.circle", android: "account_circle" },
   star: { ios: "star.fill", android: "star" },
   logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
+  chart: { ios: "chart.bar.fill", android: "bar_chart" },
 } as const satisfies Record<string, ComponentProps<typeof SymbolView>["name"]>;
 
 export type IconName = keyof typeof ICONS;

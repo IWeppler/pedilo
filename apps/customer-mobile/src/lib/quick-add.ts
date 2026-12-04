@@ -31,6 +31,7 @@ export function useQuickAdd(merchant: { merchantSlug: string; merchantName: stri
           unitPriceMinor: r.unitPriceMinor,
           notes: null,
         },
+        "quick_add",
       );
       return true;
     },

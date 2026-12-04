@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, doublePrecision, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, doublePrecision, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 
@@ -42,6 +42,8 @@ export const customerProfiles = pgTable("customer_profiles", {
     .references(() => users.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
   phone: text("phone").notNull(),
+  /** «No compartir datos de uso» (backlog 19.7, ADR 0062): la API no manda eventos de sus pedidos a PostHog. */
+  analyticsOptOut: boolean("analytics_opt_out").notNull().default(false),
   ...timestamps,
 });
 

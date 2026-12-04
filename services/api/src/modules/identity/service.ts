@@ -101,6 +101,8 @@ export interface CustomerProfileDto {
   displayName: string;
   phone: string;
   email: string | null;
+  /** No compartir datos de uso (backlog 19.7). */
+  analyticsOptOut: boolean;
   /** Direcciones guardadas (ADR 0034): Casa, Trabajo y después las otras, de la más vieja a la más nueva. */
   addresses: CustomerAddressDto[];
 }
@@ -133,6 +135,7 @@ const toProfileDto = (row: CustomerProfileRow, email: string | null, addresses: 
   displayName: row.displayName,
   phone: row.phone,
   email,
+  analyticsOptOut: row.analyticsOptOut,
   addresses,
 });
 
@@ -151,6 +154,17 @@ export async function saveCustomerProfile(db: DbOrTx, auth: AuthContext, input: 
     .onConflictDoUpdate({ target: customerProfiles.userId, set: values })
     .returning();
   return toProfileDto(row!, auth.email, await listAddresses(db, auth.userId));
+}
+
+/** «No compartir datos de uso» (backlog 19.7, ADR 0062). 404 si todavía no se registró. */
+export async function setCustomerAnalyticsOptOut(db: DbOrTx, auth: AuthContext, optOut: boolean): Promise<CustomerProfileDto> {
+  const [row] = await db
+    .update(customerProfiles)
+    .set({ analyticsOptOut: optOut })
+    .where(eq(customerProfiles.userId, auth.userId))
+    .returning();
+  if (!row) throw notFound("Perfil");
+  return toProfileDto(row, auth.email, await listAddresses(db, auth.userId));
 }
 
 const addressValues = (input: CustomerAddressInput) => ({
