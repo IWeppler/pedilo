@@ -27,7 +27,8 @@ describe("seed demo", () => {
     await rm(mediaDir, { recursive: true, force: true });
   });
 
-  it("carga todo y es idempotente", async () => {
+  // Carga toda la demo dos veces: con la suite entera en paralelo pasa de los 20 s por defecto.
+  it("carga todo y es idempotente", { timeout: 60_000 }, async () => {
     const first = await seedDemo(ctx.db, { orderTokenSecret: "test-order-token-secret" });
     expect(first).toMatchObject({
       customers: DEMO_CUSTOMERS.length,

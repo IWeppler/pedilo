@@ -139,3 +139,27 @@ export async function rateCourier(merchantId: string, deliveryId: string, _prev:
   revalidatePath(`/m/${merchantId}/orders`);
   return { saved: true };
 }
+
+export type OrderChat = Awaited<ReturnType<typeof readChat>>;
+const readChat = (merchantId: string, orderId: string) =>
+  merchantCall((api) => api.GET("/v1/merchants/{merchantId}/orders/{orderId}/chat", { params: { path: { merchantId, orderId } } }));
+
+/** Chat con el cliente (ADR 0058): leerlo lo marca como leído. */
+export async function getOrderChat(merchantId: string, orderId: string): Promise<{ chat: OrderChat } | { error: string }> {
+  try {
+    return { chat: await readChat(merchantId, orderId) };
+  } catch (err) {
+    return { error: errorToFormState(err, {}).message ?? "No pudimos abrir la conversación" };
+  }
+}
+
+export async function sendOrderChat(merchantId: string, orderId: string, body: string): Promise<{ chat: OrderChat } | { error: string }> {
+  try {
+    const chat = await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/orders/{orderId}/chat", { params: { path: { merchantId, orderId } }, body: { body } }),
+    );
+    return { chat };
+  } catch (err) {
+    return { error: errorToFormState(err, {}).message ?? "No se pudo mandar" };
+  }
+}

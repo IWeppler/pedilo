@@ -36,6 +36,7 @@ const newIdempotencyKey = () => `${Date.now()}-${Math.random().toString(36).slic
 /** Mensajes para los errores de negocio de POST /v1/public/orders (ADR 0007). */
 const REASON_MESSAGES: Record<string, string> = {
   BRANCH_CLOSED: "El comercio cerró hace un momento. Probá más tarde.",
+  MERCHANT_PAUSED: "El comercio pausó los pedidos por un rato. Probá en unos minutos.",
   SCHEDULING_DISABLED: "El comercio dejó de aceptar pedidos programados.",
   SLOT_UNAVAILABLE: "Ese horario ya no está disponible. Elegí otro.",
   SLOT_FULL: "Ese horario se llenó. Elegí otro.",
@@ -223,7 +224,12 @@ export default function CartScreen() {
       forgetSource();
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
       clear();
-      router.replace({ pathname: "/order/[id]", params: { id: order.id } });
+      // Con efectivo o transferencia el pedido ya está hecho: se celebra al llegar al seguimiento.
+      // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
+      router.replace({
+        pathname: "/order/[id]",
+        params: { id: order.id, ...(paymentMethod !== "MERCADO_PAGO" && { celebrate: "1" }) },
+      });
       // Con tarjeta el pedido espera el pago: se abre la pantalla de pago enseguida.
       if (paymentMethod === "MERCADO_PAGO") void openCardPayment(order.id, trackingToken);
     },
@@ -331,9 +337,13 @@ export default function CartScreen() {
           : timing === "LATER" && !slot
             ? "Elegí un horario."
             : timing === "NOW" && !branch.openNow
-              ? canSchedule
-                ? "El comercio está cerrado ahora. Programá el pedido."
-                : "El comercio está cerrado ahora."
+              ? menu.data?.merchant.paused
+                ? canSchedule
+                  ? "El comercio pausó los pedidos por un rato. Podés programarlo."
+                  : "El comercio pausó los pedidos por un rato. Probá en unos minutos."
+                : canSchedule
+                  ? "El comercio está cerrado ahora. Programá el pedido."
+                  : "El comercio está cerrado ahora."
               : ageRestricted && !ageOk
                 ? "Confirmá que sos mayor de 18."
                 : cashShort

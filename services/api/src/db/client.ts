@@ -21,5 +21,10 @@ export type DbOrTx = Db | Tx;
 export function createDb(databaseUrl: string, poolMax = 5) {
   const client = postgres(databaseUrl, { max: poolMax, idle_timeout: 20, max_lifetime: 60 * 30 });
   const db: Db = drizzle(client, { schema });
-  return { db, close: () => client.end({ timeout: 5 }) };
+  /** LISTEN en una conexión propia (postgres.js la reconecta sola): para el canal en vivo (ADR 0059). */
+  const listen = async (channel: string, onPayload: (payload: string) => void) => {
+    const { unlisten } = await client.listen(channel, onPayload);
+    return unlisten;
+  };
+  return { db, listen, close: () => client.end({ timeout: 5 }) };
 }

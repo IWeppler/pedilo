@@ -2,6 +2,7 @@ import { formatARS } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
+import { publishLive } from "../../lib/live-events";
 import { getMerchantAccess } from "../merchants/service";
 import {
   courierPushTokens,
@@ -74,6 +75,7 @@ export async function enqueueOrderPlaced(
       tag: `order-${order.id}`,
     },
   });
+  await publishLive(tx, { topic: `merchant:${order.merchantId}`, event: { type: "orders", orderId: order.id } });
 }
 
 // ---------------------------------------------------------------------------
@@ -118,6 +120,16 @@ export async function enqueueNotification(
 ): Promise<void> {
   const { sendAt, ...row } = n;
   await tx.insert(notificationOutbox).values({ ...row, ...(sendAt && { nextAttemptAt: sendAt }) });
+  // Lo que merece un aviso también refresca en vivo a quien tiene la pantalla abierta (ADR 0059).
+  // El chat avisa solo, y los avisos programados no son una novedad todavía.
+  if (n.kind !== NotificationKind.CHAT_MESSAGE && !sendAt) {
+    await publishLive(
+      tx,
+      n.audience === NotificationAudience.MERCHANT
+        ? { topic: `merchant:${n.merchantId}`, event: { type: "orders", orderId: n.orderId } }
+        : { topic: `order:${n.orderId}`, event: { type: "order", orderId: n.orderId } },
+    );
+  }
 }
 
 /**
@@ -137,6 +149,10 @@ export async function enqueueCourierNotifications(
   },
 ): Promise<void> {
   if (n.courierIds.length === 0) return;
+  if (n.kind !== NotificationKind.CHAT_MESSAGE && !n.sendAt) {
+    const type = n.kind === NotificationKind.DELIVERY_OFFERED ? ("offers" as const) : ("deliveries" as const);
+    await publishLive(tx, ...n.courierIds.map((id) => ({ topic: `courier:${id}` as const, event: { type } })));
+  }
   await tx.insert(notificationOutbox).values(
     n.courierIds.map((courierId) => ({
       kind: n.kind,

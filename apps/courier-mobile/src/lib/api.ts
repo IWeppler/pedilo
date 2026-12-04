@@ -10,6 +10,8 @@ export function setTokenSource(source: () => Promise<string | null>) {
 }
 
 export const api = createApiClient({ baseUrl: API_URL, getToken: () => tokenSource() });
+/** El token de ahora, para lo que no pasa por el cliente de la API (el canal en vivo). */
+export const currentToken = () => tokenSource();
 
 type JsonOf<T> = T extends { content: { "application/json": infer B } } ? B : never;
 export type Courier = JsonOf<paths["/v1/courier/me"]["get"]["responses"][200]>;

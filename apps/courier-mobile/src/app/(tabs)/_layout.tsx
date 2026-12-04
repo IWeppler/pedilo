@@ -1,4 +1,5 @@
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
+import { useQueryClient } from "@tanstack/react-query";
 import { Redirect, Tabs } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,11 +7,35 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/text";
 import { Icon } from "@/components/icon";
 import { ErrorState, Loading } from "@/components/ui";
-import { type Courier, useCities, useMe, useMyDeliveries } from "@/lib/api";
+import { type Courier, currentToken, useCities, useMe, useMyDeliveries } from "@/lib/api";
+import { API_URL } from "@/lib/config";
+import { useLiveChannel } from "@/lib/live";
 import { useAuth } from "@/lib/auth";
 import { LocationSharingProvider } from "@/lib/location";
 import { OfferPushProvider } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
+
+/**
+ * Canal en vivo (SSE, ADR 0059): ofertas, cambios de tus envíos y mensajes de clientes llegan sin
+ * esperar la próxima consulta, que queda de respaldo.
+ */
+function LiveUpdates() {
+  const queryClient = useQueryClient();
+  useLiveChannel(
+    `${API_URL}/v1/courier/live`,
+    async (): Promise<Record<string, string>> => {
+      const token = await currentToken();
+      return token ? { authorization: `Bearer ${token}` } : {};
+    },
+    (name, data) => {
+      if (name === "offers") void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+      if (name === "deliveries" || name === "chat") void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+      const deliveryId = (data as { deliveryId?: string }).deliveryId;
+      if (name === "chat" && deliveryId) void queryClient.invalidateQueries({ queryKey: ["courier", "chat", deliveryId] });
+    },
+  );
+  return null;
+}
 
 /**
  * Pestañas: Ofertas, En curso y Perfil. Antes de mostrarlas: sin perfil → registro; perfil sin
@@ -30,6 +55,7 @@ export default function TabsLayout() {
   return (
     <LocationSharingProvider active={activeCount > 0}>
     <OfferPushProvider>
+    <LiveUpdates />
     <Tabs
       screenOptions={{
         headerShown: false,

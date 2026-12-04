@@ -403,3 +403,21 @@ export async function disconnectMercadoPago(merchantId: string): Promise<void> {
   await merchantCall((api) => api.DELETE("/v1/merchants/{merchantId}/mercadopago", { params: { path: { merchantId } } }));
   revalidatePath(`${home(merchantId)}/profile`);
 }
+
+// --- Pausa y demora desde el navbar (ADR 0056) ---
+
+export type AvailabilityChoice = { mode: "OPEN" } | { mode: "PAUSED" } | { mode: "DELAYED"; delayMinutes: 15 | 30 | 45 };
+
+/** Abierto, con demora o pausado. Devuelve el error para mostrar, o null. */
+export async function setAvailability(merchantId: string, choice: AvailabilityChoice): Promise<string | null> {
+  try {
+    await merchantCall((api) =>
+      api.PUT("/v1/merchants/{merchantId}/availability", { params: { path: { merchantId } }, body: choice }),
+    );
+  } catch (err) {
+    const state = errorToFormState(err, {});
+    return state.message ?? "No se pudo cambiar. Probá de nuevo.";
+  }
+  revalidatePath(home(merchantId), "layout");
+  return null;
+}

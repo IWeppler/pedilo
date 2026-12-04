@@ -162,8 +162,8 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
 export const useOfferPush = () => useContext(OfferPushContext);
 
 /**
- * Tocar un aviso abre su pantalla: la bandeja (ofertas), «En curso» (tus envíos) o el perfil (tu
- * cuenta con un comercio). Sin el módulo (Expo Go, web) no hace nada.
+ * Tocar un aviso abre su pantalla: la bandeja (ofertas), «En curso» (tus envíos), el perfil (tu
+ * cuenta con un comercio) o el chat con el cliente. Sin el módulo (Expo Go, web) no hace nada.
  */
 export const OfferNotificationRouter = Notifications ? NotificationRouter : () => null;
 
@@ -173,6 +173,10 @@ function NotificationRouter() {
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
     if (url === "/" || url === "/active" || url === "/profile") router.navigate(url);
+    // Mensaje del cliente (ADR 0058): abre la conversación de ese reparto.
+    else if (typeof url === "string" && /^\/chat\/[0-9a-f-]{36}$/.test(url)) {
+      router.navigate({ pathname: "/chat/[deliveryId]", params: { deliveryId: url.slice("/chat/".length) } });
+    }
   }, [response, router]);
   return null;
 }

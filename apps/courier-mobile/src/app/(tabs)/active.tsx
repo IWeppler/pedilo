@@ -1,4 +1,5 @@
 import { type CourierDeliveryAction, courierDeliveryActions, DELIVERY_STATUS_LABELS, type DeliveryStatus, formatARS } from "@pedilo/domain";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -113,6 +114,7 @@ function LocationNotice() {
 
 function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: PendingAction[] }) {
   const t = useTheme();
+  const router = useRouter();
   const { enqueue } = useOutbox();
   const [withReason, setWithReason] = useState<CourierDeliveryAction | null>(null);
   const [reason, setReason] = useState("");
@@ -159,6 +161,26 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         point={d.dropoff.location}
       />
       <Text style={{ color: t.muted }}>{d.packageDescription}</Text>
+      {/* Chat con el cliente (ADR 0058): solo en envíos de pedidos de Pedilo. */}
+      {d.orderId && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            d.chatUnread > 0 ? `Escribile al cliente. ${d.chatUnread} ${d.chatUnread === 1 ? "mensaje nuevo" : "mensajes nuevos"}` : "Escribile al cliente"
+          }
+          onPress={() => router.push({ pathname: "/chat/[deliveryId]", params: { deliveryId: d.id } })}
+          style={({ pressed }) => [styles.chat, { backgroundColor: t.surface, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+        >
+          <Icon name="chat" size={20} color={t.text} />
+          <Text style={{ color: t.text, fontWeight: "700", flex: 1 }}>Escribile al cliente</Text>
+          {d.chatUnread > 0 && (
+            <View style={[styles.unread, { backgroundColor: t.accent }]}>
+              <Text style={styles.unreadText}>{d.chatUnread > 9 ? "9+" : d.chatUnread}</Text>
+            </View>
+          )}
+          <Icon name="chevronRight" size={18} color={t.muted} />
+        </Pressable>
+      )}
       {!pickedUp && (
         <View style={styles.readiness}>
           <Icon name={d.pickupReady ? "check" : "clock"} size={18} color={d.pickupReady ? t.success : t.muted} />
@@ -311,6 +333,9 @@ function ActionButton({ label, tone, onPress, disabled }: { label: string; tone:
 }
 
 const styles = StyleSheet.create({
+  chat: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.md, padding: space.md },
+  unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  unreadText: { color: "#ffffff", fontSize: 12, fontWeight: "800" },
   content: { padding: space.lg, gap: space.md },
   title: { fontFamily: font.display, fontSize: 28, fontWeight: "800", letterSpacing: -0.4 },
   notice: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, padding: space.md },

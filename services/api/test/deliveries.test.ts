@@ -345,7 +345,8 @@ describe("PIN de entrega (ADR 0016)", () => {
     expect(JSON.stringify((await req("GET", "/v1/courier/deliveries", { token: c1 })).json())).not.toContain(`"pin":"${pin}"`);
 
     const tracked = (await req("GET", `/v1/public/orders/${o.id}`, { headers: { "x-order-token": trackingToken } })).json();
-    expect(tracked.tracking).toEqual({ status: "ASSIGNED", pin, courier: { name: "Juan", vehicle: "MOTO" }, courierLocation: null });
+    expect(tracked.tracking).toEqual({ status: "ASSIGNED", pin, courier: { name: "Juan", vehicle: "MOTO", rating: null, deliveries: expect.any(Number) }, courierLocation: null });
+    // Ni su teléfono ni su nombre completo: solo el primer nombre, el vehículo y su reputación (ADR 0057).
 
     await courierStatus(c1, deliveryId, "PICKED_UP");
     expect((await courierStatus(c1, deliveryId, "DELIVERED")).statusCode).toBe(400); // falta el PIN

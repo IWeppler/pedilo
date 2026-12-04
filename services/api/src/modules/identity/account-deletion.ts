@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
+import { deleteChatsForOrders } from "../chat/service";
 import { AppError, conflict, ErrorCode } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { anonymizeDeliveriesForOrders, hasCourierProfile } from "../deliveries/service";
@@ -54,6 +55,7 @@ export async function deleteCustomerAccount(db: Db, auth: AuthContext, actor: Ac
     const orderIds = await anonymizeCustomerOrders(tx, auth.userId);
     await anonymizeDeliveriesForOrders(tx, orderIds, { name: DELETED_CUSTOMER_NAME, address: DELETED_ADDRESS });
     await forgetCustomerPushTokens(tx, orderIds);
+    await deleteChatsForOrders(tx, orderIds);
     await dropPendingCustomerEmails(tx, auth.userId);
     await clearCustomerComments(tx, auth.userId);
     // El perfil y las direcciones se van en cascada con el usuario.

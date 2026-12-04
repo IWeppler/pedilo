@@ -68,6 +68,15 @@ export interface MerchantDto {
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Pausa y demora por mucho trabajo (ADR 0056). */
+  availability: AvailabilityDto;
+}
+
+export interface AvailabilityDto {
+  /** Pausado desde (manual, hasta que lo saque); null = toma pedidos. */
+  pausedAt: string | null;
+  /** Demora vigente: minutos de más y hasta cuándo; null = sin demora. */
+  delay: { minutes: number; until: string } | null;
 }
 
 export interface PaymentSettingsDto {
@@ -184,6 +193,20 @@ export function toMerchantDto(row: MerchantRow): MerchantDto {
     reviewedAt: iso(row.reviewedAt),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    availability: toAvailabilityDto(row, new Date()),
+  };
+}
+
+/** Minutos de demora vigentes ahora (0 si no hay o ya terminó). */
+export function activeDelayMinutes(row: Pick<MerchantRow, "delayMinutes" | "delayUntil">, now: Date): number {
+  return row.delayMinutes !== null && row.delayUntil !== null && row.delayUntil > now ? row.delayMinutes : 0;
+}
+
+function toAvailabilityDto(row: MerchantRow, now: Date): AvailabilityDto {
+  const minutes = activeDelayMinutes(row, now);
+  return {
+    pausedAt: iso(row.pausedAt),
+    delay: minutes > 0 ? { minutes, until: row.delayUntil!.toISOString() } : null,
   };
 }
 
@@ -462,6 +485,50 @@ export async function registerMerchant(
       after: toMerchantDto(row),
     });
     return loadDetail(tx, row);
+  });
+}
+
+/** Cuánto dura una demora: termina sola (ADR 0056). Volver a elegirla la renueva. */
+export const DELAY_WINDOW_MS = 60 * 60 * 1000;
+
+export type AvailabilityInput =
+  | { mode: "OPEN" }
+  | { mode: "PAUSED" }
+  | { mode: "DELAYED"; delayMinutes: number };
+
+/**
+ * Abierto, con demora o pausado, desde el navbar del panel (ADR 0056). Lo puede cambiar cualquier
+ * miembro: es operación del día, como aceptar pedidos. Solo con el comercio aprobado.
+ * - Pausa: manual, hasta que la saquen; en la app va con los cerrados.
+ * - Demora: suma minutos al tiempo estimado durante una hora y termina sola.
+ */
+export async function setMerchantAvailability(
+  db: Db,
+  merchantId: string,
+  input: AvailabilityInput,
+  actor: Actor,
+  now: Date = new Date(),
+): Promise<AvailabilityDto> {
+  return db.transaction(async (tx) => {
+    const { merchant } = await loadMembership(tx, merchantId, actor.userId, true);
+    if (merchant.status !== MerchantStatus.APPROVED) {
+      throw conflict("El comercio tiene que estar aprobado", { reason: "NOT_APPROVED" });
+    }
+    const set =
+      input.mode === "PAUSED"
+        ? { pausedAt: merchant.pausedAt ?? now, delayMinutes: null, delayUntil: null }
+        : input.mode === "DELAYED"
+          ? { pausedAt: null, delayMinutes: input.delayMinutes, delayUntil: new Date(now.getTime() + DELAY_WINDOW_MS) }
+          : { pausedAt: null, delayMinutes: null, delayUntil: null };
+    const [row] = await tx.update(merchants).set(set).where(eq(merchants.id, merchantId)).returning();
+    await recordAudit(tx, actor, {
+      action: "merchant.availability",
+      entityType: "merchant",
+      entityId: merchantId,
+      before: toAvailabilityDto(merchant, now),
+      after: { mode: input.mode, ...toAvailabilityDto(row!, now) },
+    });
+    return toAvailabilityDto(row!, now);
   });
 }
 
@@ -1023,8 +1090,12 @@ export interface PublicMerchantDto {
   payment: { cash: boolean; transfer: boolean; card: boolean };
   logoUrl: string | null;
   coverUrl: string | null;
-  /** Minutos de preparación de un pedido típico; null = sin cargar (ADR 0029). */
+  /** Minutos de preparación de un pedido típico, con la demora sumada; null = sin cargar (ADR 0029). */
   prepMinutes: number | null;
+  /** Pausado por el comercio: no toma pedidos para ya (ADR 0056). */
+  paused: boolean;
+  /** Demora vigente en minutos (ya sumada a `prepMinutes`); null = sin demora. */
+  delayMinutes: number | null;
   branches: PublicBranchDto[];
 }
 
@@ -1047,7 +1118,7 @@ function closedToday(b: BranchDto, now: Date): { reason: string; endsOn: string 
   return c ? { reason: c.reason, endsOn: c.endsOn } : null;
 }
 
-function toPublicBranch(b: BranchDto, now: Date, surcharges: Map<string, number>): PublicBranchDto {
+function toPublicBranch(b: BranchDto, now: Date, surcharges: Map<string, number>, paused: boolean): PublicBranchDto {
   const percent = surcharges.get(b.cityId) ?? 0;
   return {
     id: b.id,
@@ -1061,7 +1132,8 @@ function toPublicBranch(b: BranchDto, now: Date, surcharges: Map<string, number>
     acceptsDelivery: b.acceptsDelivery,
     timezone: b.timezone,
     hours: b.hours,
-    openNow: branchOpenAt(b, now),
+    // Pausado por el comercio (ADR 0056): no toma pedidos para ya, aunque esté en horario.
+    openNow: !paused && branchOpenAt(b, now),
     closedToday: closedToday(b, now),
     closures: b.closures.filter((c) => c.endsOn >= localDateKey(now, b.timezone)).map(({ startsOn, endsOn, reason }) => ({ startsOn, endsOn, reason })),
     scheduling: b.scheduling,
@@ -1076,6 +1148,16 @@ function toPublicBranch(b: BranchDto, now: Date, surcharges: Map<string, number>
         minOrderMinor,
         maxDistanceM,
       })),
+  };
+}
+
+/** Pausa y demora como las ve el cliente: la demora ya sumada al tiempo de preparación. */
+function publicAvailability(row: MerchantRow, now: Date) {
+  const delay = activeDelayMinutes(row, now);
+  return {
+    prepMinutes: row.prepMinutes === null ? null : row.prepMinutes + delay,
+    paused: row.pausedAt !== null,
+    delayMinutes: delay > 0 ? delay : null,
   };
 }
 
@@ -1103,8 +1185,8 @@ export async function findApprovedMerchantBySlug(
     payment: { cash: row.acceptsCash, transfer: row.acceptsTransfer, card: row.acceptsMercadoPago },
     logoUrl: mediaUrl(row.logoPath),
     coverUrl: mediaUrl(row.coverPath),
-    prepMinutes: row.prepMinutes,
-    branches: detail.branches.filter((b) => b.active).map((b) => toPublicBranch(b, now, surcharges)),
+    ...publicAvailability(row, now),
+    branches: detail.branches.filter((b) => b.active).map((b) => toPublicBranch(b, now, surcharges, row.pausedAt !== null)),
   };
 }
 
@@ -1122,8 +1204,12 @@ export interface CityMerchantDto {
   minDeliveryFeeMinor: number | null;
   logoUrl: string | null;
   coverUrl: string | null;
-  /** Minutos de preparación de un pedido típico; null = sin cargar (ADR 0029). */
+  /** Minutos de preparación de un pedido típico, con la demora sumada; null = sin cargar (ADR 0029). */
   prepMinutes: number | null;
+  /** Pausado por el comercio (ADR 0056): va con los cerrados y no tiene «abre a las». */
+  paused: boolean;
+  /** Demora vigente en minutos; null = sin demora. */
+  delayMinutes: number | null;
   /** Cerrado ahora: cuándo vuelve a abrir (hora local), si abre en la próxima semana. */
   opensNext: NextOpening | null;
   /** Acepta pedidos programados (alguna sucursal en la ciudad): con eso, «Programá». */
@@ -1165,11 +1251,12 @@ export async function listApprovedMerchantsInCity(
   const result: CityMerchantDto[] = [];
   for (const { merchant } of rows) {
     const detail = await loadDetail(db, merchant);
-    const here = detail.branches.filter((b) => b.active && b.cityId === city.id).map((b) => toPublicBranch(b, now, surcharges));
+    const here = detail.branches.filter((b) => b.active && b.cityId === city.id).map((b) => toPublicBranch(b, now, surcharges, merchant.pausedAt !== null));
     const fees = here.filter((b) => b.acceptsDelivery).flatMap((b) => b.zones.map((z) => z.feeMinor));
     const openNow = here.some((b) => b.openNow);
     // La apertura más próxima entre sus sucursales de la ciudad.
-    const opensNext = openNow
+    // Pausado: no se sabe cuándo vuelve (la pausa es manual).
+    const opensNext = openNow || merchant.pausedAt !== null
       ? null
       : (detail.branches
           .filter((b) => b.active && b.cityId === city.id)
@@ -1188,7 +1275,7 @@ export async function listApprovedMerchantsInCity(
       minDeliveryFeeMinor: fees.length ? Math.min(...fees) : null,
       logoUrl: mediaUrl(merchant.logoPath),
       coverUrl: mediaUrl(merchant.coverPath),
-      prepMinutes: merchant.prepMinutes,
+      ...publicAvailability(merchant, now),
       opensNext,
       schedulingEnabled: here.some((b) => b.scheduling.enabled),
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,

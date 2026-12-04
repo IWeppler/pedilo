@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import { courierUnreadByDelivery } from "../chat/service";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { courierRatingsForAdmin, deliveryRatingStates } from "../ratings/service";
@@ -305,6 +306,7 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               pickupRating: z
                 .object({ stars: z.number().int().nullable(), ratableUntil: z.string().nullable() })
                 .describe("Calificación del retiro (ADR 0044): las estrellas que diste, o hasta cuándo podés calificar"),
+              chatUnread: z.number().int().describe("Mensajes del cliente sin leer (ADR 0058)"),
             }),
           ),
           ...errorResponses,
@@ -313,12 +315,22 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
     async (request) => {
       const list = await listMyDeliveries(db, authOf(request).userId, request.query.scope);
-      const states = new Map(
-        (await deliveryRatingStates(db, DeliveryRatingKind.PICKUP_BY_COURIER, { ids: list.map((d) => d.id) })).map((s) => [s.deliveryId, s]),
-      );
+      const [states, unread] = await Promise.all([
+        deliveryRatingStates(db, DeliveryRatingKind.PICKUP_BY_COURIER, { ids: list.map((d) => d.id) }).then(
+          (r) => new Map(r.map((s) => [s.deliveryId, s])),
+        ),
+        courierUnreadByDelivery(
+          db,
+          list.map((d) => ({ id: d.id, orderId: d.orderId, courierId: d.courier?.id ?? null })),
+        ),
+      ]);
       return list.map((d) => {
         const s = states.get(d.id);
-        return { ...d, pickupRating: { stars: s?.stars ?? null, ratableUntil: s?.ratableUntil ?? null } };
+        return {
+          ...d,
+          pickupRating: { stars: s?.stars ?? null, ratableUntil: s?.ratableUntil ?? null },
+          chatUnread: unread.get(d.id) ?? 0,
+        };
       });
     },
   );

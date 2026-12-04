@@ -12,6 +12,7 @@ import { UserMenu } from "@/components/user-menu";
 import { getCurrentUser, getMyMerchant } from "@/lib/api";
 
 import { logout } from "../../../login/actions";
+import { AvailabilityControl } from "./availability";
 import { AlertBanner, NotificationBell, OrderAlertsProvider } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
@@ -37,6 +38,9 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
             <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
               <SidebarToggle />
               <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
+              <Suspense fallback={null}>
+                <Availability params={params} />
+              </Suspense>
               <NotificationBell />
             </header>
             <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8">
@@ -51,6 +55,14 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
       </SidebarProvider>
     </OrderAlertsProvider>
   );
+}
+
+/** Abierto, con demora o pausado: solo con el comercio aprobado (ADR 0056). */
+async function Availability({ params }: { params: Params }) {
+  const { merchantId } = await params;
+  const merchant = await getMyMerchant(merchantId);
+  if (merchant.status !== "APPROVED") return null;
+  return <AvailabilityControl merchantId={merchant.id} availability={merchant.availability} />;
 }
 
 async function Strikes({ params }: { params: Params }) {

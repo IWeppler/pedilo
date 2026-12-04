@@ -3,6 +3,9 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import {
   canTransitionOrder,
   customerCanCancel,
+  type EtaStage,
+  estimateArrival,
+  isEtaLate,
   FulfillmentType,
   isOrderFinal,
   ACTIVE_COURIER_STATUSES,
@@ -31,6 +34,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import type { OrderLimits } from "../../config";
 import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyRequests } from "../../lib/errors";
+import { publishLive } from "../../lib/live-events";
 import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
@@ -50,7 +54,9 @@ import {
   orderIdsPickedUpByCourier,
   requestDelivery,
 } from "../deliveries/service";
+import { branches, merchants } from "../merchants/schema";
 import {
+  activeDelayMinutes,
   findApprovedMerchantBySlug,
   getBranchSummary,
   getMerchantAccess,
@@ -143,6 +149,8 @@ export interface OrderDto {
   events: Array<{ fromStatus: OrderStatus | null; toStatus: OrderStatus; actorType: OrderActorType; reason: string | null; createdAt: string }>;
   /** Hasta cuándo el comercio puede aceptarlo (null en pedidos viejos). */
   acceptDeadlineAt: string | null;
+  /** Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago. */
+  eta: { from: string; to: string; late: boolean } | null;
   /** Cuándo el comercio lo vio por primera vez (null = la alarma sigue sonando). */
   acknowledgedAt: string | null;
   /** Pedido programado: inicio de la franja (null = lo antes posible). */
@@ -234,6 +242,7 @@ function toOrderDto(
         createdAt: e.createdAt.toISOString(),
       })),
     acceptDeadlineAt: o.acceptDeadlineAt?.toISOString() ?? null,
+    eta: etaOf(o, new Date()),
     acknowledgedAt: o.acknowledgedAt?.toISOString() ?? null,
     scheduledFor: o.scheduledFor?.toISOString() ?? null,
     transfer: o.paymentMethod === PaymentMethod.TRANSFER ? o.transferDetails : null,
@@ -263,6 +272,48 @@ function toOrderDto(
 export const LEAK_CHECK = { delayMinutes: 60, windowDays: 7 } as const;
 
 /** El evento en que el comercio canceló o rechazó el pedido, si lo hubo. */
+// --- Hora estimada de llegada (ADR 0057) ---
+
+/** En qué etapa queda el pedido para estimar; los demás estados no la cambian. */
+const ETA_STAGE: Partial<Record<OrderStatus, EtaStage>> = {
+  PLACED: "KITCHEN",
+  ACCEPTED: "KITCHEN",
+  READY: "READY",
+  READY_FOR_PICKUP: "READY",
+  PICKED_UP_BY_COURIER: "ON_THE_WAY",
+};
+
+function etaOf(o: OrderRow, now: Date): OrderDto["eta"] {
+  if (!o.etaFrom || !o.etaTo || isOrderFinal(o.status) || o.status === OrderStatus.PENDING_PAYMENT) return null;
+  const window = { from: o.etaFrom, to: o.etaTo };
+  return {
+    from: o.etaFrom.toISOString(),
+    to: o.etaTo.toISOString(),
+    late: isEtaLate(window, o.etaPromisedTo ?? o.etaTo, now),
+  };
+}
+
+/** Franja nueva para la etapa; la primera que se calcula queda como la prometida. */
+function etaColumns(
+  o: Pick<OrderRow, "fulfillmentType" | "scheduledFor" | "etaPromisedTo">,
+  stage: EtaStage,
+  prepMinutes: number | null,
+  now: Date,
+) {
+  const w = estimateArrival({ now, stage, fulfillment: o.fulfillmentType, prepMinutes, scheduledFor: o.scheduledFor });
+  return { etaFrom: w.from, etaTo: w.to, etaPromisedTo: o.etaPromisedTo ?? w.to };
+}
+
+/** Minutos de preparación del comercio ahora, con la demora de la pausa (ADR 0056). */
+async function prepMinutesNow(tx: DbOrTx, merchantId: string, now: Date): Promise<number | null> {
+  const [m] = await tx
+    .select({ prepMinutes: merchants.prepMinutes, delayMinutes: merchants.delayMinutes, delayUntil: merchants.delayUntil })
+    .from(merchants)
+    .where(eq(merchants.id, merchantId));
+  if (!m || m.prepMinutes === null) return null;
+  return m.prepMinutes + activeDelayMinutes(m, now);
+}
+
 function merchantCancelEvent(events: OrderEventRow[]): OrderEventRow | undefined {
   return events.find((e) => e.actorType === "MERCHANT" && (e.toStatus === OrderStatus.REJECTED || e.toStatus === OrderStatus.CANCELLED));
 }
@@ -305,7 +356,7 @@ export function trackingToken(secret: string, orderId: string): string {
   return createHmac("sha256", secret).update(`order:${orderId}`).digest("base64url");
 }
 
-function assertTrackingToken(secret: string, orderId: string, token: string | undefined) {
+export function assertTrackingToken(secret: string, orderId: string, token: string | undefined) {
   const expected = Buffer.from(trackingToken(secret, orderId));
   const given = Buffer.from(token ?? "");
   // Mismo 404 que un pedido inexistente: no se revela si el id existe.
@@ -426,6 +477,11 @@ export async function createOrder(
     ) {
       throw conflict("Ese horario ya no está disponible. Elegí otro.", { reason: "SLOT_UNAVAILABLE" });
     }
+  } else if (merchant.paused) {
+    throw conflict("El comercio pausó los pedidos por un rato. Probá en unos minutos.", {
+      reason: "MERCHANT_PAUSED",
+      schedulingAvailable: branch.scheduling.enabled,
+    });
   } else if (!branch.openNow) {
     throw conflict("El comercio está cerrado en este momento", {
       reason: "BRANCH_CLOSED",
@@ -599,6 +655,14 @@ export async function createOrder(
           idempotencyKey,
           // Con tarjeta el plazo para aceptar corre desde que se aprueba el pago.
           acceptDeadlineAt: digital ? null : acceptDeadline(now, opts.acceptTimeoutMs ?? DEFAULT_ACCEPT_TIMEOUT_MS, scheduledFor),
+          // Con tarjeta se estima cuando se aprueba el pago (pasa a PLACED).
+          ...(!digital &&
+            etaColumns(
+              { fulfillmentType: input.fulfillmentType, scheduledFor, etaPromisedTo: null },
+              "KITCHEN",
+              merchant.prepMinutes,
+              now,
+            )),
         })
         .returning({ id: orders.id, code: orders.code });
       const id = row!.id;
@@ -1001,7 +1065,10 @@ export async function listCustomerOrders(db: Db, userId: string, secret: string,
 export async function getOrderForCustomer(db: Db, orderId: string, token: string | undefined, secret: string) {
   assertTrackingToken(secret, orderId, token);
   const [order, tracking] = await Promise.all([loadOrder(db, orderId), getCustomerDeliveryInfo(db, orderId)]);
-  return { ...order, tracking };
+  // Dónde está el local, para el mapa del seguimiento (ADR 0057).
+  const [branch] = await db.select({ lat: branches.lat, lng: branches.lng }).from(branches).where(eq(branches.id, order.branch.id));
+  const branchLocation = branch?.lat != null && branch.lng != null ? { lat: branch.lat, lng: branch.lng } : null;
+  return { ...order, branchLocation, tracking };
 }
 
 /**
@@ -1209,10 +1276,14 @@ async function applyTransition(
     RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.MERCADO_PAGO && row.paymentStatus === PaymentStatus.APPROVED;
   const dropCash =
     RELEASES_SLOT.includes(to) && row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING;
+  const stage = ETA_STAGE[to];
+  // El tiempo de preparación cuenta desde que se acepta; listo y en camino solo miran el viaje.
+  const eta = stage ? etaColumns(row, stage, stage === "KITCHEN" ? await prepMinutesNow(tx, row.merchantId, at) : null, at) : null;
   const [updated] = await tx
     .update(orders)
     .set({
       status: to,
+      ...eta,
       ...(actor.reason !== null && { statusReason: actor.reason }),
       ...(dropCash && { paymentStatus: PaymentStatus.CANCELLED }),
       ...(refundDigital && { paymentStatus: PaymentStatus.REFUND_PENDING }),
@@ -1223,6 +1294,12 @@ async function applyTransition(
     })
     .where(eq(orders.id, row.id))
     .returning();
+  // En vivo (ADR 0059): el tablero del comercio y el seguimiento del cliente.
+  await publishLive(
+    tx,
+    { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
+    { topic: `order:${row.id}`, event: { type: "order", orderId: row.id } },
+  );
   await tx.insert(orderEvents).values({
     orderId: row.id,
     fromStatus: row.status,
@@ -1504,6 +1581,11 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
       .update(orders)
       .set({ paymentStatus: PaymentStatus.APPROVED, paymentConfirmedAt: confirmedAt, paymentConfirmedBy: actor.userId })
       .where(eq(orders.id, row.id));
+    await publishLive(
+      tx,
+      { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
+      { topic: `order:${row.id}`, event: { type: "order", orderId: row.id } },
+    );
     await recordAudit(tx, actor, {
       action: "order.payment_confirmed",
       entityType: "order",

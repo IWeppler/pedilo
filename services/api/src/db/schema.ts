@@ -17,3 +17,4 @@ export * from "../modules/payments/schema";
 export * from "../modules/promotions/schema";
 export * from "../modules/ratings/schema";
 export * from "../modules/ads/schema";
+export * from "../modules/chat/schema";

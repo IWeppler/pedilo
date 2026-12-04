@@ -140,8 +140,11 @@ export function useCityDishes(citySlug: string | null) {
   });
 }
 
-/** Seguimiento de un pedido con su token. Se refresca cada 10 s mientras no esté finalizado. */
-export function useOrder(orderId: string, token: string | undefined) {
+/**
+ * Seguimiento de un pedido con su token. Se refresca cada 10 s mientras no esté finalizado; con el
+ * canal en vivo abierto (ADR 0059) los cambios llegan solos y la consulta queda de respaldo.
+ */
+export function useOrder(orderId: string, token: string | undefined, live = false) {
   return useQuery({
     queryKey: ["order", orderId],
     queryFn: () =>
@@ -151,6 +154,7 @@ export function useOrder(orderId: string, token: string | undefined) {
     refetchInterval: (query) => {
       const data = query.state.data;
       if (data && isOrderFinal(data.status)) return false;
+      if (live) return 60_000;
       return data?.tracking?.courierLocation ? 5_000 : 10_000;
     },
   });
