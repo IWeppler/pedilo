@@ -1,10 +1,12 @@
-import { formatARS } from "@pedilo/domain";
+import { formatARS, OrderStatus } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { publishLive } from "../../lib/live-events";
 import { getMerchantAccess } from "../merchants/service";
+import { orders } from "../orders/schema";
 import {
+  adminPushSubscriptions,
   courierPushTokens,
   customerPushTokens,
   NotificationAudience,
@@ -49,6 +51,8 @@ export async function enqueueOrderPlaced(
     code: string;
     merchantId: string;
     customerName: string;
+    /** Para la alerta al admin (ADR 0060). */
+    merchantName?: string;
     fulfillmentType: "PICKUP" | "DELIVERY";
     totalMinor: number;
     scheduledFor?: Date | null;
@@ -75,8 +79,25 @@ export async function enqueueOrderPlaced(
       tag: `order-${order.id}`,
     },
   });
+  // Alerta al admin a los 3 minutos (ADR 0060). Se descarta al mandarse si el comercio ya lo vio.
+  await tx.insert(notificationOutbox).values({
+    kind: NotificationKind.ORDER_UNSEEN,
+    audience: NotificationAudience.ADMIN,
+    merchantId: order.merchantId,
+    orderId: order.id,
+    nextAttemptAt: new Date(Date.now() + UNSEEN_ALERT_MS),
+    payload: {
+      title: `Pedido sin ver · ${order.code}`,
+      body: `${order.merchantName ?? "El comercio"} no lo vio en 3 minutos · ${formatARS(order.totalMinor)}. Llamalo.`,
+      url: "/live",
+      tag: `unseen-${order.id}`,
+    },
+  });
   await publishLive(tx, { topic: `merchant:${order.merchantId}`, event: { type: "orders", orderId: order.id } });
 }
+
+/** Pasado este tiempo sin que el comercio vea el pedido, se avisa al admin (ADR 0060). */
+export const UNSEEN_ALERT_MS = 3 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // Suscripciones del comercio
@@ -102,6 +123,30 @@ export async function subscribe(db: Db, merchantId: string, userId: string, inpu
 export async function unsubscribe(db: Db, merchantId: string, userId: string, endpoint: string) {
   await getMerchantAccess(db, merchantId, userId);
   await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.merchantId, merchantId), eq(pushSubscriptions.endpoint, endpoint)));
+}
+
+/** Registra (o actualiza) el navegador de un admin para recibir las alertas (ADR 0060). */
+export async function subscribeAdmin(db: Db, userId: string, input: SubscriptionInput, userAgent: string | null) {
+  await db
+    .insert(adminPushSubscriptions)
+    .values({ userId, endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, userAgent })
+    .onConflictDoUpdate({
+      target: adminPushSubscriptions.endpoint,
+      set: { userId, p256dh: input.keys.p256dh, auth: input.keys.auth, userAgent },
+    });
+}
+
+export async function unsubscribeAdmin(db: Db, endpoint: string) {
+  await db.delete(adminPushSubscriptions).where(eq(adminPushSubscriptions.endpoint, endpoint));
+}
+
+/** Aviso de prueba a los navegadores del admin. */
+export async function enqueueAdminTest(db: Db) {
+  await db.insert(notificationOutbox).values({
+    kind: NotificationKind.TEST,
+    audience: NotificationAudience.ADMIN,
+    payload: { title: "Aviso de prueba", body: "Así te van a llegar las alertas de Pedilo.", url: "/live", tag: "admin-test" },
+  });
 }
 
 /** Aviso de prueba a los dispositivos del comercio (botón «Probar» del panel). */
@@ -264,9 +309,13 @@ export async function processOutbox(
   for (const row of claimed) {
     const attempts = row.attempts + 1;
     const audience = row.audience;
-    const viaExpo = audience !== NotificationAudience.MERCHANT;
+    const viaExpo = audience === NotificationAudience.CUSTOMER || audience === NotificationAudience.COURIER;
     if (row.payload.expiresAt && new Date(row.payload.expiresAt) <= now) {
       await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: "Venció antes de mandarse" });
+      continue;
+    }
+    if (row.kind === NotificationKind.ORDER_UNSEEN && !(await stillUnseen(db, row.orderId!))) {
+      await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: "El comercio ya lo vio o el pedido avanzó" });
       continue;
     }
     if (viaExpo ? !expoSender : !sender) {
@@ -282,10 +331,12 @@ export async function processOutbox(
         ? expoTargets(await db.select().from(customerPushTokens).where(eq(customerPushTokens.orderId, row.orderId!)))
         : audience === NotificationAudience.COURIER
           ? expoTargets(await db.select().from(courierPushTokens).where(eq(courierPushTokens.courierId, row.courierId!)))
-          : (await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, row.merchantId))).map((s) => ({
-              id: s.id,
-              send: () => sender!.send(s, row.payload),
-            }));
+          : audience === NotificationAudience.ADMIN
+            ? (await db.select().from(adminPushSubscriptions)).map((s) => ({ id: s.id, send: () => sender!.send(s, row.payload) }))
+            : (await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, row.merchantId!))).map((s) => ({
+                id: s.id,
+                send: () => sender!.send(s, row.payload),
+              }));
     if (targets.length === 0) {
       await finish(db, row.id, {
         status: OutboxStatus.SKIPPED,
@@ -294,7 +345,9 @@ export async function processOutbox(
             ? "El cliente no registró su celular"
             : audience === NotificationAudience.COURIER
               ? "El repartidor no registró su celular"
-              : "El comercio no tiene dispositivos registrados",
+              : audience === NotificationAudience.ADMIN
+                ? "Ningún admin activó los avisos"
+                : "El comercio no tiene dispositivos registrados",
       });
       continue;
     }
@@ -310,6 +363,8 @@ export async function processOutbox(
           await db.update(pushSubscriptions).set({ lastSuccessAt: now }).where(eq(pushSubscriptions.id, target.id));
         } else if (audience === NotificationAudience.COURIER) {
           await db.update(courierPushTokens).set({ lastSuccessAt: now }).where(eq(courierPushTokens.id, target.id));
+        } else if (audience === NotificationAudience.ADMIN) {
+          await db.update(adminPushSubscriptions).set({ lastSuccessAt: now }).where(eq(adminPushSubscriptions.id, target.id));
         }
       } else if (result.gone) gone.push(target.id);
       else errors.push(result.error);
@@ -317,6 +372,7 @@ export async function processOutbox(
     if (gone.length) {
       if (audience === NotificationAudience.CUSTOMER) await db.delete(customerPushTokens).where(inArray(customerPushTokens.id, gone));
       else if (audience === NotificationAudience.COURIER) await db.delete(courierPushTokens).where(inArray(courierPushTokens.id, gone));
+      else if (audience === NotificationAudience.ADMIN) await db.delete(adminPushSubscriptions).where(inArray(adminPushSubscriptions.id, gone));
       else await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, gone));
     }
 
@@ -337,6 +393,15 @@ export async function processOutbox(
     }
   }
   return claimed.length;
+}
+
+/**
+ * La alerta al admin sale solo si el pedido sigue esperando al comercio y nadie lo vio: si lo vio,
+ * lo aceptó, lo rechazó, venció o lo canceló el cliente, ya no hay nada que avisar.
+ */
+async function stillUnseen(db: Db, orderId: string): Promise<boolean> {
+  const [order] = await db.select({ status: orders.status, acknowledgedAt: orders.acknowledgedAt }).from(orders).where(eq(orders.id, orderId));
+  return order?.status === OrderStatus.PLACED && order.acknowledgedAt === null;
 }
 
 async function finish(

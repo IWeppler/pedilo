@@ -29,6 +29,25 @@ export const pushSubscriptions = pgTable(
   (t) => [uniqueIndex("push_subscriptions_endpoint_unique").on(t.endpoint), index("push_subscriptions_merchant_idx").on(t.merchantId)],
 );
 
+/**
+ * Navegadores del equipo de Pedilo (admin) que reciben las alertas por Web Push (ADR 0060). Una por
+ * navegador (endpoint único); se borran solas cuando el servicio de push dice que ya no existen.
+ */
+export const adminPushSubscriptions = pgTable(
+  "admin_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("admin_push_subscriptions_endpoint_unique").on(t.endpoint)],
+);
+
 export const NotificationKind = {
   ORDER_PLACED: "ORDER_PLACED",
   TEST: "TEST",
@@ -47,14 +66,16 @@ export const NotificationKind = {
   DELIVERY_UPDATE: "DELIVERY_UPDATE",
   /** Mensaje nuevo en el chat del pedido (ADR 0058), para cualquiera de las tres partes. */
   CHAT_MESSAGE: "CHAT_MESSAGE",
+  /** Al admin: un pedido que nadie del comercio vio en 3 minutos (ADR 0060). */
+  ORDER_UNSEEN: "ORDER_UNSEEN",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 
 /**
- * A quién va el aviso: navegadores del comercio (Web Push), celulares del cliente del pedido o
- * celulares de un repartidor (Expo Push).
+ * A quién va el aviso: navegadores del comercio o del admin (Web Push), celulares del cliente del
+ * pedido o celulares de un repartidor (Expo Push).
  */
-export const NotificationAudience = { MERCHANT: "MERCHANT", CUSTOMER: "CUSTOMER", COURIER: "COURIER" } as const;
+export const NotificationAudience = { MERCHANT: "MERCHANT", CUSTOMER: "CUSTOMER", COURIER: "COURIER", ADMIN: "ADMIN" } as const;
 export type NotificationAudience = (typeof NotificationAudience)[keyof typeof NotificationAudience];
 
 export const OutboxStatus = { PENDING: "PENDING", SENT: "SENT", FAILED: "FAILED", SKIPPED: "SKIPPED" } as const;
@@ -70,9 +91,8 @@ export const notificationOutbox = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     kind: text("kind").$type<NotificationKind>().notNull(),
     audience: text("audience").$type<NotificationAudience>().notNull().default("MERCHANT"),
-    merchantId: uuid("merchant_id")
-      .notNull()
-      .references(() => merchants.id, { onDelete: "cascade" }),
+    /** Null solo en avisos al admin que no son de un comercio (la prueba del panel). */
+    merchantId: uuid("merchant_id").references(() => merchants.id, { onDelete: "cascade" }),
     orderId: uuid("order_id"),
     /** Repartidor destinatario (audience = COURIER): una fila por repartidor. */
     courierId: uuid("courier_id").references(() => courierProfiles.id, { onDelete: "cascade" }),
@@ -92,6 +112,7 @@ export const notificationOutbox = pgTable(
     check("notification_outbox_status_check", sql`${t.status} IN ('PENDING', 'SENT', 'FAILED', 'SKIPPED')`),
     check("notification_outbox_audience_check", sql`${t.audience} <> 'CUSTOMER' OR ${t.orderId} IS NOT NULL`),
     check("notification_outbox_courier_check", sql`${t.audience} <> 'COURIER' OR ${t.courierId} IS NOT NULL`),
+    check("notification_outbox_merchant_check", sql`${t.audience} = 'ADMIN' OR ${t.merchantId} IS NOT NULL`),
   ],
 );
 

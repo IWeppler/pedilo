@@ -6,9 +6,47 @@ import { badRequest, errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getMerchantAccess } from "../merchants/service";
 import { customersReport, operationsReport } from "./insights";
+import { adminLiveBoard } from "./live";
 import { merchantMarketingReport, merchantProductsReport, merchantSalesReport } from "./merchant";
 import { addDays, daysBetween, localToday, salesReport } from "./sales";
 import { merchantEarnings } from "./service";
+
+const liveMerchantSchema = z.object({ id: z.uuid(), name: z.string(), phone: z.string().describe("Teléfono de contacto del comercio") });
+
+const liveBoardSchema = z.object({
+  generatedAt: z.string(),
+  activeByStatus: z.array(z.object({ status: z.string(), count: z.number().int() })),
+  waiting: z.array(
+    z.object({
+      orderId: z.uuid(),
+      code: z.string(),
+      merchant: liveMerchantSchema,
+      totalMinor: z.number().int(),
+      scheduledFor: z.string().nullable(),
+      placedAt: z.string().describe("Cuándo llegó al comercio"),
+      acceptDeadlineAt: z.string().nullable(),
+      seenAt: z.string().nullable().describe("Cuándo lo vio el comercio; null si todavía no"),
+      alert: z.boolean().describe("Nadie del comercio lo vio en 3 minutos"),
+    }),
+  ),
+  alertCount: z.number().int(),
+  blockedRefunds: z.array(
+    z.object({
+      paymentId: z.uuid(),
+      orderId: z.uuid(),
+      code: z.string(),
+      merchant: liveMerchantSchema,
+      status: z.string().describe("REFUND_BLOCKED o MANUAL_REVIEW"),
+      amountMinor: z.number().int(),
+      refundedMinor: z.number().int(),
+      lastError: z.string().nullable(),
+      updatedAt: z.string(),
+    }),
+  ),
+  webhookErrors: z.array(
+    z.object({ id: z.uuid(), topic: z.string(), dataId: z.string(), error: z.string().nullable(), createdAt: z.string() }),
+  ),
+});
 
 const totalsSchema = z.object({
   orders: z.number().int().describe("Pedidos completados (entregados o retirados)"),
@@ -285,6 +323,23 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
       },
     },
     (request) => operationsReport(db, range(request.query)),
+  );
+
+  app.get(
+    "/admin/live",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Pedidos en vivo y alertas",
+        description:
+          "Pedidos en curso por estado, pedidos esperando al comercio (`alert`: nadie del comercio lo vio en 3 minutos; llamar al comercio), " +
+          "reembolsos bloqueados o en revisión manual y webhooks de Mercado Pago con error o trabados. Liviano: el panel lo consulta cada pocos segundos (ADR 0060).",
+        security: [{ bearerAuth: [] }],
+        response: { 200: liveBoardSchema, ...errorResponses },
+      },
+    },
+    () => adminLiveBoard(db),
   );
 
   /** Período del reporte: sin fechas, los últimos 30 días hasta hoy. */

@@ -2,13 +2,14 @@
 
 import type { OrderStatus } from "@pedilo/api-client";
 import type { MerchantOrderAction } from "@pedilo/domain";
-import { initialFormState } from "@pedilo/web-utils";
+import { type FormState, initialFormState } from "@pedilo/web-utils";
 import { Ellipsis, LoaderCircle } from "lucide-react";
 import { type ReactNode, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { printOrder, readPrintSettings } from "@/lib/print";
 import { cn } from "@/lib/utils";
 
 import { transitionOrder } from "./actions";
@@ -28,10 +29,13 @@ export function OrderActions({
   demotePrimary,
   cancelLockedHint,
   extra,
+  printOn,
 }: {
   merchantId: string;
   orderId: string;
   actions: MerchantOrderAction[];
+  /** Al pasar a este estado sale lo que el equipo eligió imprimir (aceptar, o empezar un programado). */
+  printOn?: OrderStatus;
   /** Otra cosa de la tarjeta es lo principal (pedir repartidor): la acción pasa a secundaria con este texto. */
   demotePrimary?: string;
   /** Pasada la ventana para cancelar: el menú lo explica en vez de ofrecerlo. */
@@ -55,7 +59,9 @@ export function OrderActions({
 
   return (
     <div className="grid grid-cols-1 gap-2">
-      {primary && !demotePrimary && <ActionForm merchantId={merchantId} orderId={orderId} action={primary} wide />}
+      {primary && !demotePrimary && (
+        <ActionForm merchantId={merchantId} orderId={orderId} action={primary} wide autoPrint={primary.to === printOn} />
+      )}
       {hasRow && (
         <div className="flex flex-wrap items-start gap-2">
           {primary && demotePrimary && (
@@ -104,17 +110,26 @@ function ActionForm({
   action,
   onCancel,
   wide = false,
+  autoPrint = false,
 }: {
   merchantId: string;
   orderId: string;
   action: MerchantOrderAction;
   onCancel?: () => void;
   wide?: boolean;
+  autoPrint?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(
-    transitionOrder.bind(null, merchantId, orderId, action.to as OrderStatus),
-    initialFormState,
-  );
+  const [state, formAction, pending] = useActionState(async (prev: FormState, formData: FormData) => {
+    const result = await transitionOrder(merchantId, orderId, action.to as OrderStatus, prev, formData);
+    // Se imprime acá y no en un efecto: al aceptar, la tarjeta cambia de columna y se vuelve a montar.
+    const { auto } = readPrintSettings();
+    if (autoPrint && result.saved && auto !== "none") {
+      printOrder(merchantId, orderId, auto).catch(() => {
+        // Sin impresora no se frena el pedido: queda el botón de imprimir en la tarjeta.
+      });
+    }
+    return result;
+  }, initialFormState);
   const error = state.fieldErrors?.reason ?? state.message;
 
   return (

@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
-import { authOf, requireAuth } from "../identity/auth-plugin";
-import { enqueueTest, subscribe, unsubscribe } from "./service";
+import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { enqueueAdminTest, enqueueTest, subscribe, subscribeAdmin, unsubscribe, unsubscribeAdmin } from "./service";
 
 const merchantParams = z.object({ merchantId: z.uuid() });
 const security = [{ bearerAuth: [] }];
@@ -77,6 +77,62 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ db: Db; vapidPublicKey:
     },
     async (request, reply) => {
       await enqueueTest(db, request.params.merchantId, authOf(request).userId);
+      return reply.code(202).send(null);
+    },
+  );
+
+  // --- Alertas del admin (ADR 0060) ---
+
+  app.post(
+    "/admin/push-subscriptions",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["notifications"],
+        summary: "Registrar este navegador para recibir las alertas del admin",
+        description: "Pedidos que el comercio no vio en 3 minutos. Idempotente por endpoint.",
+        security,
+        body: z.object({ endpoint: endpointSchema, keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }) }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await subscribeAdmin(db, authOf(request).userId, request.body, request.headers["user-agent"]?.slice(0, 300) ?? null);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    "/admin/push-subscriptions/remove",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["notifications"],
+        summary: "Dejar de recibir las alertas del admin en este navegador",
+        security,
+        body: z.object({ endpoint: endpointSchema }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await unsubscribeAdmin(db, request.body.endpoint);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    "/admin/push-subscriptions/test",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["notifications"],
+        summary: "Mandar un aviso de prueba a los navegadores del admin",
+        security,
+        response: { 202: z.null(), ...errorResponses },
+      },
+    },
+    async (_request, reply) => {
+      await enqueueAdminTest(db);
       return reply.code(202).send(null);
     },
   );
