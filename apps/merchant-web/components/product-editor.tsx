@@ -4,6 +4,7 @@ import type { MenuProduct, MenuSection, ProductBody } from "@pedilo/api-client";
 import { type FormState, initialFormState, minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
 import { ChevronDown, ImagePlus, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { startTransition, useActionState, useRef, useState } from "react";
 
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
@@ -258,7 +259,21 @@ export function ProductEditor({
   /** Productos que puede traer un combo (ADR 0046): activos y que no son combos. */
   comboChoices?: Array<{ id: string; name: string }>;
 }) {
-  const [state, formAction, pending] = useActionState(action, initialFormState);
+  const [state, formAction, pending] = useActionState(async (prev: FormState, formData: FormData) => {
+    const result = await action(prev, formData);
+    if (result.saved) {
+      const savedProduct = JSON.parse(String(formData.get("product"))) as ProductBody;
+      posthog.capture("product_saved", {
+        operation: product ? "updated" : "created",
+        intent: formData.get("intent") === "another" ? "another" : "save",
+        variant_count: savedProduct.variants.length,
+        modifier_group_count: savedProduct.modifierGroups.length,
+        combo_item_count: savedProduct.comboItems?.length ?? 0,
+        has_photo: formData.has("file") || formData.has("catalogBarcode"),
+      });
+    }
+    return result;
+  }, initialFormState);
   const [draft, setDraft] = useState<Draft>(() => fromProduct(product, defaultSectionId));
   const [clientError, setClientError] = useState<string | null>(null);
   // Variantes y opciones plegadas mientras no haya ninguna: la mayoría de los productos no las usa.

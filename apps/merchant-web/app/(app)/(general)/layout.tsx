@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { PostHogLogoutForm, UserMenu } from "@/components/user-menu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/api";
@@ -19,11 +20,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={<Skeleton className="h-4 w-32" />}>
               <CurrentUser />
             </Suspense>
-            <form action={logout}>
+            <PostHogLogoutForm action={logout}>
               <Button type="submit" variant="ghost" size="sm">
                 Salir
               </Button>
-            </form>
+            </PostHogLogoutForm>
           </div>
         </div>
       </header>
@@ -34,5 +35,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function CurrentUser() {
   const me = await getCurrentUser();
-  return <span className="hidden text-sm text-muted-foreground sm:inline">{me.email ?? me.phone ?? ""}</span>;
+  return (
+    <>
+      <UserMenu userId={me.id} email={me.email} phone={me.phone} logout={logout} identifyOnly />
+      <span className="hidden text-sm text-muted-foreground sm:inline">{me.email ?? me.phone ?? ""}</span>
+    </>
+  );
 }
