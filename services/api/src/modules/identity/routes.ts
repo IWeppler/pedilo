@@ -6,7 +6,14 @@ import { errorResponseSchema, errorResponses, notFound } from "../../lib/errors"
 import { nameSchema } from "../../lib/schemas";
 import { type AccountDeletionConfig, deleteCustomerAccount } from "./account-deletion";
 import { authOf, requireAuth } from "./auth-plugin";
-import { addCustomerAddress, deleteCustomerAddress, getCustomerProfile, saveCustomerProfile, updateCustomerAddress } from "./service";
+import {
+  addCustomerAddress,
+  deleteCustomerAddress,
+  getCustomerProfile,
+  saveCustomerProfile,
+  setCustomerAnalyticsOptOut,
+  updateCustomerAddress,
+} from "./service";
 
 const meSchema = z.object({
   id: z.uuid(),
@@ -40,6 +47,7 @@ const customerProfileSchema = z.object({
   displayName: z.string(),
   phone: z.string(),
   email: z.string().nullable().describe("El de la cuenta (Google, Apple o email)"),
+  analyticsOptOut: z.boolean().describe("«No compartir datos de uso» (backlog 19.7)"),
   addresses: z.array(customerAddressSchema).describe("Direcciones guardadas (ADR 0034): Casa, Trabajo y otras, hasta 5"),
 });
 
@@ -101,6 +109,23 @@ export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
       },
     },
     (request) => saveCustomerProfile(db, authOf(request), request.body),
+  );
+
+  app.put(
+    "/customer/me/analytics",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["customers"],
+        summary: "Compartir o no datos de uso",
+        description:
+          "«No compartir datos de uso» (backlog 19.7, ADR 0062). Con `optOut: true` la API deja de mandar a PostHog los eventos de los pedidos de esta cuenta; la app apaga su propio envío aparte.",
+        security,
+        body: z.object({ optOut: z.boolean() }),
+        response: { 200: customerProfileSchema, ...errorResponses },
+      },
+    },
+    (request) => setCustomerAnalyticsOptOut(db, authOf(request), request.body.optOut),
   );
 
   app.post(

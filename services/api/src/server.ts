@@ -3,6 +3,7 @@ import { createLiveHub } from "./lib/live-events";
 import { createTokenVerifier } from "./auth";
 import { loadConfig } from "./config";
 import { createDb } from "./db/client";
+import { initAnalytics, shutdownAnalytics } from "./lib/analytics";
 import { startIntervalWorker } from "./lib/interval-worker";
 import { processEmailOutbox } from "./modules/notifications/email";
 import { processOutbox } from "./modules/notifications/service";
@@ -28,6 +29,7 @@ const live = await createLiveHub(listen).catch((err: unknown) => {
   return null;
 });
 const tokenVerifier = await createTokenVerifier(config);
+initAnalytics(config.analytics);
 const mp = config.mercadoPago;
 const paymentsCtx: PaymentsContext | null = mp
   ? {
@@ -54,6 +56,7 @@ if (config.auth.mode === "supabase" && !config.supabaseAdmin) {
   app.log.warn("Sin SUPABASE_SECRET_KEY: los clientes no pueden eliminar su cuenta desde la app.");
 }
 if (!config.masterCatalog) app.log.warn("Catálogo maestro sin configurar (CATALOGO_MAESTRO_SUPABASE_URL/_PUBLISHABLE_KEY): sin búsqueda en el catálogo.");
+if (!config.analytics) app.log.warn("PostHog sin configurar (POSTHOG_API_KEY): la API no manda eventos de analítica.");
 if (!mp) app.log.warn("Mercado Pago sin configurar (MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY): sin pago con tarjeta.");
 else app.log.info({ testMode: mp.testMode, webhook: mp.notificationUrl !== null }, "Mercado Pago habilitado");
 
@@ -104,6 +107,7 @@ const shutdown = async (signal: string) => {
   await Promise.all(workers.map((w) => w.stop()));
   await app.close();
   await live?.close();
+  await shutdownAnalytics();
   await close();
   process.exit(0);
 };

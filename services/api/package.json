@@ -45,6 +45,7 @@
     "jose": "^6.2.18",
     "mercadopago": "^3.6.2",
     "postgres": "^4.1.1",
+    "posthog-node": "^6.6.0",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "web-push": "^4.0.0",

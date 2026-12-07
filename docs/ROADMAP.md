@@ -64,6 +64,7 @@ Falta:
 - ✅ Planes, comisiones y ledger (E9): pricing versionado en la base, plan por comercio con historial, comisión por tramos y tope congelada en cada pedido, devengo al completar, ajustes del admin, simulador ([ADR 0012](adr/0012-planes-comisiones-y-ledger.md)).
 - ✅ Liquidación semanal: corte los lunes, vencimiento, pagos parciales registrados por el admin, estado derivado y todo append-only ([ADR 0013](adr/0013-liquidacion-semanal.md)).
 - ✅ Errores y trazas con Sentry en la API y el panel de comercios ([ADR 0061](adr/0061-sentry.md)). Faltan el panel del admin y las apps móviles.
+- ✅ Analítica de producto con PostHog en la app del cliente y la API: plan de eventos tipado, embudo hasta el pedido entregado y «No compartir datos de uso» ([ADR 0062](adr/0062-analitica-de-producto.md)). Faltan la app del repartidor y los paneles.
 - ✅ Pedidos en vivo y alertas del admin: pedidos que el comercio no vio en 3 minutos (aviso en el navbar con sonido y Web Push con la pestaña cerrada), reembolsos bloqueados y webhooks de Mercado Pago con error ([ADR 0060](adr/0060-pedidos-en-vivo-y-alertas-del-admin.md)).
 - ⬜ Mora escalonada (SPEC §8.4, requiere validación legal), anulación de pagos, cobro de la mensualidad.
 

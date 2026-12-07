@@ -37,6 +37,7 @@ import { AppError, badRequest, conflict, isUniqueViolation, notFound, tooManyReq
 import { publishLive } from "../../lib/live-events";
 import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { getProductsForOrder } from "../menu/service";
+import { trackOrderStatus } from "./analytics";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
@@ -683,6 +684,8 @@ export async function createOrder(
         actorUserId: opts.customerUserId ?? null,
       });
       if (digital) return id;
+      const [created] = await tx.select().from(orders).where(eq(orders.id, id));
+      await trackOrderStatus(tx, created!, null, OrderStatus.PLACED, "CUSTOMER", now);
       // Aviso push al comercio: misma transacción, se envía después (outbox, ADR 0009).
       await enqueueOrderPlaced(tx, {
         id,
@@ -1310,6 +1313,8 @@ async function applyTransition(
     reason: actor.reason,
     createdAt: at,
   });
+  // Analítica (ADR 0062): llegó al comercio, se entregó o se cayó.
+  await trackOrderStatus(tx, updated!, row.status, to, actor.actorType, at);
   // Venta concluida: se devenga la comisión en el ledger (SPEC §6.3), en la misma transacción.
   // Con tarjeta la comisión ya la retuvo el split (application_fee): no es deuda del comercio.
   // Lo mismo con la tarifa de servicio (ADR 0049): en efectivo o transferencia la cobró el comercio.

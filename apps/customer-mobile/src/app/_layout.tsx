@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 
 import { fontAssets } from "@/components/text";
 import { ErrorState, Loading } from "@/components/ui";
+import { AnalyticsProvider, identifyCustomer, resetAnalytics } from "@/lib/analytics";
 import { useAccountOrders, useCustomerProfile } from "@/lib/api";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
@@ -62,15 +63,26 @@ function AccountSync() {
 function Routes() {
   const t = useTheme();
   const queryClient = useQueryClient();
-  const { status, recovering, signOut } = useAuth();
+  const { status, recovering, signOut, user } = useAuth();
   const signedIn = status === "signedIn";
   // Volvió del link de «¿Olvidaste tu contraseña?»: primero elige la nueva.
   const resetting = signedIn && recovering;
   const profile = useCustomerProfile(signedIn && !resetting);
   // Al salir, no queda nada de la cuenta anterior en memoria.
   useEffect(() => {
-    if (status === "signedOut") queryClient.removeQueries({ queryKey: ["customer"] });
+    if (status === "signedOut") {
+      queryClient.removeQueries({ queryKey: ["customer"] });
+      resetAnalytics();
+    }
   }, [status, queryClient]);
+
+  // Analítica (ADR 0062): con el perfil completo, los eventos se unen a la cuenta (solo su id) y
+  // se respeta «No compartir datos de uso».
+  const analyticsUserId = signedIn && !resetting && profile.data ? user?.id : undefined;
+  const analyticsOptOut = profile.data?.analyticsOptOut ?? false;
+  useEffect(() => {
+    if (analyticsUserId) identifyCustomer(analyticsUserId, analyticsOptOut);
+  }, [analyticsUserId, analyticsOptOut]);
 
   if (status === "loading" || (signedIn && !resetting && profile.isPending)) return <Loading />;
   if (signedIn && !resetting && profile.isError) {
@@ -152,6 +164,7 @@ export default function RootLayout() {
   if (!fontsReady) return null;
 
   return (
+    <AnalyticsProvider>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
       <CityProvider>
@@ -165,5 +178,6 @@ export default function RootLayout() {
       </CityProvider>
       </AuthProvider>
     </QueryClientProvider>
+    </AnalyticsProvider>
   );
 }
