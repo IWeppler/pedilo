@@ -1,4 +1,5 @@
 import { ApiError } from "@pedilo/api-client";
+import * as Sentry from "@sentry/react-native";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
@@ -18,6 +19,15 @@ import { DeliveryAddressProvider } from "@/lib/addresses";
 import { CityProvider } from "@/lib/city";
 import { MyOrdersProvider, useMyOrders } from "@/lib/my-orders";
 import { useTheme } from "@/lib/theme";
+
+// Sin DSN, Sentry queda apagado. El DSN es público; el token de subida vive solo en el entorno de EAS.
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  enabled: Boolean(process.env.EXPO_PUBLIC_SENTRY_DSN),
+  sendDefaultPii: false,
+  environment: __DEV__ ? "development" : "production",
+  tracesSampleRate: __DEV__ ? 1 : 0.1,
+});
 
 // La pantalla de inicio queda hasta que cargan las tipografías.
 void SplashScreen.preventAutoHideAsync();
@@ -137,6 +147,7 @@ function Routes() {
           <Stack.Screen name="delete-account" options={MODAL} />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
+        {process.env.EXPO_PUBLIC_SENTRY_TEST_MODE === "true" && <Stack.Screen name="sentry-check" />}
       </Stack>
     </>
   );
@@ -152,7 +163,7 @@ const MODAL = {
   animation: Platform.OS === "android" ? "slide_from_bottom" : "default",
 } as const;
 
-export default function RootLayout() {
+function RootLayout() {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
   );
@@ -184,3 +195,5 @@ export default function RootLayout() {
     </AnalyticsProvider>
   );
 }
+
+export default Sentry.wrap(RootLayout);

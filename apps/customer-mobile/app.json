@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Pedilo",
+    "name": "Voyya",
     "slug": "pedilo-customer",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ar.pedilo.customer",
+      "package": "ar.voyya.customer",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -44,7 +44,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Pedilo usa tu ubicación para encontrar tu ciudad y mostrarte los comercios cercanos.",
+          "locationWhenInUsePermission": "Voyya usa tu ubicación para encontrar tu ciudad y mostrarte los comercios cercanos.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "isAndroidBackgroundLocationEnabled": false
@@ -53,7 +53,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Pedilo usa tus fotos solo para adjuntarlas a un reclamo.",
+          "photosPermission": "Voyya usa tus fotos solo para adjuntarlas a un reclamo.",
           "cameraPermission": false,
           "microphonePermission": false
         }

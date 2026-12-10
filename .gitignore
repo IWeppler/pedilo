@@ -51,6 +51,9 @@ web-build/
 *.mobileprovision
 android/
 ios/
+**/google-services.json
+**/firebase-service-account*.json
+**/*firebase-adminsdk*.json
 
 # env de ejemplo sí se commitea
 !.env.example
