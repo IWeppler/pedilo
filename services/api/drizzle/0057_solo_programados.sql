@@ -1,0 +1,2 @@
+ALTER TABLE "branches" ADD COLUMN "scheduled_only" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "branches" ADD CONSTRAINT "branches_scheduled_only_check" CHECK (NOT "branches"."scheduled_only" OR "branches"."scheduling_enabled");

@@ -39,6 +39,7 @@ const REASON_MESSAGES: Record<string, string> = {
   BRANCH_CLOSED: "El comercio cerró hace un momento. Probá más tarde.",
   MERCHANT_PAUSED: "El comercio pausó los pedidos por un rato. Probá en unos minutos.",
   SCHEDULING_DISABLED: "El comercio dejó de aceptar pedidos programados.",
+  SCHEDULING_ONLY: "Este comercio solo acepta pedidos programados. Elegí una franja.",
   SLOT_UNAVAILABLE: "Ese horario ya no está disponible. Elegí otro.",
   SLOT_FULL: "Ese horario se llenó. Elegí otro.",
   PAYMENT_METHOD_NOT_AVAILABLE: "El comercio dejó de aceptar ese medio de pago. Elegí otro.",
@@ -125,7 +126,8 @@ export default function CartScreen() {
 
   // Valores efectivos (defaults según lo que ofrece la sucursal).
   const canSchedule = Boolean(branch?.scheduling.enabled);
-  const timing = when ?? (branch && !branch.openNow && canSchedule ? "LATER" : "NOW");
+  const scheduledOnly = Boolean(branch?.scheduling.scheduledOnly);
+  const timing = when ?? (branch && canSchedule && (scheduledOnly || !branch.openNow) ? "LATER" : "NOW");
   const payments = menu.data?.merchant.payment;
   const paymentMethod: PayMethod =
     payWith ?? (payments?.cash === false ? (payments.transfer ? "TRANSFER" : payments.card ? "MERCADO_PAGO" : "CASH") : "CASH");
@@ -144,12 +146,13 @@ export default function CartScreen() {
 
   // Cotización (ADR 0030): subtotal, descuento de la promo y total con las reglas de la API.
   const quote = useOrderQuote(
-    cart && mode
+    cart && mode && (!scheduledOnly || Boolean(timing === "LATER" && slot))
       ? {
           merchantSlug: cart.merchantSlug,
           branchId: cart.branchId,
           fulfillmentType: mode,
           ...(mode === "DELIVERY" && zone && { deliveryZoneId: zone.id }),
+          ...(timing === "LATER" && slot && { scheduledFor: slot }),
           ...(coupon && { couponCode: coupon }),
           items: cart.lines.map((l) => ({
             productId: l.productId,
@@ -603,8 +606,16 @@ export default function CartScreen() {
                 {canSchedule && (
                   <DetailRow
                     icon={timing === "NOW" ? "bolt" : "calendar"}
-                    title={timing === "NOW" ? "Lo antes posible" : slot ? describeSlot(slot, branch.timezone) : "Programar"}
-                    detail={timing === "NOW" ? eta : slot ? "Pedido programado" : "Elegí un horario"}
+                    title={
+                      scheduledOnly
+                        ? slot ? describeSlot(slot, branch.timezone) : "Solo programados"
+                        : timing === "NOW" ? "Lo antes posible" : slot ? describeSlot(slot, branch.timezone) : "Programar"
+                    }
+                    detail={
+                      scheduledOnly
+                        ? slot ? "Pedido programado" : "Elegí una franja"
+                        : timing === "NOW" ? eta : slot ? "Pedido programado" : "Elegí un horario"
+                    }
                     detailTone={timing === "LATER" && !slot ? "danger" : undefined}
                     action="Cambiar"
                     actionLabel="Cambiar cuándo lo recibís"
@@ -613,7 +624,7 @@ export default function CartScreen() {
                   >
                     {expanded === "when" && (
                       <>
-                        {branch.openNow && (
+                        {branch.openNow && !scheduledOnly && (
                           <OptionRow
                             label="Lo antes posible"
                             detail={eta}
@@ -624,7 +635,12 @@ export default function CartScreen() {
                             }}
                           />
                         )}
-                        <OptionRow label="Programar" detail="Elegí día y horario" selected={timing === "LATER"} onPress={() => setWhen("LATER")} />
+                        <OptionRow
+                          label={scheduledOnly ? "Elegí una franja" : "Programar"}
+                          detail={scheduledOnly ? "Este comercio solo recibe pedidos programados" : "Elegí día y horario"}
+                          selected={timing === "LATER"}
+                          onPress={() => setWhen("LATER")}
+                        />
                         {timing === "LATER" &&
                           (slots.data ? (
                             <SlotPicker

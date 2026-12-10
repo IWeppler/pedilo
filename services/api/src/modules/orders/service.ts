@@ -491,6 +491,8 @@ export async function createOrder(
     ) {
       throw conflict("Ese horario ya no está disponible. Elegí otro.", { reason: "SLOT_UNAVAILABLE" });
     }
+  } else if (branch.scheduling.scheduledOnly) {
+    throw conflict("Este comercio solo acepta pedidos programados. Elegí una franja.", { reason: "SCHEDULING_ONLY" });
   } else if (merchant.paused) {
     throw conflict("El comercio pausó los pedidos por un rato. Probá en unos minutos.", {
       reason: "MERCHANT_PAUSED",
@@ -790,6 +792,9 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   if (!merchant) throw notFound("Comercio");
   const branch = merchant.branches.find((b) => b.id === input.branchId);
   if (!branch) throw badRequest("Sucursal inválida", { field: "branchId" });
+  if (branch.scheduling.scheduledOnly && !input.scheduledFor) {
+    throw conflict("Este comercio solo acepta pedidos programados. Elegí una franja.", { reason: "SCHEDULING_ONLY" });
+  }
   const zone = input.fulfillmentType === FulfillmentType.DELIVERY ? branch.zones.find((z) => z.id === input.deliveryZoneId) : undefined;
   const lines = await priceLines(db, merchant.id, input.items);
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);

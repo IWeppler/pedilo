@@ -98,6 +98,7 @@ const openingRangeSchema = z.object({
 
 const schedulingSchema = z.object({
   enabled: z.boolean().describe("Acepta pedidos programados"),
+  scheduledOnly: z.boolean().describe("No acepta pedidos inmediatos; el cliente debe elegir una franja"),
   leadMinutes: z.number().int().min(15).max(2880).describe("Anticipación mínima en minutos"),
   maxDays: z.number().int().min(1).max(14).describe("Hasta cuántos días adelante"),
   slotCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos por franja de 30 min; null = sin límite"),
@@ -572,6 +573,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .nullable()
                 .describe("Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre"),
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
+              scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
               isNew: z.boolean().describe("Aprobado en los últimos 30 días: «Nuevo en Pedilo»"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,

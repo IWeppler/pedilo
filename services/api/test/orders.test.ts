@@ -636,7 +636,7 @@ describe("pedidos programados (ADR 0011)", () => {
       payload: { scheduling: { enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1 } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1 });
+    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1, scheduledOnly: false });
   });
 
   it("cerrado ahora: sin franja → BRANCH_CLOSED avisando que se puede programar", async () => {
