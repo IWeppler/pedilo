@@ -43,5 +43,5 @@ Así el comercio paga un monto fijo y predecible, y no tiene incentivo para cobr
 
 - El cliente paga $300 más por pedido y lo ve como «Tarifa de servicio». El comercio paga un monto fijo y no ve más comisiones en sus pedidos nuevos.
 - Migración `0059_suscripciones_comercios.sql`: tablas `subscription_terms` y `subscription_payments`.
-- Pendiente: que el comercio pague la cuota y la tarifa con un link de Mercado Pago desde su panel, y la mora escalonada (`MODELO-DE-NEGOCIO.md`, requiere validación legal). Hoy el admin registra los pagos a mano.
+- El comercio paga la cuota y las liquidaciones con un link de Mercado Pago desde su panel, con mora escalonada ([ADR 0068](0068-pago-del-comercio-y-mora.md)). El admin puede seguir registrando pagos a mano.
 - Pendiente: el mínimo de $10.000 para liquidar tarifas y el límite de $20.000 son constantes en el código. Según la regla de configuración de negocio, tienen que pasar a la base y editarse desde el admin.

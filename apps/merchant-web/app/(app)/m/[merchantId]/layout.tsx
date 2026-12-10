@@ -2,6 +2,7 @@ import { BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { BillingNotice } from "@/components/billing-notice";
 import { MerchantNav, type NavKey } from "@/components/merchant-nav";
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
 import { NAVBAR_TITLE_ID } from "@/components/page-header";
@@ -48,6 +49,9 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               <Suspense fallback={null}>
                 <Strikes params={params} />
               </Suspense>
+              <Suspense fallback={null}>
+                <Billing params={params} />
+              </Suspense>
               {children}
             </main>
           </div>
@@ -68,6 +72,11 @@ async function Availability({ params }: { params: Params }) {
 async function Strikes({ params }: { params: Params }) {
   const { merchantId } = await params;
   return <StrikesNotice merchantId={merchantId} />;
+}
+
+async function Billing({ params }: { params: Params }) {
+  const { merchantId } = await params;
+  return <BillingNotice merchantId={merchantId} />;
 }
 
 async function Sidebar({ params }: { params: Params }) {

@@ -58,6 +58,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0064](0064-datos-de-quien-recibe.md) | Nombre y teléfono de otra persona que recibe el pedido | Aceptada |
 | [0065](0065-categorias-del-inicio-y-promociones.md) | Categorías del inicio administrables y promociones con imagen amplia | Aceptada |
 | [0066](0066-tarifa-de-servicio-y-cuota-mensual.md) | Tarifa de servicio al cliente y cuota mensual del comercio | Aceptada |
+| [0068](0068-pago-del-comercio-y-mora.md) | Pago del comercio con link de Mercado Pago y mora escalonada | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

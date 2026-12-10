@@ -1,31 +1,42 @@
 import { formatARS, SETTLEMENT_STATUS_LABELS } from "@pedilo/domain";
-import { COMMISSION_ENTRY_LABELS, formatDateTime } from "@pedilo/web-utils";
+import { COMMISSION_ENTRY_LABELS, formatDateTime, formatDay, formatMonth } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { SubmitButton } from "@/components/submit-button";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { merchantCall } from "@/lib/api";
 
+import { payDebt } from "../actions";
+
 type Props = PageProps<"/m/[merchantId]/billing">;
 
-export default function BillingPage({ params }: Props) {
+export default function BillingPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<TableSkeleton rows={6} />}>
-      <Billing params={params} />
+      <Billing params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Billing({ params }: { params: Props["params"] }) {
+async function Billing({ params, searchParams }: { params: Props["params"]; searchParams: Props["searchParams"] }) {
   const { merchantId } = await params;
-  const [b, subscription] = await Promise.all([
+  const { pago } = await searchParams;
+  const [b, subscription, debt] = await Promise.all([
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/billing", { params: { path: { merchantId } } }), { notFoundOn404: true }),
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/subscription", { params: { path: { merchantId } } }), { notFoundOn404: true }),
+    merchantCall(
+      (api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId }, query: { sync: "true" } } }),
+      { notFoundOn404: true },
+    ),
   ]);
+  const weekOf = new Map(b.settlements.map((s) => [s.id, s.periodEnd]));
+  const returned = typeof pago === "string" ? pago : null;
   return (
     <>
       <PageHeader
@@ -37,6 +48,60 @@ async function Billing({ params }: { params: Props["params"] }) {
           </Link>
         }
       />
+
+      {returned === "error" && (
+        <Alert variant="destructive">
+          <AlertDescription>No se pudo abrir el pago. Probá de nuevo en unos minutos.</AlertDescription>
+        </Alert>
+      )}
+      {returned && returned !== "error" && (
+        <Alert>
+          <AlertDescription>
+            {debt.totalMinor === 0
+              ? "Recibimos tu pago. ¡Gracias!"
+              : "Si ya pagaste, Mercado Pago puede tardar unos minutos en confirmarlo. Volvé a entrar en un rato."}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pendiente de pago</CardTitle>
+          <CardDescription>La cuota del mes y las liquidaciones, en un solo pago. Se salda primero lo más viejo.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {debt.totalMinor === 0 ? (
+            <p className="text-sm text-muted-foreground">Estás al día.</p>
+          ) : (
+            <>
+              <p className="text-3xl font-semibold tabular-nums">{formatARS(debt.totalMinor)}</p>
+              <ul className="grid gap-1 text-sm">
+                {debt.items.map((item) => (
+                  <li key={item.month ?? item.settlementId} className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      {item.month ? (
+                        `Cuota de ${formatMonth(item.month)}`
+                      ) : (
+                        <Link href={`/m/${merchantId}/billing/settlements/${item.settlementId}`} className="underline underline-offset-2">
+                          Liquidación hasta el {formatDay(weekOf.get(item.settlementId!) ?? item.startsAt)}
+                        </Link>
+                      )}
+                    </span>
+                    <span className="tabular-nums">{formatARS(item.outstandingMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+              {debt.checkoutAvailable ? (
+                <form action={payDebt.bind(null, merchantId)}>
+                  <SubmitButton pendingText="Abriendo Mercado Pago…">Pagar {formatARS(debt.totalMinor)} con Mercado Pago</SubmitButton>
+                </form>
+              ) : (
+                <p className="text-sm text-muted-foreground">Por ahora el pago se coordina con el equipo de VoyYa.</p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

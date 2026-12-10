@@ -406,6 +406,22 @@ export async function disconnectMercadoPago(merchantId: string): Promise<void> {
   revalidatePath(`${home(merchantId)}/profile`);
 }
 
+// --- Pago de la cuota y los cargos (ADR 0068) ---
+
+/** Pide el link de Mercado Pago por todo lo pendiente y manda al comercio a pagar. */
+export async function payDebt(merchantId: string): Promise<void> {
+  let url: string;
+  try {
+    ({ url } = await merchantCall((api) =>
+      api.POST("/v1/merchants/{merchantId}/debt/checkout", { params: { path: { merchantId } } }),
+    ));
+  } catch (err) {
+    if (err instanceof ApiError) redirect(`${home(merchantId)}/billing?pago=error`);
+    throw err;
+  }
+  redirect(url);
+}
+
 // --- Pausa y demora desde el navbar (ADR 0056) ---
 
 export type AvailabilityChoice = { mode: "OPEN" } | { mode: "PAUSED" } | { mode: "DELAYED"; delayMinutes: 15 | 30 | 45 };

@@ -6,11 +6,28 @@ export const PLAN_LABELS: Record<"EMPRENDEDOR" | "NEGOCIO" | "PRO", string> = {
   PRO: "Pro",
 };
 
-export const SETTLEMENT_PAYMENT_METHOD_LABELS: Record<"TRANSFER" | "CASH" | "OTHER", string> = {
+export const SETTLEMENT_PAYMENT_METHOD_LABELS: Record<"TRANSFER" | "CASH" | "OTHER" | "MERCADO_PAGO", string> = {
   TRANSFER: "Transferencia",
   CASH: "Efectivo",
   OTHER: "Otro",
+  /** Lo pagó el comercio desde su panel (ADR 0068). */
+  MERCADO_PAGO: "Mercado Pago",
 };
+
+/** "2026-12" → "diciembre de 2026". */
+export function formatMonth(month: string): string {
+  return new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
+}
+
+/** ISO → "lunes 14 de diciembre" (hora de Argentina). */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(new Date(iso));
+}
 
 export const COMMISSION_ENTRY_LABELS: Record<"ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE", string> = {
   ACCRUED: "Comisión",
