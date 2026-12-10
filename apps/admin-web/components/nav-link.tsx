@@ -18,6 +18,7 @@ export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/cancellations", label: "Cancelaciones", icon: Ban },
   { href: "/promotions", label: "Promos de Pedilo", icon: BadgePercent },
   { href: "/ads", label: "Moderación publicitaria", icon: Megaphone },
+  { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
   { href: "/cities", label: "Ciudades", icon: MapPin },
   { href: "/categories", label: "Categorías", icon: Tags },
 ];
