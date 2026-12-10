@@ -82,7 +82,6 @@ Falta:
 - ✅ Seguimiento en vivo: el repartidor comparte su ubicación solo durante el reparto (también en segundo plano con build propio); el comercio la ve en el panel y el cliente en un mapa desde que el pedido sale ([ADR 0022](adr/0022-seguimiento-en-vivo.md)). Falta la clave de Google Maps para los builds y probarlo en la calle (G2).
 - ✅ Punto exacto de entrega: el cliente confirma su puerta moviendo el mapa; el repartidor navega a ese punto y el seguimiento muestra casa y repartidor ([ADR 0023](adr/0023-punto-exacto-de-entrega.md)).
 - 🟡 Push al cliente y al repartidor ([ADR 0020](adr/0020-avisos-y-metricas-de-reclamos.md), [ADR 0025](adr/0025-push-de-ofertas-al-repartidor.md)): Firebase tiene registrados `ar.voyya.customer` y `ar.voyya.courier`; cada proyecto EAS tiene su `google-services.json` y la credencial FCM V1 asignada. Falta generar builds propios y probar las push con la pantalla bloqueada (G2). ✅ Push del chat en las tres partes ([ADR 0058](adr/0058-chat-del-pedido.md)) y de las incidencias del reparto al comercio ([ADR 0067](adr/0067-avisos-de-incidencias-del-reparto.md)).
-- ⬜ Ingreso con Google en la app del repartidor: «Continuar con Google» como botón principal (Google Sign-In nativo + `signInWithIdToken` de Supabase; requiere build propio, no corre en Expo Go) y el código por email como alternativa. Falta crear los clientes OAuth (web y Android con el SHA-1 de EAS) y activar el proveedor en Supabase. Apple, cuando haya app de iOS.
 
 ## Fase 4 — Piloto Tostado (E8, E9, E10, E11)
 
