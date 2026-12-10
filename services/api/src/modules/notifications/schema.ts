@@ -68,6 +68,8 @@ export const NotificationKind = {
   CHAT_MESSAGE: "CHAT_MESSAGE",
   /** Al admin: un pedido que nadie del comercio vio en 3 minutos (ADR 0060). */
   ORDER_UNSEEN: "ORDER_UNSEEN",
+  /** Al comercio: el repartidor dejó un envío o no pudo entregarlo (ADR 0067). */
+  DELIVERY_INCIDENT: "DELIVERY_INCIDENT",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 
