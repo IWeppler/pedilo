@@ -33,7 +33,7 @@ export async function createCategory(_prev: FormState, formData: FormData): Prom
           parentId: optionalText(formData, "parentId") ?? null,
           ...(kind === "MERCHANT" && { commissionCategory: commissionCategory(formData) }),
           sortOrder: optionalInt(formData, "sortOrder"),
-          ...(kind === "PRODUCT" && { featuredOrder: optionalInt(formData, "featuredOrder") ?? null }),
+          featuredOrder: optionalInt(formData, "featuredOrder") ?? null,
           active: checkbox(formData, "active"),
         },
       }),
@@ -42,6 +42,7 @@ export async function createCategory(_prev: FormState, formData: FormData): Prom
     return errorToFormState(err, values);
   }
   revalidatePath("/categories");
+  revalidatePath("/categories/home");
   redirect(`/categories?kind=${kind}`);
 }
 
@@ -58,7 +59,7 @@ export async function updateCategory(id: string, _prev: FormState, formData: For
           parentId: optionalText(formData, "parentId") ?? null,
           ...(kind === "MERCHANT" && { commissionCategory: commissionCategory(formData) }),
           sortOrder: optionalInt(formData, "sortOrder"),
-          ...(kind === "PRODUCT" && { featuredOrder: optionalInt(formData, "featuredOrder") ?? null }),
+          featuredOrder: optionalInt(formData, "featuredOrder") ?? null,
           active: checkbox(formData, "active"),
         },
       }),
@@ -67,5 +68,6 @@ export async function updateCategory(id: string, _prev: FormState, formData: For
     return errorToFormState(err, values);
   }
   revalidatePath("/categories");
+  revalidatePath("/categories/home");
   redirect(`/categories?kind=${kind}`);
 }

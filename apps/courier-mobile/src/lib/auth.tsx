@@ -1,10 +1,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import { setTokenSource } from "./api";
 import { unregisterForOffers } from "./push";
 import { kv } from "./storage";
+import { stopAnalytics } from "./analytics-client";
 
 /**
  * Sesión del repartidor (ADR 0004/0015).
@@ -45,6 +47,7 @@ type Status = "loading" | "signedOut" | "signedIn";
 
 interface AuthValue {
   status: Status;
+  userId: string | null;
   email: string | null;
   sendCode: (email: string) => Promise<string | null>;
   verifyCode: (email: string, code: string) => Promise<string | null>;
@@ -54,8 +57,11 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>("loading");
   const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const analyticsUser = useRef<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -63,9 +69,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const session = (await supabase?.auth.getSession())?.data.session;
       if (cancelled) return;
       setEmail(session?.user.email ?? null);
+      analyticsUser.current = session?.user.id ?? null;
+      setUserId(analyticsUser.current);
       setStatus(session ? "signedIn" : "signedOut");
     })();
     const sub = supabase?.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user.id ?? null;
+      if (analyticsUser.current !== nextUser) {
+        stopAnalytics();
+        queryClient.removeQueries({ queryKey: ["courier"] });
+        queryClient.removeQueries({ queryKey: ["usage-preference"] });
+      }
+      analyticsUser.current = nextUser;
+      setUserId(nextUser);
       setEmail(session?.user.email ?? null);
       setStatus((prev) => (session ? "signedIn" : prev === "loading" ? prev : "signedOut"));
     });
@@ -79,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub?.data.subscription.unsubscribe();
       appState.remove();
     };
-  }, []);
+  }, [queryClient]);
 
   const sendCode = useCallback(async (address: string) => {
     if (!supabase) return "El login por email no está configurado en esta versión.";
@@ -95,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    stopAnalytics();
     // Antes de perder la sesión: este celular deja de recibir ofertas de esta cuenta.
     await unregisterForOffers();
     await supabase?.auth.signOut();
@@ -102,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, email, sendCode, verifyCode, signOut }),
-    [status, email, sendCode, verifyCode, signOut],
+    () => ({ status, userId, email, sendCode, verifyCode, signOut }),
+    [status, userId, email, sendCode, verifyCode, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

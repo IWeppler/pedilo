@@ -101,7 +101,7 @@ describe("promociones del comercio (ADR 0030)", () => {
     expect(JSON.stringify([menu, list, banner])).not.toContain("BIENVENIDA30");
   });
 
-  it("el pedido lleva la oferta: total y comisión sobre lo descontado", async () => {
+  it("el pedido lleva la oferta y descuenta el importe del total", async () => {
     const buyer = await ctx.customerToken();
     const res = await placeOrder(buyer, [[pizza, 2], [coca, 1]]);
     expect(res.statusCode).toBe(201);
@@ -114,9 +114,9 @@ describe("promociones del comercio (ADR 0030)", () => {
     });
     const orders = (await req("GET", `/v1/merchants/${merchantId}/orders?scope=active`, { token: owner })).json() as Array<{
       id: string;
-      commission: { basisMinor: number };
+      commission: unknown;
     }>;
-    expect(orders.find((o) => o.id === res.json().order.id)!.commission.basisMinor).toBe(1_590_000);
+    expect(orders.find((o) => o.id === res.json().order.id)!.commission).toBeNull();
   });
 
   it("cotización: cupón mejor, cupón peor que la oferta y cupones que no sirven", async () => {
@@ -258,8 +258,8 @@ describe("promos de Pedilo (ADR 0047)", () => {
     expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 0, platformPromotion: null });
 
     for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(placed.id, to)).statusCode).toBe(200);
-    // Comisión del 3% sobre $8.100 ($243) menos el crédito de $1.000: queda saldo a favor.
-    expect((await balance()) - before).toBe(24_300 - 100_000);
+    // Al completarse se acredita el descuento de $1.000 financiado por VoyYa.
+    expect((await balance()) - before).toBe(-100_000);
 
     await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida Pedilo", benefit: "FIXED", value: 100_000 });
     await req("PUT", `/v1/merchants/${merchantId}/promotions/${offer.id}`, {
@@ -345,7 +345,7 @@ describe("envío gratis del comercio", () => {
     expect(menu.offers[0]).toMatchObject({ label: "Envío gratis" });
   });
 
-  it("descuenta el envío, conserva su costo y no baja la comisión", async () => {
+  it("descuenta el envío del total y conserva el costo para el repartidor", async () => {
     const res = await req("POST", "/v1/public/orders", {
       token: await ctx.customerToken(),
       headers: { "idempotency-key": `envio-${++seq}-${Date.now()}` },
@@ -359,12 +359,7 @@ describe("envío gratis del comercio", () => {
       discountMinor: 120_000,
       promotion: { label: "Envío gratis", freeDelivery: true },
     });
-    const orders = (await req("GET", `/v1/merchants/${shopId}/orders?scope=active`, { token: owner })).json() as Array<{
-      id: string;
-      commission: { basisMinor: number };
-    }>;
-    // La comisión es sobre los productos: el envío regalado no la baja.
-    expect(orders.find((o) => o.id === res.json().order.id)!.commission.basisMinor).toBe(1_200_000);
+    expect(res.json().order.totalMinor).toBe(1_200_000);
   });
 
   it("no aplica a un retiro ni debajo del mínimo; Pedilo no regala un envío ya regalado", async () => {

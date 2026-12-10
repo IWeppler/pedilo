@@ -1,11 +1,13 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 
 import { kv } from "./storage";
+import { resetAnalytics } from "./analytics";
 
 /**
  * Cuenta del cliente (Supabase Auth, ADR 0026): Google, Apple o email y contraseña
@@ -153,8 +155,10 @@ export async function completeSignInFromUrl(code: string | undefined): Promise<b
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>(supabase ? "loading" : "signedOut");
   const [user, setUser] = useState<User | null>(null);
+  const analyticsUser = useRef<string | null>(null);
   const recovering = useSyncExternalStore(subscribeRecovery, () => recoveryPending, () => false);
 
   useEffect(() => {
@@ -163,9 +167,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ data }) => {
       if (cancelled) return;
       setUser(data.session?.user ?? null);
+      analyticsUser.current = data.session?.user.id ?? null;
       setStatus(data.session ? "signedIn" : "signedOut");
     });
     const sub = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user.id ?? null;
+      if (analyticsUser.current !== nextUser) {
+        resetAnalytics();
+        queryClient.removeQueries({ queryKey: ["customer"] });
+      }
+      analyticsUser.current = nextUser;
       setUser(session?.user ?? null);
       setStatus(session ? "signedIn" : "signedOut");
     });
@@ -182,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub.data.subscription.unsubscribe();
       appState?.remove();
     };
-  }, []);
+  }, [queryClient]);
 
   const signIn = useCallback(async (provider: SignInProvider): Promise<SignInResult> => {
     if (!supabase) return "El ingreso con cuenta no está configurado en esta versión.";
@@ -266,6 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    resetAnalytics();
     await supabase?.auth.signOut();
     setUser(null);
     setStatus("signedOut");

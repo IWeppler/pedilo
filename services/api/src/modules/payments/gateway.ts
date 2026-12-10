@@ -1,4 +1,4 @@
-import { MercadoPagoConfig, Payment, PaymentRefund } from "mercadopago";
+import { MercadoPagoConfig, Payment, PaymentRefund, Preference } from "mercadopago";
 
 /**
  * Lo que Pedilo necesita de Mercado Pago (ADR 0021), detrás de una interfaz: así los tests usan un
@@ -37,6 +37,15 @@ export interface ProviderPayment {
   transactionAmount: number;
 }
 
+export interface CreateWalletPreferenceInput {
+  transactionAmount: number;
+  marketplaceFee: number;
+  externalReference: string;
+  description: string;
+  notificationUrl: string | null;
+  returnUrl: string | null;
+}
+
 export interface ProviderRefund {
   id: string;
   status: string;
@@ -58,6 +67,7 @@ export interface PaymentGateway {
   exchangeCode(code: string): Promise<OAuthTokens>;
   refresh(refreshToken: string): Promise<OAuthTokens>;
   createPayment(sellerToken: string, input: CreatePaymentInput, idempotencyKey: string): Promise<ProviderPayment>;
+  createWalletPreference(sellerToken: string, input: CreateWalletPreferenceInput, idempotencyKey: string): Promise<{ id: string }>;
   getPayment(sellerToken: string, paymentId: string): Promise<ProviderPayment>;
   /** `amount` null = total. */
   refund(sellerToken: string, paymentId: string, amount: number | null, idempotencyKey: string): Promise<ProviderRefund>;
@@ -154,6 +164,30 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
           requestOptions: { idempotencyKey },
         });
         return toPayment(res);
+      } catch (err) {
+        throw wrapError(err);
+      }
+    },
+
+    async createWalletPreference(sellerToken, input, idempotencyKey) {
+      try {
+        const response = await new Preference(sdk(sellerToken)).create({
+          body: {
+            items: [{ id: input.externalReference, title: input.description, quantity: 1, currency_id: "ARS", unit_price: input.transactionAmount }],
+            purpose: "wallet_purchase",
+            external_reference: input.externalReference,
+            marketplace_fee: input.marketplaceFee,
+            ...(input.notificationUrl && { notification_url: input.notificationUrl }),
+            ...(input.returnUrl && {
+              back_urls: { success: input.returnUrl, pending: input.returnUrl, failure: input.returnUrl },
+              auto_return: "approved",
+            }),
+            payment_methods: { installments: 1 },
+          },
+          requestOptions: { idempotencyKey },
+        });
+        if (!response.id) throw new Error("Mercado Pago no devolvió el ID de la preferencia");
+        return { id: String(response.id) };
       } catch (err) {
         throw wrapError(err);
       }

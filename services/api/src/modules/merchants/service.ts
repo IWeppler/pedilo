@@ -88,6 +88,7 @@ export interface PaymentSettingsDto {
 
 export interface SchedulingDto {
   enabled: boolean;
+  scheduledOnly: boolean;
   leadMinutes: number;
   maxDays: number;
   /** Pedidos por franja de 30 min; null = sin límite. */
@@ -238,6 +239,7 @@ function toBranchDto(b: BranchRow, hours: BusinessHoursRow[], zones: DeliveryZon
     active: b.active,
     scheduling: {
       enabled: b.schedulingEnabled,
+      scheduledOnly: b.scheduledOnly,
       leadMinutes: b.scheduleLeadMinutes,
       maxDays: b.scheduleMaxDays,
       slotCapacity: b.slotCapacity,
@@ -725,6 +727,9 @@ export async function createBranch(
   input: BranchInput,
   actor: Actor,
 ): Promise<BranchDto> {
+  if (input.scheduling?.scheduledOnly && !input.scheduling.enabled) {
+    throw badRequest("Para aceptar solo programados, activá los pedidos programados", { field: "scheduling.scheduledOnly" });
+  }
   return db.transaction(async (tx) => {
     const { merchant } = await loadOwnership(tx, merchantId, actor.userId);
     assertOperationsEditable(merchant.status);
@@ -757,6 +762,7 @@ export async function createBranch(
 function schedulingColumns(s: Partial<SchedulingDto> | undefined) {
   return {
     ...(s?.enabled !== undefined && { schedulingEnabled: s.enabled }),
+    ...(s?.scheduledOnly !== undefined && { scheduledOnly: s.scheduledOnly }),
     ...(s?.leadMinutes !== undefined && { scheduleLeadMinutes: s.leadMinutes }),
     ...(s?.maxDays !== undefined && { scheduleMaxDays: s.maxDays }),
     ...(s?.slotCapacity !== undefined && { slotCapacity: s.slotCapacity }),
@@ -847,6 +853,11 @@ export async function updateBranch(
     const { merchant } = await loadOwnership(tx, merchantId, actor.userId);
     assertOperationsEditable(merchant.status);
     const current = await loadBranchOf(tx, merchantId, branchId);
+    const schedulingEnabled = input.scheduling?.enabled ?? current.schedulingEnabled;
+    const scheduledOnly = input.scheduling?.scheduledOnly ?? current.scheduledOnly;
+    if (scheduledOnly && !schedulingEnabled) {
+      throw badRequest("Para aceptar solo programados, activá los pedidos programados", { field: "scheduling.scheduledOnly" });
+    }
     const timezone = input.cityId !== undefined ? await cityTimezone(tx, input.cityId) : undefined;
 
     const [row] = await tx
@@ -1214,12 +1225,24 @@ export interface CityMerchantDto {
   opensNext: NextOpening | null;
   /** Acepta pedidos programados (alguna sucursal en la ciudad): con eso, «Programá». */
   schedulingEnabled: boolean;
+  /** Todas las sucursales activas de esta ciudad requieren pedidos programados. */
+  scheduledOnly: boolean;
   /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Pedilo». */
   isNew: boolean;
 }
 
 /** Cuántos días se muestra «Nuevo en Pedilo» desde que se aprueba el comercio. */
 export const NEW_MERCHANT_DAYS = 30;
+
+/** Branches belonging to a city, for aggregating its historical orders without mixing cities. */
+export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchantIds: string[]): Promise<string[]> {
+  if (!merchantIds.length) return [];
+  const city = await findActiveCityBySlug(db, citySlug);
+  if (!city) return [];
+  const rows = await db.select({ id: branches.id }).from(branches)
+    .where(and(eq(branches.cityId, city.id), inArray(branches.merchantId, merchantIds)));
+  return rows.map((row) => row.id);
+}
 
 /**
  * Comercios aprobados con al menos una sucursal activa en la ciudad. Abiertos primero,
@@ -1278,6 +1301,7 @@ export async function listApprovedMerchantsInCity(
       ...publicAvailability(merchant, now),
       opensNext,
       schedulingEnabled: here.some((b) => b.scheduling.enabled),
+      scheduledOnly: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly),
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,
     });
   }

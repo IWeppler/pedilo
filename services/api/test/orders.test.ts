@@ -220,6 +220,33 @@ describe("crear pedido (invitado)", () => {
     });
   });
 
+  it("guarda quién recibe sin cambiar el comprador ni el perfil, también al reintentar", async () => {
+    const key = newKey();
+    const payload = pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId,
+      deliveryAddress: { line: "Belgrano 456" }, recipient: { name: "  Lucía Ruiz  ", phone: "  3491 444-222  " } });
+    const placed = await placeOrder(payload, key);
+    expect(placed.statusCode).toBe(201);
+    const { order, trackingToken } = placed.json();
+    expect(order).toMatchObject({ customer: { name: "Ana Gómez", phone: "3491 555-123" },
+      recipient: { name: "Lucía Ruiz", phone: "3491 444-222" } });
+    const tracked = await req("GET", `/v1/public/orders/${order.id}`, { headers: { "x-order-token": trackingToken } });
+    expect(tracked.json().recipient).toEqual(order.recipient);
+    const replay = await placeOrder({ ...payload, recipient: { name: "Otro nombre", phone: "3491 888-999" } }, key);
+    expect(replay.json()).toMatchObject({ replayed: true, order: { id: order.id, recipient: order.recipient } });
+    const own = await placeOrder(pickupBody());
+    expect(own.json().order).toMatchObject({ customer: order.customer, recipient: null });
+  });
+
+  it("rechaza destinatarios incompletos, teléfonos inválidos y destinatarios en retiros", async () => {
+    for (const recipient of [{ name: "Lucía" }, { name: " ", phone: "3491 444222" }, { name: "Lucía", phone: "--------" },
+      { name: "Lucía", phone: "123" }, { name: "Lucía", phone: "no es teléfono" }]) {
+      const response = await placeOrder(pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId,
+        deliveryAddress: { line: "Belgrano 456" }, recipient }));
+      expect(response.statusCode).toBe(400);
+    }
+    expect((await placeOrder(pickupBody({ recipient: { name: "Lucía", phone: "3491 444222" } }))).statusCode).toBe(400);
+  });
+
   it("sucursal cerrada → 409 BRANCH_CLOSED (con hora fija)", async () => {
     const merchantRanges = [{ weekday: 1, opensAt: "09:00", closesAt: "13:00" }];
     await req("PUT", `/v1/merchants/${merchantId}/branches/${branchId}/hours`, { token: owner, payload: { ranges: merchantRanges } });
@@ -609,7 +636,7 @@ describe("pedidos programados (ADR 0011)", () => {
       payload: { scheduling: { enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1 } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1 });
+    expect(res.json().scheduling).toEqual({ enabled: true, leadMinutes: 60, maxDays: 2, slotCapacity: 1, scheduledOnly: false });
   });
 
   it("cerrado ahora: sin franja → BRANCH_CLOSED avisando que se puede programar", async () => {
@@ -868,7 +895,8 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
 
     const placed = await orderAs(
       token,
-      pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456", notes: "Timbre B" }, notes: "Sin sal" }),
+      pickupBody({ fulfillmentType: "DELIVERY", deliveryZoneId: zoneId, deliveryAddress: { line: "Belgrano 456", notes: "Timbre B" }, notes: "Sin sal",
+        recipient: { name: "Lucía Ruiz", phone: "3491 444-222" } }),
     );
     expect(placed.statusCode).toBe(201);
     const orderId = placed.json().order.id as string;
@@ -887,6 +915,7 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
       customerUserId: null,
       customerName: "Cuenta eliminada",
       customerPhone: "",
+      recipient: null,
       deliveryAddressLine: "Dirección eliminada",
       deliveryAddressNotes: null,
       notes: null,

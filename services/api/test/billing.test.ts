@@ -3,9 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { LAUNCH_PRICING_HYPOTHESIS } from "@pedilo/domain";
 
-import { commissionEntries, pricingVersions } from "../src/db/schema";
-import { accrueOrderCommission, accrueServiceFee, getActivePricing } from "../src/modules/billing/service";
+import { commissionEntries, merchants, orders, pricingVersions } from "../src/db/schema";
+import { accrueOrderCommission, accrueServiceFee, getActivePricing, quoteOrderCommission } from "../src/modules/billing/service";
 import { closeSettlementWeek, listSettlementsForAdmin } from "../src/modules/billing/settlements";
+import { listSubscriptions, subscriptionMonth } from "../src/modules/billing/subscriptions";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 let ctx: TestContext;
@@ -43,6 +44,22 @@ const order = (quantity: number) =>
 
 const transition = (orderId: string, to: string) =>
   req("POST", `/v1/merchants/${merchantId}/orders/${orderId}/transition`, { token: owner, payload: { to } });
+
+async function legacyOrder(quantity: number) {
+  const response = await order(quantity);
+  expect(response.statusCode).toBe(201);
+  const [merchant] = await ctx.db.select().from(merchants).where(eq(merchants.id, merchantId));
+  const commission = await quoteOrderCommission(ctx.db, merchant!, quantity * 900_000);
+  await ctx.db.update(orders).set({
+    pricingVersionId: commission.pricingVersionId,
+    commissionPlan: commission.plan,
+    commissionCategory: commission.category,
+    commissionBasisMinor: commission.basisMinor,
+    commissionMinor: commission.result.commissionMinor,
+    commissionDetail: commission.result,
+  }).where(eq(orders.id, response.json().order.id));
+  return response;
+}
 
 const complete = async (orderId: string) => {
   for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) expect((await transition(orderId, to)).statusCode).toBe(200);
@@ -103,7 +120,7 @@ describe("pricing versionado", () => {
     expect((await req("GET", "/v1/pricing/current")).statusCode).toBe(401);
 
     // 50 × $9.000 = $450.000 → 3% = $13.500, sin tope.
-    const id = (await order(50)).json().order.id;
+    const id = (await legacyOrder(50)).json().order.id;
     const list = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json() as Array<{ id: string; commission: unknown }>;
     expect(list.find((o) => o.id === id)!.commission).toMatchObject({ amountMinor: 1_350_000, pricingVersionId: "v1-3pct", capMinor: null, capApplied: false });
     await req("POST", `/v1/merchants/${merchantId}/orders/${id}/transition`, { token: owner, payload: { to: "REJECTED", reason: "Prueba" } });
@@ -158,7 +175,7 @@ describe("comisión por pedido y ledger", () => {
   });
 
   it("sin plan asignado: Emprendedor 6%, congelada en el pedido; el cliente no la ve", async () => {
-    const res = await order(1); // $9.000 → 6% = $540
+    const res = await legacyOrder(1); // $9.000 → 6% = $540
     expect(res.statusCode).toBe(201);
     expect(res.json().order).not.toHaveProperty("commission");
     firstOrderId = res.json().order.id;
@@ -197,12 +214,12 @@ describe("comisión por pedido y ledger", () => {
   });
 
   it("cambiar de plan rige desde ahora: el pedido anterior conserva su comisión", async () => {
-    const pending = (await order(1)).json().order.id; // creado con Emprendedor
+    const pending = (await legacyOrder(1)).json().order.id; // creado con Emprendedor
     const res = await req("PUT", `/v1/admin/merchants/${merchantId}/plan`, { token: admin, payload: { plan: "NEGOCIO", reason: "Pidió el cambio" } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ plan: { code: "NEGOCIO", baseRateBps: 400, monthlyFeeMinor: 2500000 } });
 
-    const after = (await order(1)).json().order.id; // 4% = $360
+    const after = (await legacyOrder(1)).json().order.id; // 4% = $360
     const list = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json() as Array<{ id: string; commission: { amountMinor: number; plan: string } }>;
     expect(list.find((o) => o.id === pending)!.commission).toMatchObject({ amountMinor: 54000, plan: "EMPRENDEDOR" });
     expect(list.find((o) => o.id === after)!.commission).toMatchObject({ amountMinor: 36000, plan: "NEGOCIO" });
@@ -221,7 +238,7 @@ describe("comisión por pedido y ledger", () => {
 
   it("tramos marginales y tope del rubro (SPEC §6.2)", async () => {
     // 50 × $9.000 = $450.000 en Negocio: 30.000×4% + 70.000×2,8% + 350.000×1,6% = $8.760 → tope $5.000.
-    const id = (await order(50)).json().order.id;
+    const id = (await legacyOrder(50)).json().order.id;
     const list = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json() as Array<{ id: string; commission: unknown }>;
     expect(list.find((o) => o.id === id)!.commission).toMatchObject({ amountMinor: 500000, capMinor: 500000, capApplied: true });
   });
@@ -338,6 +355,41 @@ describe("liquidación semanal (ADR 0013)", () => {
   });
 });
 
+describe("suscripciones", () => {
+  it("registra un acuerdo, evita duplicados y conserva la deuda del mes al cambiar el precio", async () => {
+    const month = subscriptionMonth();
+    const agreement = (amountMinor: number | null, token = admin) =>
+      req("PUT", `/v1/admin/merchants/${merchantId}/subscription`, { token, payload: { amountMinor } });
+    const subscriptions = (token = admin) => req("GET", `/v1/admin/subscriptions?month=${month}`, { token });
+    expect((await subscriptions(owner)).statusCode).toBe(403);
+    expect((await subscriptions()).json().merchants).toEqual([
+      expect.objectContaining({ id: merchantId, status: "NOT_ENROLLED", amountMinor: null }),
+    ]);
+    expect((await agreement(null, owner)).statusCode).toBe(403);
+    expect((await agreement(null)).json()).toEqual({ fromMonth: month });
+
+    const firstPayment = { id: "f3ecde60-c9fa-46b0-bcfb-f9c0046d82e3", month, amountMinor: 1_000_000, reference: "Transferencia A" };
+    const pay = (payload: Body) => req("POST", `/v1/admin/merchants/${merchantId}/subscription/payments`, { token: admin, payload });
+    expect((await pay(firstPayment)).statusCode).toBe(200);
+    expect((await pay(firstPayment)).statusCode).toBe(200);
+    expect((await subscriptions()).json().merchants[0]).toMatchObject({ amountMinor: 2_500_000, paidMinor: 1_000_000, status: "PARTIALLY_PAID" });
+    expect((await pay({ ...firstPayment, id: "f3ecde60-c9fa-46b0-bcfb-f9c0046d82e4", amountMinor: 1_600_000 })).statusCode).toBe(409);
+
+    const next = await agreement(2_000_000);
+    expect(next.statusCode).toBe(200);
+    const nextMonth = next.json().fromMonth;
+    const then = new Date(`${nextMonth}-15T12:00:00Z`);
+    const following = await listSubscriptions(ctx.db, nextMonth, then);
+    expect(following.merchants[0]).toMatchObject({ amountMinor: 2_000_000, status: "PENDING", overdueMinor: 1_500_000 });
+    const overdue = await listSubscriptions(ctx.db, month, then);
+    expect(overdue.merchants[0]).toMatchObject({ amountMinor: 2_500_000, status: "OVERDUE", outstandingMinor: 1_500_000 });
+
+    expect((await pay({ ...firstPayment, id: "f3ecde60-c9fa-46b0-bcfb-f9c0046d82e5", amountMinor: 1_500_000 })).statusCode).toBe(200);
+    const merchant = await req("GET", `/v1/merchants/${merchantId}/subscription`, { token: owner });
+    expect(merchant.json()).toMatchObject({ paidMinor: 2_500_000, outstandingMinor: 0, status: "PAID" });
+  });
+});
+
 describe("tarifa de servicio al cliente (ADR 0049)", () => {
   const settings = (token = admin) => req("GET", "/v1/admin/service-fee", { token });
   const save = (payload: Body, token = admin) => req("PUT", "/v1/admin/service-fee", { token, payload });
@@ -380,11 +432,13 @@ describe("tarifa de servicio al cliente (ADR 0049)", () => {
     const created = (await order(1)).json().order;
     expect(created).toMatchObject({ subtotalMinor: 900000, serviceFeeMinor: 30000, totalMinor: 930000 });
     const list = (await req("GET", `/v1/merchants/${merchantId}/orders`, { token: owner })).json();
-    expect(list.find((o: { id: string }) => o.id === created.id).commission.basisMinor).toBe(900000);
+    expect(list.find((o: { id: string }) => o.id === created.id).commission).toBeNull();
 
     // Recién al completarse entra a la cuenta del comercio, una sola vez.
     expect(await feeEntries(created.id)).toEqual([]);
     await complete(created.id);
+    expect(await feeEntries(created.id)).toEqual([]);
+    expect((await req("POST", `/v1/merchants/${merchantId}/orders/${created.id}/payment/confirm`, { token: owner })).statusCode).toBe(200);
     expect(await feeEntries(created.id)).toEqual([
       expect.objectContaining({ amountMinor: 30000, description: expect.stringMatching(/^Tarifa de servicio, pedido P-/) }),
     ]);
@@ -402,6 +456,39 @@ describe("tarifa de servicio al cliente (ADR 0049)", () => {
     expect(kept.serviceFeeMinor).toBe(50000);
     await save({ amountMinor: 30000, startsAt: null });
     await complete(kept.id);
+    expect((await req("POST", `/v1/merchants/${merchantId}/orders/${kept.id}/payment/confirm`, { token: owner })).statusCode).toBe(200);
     expect((await feeEntries(kept.id))[0].amountMinor).toBe(50000);
+  });
+
+  it("el cupo de efectivo reserva la tarifa de los pedidos abiertos", async () => {
+    await save({ amountMinor: 1_200_000, startsAt: new Date(Date.now() - 60_000).toISOString() });
+    const first = await order(1);
+    expect(first.statusCode).toBe(201);
+    const blocked = await order(1);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.details.reason).toBe("OFFLINE_PAYMENT_UNAVAILABLE");
+    const rejected = await req("POST", `/v1/merchants/${merchantId}/orders/${first.json().order.id}/transition`, {
+      token: owner, payload: { to: "REJECTED", reason: "Sin stock" },
+    });
+    expect(rejected.statusCode).toBe(200);
+    const retry = await order(1);
+    expect(retry.statusCode).toBe(201);
+    await req("POST", `/v1/merchants/${merchantId}/orders/${retry.json().order.id}/transition`, {
+      token: owner, payload: { to: "REJECTED", reason: "Prueba de cupo" },
+    });
+  });
+
+  it("el comercio registra la diferencia y queda visible solo para el admin", async () => {
+    await save({ amountMinor: 30_000, startsAt: new Date(Date.now() - 60_000).toISOString() });
+    const { id } = (await order(1)).json().order;
+    const report = (token: string) => req("POST", `/v1/merchants/${merchantId}/orders/${id}/payment/difference`, {
+      token, payload: { collectedMinor: 900_000, reason: "Recibimos solo el importe de los productos" },
+    });
+    expect((await report(owner)).statusCode).toBe(200);
+    expect((await report(owner)).statusCode).toBe(409);
+    expect((await req("GET", "/v1/admin/payment-differences", { token: buyer })).statusCode).toBe(403);
+    const listed = await req("GET", "/v1/admin/payment-differences", { token: admin });
+    expect(listed.json()).toEqual([expect.objectContaining({ orderId: id, paymentStatus: "PENDING", collectedMinor: 900_000, totalMinor: 930_000 })]);
+    expect(await feeEntries(id)).toEqual([]);
   });
 });

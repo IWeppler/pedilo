@@ -131,6 +131,8 @@ export const branches = pgTable(
     acceptsDelivery: boolean("accepts_delivery").notNull().default(false),
     /** Pedidos programados (ADR 0011): franjas de 30 min dentro del horario. */
     schedulingEnabled: boolean("scheduling_enabled").notNull().default(false),
+    /** No acepta pedidos inmediatos aunque esté abierta; requiere elegir una franja. */
+    scheduledOnly: boolean("scheduled_only").notNull().default(false),
     /** Anticipación mínima en minutos (fecha de corte). */
     scheduleLeadMinutes: smallint("schedule_lead_minutes").notNull().default(60),
     /** Hasta cuántos días adelante. */
@@ -151,6 +153,7 @@ export const branches = pgTable(
       "branches_scheduling_check",
       sql`${t.scheduleLeadMinutes} BETWEEN 15 AND 2880 AND ${t.scheduleMaxDays} BETWEEN 1 AND 14 AND (${t.slotCapacity} IS NULL OR ${t.slotCapacity} >= 1)`,
     ),
+    check("branches_scheduled_only_check", sql`NOT ${t.scheduledOnly} OR ${t.schedulingEnabled}`),
   ],
 );
 

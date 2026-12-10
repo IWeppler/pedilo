@@ -45,6 +45,7 @@ function fakeGateway() {
       state.payments.set(p.id, p);
       return { ...p };
     },
+    createWalletPreference: async (_token, _input, key) => ({ id: `pref-${key}` }),
     getPayment: async (_token, id) => ({ ...state.payments.get(id)! }),
     refund: async (_token, id, amount) => {
       if (state.refundError) throw state.refundError;
@@ -173,7 +174,7 @@ describe("conexión del comercio (OAuth)", () => {
 });
 
 describe("cobro con split", () => {
-  it("el pedido espera el pago; aprobado pasa al comercio con la comisión como application_fee", async () => {
+  it("el pedido espera el pago y al aprobarse pasa al comercio", async () => {
     const created = (await cardOrder()).json() as { order: { id: string; status: string; totalMinor: number }; trackingToken: string };
     expect(created.order.status).toBe("PENDING_PAYMENT");
     const pulse = (await req("GET", `/v1/merchants/${merchantId}/orders/pulse`, { token: owner })).json();
@@ -185,8 +186,7 @@ describe("cobro con split", () => {
     const key = `att-fixed-${Date.now()}`;
     const res = await pay(created.order.id, created.trackingToken, key);
     expect(res.json()).toMatchObject({ status: "APPROVED", providerStatus: "approved", orderStatus: "PLACED" });
-    // $10.000 · 3% (ADR 0033) → $300 de comisión retenida por Mercado Pago.
-    expect(fake.calls.create.at(-1)).toMatchObject({ token: "seller-token-ok", amount: 10_000, fee: 300, key });
+    expect(fake.calls.create.at(-1)).toMatchObject({ token: "seller-token-ok", amount: 10_000, fee: 0, key });
 
     // Mismo Idempotency-Key: no se cobra dos veces.
     const before = fake.calls.create.length;
@@ -230,15 +230,14 @@ describe("cobro con split", () => {
     expect((await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor).toBe(before);
   });
 
-  it("la tarifa de servicio (ADR 0049) va en el split junto con la comisión, y tampoco es deuda", async () => {
+  it("solo la tarifa de servicio va en el split y no genera deuda", async () => {
     const fee = (payload: Record<string, unknown>) => req("PUT", "/v1/admin/service-fee", { token: admin, payload });
     await fee({ amountMinor: 30000, startsAt: new Date(Date.now() - 60_000).toISOString() });
     try {
       const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
       const o = await paidOrder();
       expect(o.totalMinor).toBe(1_030_000);
-      // $10.300 en total: $300 de comisión (3% de $10.000) + $300 de tarifa de servicio.
-      expect(fake.calls.create.at(-1)).toMatchObject({ amount: 10_300, fee: 600 });
+      expect(fake.calls.create.at(-1)).toMatchObject({ amount: 10_300, fee: 300 });
       for (const to of ["ACCEPTED", "READY", "PICKED_UP"]) await transition(o.orderId, to);
       expect((await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor).toBe(before);
     } finally {

@@ -323,7 +323,7 @@ export interface DeliveryDto {
   pickup: { name: string; address: string; phone: string | null };
   /** `location`: punto exacto que marcó el cliente (ADR 0023); como la dirección, solo asignado. */
   dropoff: { area: string; address: string | null; notes: string | null; location: { lat: number; lng: number } | null };
-  recipient: { name: string; phone: string } | null;
+  recipient: { name: string; phone: string | null } | null;
   packageDescription: string;
   courierFeeMinor: number;
   tipMinor: number;
@@ -354,6 +354,7 @@ function toDeliveryDto(
   courier: CourierProfileRow | undefined,
   reveal: boolean,
   showPin: boolean,
+  hideRecipientPhone: boolean,
   location: CourierLocationDto | null = null,
 ): DeliveryDto {
   return {
@@ -369,7 +370,15 @@ function toDeliveryDto(
       notes: reveal ? d.dropoffNotes : null,
       location: reveal && d.dropoffLat !== null && d.dropoffLng !== null ? { lat: d.dropoffLat, lng: d.dropoffLng } : null,
     },
-    recipient: reveal ? { name: d.recipientName, phone: d.recipientPhone } : null,
+    recipient: reveal
+      ? {
+          name: d.recipientName,
+          phone:
+            hideRecipientPhone && (d.status === DeliveryStatus.DELIVERED || d.status === DeliveryStatus.DELIVERY_FAILED)
+              ? null
+              : d.recipientPhone,
+        }
+      : null,
     packageDescription: d.packageDescription,
     courierFeeMinor: d.courierFeeMinor,
     tipMinor: d.tipMinor,
@@ -397,6 +406,7 @@ async function withCouriers(
   rows: DeliveryRow[],
   reveal: (d: DeliveryRow) => boolean,
   forMerchant = false,
+  hideRecipientPhone = false,
 ): Promise<DeliveryDto[]> {
   const ids = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => x !== null))];
   const [couriers, locations] = await Promise.all([
@@ -410,6 +420,7 @@ async function withCouriers(
       r.courierId ? byId.get(r.courierId) : undefined,
       reveal(r),
       forMerchant,
+      hideRecipientPhone,
       r.courierId && ACTIVE_COURIER_STATUSES.includes(r.status) ? (locations.get(r.courierId) ?? null) : null,
     ),
   );
@@ -567,10 +578,10 @@ async function loadMerchantDelivery(tx: DbOrTx, merchantId: string, deliveryId: 
   return row;
 }
 
-async function deliveryDto(db: DbOrTx, id: string, reveal: boolean, showPin = false): Promise<DeliveryDto> {
+async function deliveryDto(db: DbOrTx, id: string, reveal: boolean, showPin = false, hideRecipientPhone = false): Promise<DeliveryDto> {
   const [row] = await db.select().from(deliveries).where(eq(deliveries.id, id));
   if (!row) throw notFound("Reparto");
-  return (await withCouriers(db, [row], () => reveal, showPin))[0]!;
+  return (await withCouriers(db, [row], () => reveal, showPin, hideRecipientPhone))[0]!;
 }
 
 /** Volver a ofertar (nadie aceptó, el repartidor canceló o para subir la tarifa). */
@@ -839,7 +850,7 @@ export async function listMyDeliveries(db: Db, userId: string, scope: "active" |
       .from(deliveries)
       .where(and(eq(deliveries.courierId, courier.id), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES])))
       .orderBy(asc(deliveries.assignedAt));
-    return withCouriers(db, rows, (d) => canRevealDropoffAddress(d.status));
+    return withCouriers(db, rows, (d) => canRevealDropoffAddress(d.status), false, true);
   }
   // Terminados: los que entregó o fallaron (los que canceló ya no son suyos).
   const rows = await db
@@ -848,7 +859,7 @@ export async function listMyDeliveries(db: Db, userId: string, scope: "active" |
     .where(and(eq(deliveries.courierId, courier.id), inArray(deliveries.status, [DeliveryStatus.DELIVERED, DeliveryStatus.DELIVERY_FAILED])))
     .orderBy(desc(deliveries.updatedAt))
     .limit(50);
-  return withCouriers(db, rows, (d) => canRevealDropoffAddress(d.status));
+  return withCouriers(db, rows, (d) => canRevealDropoffAddress(d.status), false, true);
 }
 
 /**
@@ -863,7 +874,7 @@ export async function courierUpdateStatus(
 ): Promise<DeliveryDto> {
   const courier = await myCourier(db, userId);
   const [seen] = await db.select({ id: deliveryEvents.id }).from(deliveryEvents).where(eq(deliveryEvents.eventId, input.eventId));
-  if (seen) return deliveryDto(db, deliveryId, true);
+  if (seen) return deliveryDto(db, deliveryId, true, false, true);
   if (input.to === DeliveryStatus.DELIVERED) await checkPin(db, courier.id, deliveryId, input.pin);
 
   try {
@@ -898,7 +909,7 @@ export async function courierUpdateStatus(
     // La misma acción llegó dos veces a la vez: la primera ganó.
     if (!isUniqueViolation(err)) throw err;
   }
-  return deliveryDto(db, deliveryId, true);
+  return deliveryDto(db, deliveryId, true, false, true);
 }
 
 /**

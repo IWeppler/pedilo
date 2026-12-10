@@ -112,6 +112,7 @@ const publicMenuSchema = z.object({
         scheduling: z
           .object({
             enabled: z.boolean(),
+            scheduledOnly: z.boolean().describe("No acepta pedidos inmediatos; el cliente debe elegir una franja"),
             leadMinutes: z.number().int(),
             maxDays: z.number().int(),
             slotCapacity: z.number().int().nullable(),

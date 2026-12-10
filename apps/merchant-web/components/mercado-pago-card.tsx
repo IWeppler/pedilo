@@ -13,7 +13,7 @@ interface Connection {
 
 /**
  * Cobro con tarjeta (ADR 0021): el comercio conecta su cuenta de Mercado Pago. La plata entra a su
- * cuenta y Mercado Pago le descuenta la comisión de Pedilo en el momento.
+ * cuenta y Mercado Pago le descuenta en el momento la tarifa de servicio que pagó el cliente (ADR 0066).
  */
 export function MercadoPagoCard({
   connection,
@@ -34,8 +34,8 @@ export function MercadoPagoCard({
           {connection.connected && <Badge>Conectado{connection.liveMode === false ? " · prueba" : ""}</Badge>}
         </CardTitle>
         <CardDescription>
-          Tus clientes pagan con tarjeta en la app. La plata entra a tu cuenta de Mercado Pago y la comisión de Pedilo se descuenta
-          en el momento (no se suma a tu liquidación semanal).
+          Tus clientes pagan con tarjeta en la app. La plata entra a tu cuenta de Mercado Pago y la tarifa de servicio que pagó el cliente
+          se descuenta en el momento (no se suma a tu liquidación semanal).
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">

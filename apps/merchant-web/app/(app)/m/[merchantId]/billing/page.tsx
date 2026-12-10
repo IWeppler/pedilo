@@ -1,9 +1,8 @@
-import { formatARS, hasSinglePlan, SETTLEMENT_STATUS_LABELS } from "@pedilo/domain";
-import { COMMISSION_ENTRY_LABELS, formatBps, formatDateTime, PLAN_LABELS } from "@pedilo/web-utils";
+import { formatARS, SETTLEMENT_STATUS_LABELS } from "@pedilo/domain";
+import { COMMISSION_ENTRY_LABELS, formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { CommissionSimulator } from "@/components/commission-simulator";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -21,21 +20,17 @@ export default function BillingPage({ params }: Props) {
   );
 }
 
-/** Plan, comisiones y estado de cuenta del comercio (SPEC §6, ADR 0012). */
 async function Billing({ params }: { params: Props["params"] }) {
   const { merchantId } = await params;
-  const b = await merchantCall(
-    (api) => api.GET("/v1/merchants/{merchantId}/billing", { params: { path: { merchantId } } }),
-    { notFoundOn404: true },
-  );
-  // Comisión plana (ADR 0033): los planes cobran lo mismo, así que no se muestran ni se comparan.
-  const singlePlan = hasSinglePlan(b.pricing);
-
+  const [b, subscription] = await Promise.all([
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/billing", { params: { path: { merchantId } } }), { notFoundOn404: true }),
+    merchantCall((api) => api.GET("/v1/merchants/{merchantId}/subscription", { params: { path: { merchantId } } }), { notFoundOn404: true }),
+  ]);
   return (
     <>
       <PageHeader
-        title={singlePlan ? "Comisiones" : "Plan y comisiones"}
-        description="Pedilo cobra una comisión por pedido completado. El cliente no paga cargos de Pedilo."
+        title="Suscripción y liquidaciones"
+        description="Consultá tu suscripción y los cargos cobrados por cuenta de VoyYa."
         actions={
           <Link href={`/m/${merchantId}`} className={buttonVariants({ variant: "outline" })}>
             Volver a Mi comercio
@@ -46,39 +41,30 @@ async function Billing({ params }: { params: Props["params"] }) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>{singlePlan ? "Tu comisión" : `Plan ${PLAN_LABELS[b.plan.code]}`}</CardTitle>
-            <CardDescription>
-              {singlePlan
-                ? "Un porcentaje del subtotal de productos de cada pedido completado."
-                : b.plan.since
-                  ? `Desde ${formatDateTime(b.plan.since)}`
-                  : "Plan inicial"}
-            </CardDescription>
+            <CardTitle>Suscripción VoyYa</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <Item label="Comisión">{formatBps(b.plan.baseRateBps)}</Item>
-              <Item label="Mensualidad">{b.plan.monthlyFeeMinor ? formatARS(b.plan.monthlyFeeMinor) : "Sin mensualidad"}</Item>
-              <Item label="Tope por pedido">{b.capMinor === null ? "Sin tope" : formatARS(b.capMinor)}</Item>
-              {!singlePlan && <Item label="Usuarios">{b.plan.maxUsers}</Item>}
-            </dl>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {singlePlan
-                ? "Sin envío ni propina: la comisión se calcula sobre los productos. Si cambian los precios, los pedidos anteriores no cambian."
-                : "Para cambiar de plan, escribinos. El cambio rige desde ese momento: los pedidos anteriores no cambian."}
-            </p>
+            {subscription.amountMinor === null ? (
+              <p className="text-sm text-muted-foreground">Tu suscripción todavía no está activa.</p>
+            ) : (
+              <>
+                <p className="text-3xl font-semibold tabular-nums">{formatARS(subscription.amountMinor)}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {subscription.outstandingMinor === 0 ? "Mes al día" : `Pendiente este mes: ${formatARS(subscription.outstandingMinor)}`}
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Saldo de comisiones</CardTitle>
-            <CardDescription>Comisiones de pedidos completados, menos lo que ya pagaste.</CardDescription>
+            <CardTitle>Saldo a rendir</CardTitle>
+            <CardDescription>Movimientos de tu cuenta menos las transferencias registradas.</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-semibold tabular-nums">{formatARS(b.balanceMinor)}</p>
             <p className="mt-2 text-xs text-muted-foreground">
-              {formatARS(b.unsettledMinor)} de esta semana se liquidan el próximo lunes a las 8. Cada liquidación vence a los 7 días
-              del corte.
+              {formatARS(b.unsettledMinor)} pendientes de liquidar. Los cargos de servicio se incluyen en el corte semanal al acumular $10.000.
             </p>
           </CardContent>
         </Card>
@@ -87,7 +73,7 @@ async function Billing({ params }: { params: Props["params"] }) {
       <Card>
         <CardHeader>
           <CardTitle>Liquidaciones</CardTitle>
-          <CardDescription>Cada lunes se cierran las comisiones de la semana anterior.</CardDescription>
+          <CardDescription>El corte semanal se hace cada lunes a las 8.</CardDescription>
         </CardHeader>
         <CardContent>
           {b.settlements.length === 0 ? (
@@ -129,20 +115,6 @@ async function Billing({ params }: { params: Props["params"] }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Simulador</CardTitle>
-          <CardDescription>
-            {singlePlan
-              ? `Calculá cuánto pagás por un pedido y por mes (versión ${b.pricing.id}).`
-              : `Compará cuánto pagarías en cada plan. Precios de lanzamiento a validar (versión ${b.pricing.id}).`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CommissionSimulator pricing={b.pricing} category={b.category} currentPlan={b.plan.code} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>Movimientos</CardTitle>
           <CardDescription>Últimos 100. Los movimientos no se editan: las correcciones son ajustes.</CardDescription>
         </CardHeader>
@@ -175,14 +147,5 @@ async function Billing({ params }: { params: Props["params"] }) {
         </CardContent>
       </Card>
     </>
-  );
-}
-
-function Item({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
   );
 }

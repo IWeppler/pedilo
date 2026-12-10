@@ -23,6 +23,7 @@ export function SchedulingForm({
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const [enabled, setEnabled] = useState(v ? v.enabled === "on" : scheduling.enabled);
+  const [scheduledOnly, setScheduledOnly] = useState(v ? v.scheduledOnly === "on" : scheduling.scheduledOnly);
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;
 
   return (
@@ -45,6 +46,23 @@ export function SchedulingForm({
         />
         Aceptar pedidos programados
       </label>
+
+      {enabled && (
+        <label className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+          <input
+            type="checkbox"
+            name="scheduledOnly"
+            checked={scheduledOnly}
+            onChange={(e) => setScheduledOnly(e.target.checked)}
+            disabled={disabled}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="block font-semibold">Aceptar solo pedidos programados</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">El cliente elige una franja y no puede pedir para ya.</span>
+          </span>
+        </label>
+      )}
 
       {enabled && (
         <div className="grid gap-4 sm:grid-cols-3">

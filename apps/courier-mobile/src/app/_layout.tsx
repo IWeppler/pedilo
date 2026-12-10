@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as Sentry from "@sentry/react-native";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -8,16 +9,26 @@ import { Platform } from "react-native";
 import { fontAssets } from "@/components/text";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { AnalyticsProvider } from "@/lib/analytics";
 // Registra la tarea de ubicación en segundo plano al arrancar (ADR 0022).
 import "@/lib/location";
 import { OutboxProvider } from "@/lib/outbox";
 import { OfferNotificationRouter } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 
+// Sin DSN, Sentry queda apagado. El DSN es público; el token de subida vive solo en el entorno de EAS.
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+  enabled: Boolean(process.env.EXPO_PUBLIC_SENTRY_DSN),
+  sendDefaultPii: false,
+  environment: __DEV__ ? "development" : "production",
+  tracesSampleRate: __DEV__ ? 1 : 0.1,
+});
+
 // La pantalla de inicio queda hasta que cargan las tipografías.
 void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function RootLayout() {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
   );
@@ -32,13 +43,17 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <OutboxProvider>
-          <Routes />
-        </OutboxProvider>
+        <AnalyticsProvider>
+          <OutboxProvider>
+            <Routes />
+          </OutboxProvider>
+        </AnalyticsProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
 }
+
+export default Sentry.wrap(RootLayout);
 
 /** Sin sesión solo existe el login; con sesión, la app (el registro lo decide `(tabs)`). */
 function Routes() {
@@ -56,6 +71,7 @@ function Routes() {
         <Stack.Screen name="register" />
         <Stack.Screen name="chat/[deliveryId]" />
       </Stack.Protected>
+      {process.env.EXPO_PUBLIC_SENTRY_TEST_MODE === "true" && <Stack.Screen name="sentry-check" />}
       {/* Los avisos push solo existen en el celular; en web esta API no está. */}
       {signedIn && Platform.OS !== "web" && <OfferNotificationRouter />}
     </Stack>

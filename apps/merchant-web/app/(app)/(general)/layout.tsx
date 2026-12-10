@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/api";
+import { UserMenu } from "@/components/user-menu";
 
 import { logout } from "../../login/actions";
 
@@ -19,11 +19,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={<Skeleton className="h-4 w-32" />}>
               <CurrentUser />
             </Suspense>
-            <form action={logout}>
-              <Button type="submit" variant="ghost" size="sm">
-                Salir
-              </Button>
-            </form>
           </div>
         </div>
       </header>
@@ -34,5 +29,5 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function CurrentUser() {
   const me = await getCurrentUser();
-  return <span className="hidden text-sm text-muted-foreground sm:inline">{me.email ?? me.phone ?? ""}</span>;
+  return <UserMenu email={me.email ?? me.phone ?? ""} logout={logout} />;
 }

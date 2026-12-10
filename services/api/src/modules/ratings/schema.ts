@@ -23,6 +23,9 @@ export const merchantRatings = pgTable(
     customerUserId: uuid("customer_user_id").notNull(),
     stars: smallint("stars").notNull(),
     comment: text("comment"),
+    commentHiddenAt: timestamp("comment_hidden_at", { withTimezone: true }),
+    commentHiddenBy: uuid("comment_hidden_by"),
+    commentModerationReason: text("comment_moderation_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -56,6 +59,9 @@ export const deliveryRatings = pgTable(
     reference: text("reference").notNull(),
     stars: smallint("stars").notNull(),
     comment: text("comment"),
+    commentHiddenAt: timestamp("comment_hidden_at", { withTimezone: true }),
+    commentHiddenBy: uuid("comment_hidden_by"),
+    commentModerationReason: text("comment_moderation_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "postinstall": "npm run build -w @pedilo/illustrations",
     "dev:merchant": "npm run dev -w @pedilo/merchant-web",
     "build:merchant": "npm run build -w @pedilo/merchant-web",
     "lint": "npm run lint --workspaces --if-present",

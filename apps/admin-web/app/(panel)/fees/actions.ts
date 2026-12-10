@@ -14,14 +14,20 @@ function startOfDayAR(day: string): string {
 export async function saveServiceFee(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
   const amount = optionalMoney(formData, "amount");
+  const mode = formData.get("mode");
   const day = String(formData.get("startsOn") ?? "").trim();
   const fieldErrors: Record<string, string> = {};
   if (amount === undefined || Number.isNaN(amount)) fieldErrors.amount = "Poné el monto por pedido.";
   else if (amount > 10_000_000) fieldErrors.amount = "Hasta $100.000 por pedido.";
-  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) fieldErrors.startsOn = "Elegí una fecha válida.";
+  else if (amount === 0 && mode !== "off") fieldErrors.amount = "El monto tiene que ser mayor que cero para activar el cargo.";
+  if (mode === "scheduled" && (!/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) {
+    fieldErrors.startsOn = "Elegí una fecha válida.";
+  }
   if (Object.keys(fieldErrors).length > 0) return { message: "Revisá los campos marcados.", fieldErrors, values };
   try {
-    await adminCall((api) => api.PUT("/v1/admin/service-fee", { body: { amountMinor: amount!, startsAt: day ? startOfDayAR(day) : null } }));
+    const startsAt = mode === "on" ? new Date().toISOString() : mode === "scheduled" ? startOfDayAR(day) : null;
+    await adminCall((api) => api.PUT("/v1/admin/service-fee", { body: { amountMinor: amount!, startsAt } }));
   } catch (err) {
     return errorToFormState(err, values);
   }

@@ -30,10 +30,13 @@ export interface Cart {
 
 interface CartContextValue {
   cart: Cart | null;
+  loaded: boolean;
   itemCount: number;
   subtotalMinor: number;
   /** Agrega una línea. Si el carrito es de otro comercio, lo reemplaza (la UI pide confirmación antes). */
-  add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">, source?: "detail" | "quick_add") => void;
+  add: (merchant: Omit<Cart, "lines">, line: Omit<CartLine, "key">, source?: "detail" | "quick_add" | "reorder") => void;
+  /** Reemplaza el carrito de una sola vez con selecciones revalidadas de un pedido anterior. */
+  replaceWith: (merchant: Omit<Cart, "lines">, lines: Omit<CartLine, "key">[]) => void;
   /** Reemplaza una línea (al editarla desde la ficha), en el mismo lugar del pedido. */
   replace: (key: string, line: Omit<CartLine, "key">) => void;
   setQuantity: (key: string, quantity: number) => void;
@@ -80,6 +83,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart((c) => (c ? { ...c, lines: c.lines.map((l) => (l.key === key ? { ...line, key } : l)) } : c));
   }, []);
 
+  const replaceWith = useCallback((merchant: Omit<Cart, "lines">, lines: Omit<CartLine, "key">[]) => {
+    const restoredLines = lines.map((line) => {
+      track("product_added", {
+        merchant_slug: merchant.merchantSlug,
+        product_id: line.productId,
+        quantity: line.quantity,
+        unit_price_minor: line.unitPriceMinor,
+        source: "reorder",
+      });
+      return { ...line, key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+    });
+    setCart({ ...merchant, lines: restoredLines });
+  }, []);
+
   const setQuantity = useCallback((key: string, quantity: number) => {
     setCart((c) => (c ? { ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, quantity } : l)) } : c));
   }, []);
@@ -98,15 +115,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const lines = cart?.lines ?? [];
     return {
       cart,
+      loaded,
       itemCount: lines.reduce((n, l) => n + l.quantity, 0),
       subtotalMinor: lines.reduce((n, l) => n + l.unitPriceMinor * l.quantity, 0),
       add,
+      replaceWith,
       replace,
       setQuantity,
       remove,
       clear,
     };
-  }, [cart, add, replace, setQuantity, remove, clear]);
+  }, [cart, loaded, add, replaceWith, replace, setQuantity, remove, clear]);
 
   return <CartContext value={value}>{children}</CartContext>;
 }

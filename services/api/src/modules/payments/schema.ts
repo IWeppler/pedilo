@@ -73,6 +73,8 @@ export const payments = pgTable(
     provider: text("provider").notNull().default("MERCADO_PAGO"),
     /** Id del pago en Mercado Pago (null si la llamada falló antes de crearlo). */
     providerPaymentId: text("provider_payment_id"),
+    /** Preferencia de Wallet asociada al intento; permite reconciliar el pago que llega por webhook. */
+    providerPreferenceId: text("provider_preference_id"),
     status: text("status").$type<PaymentStatus>().notNull(),
     /** Estado crudo del proveedor (approved, in_process, rejected…) y su detalle. */
     providerStatus: text("provider_status"),
@@ -86,6 +88,7 @@ export const payments = pgTable(
   },
   (t) => [
     uniqueIndex("payments_provider_id_unique").on(t.providerPaymentId),
+    uniqueIndex("payments_provider_preference_unique").on(t.providerPreferenceId),
     uniqueIndex("payments_idempotency_unique").on(t.idempotencyKey),
     index("payments_order_idx").on(t.orderId, t.createdAt),
     check("payments_amounts_check", sql`${t.amountMinor} > 0 AND ${t.applicationFeeMinor} >= 0 AND ${t.applicationFeeMinor} < ${t.amountMinor} AND ${t.refundedMinor} >= 0`),

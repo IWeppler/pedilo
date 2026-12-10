@@ -34,7 +34,7 @@ const PAGE = `<!doctype html>
 <body>
 <main>
   <h1 id="title">Pagar pedido</h1>
-  <p class="muted" id="subtitle">Pago con tarjeta procesado por Mercado Pago.</p>
+  <p class="muted" id="subtitle">Pagá con tarjeta o con el saldo de tu cuenta Mercado Pago.</p>
   <p class="total" id="total" hidden></p>
   <div id="brick"></div>
   <div class="box state" id="state" hidden>
@@ -49,6 +49,9 @@ const PAGE = `<!doctype html>
 (function () {
   var orderId = location.pathname.split("/").filter(Boolean).pop();
   var token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+  var params = new URLSearchParams(location.search);
+  var attemptId = params.get("attempt_id") || "";
+  var returnedPaymentId = params.get("payment_id") || params.get("collection_id") || "";
   var appUrl = "pedilo://order/" + encodeURIComponent(orderId);
   var brickController = null;
   var $ = function (id) { return document.getElementById(id); };
@@ -78,8 +81,16 @@ const PAGE = `<!doctype html>
   function newKey() {
     return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
   }
+  function createWalletPreference() {
+    return api("/v1/public/orders/" + orderId + "/wallet-preference", {
+      method: "POST",
+      headers: { "idempotency-key": newKey() }
+    }).then(function (response) {
+      return response.ok ? response.body.preferenceId : "";
+    }).catch(function () { return ""; });
+  }
 
-  function handleResult(result) {
+  function handleResult(result, allowRetry) {
     if (result.status === "APPROVED") {
       show("¡Pago aprobado!", "Le avisamos al comercio. Volvé a la app para seguir tu pedido.");
       goBack(1500);
@@ -87,16 +98,21 @@ const PAGE = `<!doctype html>
       show("Pago en revisión", "Mercado Pago está procesando el pago. Te avisamos en la app cuando se confirme.");
       goBack(2500);
     } else {
-      show("El pago no se aprobó", "Revisá los datos o probá con otra tarjeta. No se te cobró nada.", { error: true, retry: true });
+      show("El pago no se aprobó", "No se confirmó el pago. Volvé a Pedilo para probar otra vez.", { error: true, retry: allowRetry !== false });
     }
   }
 
-  function mountBrick(publicKey, amountMinor) {
+  function mountBrick(publicKey, amountMinor, preferenceId) {
     var mp = new MercadoPago(publicKey, { locale: "es-AR" });
     return mp.bricks().create("cardPayment", "brick", {
-      initialization: { amount: amountMinor / 100 },
+      initialization: {
+        amount: amountMinor / 100,
+        ...(preferenceId && { preferenceId: preferenceId, marketplace: true })
+      },
       customization: {
-        paymentMethods: { maxInstallments: 1 },
+        paymentMethods: preferenceId
+          ? { maxInstallments: 1, creditCard: "all", debitCard: "all", mercadoPago: "all" }
+          : { maxInstallments: 1 },
         visual: { style: { theme: "default" } }
       },
       callbacks: {
@@ -127,15 +143,27 @@ const PAGE = `<!doctype html>
     }).then(function (controller) { brickController = controller; });
   }
 
-  var amount = 0, publicKey = "";
+  var amount = 0, publicKey = "", walletPreferenceId = "";
   $("retry").addEventListener("click", function () {
     $("state").hidden = true;
     $("brick").hidden = false;
     if (brickController) brickController.unmount();
-    mountBrick(publicKey, amount);
+    createWalletPreference().then(function (preferenceId) {
+      walletPreferenceId = preferenceId;
+      return mountBrick(publicKey, amount, walletPreferenceId);
+    });
   });
 
-  if (!orderId || !token) { show("Link de pago inválido", "Abrí el pago desde la app.", { error: true }); return; }
+  if (!orderId || (!token && !(attemptId && returnedPaymentId))) { show("Link de pago inválido", "Abrí el pago desde la app.", { error: true }); return; }
+  if (!token) {
+    api("/v1/payments/wallet-return/" + encodeURIComponent(attemptId) + "/" + encodeURIComponent(returnedPaymentId))
+      .then(function (r) {
+        if (!r.ok) return show("No pudimos confirmar el pago", "Volvé a abrir el pedido para consultar su estado.", { error: true });
+        handleResult(r.body, false);
+      })
+      .catch(function () { show("No pudimos confirmar el pago", "Volvé a abrir el pedido para consultar su estado.", { error: true }); });
+    return;
+  }
 
   Promise.all([
     fetch("/v1/payments/config", { cache: "no-store" }).then(function (r) { return r.json(); }),
@@ -150,14 +178,17 @@ const PAGE = `<!doctype html>
       if (payment.ok && payment.body.payment && payment.body.payment.status === "APPROVED") return handleResult(payment.body.payment);
       return show("Este pedido ya no está esperando el pago", "", {});
     }
-    if (payment.ok && payment.body.payment && payment.body.payment.status === "PENDING") return handleResult(payment.body.payment);
+    if (payment.ok && payment.body.payment && payment.body.payment.status === "PENDING" && payment.body.payment.providerStatus) return handleResult(payment.body.payment);
     $("title").textContent = "Pagar pedido " + (o.code || "");
     $("subtitle").textContent = o.merchant && o.merchant.name ? o.merchant.name : $("subtitle").textContent;
     amount = o.totalMinor;
     publicKey = config.publicKey;
     $("total").textContent = money(amount);
     $("total").hidden = false;
-    return mountBrick(publicKey, amount);
+    return createWalletPreference().then(function (preferenceId) {
+      walletPreferenceId = preferenceId;
+      return mountBrick(publicKey, amount, walletPreferenceId);
+    });
   }).catch(function () {
     show("Sin conexión", "Revisá tu conexión y volvé a abrir el pago.", { error: true });
   });

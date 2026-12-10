@@ -7,7 +7,8 @@ import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { headlineOffers } from "../promotions/service";
 import { publicRatingSchema } from "../ratings/routes";
@@ -21,6 +22,7 @@ import {
   getMerchantForAdmin,
   getMerchantForMember,
   listApprovedMerchantsInCity,
+  listBranchIdsInCity,
   listMerchantsForAdmin,
   listMyMerchants,
   registerMerchant,
@@ -98,6 +100,7 @@ const openingRangeSchema = z.object({
 
 const schedulingSchema = z.object({
   enabled: z.boolean().describe("Acepta pedidos programados"),
+  scheduledOnly: z.boolean().describe("No acepta pedidos inmediatos; el cliente debe elegir una franja"),
   leadMinutes: z.number().int().min(15).max(2880).describe("Anticipación mínima en minutos"),
   maxDays: z.number().int().min(1).max(14).describe("Hasta cuántos días adelante"),
   slotCapacity: z.number().int().min(1).max(500).nullable().describe("Pedidos por franja de 30 min; null = sin límite"),
@@ -572,6 +575,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .nullable()
                 .describe("Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre"),
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
+              scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
               isNew: z.boolean().describe("Aprobado en los últimos 30 días: «Nuevo en Pedilo»"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,
@@ -663,6 +667,27 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       return listCityDishes(db, merchants, request.query.limit);
     },
   );
+
+  app.get("/public/cities/:citySlug/popular-products", {
+    schema: {
+      tags: ["merchants"], summary: "Lo más pedido por ciudad: productos en pedidos completados en los últimos 14 días",
+      description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
+      params: z.object({ citySlug: z.string().min(1).max(100) }),
+      response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
+        fromPriceMinor: z.number().int(), orderCount: z.number().int().min(3),
+        merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
+    },
+  }, async (request) => {
+    const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
+    if (!merchants) throw notFound("Ciudad");
+    const [branchIds, candidates] = await Promise.all([
+      listBranchIdsInCity(db, request.params.citySlug, merchants.map((merchant) => merchant.id)),
+      listCityOrderableProducts(db, merchants),
+    ]);
+    const ranking = await popularCityProductCounts(db, branchIds, candidates.map((product) => product.productId));
+    const byId = new Map(candidates.map((product) => [product.productId, product]));
+    return ranking.map(({ productId, orderCount }) => ({ ...byId.get(productId)!, orderCount }));
+  });
 
   // --- Administración ---
 

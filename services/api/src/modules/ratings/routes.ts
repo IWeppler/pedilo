@@ -4,10 +4,12 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
-import { authOf, requireAuth } from "../identity/auth-plugin";
+import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import {
   getMyCourierRatings,
+  listRatingCommentsForAdmin,
   listMerchantRatings,
+  moderateRatingComment,
   rateCourierByCustomer,
   rateCourierByMerchant,
   rateOrder,
@@ -42,8 +44,57 @@ const ratingBody = z.object({
 const deliveryRatingResponse = z.object({ deliveryId: z.uuid(), stars: z.number().int(), createdAt: z.string() });
 const deliveryRatingErrors =
   "409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044).";
+const ratingCommentSchema = z.object({
+  id: z.uuid(),
+  type: z.enum(["MERCHANT", "DELIVERY"]),
+  context: z.string(),
+  targetName: z.string(),
+  stars: z.number().int(),
+  comment: z.string(),
+  createdAt: z.string(),
+  hiddenAt: z.string().nullable(),
+  moderationReason: z.string().nullable(),
+});
+const actorOf = (request: Parameters<typeof authOf>[0]) => ({ userId: authOf(request).userId, requestId: request.id });
 
 export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+  app.get(
+    "/admin/rating-comments",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ratings"],
+        summary: "Comentarios para moderar",
+        security,
+        querystring: z.object({ visibility: z.enum(["VISIBLE", "HIDDEN", "ALL"]).default("VISIBLE") }),
+        response: { 200: z.array(ratingCommentSchema), ...errorResponses },
+      },
+    },
+    (request) => listRatingCommentsForAdmin(db, request.query.visibility),
+  );
+
+  app.patch(
+    "/admin/rating-comments/:type/:ratingId",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ratings"],
+        summary: "Ocultar o restaurar un comentario",
+        description: "Ocultar solo retira el texto de las vistas del comercio y del repartidor; las estrellas siguen contando para el promedio.",
+        security,
+        params: z.object({ type: z.enum(["MERCHANT", "DELIVERY"]), ratingId: z.uuid() }),
+        body: z.object({ visible: z.boolean(), reason: z.string().trim().min(10).max(500).nullable().optional() }).superRefine((body, ctx) => {
+          if (!body.visible && !body.reason) ctx.addIssue({ code: "custom", path: ["reason"], message: "Indicá un motivo de al menos 10 caracteres." });
+        }),
+        response: {
+          200: z.object({ id: z.uuid(), type: z.enum(["MERCHANT", "DELIVERY"]), visible: z.boolean(), hiddenAt: z.string().nullable(), moderationReason: z.string().nullable() }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => moderateRatingComment(db, request.params.type, request.params.ratingId, request.body.visible, request.body.reason ?? null, actorOf(request)),
+  );
+
   app.post(
     "/customer/orders/:orderId/rating",
     {

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, isUniqueViolation } from "../../lib/errors";
@@ -208,6 +208,83 @@ export interface CardPaymentInput {
   payer: { email: string; identification: { type: string; number: string } };
 }
 
+/** Crea una preferencia segura de Wallet para habilitar pagos con saldo de Mercado Pago. */
+export async function createWalletPreference(
+  db: Db,
+  ctx: PaymentsContext,
+  orderId: string,
+  trackingToken: string | undefined,
+  secret: string,
+  idempotencyKey: string,
+): Promise<{ preferenceId: string }> {
+  const order = await getOrderClaimSummaryForCustomer(db, orderId, trackingToken, secret);
+  if (order.paymentMethod !== PaymentMethod.MERCADO_PAGO) throw conflict("Este pedido no se paga con Mercado Pago", { reason: "NOT_MP_ORDER" });
+  if (order.status !== OrderStatus.PENDING_PAYMENT) throw conflict("Este pedido ya no está esperando el pago", { reason: "NOT_PAYABLE", status: order.status });
+
+  const paymentKey = `wallet:${idempotencyKey}`;
+  const [sameAttempt] = await db.select().from(payments).where(eq(payments.idempotencyKey, paymentKey));
+  if (sameAttempt) {
+    if (sameAttempt.providerPreferenceId && sameAttempt.status === PaymentStatus.PENDING) return { preferenceId: sameAttempt.providerPreferenceId };
+    throw conflict("Este intento de pago ya terminó. Volvé a iniciar el pago.", { reason: "PAYMENT_FAILED" });
+  }
+
+  const [inFlight] = await db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.orderId, orderId), inArray(payments.status, [PaymentStatus.APPROVED, PaymentStatus.PENDING])));
+  if (inFlight) {
+    if (inFlight.providerPreferenceId && inFlight.status === PaymentStatus.PENDING) return { preferenceId: inFlight.providerPreferenceId };
+    throw conflict("Ya hay un pago en curso o aprobado para este pedido", { reason: "PAYMENT_IN_PROGRESS" });
+  }
+
+  const fee = Math.max(0, Math.min((order.commission?.amountMinor ?? 0) + order.serviceFeeMinor, order.totalMinor - 1));
+  const [row] = await db
+    .insert(payments)
+    .values({ orderId, merchantId: order.merchantId, status: PaymentStatus.PENDING, amountMinor: order.totalMinor, applicationFeeMinor: fee, idempotencyKey: paymentKey })
+    .returning();
+  try {
+    const { token: sellerAccess } = await sellerToken(db, ctx, order.merchantId);
+    const returnBase = ctx.notificationUrl?.replace(/\/v1\/webhooks\/mercadopago$/, "") ?? null;
+    const preference = await ctx.gateway.createWalletPreference(
+      sellerAccess,
+      {
+        transactionAmount: toPesos(order.totalMinor),
+        marketplaceFee: toPesos(fee),
+        externalReference: orderId,
+        description: `Pedido ${order.code} en Pedilo`,
+        notificationUrl: ctx.notificationUrl,
+        returnUrl: returnBase ? `${returnBase}/pay/${encodeURIComponent(orderId)}?attempt_id=${encodeURIComponent(row!.id)}` : null,
+      },
+      idempotencyKey,
+    );
+    await db.update(payments).set({ providerPreferenceId: preference.id }).where(eq(payments.id, row!.id));
+    return { preferenceId: preference.id };
+  } catch (err) {
+    const message = err instanceof GatewayError ? err.message : "Error de conexión con Mercado Pago";
+    await db.update(payments).set({ status: PaymentStatus.REJECTED, providerStatus: "preference_error", providerStatusDetail: message.slice(0, 200) }).where(eq(payments.id, row!.id));
+    throw conflict("No pudimos iniciar el pago con saldo de Mercado Pago. Probá de nuevo.", { reason: "PAYMENT_FAILED" });
+  }
+}
+
+/** El UUID del intento es un vínculo de retorno aleatorio; no expone datos del cliente ni del pedido. */
+export async function completeWalletPaymentByAttempt(db: Db, ctx: PaymentsContext, attemptId: string, paymentId: string): Promise<PaymentResultDto> {
+  const [row] = await db.select().from(payments).where(eq(payments.id, attemptId));
+  if (!row?.providerPreferenceId) throw conflict("No encontramos el intento de pago", { reason: "PAYMENT_NOT_FOUND" });
+  const [known] = await db.select().from(payments).where(eq(payments.providerPaymentId, paymentId));
+  if (known) {
+    if (known.id !== row.id) throw conflict("El pago no corresponde a este intento", { reason: "PAYMENT_MISMATCH" });
+    return syncPayment(db, ctx, known);
+  }
+  const order = await getOrderClaimSummary(db, row.orderId);
+  const { token } = await sellerToken(db, ctx, row.merchantId);
+  const provider = await ctx.gateway.getPayment(token, paymentId);
+  if (provider.externalReference !== row.orderId || Math.round(provider.transactionAmount * 100) !== row.amountMinor) {
+    throw conflict("Mercado Pago devolvió un pago que no coincide con el pedido", { reason: "PAYMENT_MISMATCH" });
+  }
+  if (order.paymentMethod !== PaymentMethod.MERCADO_PAGO) throw conflict("El pedido no corresponde a este pago", { reason: "PAYMENT_MISMATCH" });
+  return applyProviderPayment(db, ctx, row.id, provider);
+}
+
 export interface PaymentResultDto {
   status: PaymentStatus;
   providerStatus: string | null;
@@ -241,7 +318,12 @@ export async function payOrder(
     .select()
     .from(payments)
     .where(and(eq(payments.orderId, orderId), inArray(payments.status, [PaymentStatus.APPROVED, PaymentStatus.PENDING])));
-  if (inFlight) throw conflict("Ya hay un pago en curso o aprobado para este pedido", { reason: "PAYMENT_IN_PROGRESS" });
+  if (inFlight?.providerPreferenceId && !inFlight.providerPaymentId && inFlight.status === PaymentStatus.PENDING) {
+    // El comprador eligió tarjeta en el Brick; esa preferencia de Wallet todavía no inició un cobro.
+    await db.update(payments).set({ status: PaymentStatus.REJECTED, providerStatus: "wallet_not_selected" }).where(eq(payments.id, inFlight.id));
+  } else if (inFlight) {
+    throw conflict("Ya hay un pago en curso o aprobado para este pedido", { reason: "PAYMENT_IN_PROGRESS" });
+  }
 
   // Comisión del pedido (snapshot, ADR 0012) + tarifa de servicio (ADR 0049): las retiene el split.
   // Nunca igual o mayor al total.
@@ -371,7 +453,29 @@ export async function handleWebhook(
   if (n.topic === "payment") {
     const [row] = await db.select().from(payments).where(eq(payments.providerPaymentId, n.dataId));
     if (row) await syncPayment(db, ctx, row);
-    else error = "Pago desconocido";
+    else if (n.mpUserId) {
+      const [account] = await db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.mpUserId, n.mpUserId));
+      if (account) {
+        try {
+          const { token } = await sellerToken(db, ctx, account.merchantId);
+          const provider = await ctx.gateway.getPayment(token, n.dataId);
+          const orderId = provider.externalReference;
+          if (orderId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId) && Math.round(provider.transactionAmount * 100) > 0) {
+            const [walletAttempt] = await db
+              .select()
+              .from(payments)
+              .where(and(eq(payments.orderId, orderId), eq(payments.merchantId, account.merchantId), eq(payments.status, PaymentStatus.PENDING), isNotNull(payments.providerPreferenceId)))
+              .orderBy(desc(payments.createdAt))
+              .limit(1);
+            if (walletAttempt && walletAttempt.amountMinor === Math.round(provider.transactionAmount * 100)) {
+              await applyProviderPayment(db, ctx, walletAttempt.id, provider);
+            } else error = "No hay un intento de Wallet pendiente que coincida con el pago";
+          } else error = "El pago no tiene una referencia de pedido válida";
+        } catch (err) {
+          error = err instanceof Error ? err.message.slice(0, 300) : "No se pudo consultar el pago";
+        }
+      } else error = "Cuenta de Mercado Pago desconocida";
+    } else error = "Pago desconocido";
   }
   await db
     .update(mpWebhookEvents)

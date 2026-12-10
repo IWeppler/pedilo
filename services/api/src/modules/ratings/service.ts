@@ -6,12 +6,15 @@ import {
   type RatingSummary,
   summarizeRatings,
 } from "@pedilo/domain";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { conflict, isUniqueViolation, notFound } from "../../lib/errors";
+import { type Actor, recordAudit } from "../audit/service";
 import { type DeliveryRatingFacts, deliveryRatingFacts, getMyCourierId } from "../deliveries/service";
+import { courierProfiles } from "../deliveries/schema";
 import { getMerchantAccess } from "../merchants/service";
+import { merchants } from "../merchants/schema";
 import { getRatableOrder } from "../orders/service";
 import { deliveryRatings, merchantRatings } from "./schema";
 
@@ -110,9 +113,94 @@ export async function listMerchantRatings(db: Db, merchantId: string, userId: st
   return {
     summary,
     public: publicRating(summary) !== null,
-    recent: all.slice(0, limit).map((r) => ({ id: r.id, orderCode: r.orderCode, stars: r.stars, comment: r.comment, createdAt: r.createdAt.toISOString() })),
+    recent: all.slice(0, limit).map((r) => ({ id: r.id, orderCode: r.orderCode, stars: r.stars, comment: r.commentHiddenAt ? null : r.comment, createdAt: r.createdAt.toISOString() })),
     pickup: anonymousRatings(pickup, limit),
   };
+}
+
+export type RatingCommentVisibility = "VISIBLE" | "HIDDEN" | "ALL";
+export type RatingCommentType = "MERCHANT" | "DELIVERY";
+export interface ModeratedRatingComment {
+  id: string;
+  type: RatingCommentType;
+  context: string;
+  targetName: string;
+  stars: number;
+  comment: string;
+  createdAt: string;
+  hiddenAt: string | null;
+  moderationReason: string | null;
+}
+
+/** Comentarios de clientes y repartidores para moderación central; nunca incluye datos del autor. */
+export async function listRatingCommentsForAdmin(db: Db, visibility: RatingCommentVisibility): Promise<ModeratedRatingComment[]> {
+  const merchantHidden = visibility === "VISIBLE" ? isNull(merchantRatings.commentHiddenAt) : visibility === "HIDDEN" ? isNotNull(merchantRatings.commentHiddenAt) : undefined;
+  const deliveryHidden = visibility === "VISIBLE" ? isNull(deliveryRatings.commentHiddenAt) : visibility === "HIDDEN" ? isNotNull(deliveryRatings.commentHiddenAt) : undefined;
+  const [merchantRows, deliveryRows] = await Promise.all([
+    db.select({
+      id: merchantRatings.id,
+      context: merchantRatings.orderCode,
+      targetName: merchants.displayName,
+      stars: merchantRatings.stars,
+      comment: merchantRatings.comment,
+      createdAt: merchantRatings.createdAt,
+      hiddenAt: merchantRatings.commentHiddenAt,
+      moderationReason: merchantRatings.commentModerationReason,
+    }).from(merchantRatings)
+      .innerJoin(merchants, eq(merchants.id, merchantRatings.merchantId))
+      .where(and(isNotNull(merchantRatings.comment), merchantHidden))
+      .orderBy(desc(merchantRatings.createdAt)).limit(200),
+    db.select({
+      id: deliveryRatings.id,
+      context: deliveryRatings.reference,
+      kind: deliveryRatings.kind,
+      courierName: courierProfiles.displayName,
+      merchantName: merchants.displayName,
+      stars: deliveryRatings.stars,
+      comment: deliveryRatings.comment,
+      createdAt: deliveryRatings.createdAt,
+      hiddenAt: deliveryRatings.commentHiddenAt,
+      moderationReason: deliveryRatings.commentModerationReason,
+    }).from(deliveryRatings)
+      .innerJoin(courierProfiles, eq(courierProfiles.id, deliveryRatings.courierId))
+      .innerJoin(merchants, eq(merchants.id, deliveryRatings.merchantId))
+      .where(and(isNotNull(deliveryRatings.comment), deliveryHidden))
+      .orderBy(desc(deliveryRatings.createdAt)).limit(200),
+  ]);
+  return [
+    ...merchantRows.map((r) => ({ ...r, type: "MERCHANT" as const, context: `Pedido ${r.context}`, comment: r.comment!, createdAt: r.createdAt.toISOString(), hiddenAt: r.hiddenAt?.toISOString() ?? null })),
+    ...deliveryRows.map((r) => ({ ...r, type: "DELIVERY" as const, targetName: r.kind === DeliveryRatingKind.PICKUP_BY_COURIER ? r.merchantName : r.courierName, context: `Reparto ${r.context}`, comment: r.comment!, createdAt: r.createdAt.toISOString(), hiddenAt: r.hiddenAt?.toISOString() ?? null })),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Oculta o restaura el texto sin tocar las estrellas ni su peso en los promedios. */
+export async function moderateRatingComment(
+  db: Db,
+  type: RatingCommentType,
+  id: string,
+  visible: boolean,
+  reason: string | null,
+  actor: Actor,
+) {
+  return db.transaction(async (tx) => {
+    const table = type === "MERCHANT" ? merchantRatings : deliveryRatings;
+    const [row] = await tx.select().from(table).where(eq(table.id, id)).for("update");
+    if (!row || !row.comment) throw notFound("Comentario");
+    const before = { hiddenAt: row.commentHiddenAt?.toISOString() ?? null, reason: row.commentModerationReason };
+    const [updated] = await tx.update(table).set({
+      commentHiddenAt: visible ? null : new Date(),
+      commentHiddenBy: visible ? null : actor.userId,
+      commentModerationReason: visible ? null : reason,
+    }).where(eq(table.id, id)).returning();
+    await recordAudit(tx, actor, {
+      action: visible ? "rating_comment.restore" : "rating_comment.hide",
+      entityType: type === "MERCHANT" ? "merchant_rating" : "delivery_rating",
+      entityId: id,
+      before,
+      after: { hiddenAt: updated!.commentHiddenAt?.toISOString() ?? null, reason: updated!.commentModerationReason },
+    });
+    return { id, type, visible, hiddenAt: updated!.commentHiddenAt?.toISOString() ?? null, moderationReason: updated!.commentModerationReason };
+  });
 }
 
 /** Cuenta borrada: sus calificaciones siguen contando para el promedio, sin el comentario. */
@@ -255,7 +343,7 @@ export interface AnonymousRatings {
 }
 
 /** Resumen sin datos de quién calificó. */
-function anonymousRatings(rows: Array<{ stars: number; comment: string | null; createdAt: Date }>, limit = 50): AnonymousRatings {
+function anonymousRatings(rows: Array<{ stars: number; comment: string | null; createdAt: Date; commentHiddenAt?: Date | null }>, limit = 50): AnonymousRatings {
   const all = summarizeRatings(rows.map((r) => r.stars));
   const enough = publicRating(all) !== null;
   return {
@@ -263,7 +351,7 @@ function anonymousRatings(rows: Array<{ stars: number; comment: string | null; c
     summary: enough ? all : null,
     comments: enough
       ? rows
-          .filter((r) => r.comment)
+          .filter((r) => r.comment && !r.commentHiddenAt)
           .slice(0, limit)
           .map((r) => ({ stars: r.stars, comment: r.comment!, createdAt: r.createdAt.toISOString() }))
       : [],
@@ -305,7 +393,7 @@ export async function courierRatingsForAdmin(db: DbOrTx, courierIds: string[]): 
         {
           summary: summarizeRatings(mine.map((r) => r.stars)),
           recent: mine
-            .filter((r) => r.comment)
+            .filter((r) => r.comment && !r.commentHiddenAt)
             .slice(0, 5)
             .map((r) => ({ kind: r.kind, reference: r.reference, stars: r.stars, comment: r.comment!, createdAt: r.createdAt.toISOString() })),
         },

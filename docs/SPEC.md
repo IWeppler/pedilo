@@ -163,13 +163,13 @@ Los estados de **pedido**, **pago**, **reparto** y **reclamo** son máquinas ind
 
 ## 8. Pagos
 
-### 8.1 Mercado Pago Checkout API + Split 1:1
+### 8.1 Mercado Pago Checkout API y Wallet + Split 1:1
 Proveedor elegido **solo tras validar disponibilidad real y el producto API exacto**. Según la documentación, primero se descuenta la tarifa del procesador del saldo del vendedor y luego la comisión del marketplace; el reembolso afecta proporcionalmente a vendedor y marketplace y puede bloquearse si el vendedor no tiene saldo.
 
 1. El comercio vincula su cuenta Mercado Pago por OAuth.
 2. El backend genera el intento de pago con `idempotency_key`, referencia de orden y desglose inmutable.
-3. El cliente paga en Checkout API; la app muestra «verificando pago».
-4. Webhook validado + consulta de estado al PSP confirman el pago.
+3. El cliente paga con tarjeta por Checkout API o con Cuenta Mercado Pago (incluido el saldo disponible) mediante Checkout Bricks; la app muestra «verificando pago».
+4. Webhook validado + consulta de estado al PSP confirman el pago. Los pagos Wallet usan una preferencia con la comisión del marketplace y solo se asocian al pedido al verificar monto y referencia.
 5. Split 1:1 y `application_fee` sujetos a las condiciones efectivas del proveedor; probar tasas, IVA, reversas, contracargos, parcialidades y conciliación.
 6. El comercio recibe su liquidación según reglas del PSP; Pedilo recibe su participación.
 
@@ -273,6 +273,7 @@ Pedilo da soporte operativo, no arbitraje jurídico. El comercio responde por pr
 - Resoluciones: reembolso total, parcial, reenvío, reemplazo o rechazo motivado; sin decisiones automáticas irreversibles.
 - Lesiones, intoxicaciones, fraude, contracargos, denuncias o requerimientos regulatorios: suspender automatismos y derivar a profesional/autoridad.
 - **Antes del piloto pago:** revisión jurídica puntual de términos, privacidad, rol del marketplace y circuito de reclamos.
+- **Analítica en la política de privacidad:** texto de PostHog preparado en [la cláusula de analítica](privacidad-analitica.md). Incorporarlo a la política pública después de la revisión legal; incluye datos registrados, proveedor, región y cómo desactivar el envío. La aprobación legal y su publicación quedan pendientes.
 - Canales de atención accesibles; ninguna cláusula limita derechos del consumidor.
 
 ### 11.3 Reputación

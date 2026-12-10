@@ -21,6 +21,6 @@ Hasta ahora el repartidor veía las ofertas solo con la app abierta (consulta ca
 
 ## Consecuencias
 - La consulta cada 8 s sigue: el push no garantiza entrega inmediata y el estado real siempre sale de la API.
-- **Pendiente para que llegue de verdad**: proyecto de Firebase con la app `ar.pedilo.courier`, `google-services.json` en la app (`android.googleServicesFile`), la clave de cuenta de servicio de FCM V1 cargada en EAS (`eas credentials`) y un build propio (Expo Go no recibe push). Probarlo con pantalla bloqueada y ahorro de batería → puerta G2.
+- **Estado de push Android**: `ar.voyya.courier` está registrado en Firebase; su `google-services.json` está cargado como archivo secreto `GOOGLE_SERVICES_JSON` y la clave de cuenta de servicio FCM V1 está asignada en EAS. Falta generar un build propio (Expo Go no recibe push) y probarlo con pantalla bloqueada y ahorro de batería → puerta G2.
 - Un repartidor con un reparto en curso también recibe ofertas (igual que en la bandeja).
 - El mismo canal sirve para avisarle al repartidor otras cosas (el comercio canceló, chat, incidencias).

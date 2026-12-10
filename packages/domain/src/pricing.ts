@@ -17,6 +17,9 @@ import {
  * Todos los valores son parámetros versionados (`PricingVersion`). `LAUNCH_PRICING_HYPOTHESIS` es
  * la hipótesis comercial v0.4 (tramos, topes y planes pagos); `FLAT_PRICING` es la vigente desde
  * 2026-11-28: 3% del subtotal, sin mensualidad y sin tope.
+ *
+ * Desde el 2026-12-10 los pedidos nuevos no calculan comisión (ADR 0066): Pedilo cobra una tarifa de
+ * servicio al cliente y una cuota mensual al comercio. Esto queda para recalcular pedidos viejos.
  */
 
 export const MerchantCategory = {

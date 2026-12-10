@@ -120,7 +120,7 @@ describe("abrir un reclamo", () => {
 });
 
 describe("el comercio propone, el cliente responde", () => {
-  it("disputa, nueva propuesta, devolución parcial y corrección de la comisión", async () => {
+  it("disputa, nueva propuesta y devolución parcial, sin ajuste de comisión", async () => {
     const o = await completedOrder();
     const claimId = (await customer(o.orderId, o.token).open({ reason: "MISSING_ITEM", description: "Faltaron dos productos" })).json().id;
 
@@ -140,14 +140,14 @@ describe("el comercio propone, el cliente responde", () => {
     expect(proposal.json()).toMatchObject({ status: "MERCHANT_REVIEW", proposal: { type: "REFUND_PARTIAL", amountMinor: 400_000 } });
     expect((await customer(o.orderId, o.token).respond(true)).json().status).toBe("AGREED_REFUND");
 
-    // El comercio registra la devolución: resuelto y la comisión se corrige.
+    // El comercio registra la devolución: queda resuelto.
     const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
     const done = await merchantPost(claimId, "refunded", { note: "Transferido" });
     expect(done.json()).toMatchObject({ status: "RESOLVED", refundedMinor: 400_000 });
     const billing = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json();
-    // 3% plano (ADR 0033): $10.000 → $300; base $6.000 → $180. Ajuste: −$120.
-    expect(billing.balanceMinor).toBe(before - 12_000);
-    expect(billing.entries[0]).toMatchObject({ kind: "ADJUSTMENT", amountMinor: -12_000, orderId: o.orderId });
+    // Sin comisión por pedido (ADR 0066): la devolución no genera ajuste en la cuenta del comercio.
+    expect(billing.balanceMinor).toBe(before);
+    expect(billing.entries.some((e: { kind: string; orderId: string | null }) => e.kind === "ADJUSTMENT" && e.orderId === o.orderId)).toBe(false);
 
     expect((await merchantPost(claimId, "refunded", {})).statusCode).toBe(409);
     const kinds = (await customer(o.orderId, o.token).get()).json().claim.events.map((e: { kind: string }) => e.kind);

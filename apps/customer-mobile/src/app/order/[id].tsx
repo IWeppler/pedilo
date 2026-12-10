@@ -293,6 +293,9 @@ export default function OrderScreen() {
               <Text style={[styles.meta, { color: t.muted }]}>
                 {o.delivery ? `${o.delivery.addressLine}${o.delivery.addressNotes ? ` (${o.delivery.addressNotes})` : ""}` : o.branch.address}
               </Text>
+              {o.recipient && (
+                <Text style={[styles.meta, { color: t.muted }]}>Recibe {o.recipient.name} · {o.recipient.phone}</Text>
+              )}
             </View>
             <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : "Efectivo"} />
           </View>

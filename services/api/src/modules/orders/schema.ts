@@ -36,6 +36,8 @@ export const orders = pgTable(
 
     customerName: text("customer_name").notNull(),
     customerPhone: text("customer_phone").notNull(),
+    /** Otra persona que recibe el envío; null = recibe el cliente de la cuenta. */
+    recipient: jsonb("recipient").$type<{ name: string; phone: string }>(),
     /** Usuario autenticado que hizo el pedido; null = invitado (ADR 0007). */
     customerUserId: uuid("customer_user_id"),
 

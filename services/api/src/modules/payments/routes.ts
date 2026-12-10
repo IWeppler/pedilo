@@ -8,6 +8,8 @@ import { conflict, errorResponses } from "../../lib/errors";
 import { authOf, requireAuth } from "../identity/auth-plugin";
 import {
   completeConnection,
+  completeWalletPaymentByAttempt,
+  createWalletPreference,
   disconnect,
   getConnection,
   getOrderPayment,
@@ -68,6 +70,36 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
   );
 
   // --- Cliente: pagar el pedido (token de seguimiento) ---
+
+  app.post(
+    "/public/orders/:orderId/wallet-preference",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "10 minutes", keyGenerator: (r) => `${r.ip}:${(r.params as { orderId?: string }).orderId}` } },
+      schema: {
+        tags: ["payments"],
+        summary: "Iniciar pago con la cuenta de Mercado Pago",
+        description: "Crea una preferencia Wallet con el total y la comisión calculados por el servidor.",
+        headers: tokenHeaders.extend({ "idempotency-key": z.string().min(8).max(100) }),
+        params: z.object({ orderId: z.uuid() }),
+        response: { 200: z.object({ preferenceId: z.string() }), ...errorResponses },
+      },
+    },
+    (request) => createWalletPreference(db, need(), request.params.orderId, request.headers["x-order-token"], secret, request.headers["idempotency-key"]),
+  );
+
+  app.get(
+    "/payments/wallet-return/:attemptId/:paymentId",
+    {
+      schema: {
+        tags: ["payments"],
+        summary: "Confirmar el resultado del pago con Wallet",
+        description: "Consulta el pago directamente a Mercado Pago y verifica su pedido y monto antes de actualizarlo.",
+        params: z.object({ attemptId: z.uuid(), paymentId: z.string().min(1).max(40) }),
+        response: { 200: resultSchema, ...errorResponses },
+      },
+    },
+    (request) => completeWalletPaymentByAttempt(db, need(), request.params.attemptId, request.params.paymentId),
+  );
 
   app.post(
     "/public/orders/:orderId/payments",

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { getMerchantSubscription, listSubscriptions, recordSubscriptionPayment, saveSubscription, subscriptionMonth } from "./subscriptions";
 import {
   assignMerchantPlan,
   createAdjustment,
@@ -29,6 +30,14 @@ import {
 const planSchema = z.enum(Object.values(PlanCode) as [PlanCode, ...PlanCode[]]);
 const categorySchema = z.enum(Object.values(MerchantCategory) as [MerchantCategory, ...MerchantCategory[]]);
 const minor = z.number().int().min(0).max(1_000_000_000);
+const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+const subscriptionSummary = z.object({
+  amountMinor: z.number().int().nullable(),
+  paidMinor: z.number().int(),
+  outstandingMinor: z.number().int(),
+  status: z.enum(["NOT_ENROLLED", "PENDING", "PARTIALLY_PAID", "PAID", "OVERDUE"]),
+  payments: z.array(z.object({ id: z.uuid(), amountMinor: minor, reference: z.string().nullable(), createdAt: z.string() })),
+});
 const bps = z.number().int().min(0).max(10_000);
 const capSchema = minor.nullable();
 
@@ -147,6 +156,56 @@ export const billingRoutes: FastifyPluginAsyncZod<{ db: Db; settlement?: Settlem
   app,
   { db, settlement = DEFAULT_SETTLEMENT_CONFIG },
 ) => {
+  app.get("/admin/subscriptions", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["billing"], security,
+      querystring: z.object({ month: monthSchema.optional() }),
+      response: { 200: z.object({
+        month: monthSchema, currentMonth: monthSchema, defaultAmountMinor: minor,
+        merchants: z.array(subscriptionSummary.extend({
+          id: z.uuid(), name: z.string(), categoryId: z.uuid(), categoryName: z.string(),
+          overdueMinor: z.number().int(), enrolled: z.boolean(), nextAmountMinor: minor.nullable(),
+        })),
+      }), ...errorResponses },
+    },
+  }, (request) => {
+    const now = new Date();
+    const current = subscriptionMonth(now);
+    const month = request.query.month;
+    return listSubscriptions(db, month && month <= current ? month : current, now);
+  });
+
+  app.put("/admin/merchants/:merchantId/subscription", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["billing"], security, params: merchantParams,
+      body: z.object({ amountMinor: minor.nullable() }),
+      response: { 200: z.object({ fromMonth: monthSchema }), ...errorResponses },
+    },
+  }, (request) => saveSubscription(db, request.params.merchantId, request.body.amountMinor, {
+    userId: authOf(request).userId, requestId: request.id,
+  }));
+
+  app.post("/admin/merchants/:merchantId/subscription/payments", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["billing"], security, params: merchantParams,
+      body: z.object({ id: z.uuid(), month: monthSchema, amountMinor: minor.positive(), reference: z.string().trim().min(1).max(200).optional() }),
+      response: { 200: z.object({ id: z.uuid() }), ...errorResponses },
+    },
+  }, (request) => recordSubscriptionPayment(db, request.params.merchantId, request.body, {
+    userId: authOf(request).userId, requestId: request.id,
+  }));
+
+  app.get("/merchants/:merchantId/subscription", {
+    onRequest: requireAuth,
+    schema: {
+      tags: ["billing"], security, params: merchantParams,
+      response: { 200: subscriptionSummary.extend({ month: monthSchema }), ...errorResponses },
+    },
+  }, (request) => getMerchantSubscription(db, request.params.merchantId, authOf(request).userId));
+
   app.get(
     "/merchants/:merchantId/settlements/:settlementId",
     {

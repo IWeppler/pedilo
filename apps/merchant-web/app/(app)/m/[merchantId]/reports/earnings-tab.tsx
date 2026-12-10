@@ -23,7 +23,7 @@ const PAYMENT_LABELS = {
 } as const;
 
 /**
- * Ganancias del comercio: ventas de pedidos completados menos comisión Pedilo y devoluciones,
+ * Ganancias del comercio: ventas de pedidos completados (sin la tarifa de servicio) menos cargos de Pedilo y devoluciones,
  * día por día y acumuladas en el período elegido (7, 30 o 90 días, terminando hoy).
  */
 export async function EarningsTab({
@@ -48,8 +48,8 @@ export async function EarningsTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {formatDay(report.from)} al {formatDay(report.to)}. Ventas de pedidos
-          entregados o retirados, menos la comisión de Pedilo y lo devuelto en
-          reclamos.
+          entregados o retirados, sin la tarifa de servicio del cliente, menos los
+          cargos de Pedilo y lo devuelto en reclamos.
         </p>
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"
@@ -95,9 +95,9 @@ export async function EarningsTab({
             hint={`Incluye ${formatARS(totals.deliveryFeesMinor)} de envíos`}
           />
           <Stat
-            label="Comisión Pedilo"
+            label="Cargos de Pedilo"
             value={formatARS(totals.commissionMinor)}
-            hint="Se paga en la liquidación semanal"
+            hint="Banners, ajustes y comisiones de pedidos anteriores"
           />
           <Stat
             label="Pedidos completados"
@@ -175,7 +175,7 @@ export async function EarningsTab({
                       <th className="py-1.5 text-right font-medium">Pedidos</th>
                       <th className="py-1.5 text-right font-medium">Ventas</th>
                       <th className="py-1.5 text-right font-medium">
-                        Comisión
+                        Cargos
                       </th>
                       <th className="py-1.5 text-right font-medium">Neto</th>
                       <th className="py-1.5 text-right font-medium">

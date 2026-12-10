@@ -1,10 +1,12 @@
-import { lastWeeklyCutoff, settlementStatus, type SettlementStatus } from "@pedilo/domain";
-import { and, asc, desc, eq, inArray, isNull, lt, sql, sum } from "drizzle-orm";
+import { isOrderFinal, lastWeeklyCutoff, OrderStatus, PaymentMethod, PaymentStatus, settlementStatus, type SettlementStatus } from "@pedilo/domain";
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, or, sql, sum } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { conflict, isUniqueViolation, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
+import { merchants } from "../merchants/schema";
+import { orders } from "../orders/schema";
 import {
   commissionEntries,
   settlementAllocations,
@@ -33,11 +35,44 @@ export interface SettlementConfig {
 export const DEFAULT_SETTLEMENT_CONFIG: SettlementConfig = { timeZone: "America/Argentina/Buenos_Aires", dueDays: 7 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SERVICE_FEE_SETTLEMENT_MIN_MINOR = 1_000_000;
+const OFFLINE_ORDER_CREDIT_LIMIT_MINOR = 2_000_000;
+const FINAL_ORDER_STATUSES = Object.values(OrderStatus).filter(isOrderFinal);
+
+/** Se consulta bajo el lock del comercio. Una sola lectura ve el cargo reservado o devengado. */
+export async function assertOfflineOrderCredit(db: DbOrTx, merchantId: string, feeMinor: number): Promise<void> {
+  const [exposure] = await db
+    .select({
+      balanceMinor: sql<number>`
+        coalesce((select sum(${commissionEntries.amountMinor}) from ${commissionEntries}
+          where ${commissionEntries.merchantId} = ${merchantId}), 0)
+        - coalesce((select sum(${settlementPayments.amountMinor}) from ${settlementPayments}
+          join ${settlements} on ${eq(settlements.id, settlementPayments.settlementId)}
+          where ${eq(settlements.merchantId, merchantId)}), 0)
+      `.mapWith(Number),
+      reservedMinor: sql<number>`
+        coalesce((select sum(${orders.serviceFeeMinor}) from ${orders}
+          where ${and(
+            eq(orders.merchantId, merchantId),
+            inArray(orders.paymentMethod, [PaymentMethod.CASH, PaymentMethod.TRANSFER]),
+            or(
+              notInArray(orders.status, FINAL_ORDER_STATUSES),
+              and(inArray(orders.status, [OrderStatus.DELIVERED, OrderStatus.PICKED_UP]), eq(orders.paymentStatus, PaymentStatus.PENDING)),
+            ),
+          )}), 0)
+      `.mapWith(Number),
+    })
+    .from(merchants)
+    .where(eq(merchants.id, merchantId));
+  if (Math.max(0, exposure?.balanceMinor ?? 0) + (exposure?.reservedMinor ?? 0) + feeMinor > OFFLINE_ORDER_CREDIT_LIMIT_MINOR) {
+    throw conflict("El comercio no puede recibir pedidos en efectivo o por transferencia en este momento.", { reason: "OFFLINE_PAYMENT_UNAVAILABLE" });
+  }
+}
 
 /** Asientos de un comercio que todavía no entraron en ninguna liquidación, creados antes de `before`. */
 function unsettledEntries(db: DbOrTx, merchantId: string, before?: Date) {
   return db
-    .select({ id: commissionEntries.id, amountMinor: commissionEntries.amountMinor })
+    .select({ id: commissionEntries.id, amountMinor: commissionEntries.amountMinor, kind: commissionEntries.kind })
     .from(commissionEntries)
     .leftJoin(settlementAllocations, eq(settlementAllocations.entryId, commissionEntries.id))
     .where(
@@ -84,7 +119,12 @@ export async function closeSettlementWeek(
     try {
       const ok = await db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`settle:${merchantId}`}))`);
-        const entries = await unsettledEntries(tx, merchantId, periodEnd);
+        const pending = await unsettledEntries(tx, merchantId, periodEnd);
+        const serviceFees = pending.filter((entry) => entry.kind === "SERVICE_FEE");
+        const serviceFeeTotal = serviceFees.reduce((total, entry) => total + entry.amountMinor, 0);
+        const entries = serviceFeeTotal >= SERVICE_FEE_SETTLEMENT_MIN_MINOR
+          ? pending
+          : pending.filter((entry) => entry.kind !== "SERVICE_FEE");
         const total = entries.reduce((s, e) => s + e.amountMinor, 0);
         if (entries.length === 0 || total <= 0) return false;
         const [row] = await tx

@@ -1,0 +1,49 @@
+/* Base visual compartida de Pedilo. Tailwind/Shadcn mapea sus nombres sobre estas propiedades. */
+:root {
+  --pedilo-background: #ffffff;
+  --pedilo-card: #ffffff;
+  --pedilo-surface: #f3f2ef;
+  --pedilo-border: #e6e4e0;
+  --pedilo-text: #151515;
+  --pedilo-muted: #6e6a64;
+  --pedilo-primary: #151515;
+  --pedilo-primary-text: #ffffff;
+  --pedilo-primary-soft: #f3f2ef;
+  --pedilo-accent: #e5432b;
+  --pedilo-accent-text: #ffffff;
+  --pedilo-accent-soft: #fdebe7;
+  --pedilo-success: #1f7a45;
+  --pedilo-success-bg: #e3f3e8;
+  --pedilo-danger: #b42318;
+  --pedilo-danger-bg: #fdecea;
+  --pedilo-space-xs: 4px;
+  --pedilo-space-sm: 8px;
+  --pedilo-space-md: 12px;
+  --pedilo-space-lg: 16px;
+  --pedilo-space-xl: 24px;
+  --pedilo-radius-sm: 10px;
+  --pedilo-radius-md: 14px;
+  --pedilo-radius-lg: 20px;
+  --pedilo-radius-pill: 999px;
+  --pedilo-font-display: "Bricolage Grotesque", sans-serif;
+  --pedilo-font-text: "Hanken Grotesk", sans-serif;
+}
+
+.dark {
+  --pedilo-background: #0f0f0f;
+  --pedilo-card: #181818;
+  --pedilo-surface: #222220;
+  --pedilo-border: #2e2d2a;
+  --pedilo-text: #f5f4f1;
+  --pedilo-muted: #a3a09a;
+  --pedilo-primary: #f5f4f1;
+  --pedilo-primary-text: #151515;
+  --pedilo-primary-soft: #222220;
+  --pedilo-accent: #ff5a40;
+  --pedilo-accent-text: #ffffff;
+  --pedilo-accent-soft: #3a1a14;
+  --pedilo-success: #5cc98a;
+  --pedilo-success-bg: #123322;
+  --pedilo-danger: #f2867c;
+  --pedilo-danger-bg: #3d1512;
+}
