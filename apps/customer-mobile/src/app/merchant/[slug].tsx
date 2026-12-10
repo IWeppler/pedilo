@@ -21,7 +21,7 @@ import { Photo } from "@/components/photo";
 import { ProductTile, productPrices } from "@/components/product-tile";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, Centered, ErrorState, Loading } from "@/components/ui";
-import { track } from "@/lib/analytics";
+import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
@@ -95,7 +95,7 @@ export default function MerchantScreen() {
   const viewedSlug = menu.data?.merchant.slug;
   const viewedOpen = firstBranch?.openNow ?? false;
   useEffect(() => {
-    if (viewedSlug) track("merchant_viewed", { merchant_slug: viewedSlug, is_open: viewedOpen });
+    if (viewedSlug) return onAnalyticsReady(() => track("merchant_viewed", { merchant_slug: viewedSlug, is_open: viewedOpen }));
     // Solo al cambiar de comercio: que abra o cierre mientras mira no es otra visita.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewedSlug]);

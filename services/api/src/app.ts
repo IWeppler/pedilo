@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import type { Config } from "./config";
 import type { Db } from "./db/client";
+import { installAnalyticsHealth } from "./lib/analytics-health";
 import { AppError, ErrorCode, tooManyRequests } from "./lib/errors";
 import multipart from "@fastify/multipart";
 
@@ -92,6 +93,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   Sentry.setupFastifyErrorHandler(app);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  installAnalyticsHealth(app);
 
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);

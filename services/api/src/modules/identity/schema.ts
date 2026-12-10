@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, doublePrecision, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, doublePrecision, index, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 
@@ -31,6 +31,14 @@ export const users = pgTable(
 );
 
 export type UserRow = typeof users.$inferSelect;
+
+/** Per-account, per-app usage preference. Admin is deliberately excluded. */
+export const usagePreferences = pgTable("usage_preferences", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  app: text("app").$type<"courier" | "merchant">().notNull(),
+  optOut: boolean("opt_out").notNull().default(false),
+  ...timestamps,
+}, (t) => [primaryKey({ columns: [t.userId, t.app] }), check("usage_preferences_app_check", sql`${t.app} IN ('courier', 'merchant')`)]);
 
 /**
  * Perfil del cliente con cuenta (ingreso con Google o Apple, ADR 0026). Pedir como invitado sigue

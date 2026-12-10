@@ -2,6 +2,8 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { ChevronsUpDown, LogOut } from "lucide-react";
+import { UsageSharingControl } from "./analytics-provider";
+import { analyticsSession } from "@/lib/analytics";
 
 /**
  * Cuenta al pie del sidebar: al tocarla se abre un menú con el email y «Salir».
@@ -26,7 +28,8 @@ export function UserMenu({ email, logout }: { email: string; logout: () => Promi
               <p className="text-xs text-muted-foreground">Sesión iniciada como</p>
               <p className="truncate font-medium">{email}</p>
             </div>
-            <form action={logout} className="border-t pt-1">
+            <UsageSharingControl />
+            <form action={async () => { await analyticsSession.configure(null, true); await logout(); }} className="border-t pt-1">
               <button
                 type="submit"
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"

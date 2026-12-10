@@ -273,6 +273,7 @@ Pedilo da soporte operativo, no arbitraje jurídico. El comercio responde por pr
 - Resoluciones: reembolso total, parcial, reenvío, reemplazo o rechazo motivado; sin decisiones automáticas irreversibles.
 - Lesiones, intoxicaciones, fraude, contracargos, denuncias o requerimientos regulatorios: suspender automatismos y derivar a profesional/autoridad.
 - **Antes del piloto pago:** revisión jurídica puntual de términos, privacidad, rol del marketplace y circuito de reclamos.
+- **Analítica en la política de privacidad:** texto de PostHog preparado en [la cláusula de analítica](privacidad-analitica.md). Incorporarlo a la política pública después de la revisión legal; incluye datos registrados, proveedor, región y cómo desactivar el envío. La aprobación legal y su publicación quedan pendientes.
 - Canales de atención accesibles; ninguna cláusula limita derechos del consumidor.
 
 ### 11.3 Reputación

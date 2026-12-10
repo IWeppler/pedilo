@@ -6,6 +6,7 @@ import { AppState } from "react-native";
 
 import { api } from "./api";
 import { kv } from "./storage";
+import { track } from "./analytics-client";
 
 /**
  * Cola persistente de cambios de estado (SPEC §9.3): cada acción del repartidor («retirado»,
@@ -67,6 +68,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
               body: { to: action.to, reason: action.reason, eventId: action.eventId, ...(action.pin && { pin: action.pin }) },
             }),
           );
+          track("courier_delivery_status_changed", {
+            delivery_id: action.deliveryId, status: action.to, event_id: action.eventId,
+            seconds_queued: Math.max(0, Math.round((Date.now() - new Date(action.createdAt).getTime()) / 1000)),
+          });
         } catch (err) {
           // Sin conexión o error del servidor: se reintenta más tarde, en el mismo orden.
           if (!(err instanceof ApiError) || err.status >= 500 || err.status === 401) break;

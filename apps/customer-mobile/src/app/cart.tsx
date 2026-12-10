@@ -21,7 +21,7 @@ import { describeSlot, SlotPicker } from "@/components/slot-picker";
 import { Button, Centered, Loading } from "@/components/ui";
 import { api, useBranchSlots, useCustomerProfile, useMerchantCategories, useMerchantMenu, useOrderQuote } from "@/lib/api";
 import { forgetSource, sourceFor } from "@/lib/attribution";
-import { track } from "@/lib/analytics";
+import { onAnalyticsReady, track } from "@/lib/analytics";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useDeliveryAddress } from "@/lib/addresses";
@@ -193,7 +193,7 @@ export default function CartScreen() {
   // Embudo (ADR 0062): abrió el carrito con algo adentro, una vez por visita.
   const viewedCart = cart?.merchantSlug;
   useEffect(() => {
-    if (viewedCart) track("cart_viewed", { merchant_slug: viewedCart, items: itemCount, subtotal_minor: subtotalMinor });
+    if (viewedCart) return onAnalyticsReady(() => track("cart_viewed", { merchant_slug: viewedCart, items: itemCount, subtotal_minor: subtotalMinor }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewedCart]);
 

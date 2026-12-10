@@ -8,6 +8,7 @@ import { Platform } from "react-native";
 import { fontAssets } from "@/components/text";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { AnalyticsProvider } from "@/lib/analytics";
 // Registra la tarea de ubicación en segundo plano al arrancar (ADR 0022).
 import "@/lib/location";
 import { OutboxProvider } from "@/lib/outbox";
@@ -32,9 +33,11 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <OutboxProvider>
-          <Routes />
-        </OutboxProvider>
+        <AnalyticsProvider>
+          <OutboxProvider>
+            <Routes />
+          </OutboxProvider>
+        </AnalyticsProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

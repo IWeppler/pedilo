@@ -1330,7 +1330,7 @@ async function applyTransition(
     createdAt: at,
   });
   // Analítica (ADR 0062): llegó al comercio, se entregó o se cayó.
-  await trackOrderStatus(tx, updated!, row.status, to, actor.actorType, at);
+  await trackOrderStatus(tx, updated!, row.status, to, actor.actorType, at, actor.actorUserId);
   // Venta concluida: se devenga la comisión en el ledger (SPEC §6.3), en la misma transacción.
   // Con tarjeta la comisión ya la retuvo el split (application_fee): no es deuda del comercio.
   // Lo mismo con la tarifa de servicio (ADR 0049): en efectivo o transferencia la cobró el comercio.
