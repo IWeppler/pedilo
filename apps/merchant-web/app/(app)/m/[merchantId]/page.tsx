@@ -1,6 +1,7 @@
 import type { MerchantDetail } from "@pedilo/api-client";
 import { formatCuit } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
+import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -40,7 +41,15 @@ async function MerchantHome({ params }: { params: Params }) {
   return (
     <>
       {/* Las secciones (pedidos, catálogo, repartidores…) están en el sidebar del layout. */}
-      <PageHeader title="Mi comercio" description={<MerchantStatusBadge status={merchant.status} />} />
+      <PageHeader
+        title="Mi comercio"
+        description={<MerchantStatusBadge status={merchant.status} />}
+        actions={merchant.status === "APPROVED" ? (
+          <Link href={`/comercio/${merchant.slug}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
+            Ver página pública <ExternalLink aria-hidden="true" />
+          </Link>
+        ) : undefined}
+      />
 
       <StatusMessage merchant={merchant} />
 
