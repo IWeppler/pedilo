@@ -48,6 +48,8 @@ const ICONS = {
   sound: { ios: "speaker.wave.2.fill", android: "volume_up" },
   person: { ios: "person.crop.circle", android: "account_circle" },
   star: { ios: "star.fill", android: "star" },
+  heart: { ios: "heart", android: "favorite_border" },
+  heartFilled: { ios: "heart.fill", android: "favorite" },
   logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
   chart: { ios: "chart.bar.fill", android: "bar_chart" },
 } as const satisfies Record<string, ComponentProps<typeof SymbolView>["name"]>;

@@ -53,6 +53,7 @@ export default function ProfileScreen() {
         </View>
 
         <Group>
+          <Item icon="heartFilled" label="Favoritos" detail="Tus comercios guardados" onPress={() => router.push({ pathname: "/favorites" } as never)} />
           <Item icon="person" label="Tus datos" detail={profile ? `${profile.displayName} · ${profile.phone}` : undefined} onPress={() => router.push("/account")} />
           <Item
             icon="location"

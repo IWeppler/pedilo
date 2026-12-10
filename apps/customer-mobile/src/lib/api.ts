@@ -37,6 +37,40 @@ export function useAccountOrders(enabled: boolean) {
   });
 }
 
+export function useCustomerFavorites(enabled: boolean) {
+  return useQuery({
+    queryKey: ["customer", "favorites"],
+    queryFn: () => unwrap(api.GET("/v1/customer/favorites")),
+    enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Optimistic toggle shared by the home list and the favorites page. */
+export function useToggleCustomerFavorite() {
+  const queryClient = useQueryClient();
+  const queryKey = ["customer", "favorites"] as const;
+  return useMutation({
+    mutationFn: ({ merchantId, favorite }: { merchantId: string; favorite: boolean }) =>
+      favorite
+        ? unwrap(api.PUT("/v1/customer/favorites/{merchantId}", { params: { path: { merchantId } } }))
+        : unwrap(api.DELETE("/v1/customer/favorites/{merchantId}", { params: { path: { merchantId } } })),
+    onMutate: async ({ merchantId, favorite }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<{ merchantIds: string[] }>(queryKey);
+      const current = previous?.merchantIds ?? [];
+      const next = favorite ? [...new Set([...current, merchantId])] : current.filter((id) => id !== merchantId);
+      queryClient.setQueryData(queryKey, { merchantIds: next });
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+      else queryClient.removeQueries({ queryKey });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+}
+
 export function useCities() {
   return useQuery({
     queryKey: ["cities"],

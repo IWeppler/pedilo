@@ -129,6 +129,7 @@ function Routes() {
           <Stack.Screen name="chat/[orderId]" />
           <Stack.Screen name="account" options={MODAL} />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="favorites" options={MODAL} />
           <Stack.Screen name="address" options={MODAL} />
           <Stack.Screen name="address-edit" options={MODAL} />
           <Stack.Screen name="delete-account" options={MODAL} />
