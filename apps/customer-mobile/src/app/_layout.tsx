@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
 import { fontAssets } from "@/components/text";
+import { ConnectionBanner } from "@/components/connection-banner";
 import { ErrorState, Loading } from "@/components/ui";
 import { AnalyticsProvider, identifyCustomer, resetAnalytics } from "@/lib/analytics";
 import { useAccountOrders, useCustomerProfile } from "@/lib/api";
@@ -107,6 +108,7 @@ function Routes() {
   return (
     <>
       {registered && <AccountSync />}
+      <ConnectionBanner />
       {/* Los avisos push solo existen en el celular; en web esta API no está. */}
       {registered && Platform.OS !== "web" && <NotificationRouter />}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
