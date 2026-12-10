@@ -68,6 +68,8 @@ export const NotificationKind = {
   CHAT_MESSAGE: "CHAT_MESSAGE",
   /** Al admin: un pedido que nadie del comercio vio en 3 minutos (ADR 0060). */
   ORDER_UNSEEN: "ORDER_UNSEEN",
+  /** Al comercio: se pausó por mora y no aparece en la app hasta que pague (ADR 0068). */
+  BILLING_PAUSED: "BILLING_PAUSED",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

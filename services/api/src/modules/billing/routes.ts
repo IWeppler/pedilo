@@ -3,8 +3,15 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
+import type { PaymentsContext } from "../payments/service";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import {
+  createBillingCheckout,
+  getMerchantDebt,
+  getMerchantDebtForAdmin,
+  setBillingPauseExempt,
+} from "./merchant-debt";
 import { getMerchantSubscription, listSubscriptions, recordSubscriptionPayment, saveSubscription, subscriptionMonth } from "./subscriptions";
 import {
   assignMerchantPlan,
@@ -101,7 +108,7 @@ const settlementDetailSchema = settlementSchema.extend({
     z.object({
       id: z.uuid(),
       amountMinor: z.number().int(),
-      method: z.enum(["TRANSFER", "CASH", "OTHER"]),
+      method: z.enum(["TRANSFER", "CASH", "OTHER", "MERCADO_PAGO"]).describe("MERCADO_PAGO: lo pagó el comercio desde su panel (ADR 0068)"),
       reference: z.string().nullable(),
       paidAt: z.string(),
       createdAt: z.string(),
@@ -152,10 +159,68 @@ const actorOf = (request: Parameters<typeof authOf>[0]) => ({ userId: authOf(req
 
 const settlementParams = z.object({ settlementId: z.uuid() });
 
-export const billingRoutes: FastifyPluginAsyncZod<{ db: Db; settlement?: SettlementConfig | undefined }> = async (
-  app,
-  { db, settlement = DEFAULT_SETTLEMENT_CONFIG },
-) => {
+const debtSchema = z.object({
+  totalMinor: z.number().int().describe("Todo lo pendiente: cuotas y liquidaciones, vencidas o no"),
+  items: z.array(
+    z.object({
+      kind: z.enum(["SUBSCRIPTION", "SETTLEMENT"]),
+      month: monthSchema.nullable().describe("Mes de la cuota"),
+      settlementId: z.uuid().nullable(),
+      startsAt: z.string().describe("Desde cuándo cuenta la mora: el día 1 del mes, o el vencimiento de la liquidación"),
+      outstandingMinor: z.number().int(),
+    }),
+  ),
+  stage: z.enum(["CURRENT", "NOTICE", "WARNING", "PAUSED"]).describe("Mora: día 1 aviso, día 5 advertencia, día 10 pausa (ADR 0068)"),
+  day: z.number().int().describe("Día de mora; 0 sin mora"),
+  pauseAt: z.string().nullable().describe("Cuándo se pausa, o se pausó, si sigue sin pagar"),
+  pausedAt: z.string().nullable().describe("Pausado por mora desde: no aparece en la app"),
+  exempt: z.boolean().describe("El admin lo eximió de la pausa"),
+  checkoutAvailable: z.boolean().describe("Hay link de pago de Mercado Pago"),
+});
+
+export const billingRoutes: FastifyPluginAsyncZod<{
+  db: Db;
+  settlement?: SettlementConfig | undefined;
+  payments?: PaymentsContext | null | undefined;
+}> = async (app, { db, settlement = DEFAULT_SETTLEMENT_CONFIG, payments = null }) => {
+  // --- Lo que el comercio debe, link de pago y mora (ADR 0068) ---
+
+  app.get("/merchants/:merchantId/debt", {
+    onRequest: requireAuth,
+    schema: {
+      tags: ["billing"], summary: "Lo pendiente de pago y la mora", security, params: merchantParams,
+      querystring: z.object({
+        sync: z.enum(["true", "false"]).optional().describe("Confirmar antes con Mercado Pago los pagos sin confirmar"),
+      }),
+      response: { 200: debtSchema, ...errorResponses },
+    },
+  }, (request) => getMerchantDebt(db, payments, request.params.merchantId, authOf(request).userId, { sync: request.query.sync === "true" }));
+
+  app.post("/merchants/:merchantId/debt/checkout", {
+    onRequest: requireAuth,
+    schema: {
+      tags: ["billing"],
+      summary: "Link de Mercado Pago por todo lo pendiente",
+      description: "Reutiliza el link de la última hora si el monto no cambió. 409 NOTHING_DUE; 503 CHECKOUT_UNAVAILABLE.",
+      security, params: merchantParams,
+      response: { 200: z.object({ url: z.url(), amountMinor: z.number().int() }), ...errorResponses },
+    },
+  }, (request) => createBillingCheckout(db, payments, request.params.merchantId, authOf(request).userId));
+
+  app.get("/admin/merchants/:merchantId/debt", {
+    onRequest: requireAdmin,
+    schema: { tags: ["billing"], security, params: merchantParams, response: { 200: debtSchema, ...errorResponses } },
+  }, (request) => getMerchantDebtForAdmin(db, payments, request.params.merchantId));
+
+  app.put("/admin/merchants/:merchantId/billing-pause-exempt", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["billing"], summary: "Eximir de la pausa por mora", security, params: merchantParams,
+      body: z.object({ exempt: z.boolean() }),
+      response: { 200: debtSchema, ...errorResponses },
+    },
+  }, (request) => setBillingPauseExempt(db, payments, request.params.merchantId, request.body.exempt, actorOf(request)));
+
   app.get("/admin/subscriptions", {
     onRequest: requireAdmin,
     schema: {

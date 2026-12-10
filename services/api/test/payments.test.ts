@@ -47,6 +47,8 @@ function fakeGateway() {
     },
     createWalletPreference: async (_token, _input, key) => ({ id: `pref-${key}` }),
     getPayment: async (_token, id) => ({ ...state.payments.get(id)! }),
+    createCheckoutPreference: async (_token, _input, key) => ({ id: `pref-${key}`, url: `https://mp.example/checkout/${key}` }),
+    searchPayments: async () => [],
     refund: async (_token, id, amount) => {
       if (state.refundError) throw state.refundError;
       calls.refund.push({ id, amount });

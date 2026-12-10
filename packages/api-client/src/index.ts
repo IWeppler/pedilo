@@ -108,6 +108,8 @@ export type MerchantOrder = JsonOf<paths["/v1/merchants/{merchantId}/orders"]["g
 export type MerchantBilling = JsonOf<paths["/v1/merchants/{merchantId}/billing"]["get"]["responses"][200]>;
 export type PricingVersionDoc = MerchantBilling["pricing"];
 export type PlanCode = MerchantBilling["plan"]["code"];
+/** Lo pendiente de pago y la mora del comercio (ADR 0068). */
+export type MerchantDebt = JsonOf<paths["/v1/merchants/{merchantId}/debt"]["get"]["responses"][200]>;
 export type Settlement = MerchantBilling["settlements"][number];
 export type Claim = JsonOf<paths["/v1/merchants/{merchantId}/claims/{claimId}"]["get"]["responses"][200]>;
 export type SettlementStatus = Settlement["status"];

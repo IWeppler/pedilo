@@ -142,7 +142,8 @@ export const settlementAllocations = pgTable(
   (t) => [uniqueIndex("settlement_allocations_entry_unique").on(t.entryId), index("settlement_allocations_settlement_idx").on(t.settlementId)],
 );
 
-export const SettlementPaymentMethod = { TRANSFER: "TRANSFER", CASH: "CASH", OTHER: "OTHER" } as const;
+/** MERCADO_PAGO: lo pagó el comercio desde su panel (ADR 0068); el admin registra los otros. */
+export const SettlementPaymentMethod = { TRANSFER: "TRANSFER", CASH: "CASH", OTHER: "OTHER", MERCADO_PAGO: "MERCADO_PAGO" } as const;
 export type SettlementPaymentMethod = (typeof SettlementPaymentMethod)[keyof typeof SettlementPaymentMethod];
 
 /** Pagos del comercio a Pedilo contra una liquidación. Parciales permitidos; nunca más que lo adeudado. */
@@ -164,7 +165,7 @@ export const settlementPayments = pgTable(
   (t) => [
     index("settlement_payments_settlement_idx").on(t.settlementId),
     check("settlement_payments_amount_check", sql`${t.amountMinor} > 0`),
-    check("settlement_payments_method_check", sql`${t.method} IN ('TRANSFER', 'CASH', 'OTHER')`),
+    check("settlement_payments_method_check", sql`${t.method} IN ('TRANSFER', 'CASH', 'OTHER', 'MERCADO_PAGO')`),
   ],
 );
 
@@ -200,6 +201,8 @@ export const subscriptionTerms = pgTable("subscription_terms", {
   merchantId: uuid("merchant_id").notNull().references(() => merchants.id, { onDelete: "restrict" }),
   fromMonth: text("from_month").notNull(),
   amountMinor: integer("amount_minor").notNull(),
+  /** La mora de la cuota no cuenta antes de que el comercio se adhiera (ADR 0068). */
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("subscription_terms_month_idx").on(t.merchantId, t.fromMonth),
   check("subscription_terms_amount_check", sql`${t.amountMinor} >= 0`),
@@ -216,4 +219,32 @@ export const subscriptionPayments = pgTable("subscription_payments", {
 }, (t) => [
   index("subscription_payments_month_idx").on(t.merchantId, t.month),
   check("subscription_payments_amount_check", sql`${t.amountMinor} > 0`),
+]).enableRLS();
+
+/** Un pago rechazado no cierra el cobro: el comercio puede reintentar con el mismo link. */
+export const BillingCheckoutStatus = { PENDING: "PENDING", APPROVED: "APPROVED" } as const;
+export type BillingCheckoutStatus = (typeof BillingCheckoutStatus)[keyof typeof BillingCheckoutStatus];
+
+/**
+ * Pago del comercio a Pedilo con link de Mercado Pago (ADR 0068): cubre todo lo pendiente. Al
+ * aprobarse se reparte de lo más viejo a lo más nuevo entre cuotas y liquidaciones. Lo que sobra
+ * (si el admin registró otro pago mientras tanto) queda en `unallocated_minor` para devolverlo.
+ */
+export const merchantBillingCheckouts = pgTable("merchant_billing_checkouts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  merchantId: uuid("merchant_id").notNull().references(() => merchants.id, { onDelete: "restrict" }),
+  amountMinor: integer("amount_minor").notNull(),
+  status: text("status").$type<BillingCheckoutStatus>().notNull().default("PENDING"),
+  providerPreferenceId: text("provider_preference_id"),
+  checkoutUrl: text("checkout_url"),
+  providerPaymentId: text("provider_payment_id"),
+  unallocatedMinor: integer("unallocated_minor").notNull().default(0),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (t) => [
+  index("merchant_billing_checkouts_merchant_idx").on(t.merchantId, t.createdAt),
+  uniqueIndex("merchant_billing_checkouts_payment_unique").on(t.providerPaymentId),
+  check("merchant_billing_checkouts_amount_check", sql`${t.amountMinor} > 0 AND ${t.unallocatedMinor} >= 0`),
+  check("merchant_billing_checkouts_status_check", sql`${t.status} IN ('PENDING', 'APPROVED')`),
 ]).enableRLS();

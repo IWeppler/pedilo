@@ -17,7 +17,7 @@ import {
   parseTime,
   validateSchedule,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, gte, inArray, like, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, like, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { AppError, badRequest, conflict, ErrorCode, forbidden, notFound } from "../../lib/errors";
@@ -1184,7 +1184,8 @@ export async function findApprovedMerchantBySlug(
   const [row] = await db
     .select()
     .from(merchants)
-    .where(and(eq(merchants.slug, slug), eq(merchants.status, MerchantStatus.APPROVED)));
+    // Pausado por mora (ADR 0068): no aparece en la app ni recibe pedidos.
+    .where(and(eq(merchants.slug, slug), eq(merchants.status, MerchantStatus.APPROVED), isNull(merchants.billingPausedAt)));
   if (!row) return null;
   const detail = await loadDetail(db, row);
   const surcharges = await activeSurcharges(db, [...new Set(detail.branches.map((b) => b.cityId))], now);
@@ -1265,6 +1266,7 @@ export async function listApprovedMerchantsInCity(
     .where(
       and(
         eq(merchants.status, MerchantStatus.APPROVED),
+        isNull(merchants.billingPausedAt),
         opts.categoryId ? eq(merchants.categoryId, opts.categoryId) : undefined,
         opts.merchantIds ? inArray(merchants.id, opts.merchantIds) : undefined,
       ),

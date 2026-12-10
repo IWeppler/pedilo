@@ -421,6 +421,13 @@
       "when": 1796832643916,
       "tag": "0059_suscripciones_comercios",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796940695621,
+      "tag": "0060_mora_y_pago_del_comercio",
+      "breakpoints": true
     }
   ]
 }

@@ -16,13 +16,13 @@ export function subscriptionMonth(now = new Date()): string {
   return new Date(now.getTime() - 3 * 3_600_000).toISOString().slice(0, 7);
 }
 
-function nextMonth(month: string): string {
+export function nextMonth(month: string): string {
   const date = new Date(`${month}-01T00:00:00Z`);
   date.setUTCMonth(date.getUTCMonth() + 1);
   return date.toISOString().slice(0, 7);
 }
 
-function amountForMonth(terms: Terms[], month: string): number | null {
+export function amountForMonth(terms: Terms[], month: string): number | null {
   let amount: number | null = null;
   for (const term of terms) {
     if (term.fromMonth > month) break;

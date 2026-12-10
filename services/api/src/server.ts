@@ -10,6 +10,7 @@ import { processOutbox } from "./modules/notifications/service";
 import { createResendSender } from "./modules/notifications/resend-sender";
 import { createExpoPushSender } from "./modules/notifications/expo-push-sender";
 import { createWebPushSender } from "./modules/notifications/web-push-sender";
+import { enforceBillingPauses } from "./modules/billing/merchant-debt";
 import { closeSettlementWeek } from "./modules/billing/settlements";
 import { escalateOverdueClaims } from "./modules/claims/service";
 import { expireOffers, purgeStaleCourierLocations } from "./modules/deliveries/service";
@@ -38,6 +39,8 @@ const paymentsCtx: PaymentsContext | null = mp
       publicKey: mp.publicKey,
       notificationUrl: mp.notificationUrl,
       acceptTimeoutMs: config.orders.acceptTimeoutMs,
+      platformAccessToken: mp.platformAccessToken,
+      panelUrl: mp.panelUrl,
     }
   : null;
 const app = await buildApp({
@@ -100,6 +103,8 @@ const workers = [
     log: app.log,
     run: () => closeSettlementWeek(db, { config: config.settlement }),
   }),
+  // Mora de los comercios (ADR 0068): pausa el día 10 y reactiva al pagar.
+  startIntervalWorker({ name: "billing-pauses", intervalMs: 15 * 60 * 1000, log: app.log, run: () => enforceBillingPauses(db) }),
 ];
 
 const shutdown = async (signal: string) => {

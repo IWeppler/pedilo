@@ -62,6 +62,13 @@ export const merchants = pgTable(
     /** Demora: minutos que se suman al tiempo estimado hasta `delay_until`; termina sola. */
     delayMinutes: integer("delay_minutes"),
     delayUntil: timestamp("delay_until", { withTimezone: true }),
+    /**
+     * Pausa por mora (ADR 0068): el día 10 sin pagar el comercio deja de aparecer en la app. El
+     * panel sigue andando, y al pagar se levanta sola. No es la suspensión del admin.
+     */
+    billingPausedAt: timestamp("billing_paused_at", { withTimezone: true }),
+    /** El admin lo exime de la pausa por mora (por ejemplo, mientras arregla un pago a mano). */
+    billingPauseExempt: boolean("billing_pause_exempt").notNull().default(false),
     status: text("status").$type<MerchantStatus>().notNull().default("DRAFT"),
     /** Motivo del último rechazo o de la suspensión (lo ve el comercio). */
     rejectionReason: text("rejection_reason"),
