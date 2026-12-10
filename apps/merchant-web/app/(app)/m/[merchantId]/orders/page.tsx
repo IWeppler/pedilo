@@ -547,6 +547,14 @@ function OrderCard({
               {o.customer.phone}
             </a>
           </p>
+          {o.recipient && (
+            <p>
+              Recibe <span className="font-medium">{o.recipient.name}</span> ·{" "}
+              <a href={`tel:${o.recipient.phone.replace(/[^\d+]/g, "")}`} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                {o.recipient.phone}
+              </a>
+            </p>
+          )}
           {o.delivery && (
             <p className="flex items-start gap-1">
               <MapPin className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -613,6 +621,7 @@ function OrderCard({
                     merchantId={merchantId}
                     orderId={o.id}
                     method={o.paymentMethod as "CASH" | "TRANSFER"}
+                    totalMinor={o.totalMinor}
                     viaCourier={Boolean(o.dispatch?.courier)}
                   />
                 )}

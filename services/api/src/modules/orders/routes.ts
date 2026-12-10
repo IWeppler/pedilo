@@ -48,6 +48,7 @@ const orderSchema = z.object({
   paymentMethod: z.enum(["MERCADO_PAGO", "CASH", "TRANSFER"]),
   paymentStatus: z.string(),
   customer: z.object({ name: z.string(), phone: z.string() }),
+  recipient: z.object({ name: z.string(), phone: z.string() }).nullable(),
   delivery: z
     .object({
       zoneName: z.string(),
@@ -160,7 +161,7 @@ const deliverySchema = z.object({
     notes: z.string().nullable(),
     location: latLngSchema.nullable().describe("Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado"),
   }),
-  recipient: z.object({ name: z.string(), phone: z.string() }).nullable(),
+  recipient: z.object({ name: z.string(), phone: z.string().nullable() }).nullable(),
   packageDescription: z.string(),
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
@@ -240,6 +241,11 @@ const createOrderBody = z.object({
   merchantSlug: z.string().min(1).max(100),
   branchId: z.uuid(),
   fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
+  recipient: z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().regex(/^[0-9+()\s-]{8,24}$/, "Teléfono inválido")
+      .refine((value) => value.replace(/\D/g, "").length >= 8, "Teléfono inválido"),
+  }).nullable().optional().describe("Nombre y teléfono de otra persona que recibe el envío; no cambia los datos del cliente"),
   deliveryZoneId: z.uuid().optional(),
   deliveryAddress: z
     .object({
@@ -333,7 +339,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         summary: "Crear un pedido (cliente registrado; efectivo, transferencia o tarjeta; inmediato o programado)",
         description:
           "Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). " +
-          "El nombre y el teléfono del pedido son los del perfil. " +
+          "El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. " +
           "Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. " +
           "La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` " +
           "(BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, " +

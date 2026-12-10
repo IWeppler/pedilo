@@ -75,12 +75,12 @@ function cashSuggestions(totalMinor: number): number[] {
 }
 
 type PayMethod = "CASH" | "TRANSFER" | "MERCADO_PAGO";
-type Row = "zone" | "when" | "pay" | "cash" | "coupon" | "note";
+type Row = "zone" | "when" | "pay" | "cash" | "coupon" | "note" | "recipient";
 
 const PAYMENT: Record<PayMethod, { icon: IconName; label: string; detail: string }> = {
   CASH: { icon: "cash", label: "Efectivo", detail: "" },
   TRANSFER: { icon: "bank", label: "Transferencia", detail: "Al confirmar te mostramos los datos de la cuenta" },
-  MERCADO_PAGO: { icon: "card", label: "Tarjeta con Mercado Pago", detail: "Pagás al confirmar; el comercio recibe el pedido cuando se aprueba" },
+  MERCADO_PAGO: { icon: "card", label: "Mercado Pago", detail: "Pagá con tarjeta o con el saldo de tu cuenta. El pedido se confirma al aprobarse el pago." },
 };
 
 const paymentDetail = (m: PayMethod, mode: "PICKUP" | "DELIVERY") =>
@@ -104,6 +104,9 @@ export default function CartScreen() {
   const { selected: address } = useDeliveryAddress();
   const farFrom = useFarFromAddress(address?.location ?? null);
   const [notes, setNotes] = useState("");
+  const [forSomeoneElse, setForSomeoneElse] = useState(false);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [error, setError] = useState<string | null>(null);
   const [when, setWhen] = useState<"NOW" | "LATER" | null>(null);
@@ -219,6 +222,9 @@ export default function CartScreen() {
               },
             }),
             notes: notes.trim() || null,
+            ...(mode === "DELIVERY" && forSomeoneElse && {
+              recipient: { name: recipientName.trim(), phone: recipientPhone.trim() },
+            }),
             ...(couponUsable && { couponCode: coupon }),
             paymentMethod,
             ...(cashPaysWith !== null && !cashShort && { cashPaysWithMinor: cashPaysWith }),
@@ -272,7 +278,7 @@ export default function CartScreen() {
       } else if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
         const fields = Object.keys(fieldErrors(err));
         const labels = fields.map((f) =>
-          f.startsWith("cashPaysWithMinor") ? "con cuánto pagás" : f.startsWith("customer.phone") ? "teléfono" : f.startsWith("customer.name") ? "nombre" : f.startsWith("deliveryAddress") ? "dirección" : f,
+          f.startsWith("recipient") ? "nombre y teléfono de quien recibe" : f.startsWith("cashPaysWithMinor") ? "con cuánto pagás" : f.startsWith("customer.phone") ? "teléfono" : f.startsWith("customer.name") ? "nombre" : f.startsWith("deliveryAddress") ? "dirección" : f,
         );
         setError(`Revisá: ${[...new Set(labels)].join(", ")}.`);
       } else if (err instanceof ApiError) {
@@ -308,6 +314,9 @@ export default function CartScreen() {
   const discount = quote.data?.discountMinor ?? 0;
   const total = quote.data ? quote.data.totalMinor : subtotalMinor + deliveryFee;
   const missing = !profile.data || (mode === "DELIVERY" && !address) || !mode;
+  const recipientInvalid = mode === "DELIVERY" && forSomeoneElse && (
+    recipientName.trim().length < 2 || !/^[0-9+()\s-]{8,24}$/.test(recipientPhone.trim()) || recipientPhone.replace(/\D/g, "").length < 8
+  );
   const timingOk = timing === "LATER" ? Boolean(slot) : Boolean(branch?.openNow);
   const productsById = new Map((menu.data?.sections ?? []).flatMap((s) => s.products).map((p) => [p.id, p]));
   const ageRestricted = cart.lines.some((l) => productsById.get(l.productId)?.ageRestricted);
@@ -341,7 +350,7 @@ export default function CartScreen() {
   const openProduct = (p: PublicProduct) =>
     router.push({ pathname: "/product/[slug]/[productId]", params: { slug: cart.merchantSlug, productId: p.id } });
   const canSubmit =
-    !missing && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending;
+    !missing && !recipientInvalid && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending;
   // Por qué no se puede confirmar todavía, en una línea pegada al botón (null mientras carga el perfil).
   const blocker = !branch
     ? null
@@ -349,6 +358,8 @@ export default function CartScreen() {
       ? "El comercio no está tomando pedidos por ahora."
       : mode === "DELIVERY" && !address
         ? "Agregá la dirección de entrega."
+        : recipientInvalid
+          ? "Completá el nombre y un teléfono válido de quien recibe."
         : needsPin
           ? "Marcá tu dirección en el mapa para calcular el envío."
           : outOfZone
@@ -528,6 +539,36 @@ export default function CartScreen() {
                       <Pressable accessibilityRole="button" onPress={() => setFulfillment("PICKUP")} hitSlop={8} style={styles.inlineAction}>
                         <Text style={[styles.rowAction, { color: t.text }]}>Retirar en el local, sin costo</Text>
                       </Pressable>
+                    )}
+                  </DetailRow>
+                )}
+
+                {mode === "DELIVERY" && (
+                  <DetailRow
+                    icon="person"
+                    title="¿Quién recibe?"
+                    detail={forSomeoneElse ? [recipientName.trim(), recipientPhone.trim()].filter(Boolean).join(" · ") || "Completá sus datos" : "Yo"}
+                    action="Cambiar"
+                    actionLabel="Cambiar quién recibe el pedido"
+                    expanded={expanded === "recipient"}
+                    onAction={() => toggle("recipient")}
+                  >
+                    {expanded === "recipient" && (
+                      <View style={{ gap: space.sm }}>
+                        <OptionRow label="Yo" selected={!forSomeoneElse} onPress={() => setForSomeoneElse(false)} />
+                        <OptionRow label="Otra persona" selected={forSomeoneElse} onPress={() => setForSomeoneElse(true)} />
+                        {forSomeoneElse && (
+                          <>
+                            <TextInput value={recipientName} onChangeText={setRecipientName} placeholder="Nombre de quien recibe"
+                              accessibilityLabel="Nombre de quien recibe" maxLength={100} autoCapitalize="words"
+                              placeholderTextColor={t.muted} style={[styles.input, { backgroundColor: t.background, color: t.text }]} />
+                            <TextInput value={recipientPhone} onChangeText={setRecipientPhone} placeholder="Teléfono de quien recibe"
+                              accessibilityLabel="Teléfono de quien recibe" maxLength={24} keyboardType="phone-pad"
+                              placeholderTextColor={t.muted} style={[styles.input, { backgroundColor: t.background, color: t.text }]} />
+                            <Text style={[styles.meta, { color: t.muted }]}>El repartidor va a contactar a esta persona para entregar el pedido.</Text>
+                          </>
+                        )}
+                      </View>
                     )}
                   </DetailRow>
                 )}

@@ -106,6 +106,7 @@ export interface OrderDto {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   customer: { name: string; phone: string };
+  recipient: { name: string; phone: string } | null;
   delivery: {
     zoneName: string;
     addressLine: string;
@@ -194,6 +195,7 @@ function toOrderDto(
     paymentMethod: o.paymentMethod,
     paymentStatus: o.paymentStatus,
     customer: { name: o.customerName, phone: o.customerPhone },
+    recipient: o.recipient,
     delivery:
       o.fulfillmentType === FulfillmentType.DELIVERY && o.deliveryAddressLine && o.deliveryZoneName
         ? {
@@ -410,6 +412,7 @@ export interface CreateOrderInput {
     | { line: string; notes?: string | null | undefined; location?: { lat: number; lng: number } | null | undefined }
     | undefined;
   customer: { name: string; phone: string };
+  recipient?: { name: string; phone: string } | null | undefined;
   notes?: string | null | undefined;
   /** Cupón del comercio (ADR 0030). Sin cupón, se aplica sola la mejor oferta vigente. */
   couponCode?: string | null | undefined;
@@ -459,6 +462,10 @@ export async function createOrder(
 ): Promise<CreateOrderResult> {
   const existing = await findByIdempotencyKey(db, idempotencyKey, opts.customerUserId ?? null);
   if (existing) return { order: existing, trackingToken: trackingToken(opts.secret, existing.id), replayed: true };
+
+  if (input.recipient && input.fulfillmentType !== FulfillmentType.DELIVERY) {
+    throw badRequest("Los datos de quien recibe solo se usan en pedidos con envío", { field: "recipient" });
+  }
 
   const merchant = await findApprovedMerchantBySlug(db, input.merchantSlug, opts.now ?? new Date());
   if (!merchant) throw notFound("Comercio");
@@ -1496,7 +1503,7 @@ export async function requestOrderDelivery(
           notes: deliveryNotesFor(row),
           location: row.deliveryLat !== null && row.deliveryLng !== null ? { lat: row.deliveryLat, lng: row.deliveryLng } : null,
         },
-        recipient: { name: row.customerName, phone: row.customerPhone },
+        recipient: row.recipient ?? { name: row.customerName, phone: row.customerPhone },
         packageDescription: description.length > 300 ? `${description.slice(0, 297)}…` : description,
         // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
         cashToCollectMinor:
@@ -1952,6 +1959,7 @@ export async function anonymizeCustomerOrders(tx: DbOrTx, userId: string): Promi
       customerUserId: null,
       customerName: DELETED_CUSTOMER_NAME,
       customerPhone: "",
+      recipient: null,
       // El check pide una dirección en los envíos: queda el texto genérico.
       deliveryAddressLine: sql`CASE WHEN ${orders.fulfillmentType} = 'DELIVERY' THEN ${DELETED_ADDRESS} ELSE NULL END`,
       deliveryAddressNotes: null,
