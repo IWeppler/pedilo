@@ -25,7 +25,7 @@ const categorySchema = z.object({
     .number()
     .int()
     .nullable()
-    .describe("Posición como tipo de comida en el inicio de la app; null = no aparece (solo categorías de producto)"),
+    .describe("Posición en la fila del inicio del cliente, para productos o rubros; null = no aparece"),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -36,7 +36,7 @@ const publicListQuery = listQuery.extend({
     .enum(["true", "false"])
     .transform((v) => v === "true")
     .optional()
-    .describe("true: solo los tipos de comida del inicio de la app, en su posición; false: los que no aparecen ahí"),
+    .describe("true: categorías del inicio del cliente, ordenadas por posición entre productos y rubros; false: las que no aparecen ahí"),
 });
 
 const createCategoryBody = z.object({
@@ -57,7 +57,7 @@ const createCategoryBody = z.object({
     .max(1000)
     .nullable()
     .optional()
-    .describe("Solo categorías de producto: posición como tipo de comida en el inicio de la app; null = no aparece"),
+    .describe("Posición en el inicio del cliente, para productos o rubros; null = no aparece"),
 });
 
 const updateCategoryBody = nonEmptyPatch(createCategoryBody.omit({ kind: true }).partial());

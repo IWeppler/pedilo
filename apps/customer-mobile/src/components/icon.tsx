@@ -1,3 +1,4 @@
+import { type IllustrationName, illustrations } from "@pedilo/illustrations";
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps } from "react";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
@@ -110,6 +111,24 @@ const RUBRO_EMOJI: Record<string, string> = {
   bebidas: "🥤",
   farmacias: "💊",
 };
+
+/**
+ * Ilustración de marca de cada rubro (packages/illustrations). Los que todavía no tienen la suya
+ * (electrónica, o uno nuevo del admin) siguen con el emoji.
+ */
+const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
+  kioscos: "kiosco",
+  supermercados: "almacen",
+  emprendedores: "emprendedores",
+  heladerias: "heladeria",
+  bebidas: "bebidas",
+  farmacias: "farmacia",
+};
+
+export function rubroIllustration(slug: string | undefined): number | undefined {
+  const name = slug ? RUBRO_ILLUSTRATION[slug] : undefined;
+  return name ? illustrations[name] : undefined;
+}
 
 export function rubroEmoji(slug: string | undefined): string {
   return (slug && RUBRO_EMOJI[slug]) || "🏪";

@@ -39,8 +39,8 @@ export const categories = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     active: boolean("active").notNull().default(true),
     /**
-     * Solo categorías de producto: posición como «tipo de comida» en el inicio de la app del cliente
-     * (Hamburguesas, Pizzas…), para filtrar comercios por lo que venden. Null = no aparece (ADR 0027).
+     * Posición de una categoría de producto o rubro en el inicio del cliente.
+     * Null = no aparece; independiente del orden del catálogo.
      */
     featuredOrder: integer("featured_order"),
     ...timestamps,
@@ -54,7 +54,7 @@ export const categories = pgTable(
       sql`${t.commissionCategory} IS NULL OR (${t.kind} = 'MERCHANT' AND ${t.commissionCategory} IN ('GASTRONOMY', 'KIOSK', 'SUPERMARKET', 'ELECTRONICS', 'ENTREPRENEUR'))`,
     ),
     check("categories_not_own_parent", sql`${t.parentId} IS NULL OR ${t.parentId} <> ${t.id}`),
-    check("categories_featured_check", sql`${t.featuredOrder} IS NULL OR (${t.kind} = 'PRODUCT' AND ${t.featuredOrder} >= 0)`),
+    check("categories_featured_check", sql`${t.featuredOrder} IS NULL OR ${t.featuredOrder} >= 0`),
   ],
 );
 

@@ -7,7 +7,8 @@ import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { listCityDishes, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
+import { popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { headlineOffers } from "../promotions/service";
 import { publicRatingSchema } from "../ratings/routes";
@@ -21,6 +22,7 @@ import {
   getMerchantForAdmin,
   getMerchantForMember,
   listApprovedMerchantsInCity,
+  listBranchIdsInCity,
   listMerchantsForAdmin,
   listMyMerchants,
   registerMerchant,
@@ -665,6 +667,27 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       return listCityDishes(db, merchants, request.query.limit);
     },
   );
+
+  app.get("/public/cities/:citySlug/popular-products", {
+    schema: {
+      tags: ["merchants"], summary: "Lo más pedido por ciudad: productos en pedidos completados en los últimos 14 días",
+      description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
+      params: z.object({ citySlug: z.string().min(1).max(100) }),
+      response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
+        fromPriceMinor: z.number().int(), orderCount: z.number().int().min(3),
+        merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
+    },
+  }, async (request) => {
+    const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
+    if (!merchants) throw notFound("Ciudad");
+    const [branchIds, candidates] = await Promise.all([
+      listBranchIdsInCity(db, request.params.citySlug, merchants.map((merchant) => merchant.id)),
+      listCityOrderableProducts(db, merchants),
+    ]);
+    const ranking = await popularCityProductCounts(db, branchIds, candidates.map((product) => product.productId));
+    const byId = new Map(candidates.map((product) => [product.productId, product]));
+    return ranking.map(({ productId, orderCount }) => ({ ...byId.get(productId)!, orderCount }));
+  });
 
   // --- Administración ---
 

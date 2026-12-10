@@ -119,12 +119,12 @@ export function CategoryForm({
         />
       </FormField>
 
-      {kind === "PRODUCT" && (
+      <>
         <FormField
           id="featuredOrder"
           label="Posición en el inicio de la app"
           error={err.featuredOrder}
-          hint="Aparece como tipo de comida (Hamburguesas, Pizzas…) para filtrar comercios. Menor número = más a la izquierda. Vacío = no aparece."
+          hint="Aparece en la fila de categorías del cliente. Rubros y tipos de comida comparten este orden: menor número = más a la izquierda. Vacío = no aparece, sin desactivar la categoría del catálogo. «Todo» siempre va primero."
         >
           <Input
             {...fieldA11y("featuredOrder", err.featuredOrder, true)}
@@ -136,7 +136,7 @@ export function CategoryForm({
             className="w-32"
           />
         </FormField>
-      )}
+      </>
 
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="active" defaultChecked={active} className="size-4 accent-primary" />

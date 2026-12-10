@@ -87,12 +87,12 @@ export function useMerchantCategories() {
   });
 }
 
-/** Tipos de comida del inicio (Hamburguesas, Pizzas…), en el orden que elige Pedilo (ADR 0027). */
-export function useFoodTypes() {
+/** Tipos de comida y rubros del inicio, en un único orden administrado por Pedilo. */
+export function useHomeCategories() {
   return useQuery({
-    queryKey: ["categories", "PRODUCT", "featured"],
-    queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { kind: "PRODUCT", featured: "true" } } })),
-    staleTime: 60 * 60 * 1000,
+    queryKey: ["categories", "home"],
+    queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { featured: "true" } } })),
+    staleTime: 60 * 1000,
   });
 }
 
@@ -169,6 +169,16 @@ export function useCityDishes(citySlug: string | null) {
   return useQuery({
     queryKey: ["city-dishes", citySlug],
     queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/dishes", { params: { path: { citySlug: citySlug! } } })),
+    enabled: citySlug !== null,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Distinct completed orders at this city's branches; never substitutes a photo-based selection. */
+export function useCityPopularProducts(citySlug: string | null) {
+  return useQuery({
+    queryKey: ["city-popular-products", citySlug],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/popular-products", { params: { path: { citySlug: citySlug! } } })),
     enabled: citySlug !== null,
     staleTime: 5 * 60 * 1000,
   });

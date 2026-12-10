@@ -1234,6 +1234,16 @@ export interface CityMerchantDto {
 /** Cuántos días se muestra «Nuevo en Pedilo» desde que se aprueba el comercio. */
 export const NEW_MERCHANT_DAYS = 30;
 
+/** Branches belonging to a city, for aggregating its historical orders without mixing cities. */
+export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchantIds: string[]): Promise<string[]> {
+  if (!merchantIds.length) return [];
+  const city = await findActiveCityBySlug(db, citySlug);
+  if (!city) return [];
+  const rows = await db.select({ id: branches.id }).from(branches)
+    .where(and(eq(branches.cityId, city.id), inArray(branches.merchantId, merchantIds)));
+  return rows.map((row) => row.id);
+}
+
 /**
  * Comercios aprobados con al menos una sucursal activa en la ciudad. Abiertos primero,
  * después por nombre. `null` si la ciudad no existe o está inactiva.

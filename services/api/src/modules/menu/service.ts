@@ -1,5 +1,5 @@
 import { fromPriceMinor, MenuLimits, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
-import { and, asc, eq, inArray, isNotNull, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { AppError, badRequest, conflict, ErrorCode, notFound } from "../../lib/errors";
@@ -725,6 +725,39 @@ export interface CityDishDto {
   imageUrl: string;
   fromPriceMinor: number;
   merchant: { slug: string; name: string; openNow: boolean };
+}
+
+export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> { imageUrl: string | null }
+
+/** Current public, orderable products, including products without a photo. */
+export async function listCityOrderableProducts(
+  db: DbOrTx,
+  cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
+): Promise<CityProductDto[]> {
+  if (!cityMerchants.length) return [];
+  const rows = await db.select({ product: products }).from(products)
+    .leftJoin(menuSections, eq(menuSections.id, products.sectionId))
+    .where(and(inArray(products.merchantId, cityMerchants.map((merchant) => merchant.id)), eq(products.active, true),
+      eq(products.available, true), or(isNull(products.sectionId), eq(menuSections.active, true))));
+  if (!rows.length) return [];
+  const variants = await db.select({ productId: productVariants.productId, name: productVariants.name,
+    priceMinor: productVariants.priceMinor, available: productVariants.available }).from(productVariants)
+    .where(inArray(productVariants.productId, rows.map(({ product }) => product.id)));
+  const byProduct = new Map<string, typeof variants>();
+  for (const variant of variants) {
+    const list = byProduct.get(variant.productId) ?? [];
+    list.push(variant);
+    byProduct.set(variant.productId, list);
+  }
+  const byMerchant = new Map(cityMerchants.map((merchant) => [merchant.id, merchant]));
+  return rows.flatMap(({ product }) => {
+    const choices = byProduct.get(product.id) ?? [];
+    if (choices.length && !choices.some((variant) => variant.available)) return [];
+    const merchant = byMerchant.get(product.merchantId)!;
+    return [{ productId: product.id, name: product.name, imageUrl: mediaUrl(product.imagePath),
+      fromPriceMinor: fromPriceMinor({ priceMinor: product.priceMinor, variants: choices }),
+      merchant: { slug: merchant.slug, name: merchant.displayName, openNow: merchant.openNow } }];
+  });
 }
 
 /** Precio de lista de cada producto: el suyo, o el de su variante disponible más barata. */

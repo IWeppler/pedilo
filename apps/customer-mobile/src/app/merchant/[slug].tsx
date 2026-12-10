@@ -1,5 +1,5 @@
 import type { paths, PublicProduct } from "@pedilo/api-client";
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, rankSearchResults } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -59,12 +59,11 @@ export default function MerchantScreen() {
   const jumpingTo = useRef<string | null>(null);
 
   const sections = useMemo<MenuSectionData[]>(() => {
-    const q = normalize(query);
     return (menu.data?.sections ?? [])
       .map((s) => ({
         key: s.id ?? "otros",
         title: s.name,
-        data: s.products.filter((p) => !q || normalize(`${p.name} ${p.description ?? ""}`).includes(q)),
+        data: rankSearchResults(s.products, query, (product) => `${product.name} ${product.description ?? ""}`),
       }))
       .filter((s) => s.data.length > 0);
   }, [menu.data, query]);
@@ -543,13 +542,6 @@ function ProductCard({
     </Pressable>
   );
 }
-
-const normalize = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

@@ -36,7 +36,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0030](0030-promociones-del-comercio.md) | Promociones del comercio: ofertas y cupones | Aceptada |
 | [0031](0031-calificaciones-de-comercios.md) | Calificaciones de comercios | Aceptada |
 | [0032](0032-emails-al-cliente.md) | Emails al cliente con Resend | Aceptada |
-| [0033](0033-comision-plana-3.md) | Comisión plana del 3% | Aceptada |
+| [0033](0033-comision-plana-3.md) | Comisión plana del 3% | Reemplazada por 0066 |
 | [0034](0034-direcciones-del-cliente.md) | Varias direcciones del cliente y «¿Desde dónde pedís?» | Aceptada |
 | [0035](0035-carrito-y-perfil-del-comercio.md) | Carrito y perfil del comercio: «Lo más pedido», sugerencias y agregar con el «+» | Aceptada |
 | [0036](0036-eliminar-cuenta-del-cliente.md) | Eliminar la cuenta del cliente | Aceptada |
@@ -54,6 +54,10 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0048](0048-banners-con-moderacion.md) | Banners de los comercios con moderación y cobro en la liquidación | Aceptada |
 | [0049](0049-tarifa-de-servicio.md) | Tarifa de servicio que paga el cliente en cada pedido | Aceptada |
 | [0050](0050-origen-de-los-pedidos.md) | Origen de los pedidos: banners y ofertas de la home | Aceptada |
+| [0063](0063-busqueda-tolerante-y-populares-por-ciudad.md) | Búsqueda tolerante a errores y «Lo más pedido» por ciudad | Aceptada |
+| [0064](0064-datos-de-quien-recibe.md) | Nombre y teléfono de otra persona que recibe el pedido | Aceptada |
+| [0065](0065-categorias-del-inicio-y-promociones.md) | Categorías del inicio administrables y promociones con imagen amplia | Aceptada |
+| [0066](0066-tarifa-de-servicio-y-cuota-mensual.md) | Tarifa de servicio al cliente y cuota mensual del comercio | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

@@ -1912,6 +1912,24 @@ export async function getRatableOrder(db: DbOrTx, orderId: string, userId: strin
 /** Ventana, tope y mínimo de «Lo más pedido» (menú público). */
 export const POPULAR_PRODUCTS = { days: 14, limit: 6, minOrders: 3 } as const;
 
+/** Popularity by distinct completed orders at the requested city's branches, not by units. */
+export async function popularCityProductCounts(db: DbOrTx, branchIds: string[], productIds: string[], now = new Date()) {
+  if (!branchIds.length || !productIds.length) return [];
+  const since = new Date(now.getTime() - POPULAR_PRODUCTS.days * 24 * 60 * 60 * 1000);
+  const completed = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
+  const orderCount = sql<number>`count(distinct ${orders.id})::int`;
+  const rows = await db.select({ productId: orderItems.productId, orderCount }).from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .innerJoin(orderEvents, eq(orderEvents.orderId, orders.id))
+    .where(and(inArray(orders.branchId, branchIds), inArray(orderItems.productId, productIds),
+      inArray(orders.status, completed), inArray(orderEvents.toStatus, completed),
+      gte(orderEvents.createdAt, since), lte(orderEvents.createdAt, now)))
+    .groupBy(orderItems.productId)
+    .having(sql`count(distinct ${orders.id}) >= ${POPULAR_PRODUCTS.minOrders}`)
+    .orderBy(desc(orderCount), asc(orderItems.productId)).limit(POPULAR_PRODUCTS.limit);
+  return rows.map((row) => ({ productId: row.productId!, orderCount: row.orderCount }));
+}
+
 /**
  * «Lo más pedido» de un comercio: sus productos en más pedidos completados (entregados o retirados)
  * de los últimos 14 días (hoja Decisiones del backlog). Cuenta pedidos, no unidades, para que un pedido grande no mande; con
