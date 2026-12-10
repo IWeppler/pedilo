@@ -41,6 +41,21 @@ export async function confirmPayment(merchantId: string, orderId: string): Promi
   return { saved: true };
 }
 
+export async function reportPaymentDifference(merchantId: string, orderId: string, _prev: FormState, data: FormData): Promise<FormState> {
+  const collectedMinor = parsePesosToMinor(text(data, "collected"));
+  const reason = text(data, "reason").trim();
+  if (collectedMinor == null || collectedMinor < 0 || !reason) return { message: "Completá el monto recibido y el motivo." };
+  try {
+    await merchantCall((api) => api.POST("/v1/merchants/{merchantId}/orders/{orderId}/payment/difference", {
+      params: { path: { merchantId, orderId } },
+      body: { collectedMinor, reason },
+    }));
+  } catch (err) {
+    return errorToFormState(err, formValues(data));
+  }
+  return { saved: true };
+}
+
 // --- Reparto con repartidores de Pedilo (ADR 0014) ---
 
 function feeFrom(formData: FormData): number | null {

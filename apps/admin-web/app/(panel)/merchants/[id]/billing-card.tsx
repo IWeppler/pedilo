@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 
 import { addAdjustment, changePlan } from "./billing-actions";
 
-/** Plan, saldo de comisiones y ajustes de un comercio (ADR 0012). */
+/** Saldo del comercio con Pedilo y ajustes (ADR 0012, ADR 0066). La cuota mensual está en Suscripciones. */
 export function BillingCard({ merchantId, billing: b }: { merchantId: string; billing: MerchantBilling }) {
   const [planState, planAction] = useActionState(changePlan.bind(null, merchantId), initialFormState);
   const [adjState, adjAction] = useActionState(addAdjustment.bind(null, merchantId), initialFormState);
@@ -25,12 +25,10 @@ export function BillingCard({ merchantId, billing: b }: { merchantId: string; bi
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Plan y comisiones</CardTitle>
+        <CardTitle>Cuenta con Pedilo</CardTitle>
         <CardDescription>
-          {singlePlan ? "Comisión" : `Plan ${PLAN_LABELS[b.plan.code]}`} ({formatBps(b.plan.baseRateBps)},{" "}
-          {b.plan.monthlyFeeMinor ? `${formatARS(b.plan.monthlyFeeMinor)}/mes` : "sin mensualidad"}) ·{" "}
-          {b.capMinor === null ? "sin tope" : `tope ${formatARS(b.capMinor)}`} · pricing {b.pricing.id}
-          {b.categoryDefaulted && " · el rubro no tiene categoría de comisión: se usa la de emprendedores"}
+          Tarifas de servicio cobradas en efectivo o transferencia, banners, ajustes y comisiones de pedidos anteriores.
+          La cuota mensual se gestiona en Suscripciones.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">

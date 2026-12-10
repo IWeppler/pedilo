@@ -1,12 +1,12 @@
 # Modelo de negocio y piloto en Tostado
 
-- **Estado:** Propuesta, todavía sin implementar
+- **Estado:** Implementado en parte el 2026-12-10 ([ADR 0066](adr/0066-tarifa-de-servicio-y-cuota-mensual.md)): tarifa de servicio de $300 al cliente y cuota de $25.000 por comercio, sin comisión por pedido. Falta el pago mensual con link de Mercado Pago y la mora.
 - **Fecha:** 2026-12-02
-- **Reemplaza, cuando se implemente:** la comisión plana del 3% del ADR 0033
+- **Reemplaza:** la comisión plana del 3% del ADR 0033
 
 ## Resumen
 
-Los comercios pagan una cuota fija por mes, y el cliente paga una tarifa de servicio de $300 por pedido. Los emprendedores sin local pagan solo cuando venden, y los eventos benéficos no pagan.
+Los comercios pagan una cuota fija de $25.000 por mes, y el cliente paga una tarifa de servicio de $300 por pedido. Los emprendedores sin local pagan solo cuando venden, y los eventos benéficos no pagan.
 
 El piloto arranca sin cobrar nada. La tarifa al cliente se empieza a cobrar en el mes 3, y la cuota de los comercios en el mes 4. La meta es ganar al menos $700.000 por mes. Con unos 20 comercios, se alcanza con alrededor de 40 pedidos por día.
 
@@ -15,7 +15,7 @@ El piloto arranca sin cobrar nada. La tarifa al cliente se empieza a cobrar en e
 | | Plan Local | Plan Emprendedor | Eventos benéficos |
 |---|---|---|---|
 | Para quién | Locales que atienden todos los días | Emprendedoras sin local, venta por temporada | Rifas, ollas populares, eventos a beneficio |
-| Qué pagan | $30.000 por mes | $0 fijo + 5% por pedido, con un tope de $30.000 por mes | Nada |
+| Qué pagan | $25.000 por mes | $0 fijo + 5% por pedido, con un tope de $30.000 por mes | Nada |
 | Por qué | Monto fijo, fácil de explicar | Paga solo cuando vende, y nunca más que un local | Imagen de marca; lo activa el admin |
 
 - Como máximo dos planes pagos, para que sea simple de explicar.

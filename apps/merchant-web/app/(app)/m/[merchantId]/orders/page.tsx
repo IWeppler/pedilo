@@ -23,7 +23,7 @@ import { OrderChatButton } from "./chat";
 import { DispatchPanel, SearchingDot } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
-import { PaymentConfirm } from "./payment-confirm";
+import { PaymentConfirm, PaymentDifference } from "./payment-confirm";
 import { PrintButton, PrintSettingsButton } from "./print";
 
 type Props = PageProps<"/m/[merchantId]/orders">;
@@ -750,6 +750,9 @@ function PaymentDetails({ o }: { o: Order }) {
             {o.commission.capApplied && " (tope del rubro)"} · se suma al
             completar el pedido
           </p>
+        )}
+        {o.paymentMethod !== "MERCADO_PAGO" && o.paymentStatus === "PENDING" && (
+          <PaymentDifference merchantId={o.merchant.id} orderId={o.id} />
         )}
       </div>
     </details>

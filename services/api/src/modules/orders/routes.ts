@@ -26,6 +26,8 @@ import {
   quoteOrder,
   registerOrderPushToken,
   listMerchantOrders,
+  listPaymentDifferences,
+  reportMerchantPaymentDifference,
   requestOrderDelivery,
   transitionMerchantOrder,
   uploadTransferReceipt,
@@ -731,6 +733,34 @@ export const orderRoutes: FastifyPluginAsyncZod<{
       );
     },
   );
+
+  app.get("/admin/payment-differences", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["orders"],
+      security,
+      response: { 200: z.array(z.object({
+        orderId: z.uuid(), orderCode: z.string(), merchantName: z.string(), paymentStatus: z.string(),
+        collectedMinor: z.number().int(), totalMinor: z.number().int(), reason: z.string(), reportedAt: z.string(),
+      })), ...errorResponses },
+    },
+  }, () => listPaymentDifferences(db));
+
+  app.post("/merchants/:merchantId/orders/:orderId/payment/difference", {
+    onRequest: requireAuth,
+    schema: {
+      tags: ["orders"],
+      security,
+      params: merchantParams.extend({ orderId: z.uuid() }),
+      body: z.object({ collectedMinor: z.number().int().nonnegative().max(2_147_483_647), reason: z.string().trim().min(1).max(300) }),
+      response: { 200: z.object({ saved: z.literal(true) }), ...errorResponses },
+    },
+  }, async (request) => {
+    await reportMerchantPaymentDifference(db, request.params.merchantId, request.params.orderId, {
+      userId: authOf(request).userId, requestId: request.id,
+    }, request.body);
+    return { saved: true as const };
+  });
 
   app.post(
     "/merchants/:merchantId/orders/:orderId/payment/confirm",

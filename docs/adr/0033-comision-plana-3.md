@@ -1,6 +1,6 @@
 # 0033 — Comisión plana del 3%
 
-- **Estado:** Aceptada (reemplaza los precios de la v0.4 del ADR 0012; el mecanismo sigue igual)
+- **Estado:** Reemplazada por el [ADR 0066](0066-tarifa-de-servicio-y-cuota-mensual.md) el 2026-12-10 (antes reemplazaba los precios de la v0.4 del ADR 0012)
 - **Fecha:** 2026-11-28
 
 ## Contexto

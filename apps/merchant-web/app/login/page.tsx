@@ -52,7 +52,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
             Recibí pedidos de tu ciudad, con repartidores de la zona o para retirar en el local.
           </p>
           <ul className="mt-5 grid gap-1.5 text-sm text-white/85">
-            <li>Comisión con tope por pedido, sin sorpresas.</li>
+            <li>Una cuota fija por mes, sin comisión por pedido.</li>
             <li>Liquidación semanal con el detalle de cada pedido.</li>
             <li>Tu catálogo, tus horarios y tus zonas de envío.</li>
           </ul>

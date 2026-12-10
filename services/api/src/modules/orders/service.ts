@@ -42,7 +42,9 @@ import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
 import { type Actor, recordAudit } from "../audit/service";
-import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee, quoteOrderCommission } from "../billing/service";
+import { auditLogs } from "../audit/schema";
+import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee } from "../billing/service";
+import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
   markPickupReady,
@@ -582,12 +584,14 @@ export async function createOrder(
     throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
   }
 
-  // Comisión con el plan y el pricing de este momento: queda congelada en el pedido. La paga el
-  // comercio sobre lo que cobra: subtotal menos su descuento (SPEC §6.2, base comisionable).
-  const commission = await quoteOrderCommission(db, merchant, subtotalMinor - merchantSplit.productsMinor, now);
-
   try {
     const orderId = await db.transaction(async (tx) => {
+      if (!digital && serviceFeeMinor > 0) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`offline-order:${merchant.id}`}))`);
+        const replay = await findByIdempotencyKey(tx, idempotencyKey, opts.customerUserId ?? null);
+        if (replay) return { id: replay.id, replayed: true };
+        await assertOfflineOrderCredit(tx, merchant.id, serviceFeeMinor);
+      }
       if (scheduledFor && branch.scheduling.slotCapacity !== null) {
         // Un lock por franja: dos pedidos simultáneos no pueden pasarse del cupo.
         const lockKey = `slot:${branch.id}:${scheduledFor.toISOString()}`;
@@ -618,14 +622,10 @@ export async function createOrder(
           paymentStatus: PaymentStatus.PENDING,
           transferDetails,
           scheduledFor,
-          pricingVersionId: commission.pricingVersionId,
-          commissionPlan: commission.plan,
-          commissionCategory: commission.category,
-          commissionBasisMinor: commission.basisMinor,
-          commissionMinor: commission.result.commissionMinor,
-          commissionDetail: commission.result,
           customerName: input.customer.name,
           customerPhone: input.customer.phone,
+          recipient: input.fulfillmentType === FulfillmentType.DELIVERY && input.recipient
+            ? { name: input.recipient.name.trim(), phone: input.recipient.phone.trim() } : null,
           customerUserId: opts.customerUserId ?? null,
           deliveryZoneId: zone?.id ?? null,
           deliveryZoneName: zone?.name ?? null,
@@ -683,7 +683,7 @@ export async function createOrder(
         actorType: "CUSTOMER",
         actorUserId: opts.customerUserId ?? null,
       });
-      if (digital) return id;
+      if (digital) return { id, replayed: false };
       const [created] = await tx.select().from(orders).where(eq(orders.id, id));
       await trackOrderStatus(tx, created!, null, OrderStatus.PLACED, "CUSTOMER", now);
       // Aviso push al comercio: misma transacción, se envía después (outbox, ADR 0009).
@@ -698,9 +698,9 @@ export async function createOrder(
         scheduledFor,
         timezone: branch.timezone,
       });
-      return id;
+      return { id, replayed: false };
     });
-    return { order: await loadOrder(db, orderId), trackingToken: trackingToken(opts.secret, orderId), replayed: false };
+    return { order: await loadOrder(db, orderId.id), trackingToken: trackingToken(opts.secret, orderId.id), replayed: orderId.replayed };
   } catch (err) {
     // Dos requests simultáneos con la misma clave: gana uno y el otro devuelve ese pedido.
     if (isUniqueViolation(err)) {
@@ -1320,7 +1320,7 @@ async function applyTransition(
   // Lo mismo con la tarifa de servicio (ADR 0049): en efectivo o transferencia la cobró el comercio.
   if ((to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) && row.paymentMethod !== PaymentMethod.MERCADO_PAGO) {
     await accrueOrderCommission(tx, updated!);
-    await accrueServiceFee(tx, updated!);
+    if (updated!.paymentStatus === PaymentStatus.APPROVED) await accrueServiceFee(tx, updated!);
   }
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
@@ -1587,6 +1587,9 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
       .update(orders)
       .set({ paymentStatus: PaymentStatus.APPROVED, paymentConfirmedAt: confirmedAt, paymentConfirmedBy: actor.userId })
       .where(eq(orders.id, row.id));
+    if (row.status === OrderStatus.PICKED_UP || row.status === OrderStatus.DELIVERED) {
+      await accrueServiceFee(tx, row);
+    }
     await publishLive(
       tx,
       { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
@@ -1601,6 +1604,56 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
     });
   });
   return loadOrder(db, orderId);
+}
+
+export async function reportMerchantPaymentDifference(
+  db: Db,
+  merchantId: string,
+  orderId: string,
+  actor: Actor,
+  input: { collectedMinor: number; reason: string },
+): Promise<void> {
+  await getMerchantAccess(db, merchantId, actor.userId);
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.merchantId, merchantId))).for("update");
+    if (!row) throw notFound("Pedido");
+    if (row.paymentMethod === PaymentMethod.MERCADO_PAGO || row.paymentStatus !== PaymentStatus.PENDING) {
+      throw conflict("El pedido no tiene un cobro manual pendiente.");
+    }
+    if (input.collectedMinor >= row.totalMinor) throw badRequest("El monto recibido debe ser menor que el total.");
+    const [previous] = await tx.select({ id: auditLogs.id }).from(auditLogs).where(and(
+      eq(auditLogs.entityType, "order"),
+      eq(auditLogs.entityId, orderId),
+      eq(auditLogs.action, "order.payment_difference_reported"),
+    )).limit(1);
+    if (previous) throw conflict("Ya se registró una diferencia para este pedido.");
+    await recordAudit(tx, actor, {
+      action: "order.payment_difference_reported",
+      entityType: "order",
+      entityId: orderId,
+      after: { ...input, totalMinor: row.totalMinor, paymentMethod: row.paymentMethod },
+    });
+  });
+}
+
+export async function listPaymentDifferences(db: Db) {
+  const rows = await db.select({
+    orderId: orders.id,
+    orderCode: orders.code,
+    merchantName: orders.merchantName,
+    paymentStatus: orders.paymentStatus,
+    reportedAt: auditLogs.createdAt,
+    details: auditLogs.after,
+  }).from(auditLogs)
+    .innerJoin(orders, sql`${orders.id}::text = ${auditLogs.entityId}`)
+    .where(and(eq(auditLogs.entityType, "order"), eq(auditLogs.action, "order.payment_difference_reported")))
+    .orderBy(desc(auditLogs.createdAt)).limit(100);
+  return rows.map(({ reportedAt, details, ...row }) => ({
+    ...row,
+    ...(details as { collectedMinor: number; totalMinor: number; reason: string }),
+    reportedAt: reportedAt.toISOString(),
+  }));
 }
 
 // ---------------------------------------------------------------------------

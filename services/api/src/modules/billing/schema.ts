@@ -195,3 +195,25 @@ export const serviceFeeSettings = pgTable(
     check("service_fee_settings_amount_check", sql`${t.amountMinor} BETWEEN 0 AND 10000000`),
   ],
 );
+
+export const subscriptionTerms = pgTable("subscription_terms", {
+  merchantId: uuid("merchant_id").notNull().references(() => merchants.id, { onDelete: "restrict" }),
+  fromMonth: text("from_month").notNull(),
+  amountMinor: integer("amount_minor").notNull(),
+}, (t) => [
+  uniqueIndex("subscription_terms_month_idx").on(t.merchantId, t.fromMonth),
+  check("subscription_terms_amount_check", sql`${t.amountMinor} >= 0`),
+]).enableRLS();
+
+export const subscriptionPayments = pgTable("subscription_payments", {
+  id: uuid("id").primaryKey(),
+  merchantId: uuid("merchant_id").notNull().references(() => merchants.id, { onDelete: "restrict" }),
+  month: text("month").notNull(),
+  amountMinor: integer("amount_minor").notNull(),
+  reference: text("reference"),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("subscription_payments_month_idx").on(t.merchantId, t.month),
+  check("subscription_payments_amount_check", sql`${t.amountMinor} > 0`),
+]).enableRLS();
