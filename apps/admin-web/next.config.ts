@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -21,4 +22,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (ADR 0061). Con SENTRY_AUTH_TOKEN en el build sube los source maps para que los errores
+// de producción se lean con el código original; sin él, el build sigue igual.
+export default withSentryConfig(nextConfig, {
+  org: "voyya",
+  project: "pedilo-admin-web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  widenClientFileUpload: true,
+  silent: !process.env.CI,
+});
