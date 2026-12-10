@@ -61,7 +61,9 @@ const orderSchema = z.object({
   items: z.array(
     z.object({
       id: z.uuid(),
+      productId: z.uuid().nullable().describe("Identificador actual del producto, si sigue existiendo"),
       productName: z.string(),
+      variantId: z.uuid().nullable().describe("Variante elegida, si se puede volver a identificar"),
       variantName: z.string().nullable(),
       unitPriceMinor: z.number().int(),
       quantity: z.number().int(),
@@ -69,7 +71,7 @@ const orderSchema = z.object({
       notes: z.string().nullable(),
       comboItems: z.array(z.object({ name: z.string(), quantity: z.number().int() })).describe("Combo (ADR 0046): lo que trae; vacío si no es combo"),
       options: z.array(
-        z.object({ groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
+        z.object({ modifierId: z.uuid().nullable(), groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
       ),
     }),
   ),

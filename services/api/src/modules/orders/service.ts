@@ -127,7 +127,9 @@ export interface OrderDto {
   leakCheck: { answer: LeakCheckAnswer | null; askableUntil: string | null } | null;
   items: Array<{
     id: string;
+    productId: string | null;
     productName: string;
+    variantId: string | null;
     variantName: string | null;
     unitPriceMinor: number;
     quantity: number;
@@ -135,7 +137,7 @@ export interface OrderDto {
     notes: string | null;
     /** Combo (ADR 0046): lo que trae; vacío si no es combo. */
     comboItems: Array<{ name: string; quantity: number }>;
-    options: Array<{ groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
+    options: Array<{ modifierId: string | null; groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
   }>;
   subtotalMinor: number;
   /** Descuento de una promo del comercio (ADR 0030). */
@@ -213,7 +215,9 @@ function toOrderDto(
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({
         id: i.id,
+        productId: i.productId,
         productName: i.productName,
+        variantId: i.variantId,
         variantName: i.variantName,
         unitPriceMinor: i.unitPriceMinor,
         quantity: i.quantity,
@@ -222,7 +226,7 @@ function toOrderDto(
         comboItems: i.comboItems ?? [],
         options: options
           .filter((op) => op.orderItemId === i.id)
-          .map((op) => ({ groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
+          .map((op) => ({ modifierId: op.modifierId, groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
       })),
     subtotalMinor: o.subtotalMinor,
     discountMinor: o.discountMinor,
