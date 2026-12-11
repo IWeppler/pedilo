@@ -105,7 +105,6 @@ const RUBRO_EMOJI: Record<string, string> = {
   gastronomia: "🍔",
   kioscos: "🍫",
   supermercados: "🛒",
-  electronica: "🎧",
   emprendedores: "🎁",
   heladerias: "🍦",
   bebidas: "🥤",
@@ -114,7 +113,7 @@ const RUBRO_EMOJI: Record<string, string> = {
 
 /**
  * Ilustración de marca de cada rubro (packages/illustrations). Los que todavía no tienen la suya
- * (electrónica, o uno nuevo del admin) siguen con el emoji.
+ * (uno nuevo del admin) siguen con el emoji.
  */
 const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
   kioscos: "kiosco",
@@ -124,6 +123,21 @@ const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
   bebidas: "bebidas",
   farmacias: "farmacia",
 };
+
+/** Ilustración de cada tipo de comida del inicio; los que no tienen la suya siguen con el emoji. */
+const FOOD_ILLUSTRATION: Record<string, IllustrationName> = {
+  bebidas: "bebidas",
+  postres: "pasteleria",
+  pasteleria: "pasteleria",
+  helados: "heladeria",
+  cafeteria: "cafeteria",
+  panaderia: "panaderia",
+};
+
+export function foodTypeIllustration(slug: string | undefined): number | undefined {
+  const name = slug ? FOOD_ILLUSTRATION[slug] : undefined;
+  return name ? illustrations[name] : undefined;
+}
 
 export function rubroIllustration(slug: string | undefined): number | undefined {
   const name = slug ? RUBRO_ILLUSTRATION[slug] : undefined;
@@ -146,8 +160,6 @@ export function categoryIcon(slug: string | undefined): IconName {
       return "kiosk";
     case "supermercados":
       return "grocery";
-    case "electronica":
-      return "electronics";
     case "emprendedores":
       return "handmade";
     default:

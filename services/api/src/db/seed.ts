@@ -17,7 +17,6 @@ const merchantCategories = [
   { name: "Gastronomía", slug: "gastronomia", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 10 },
   { name: "Kioscos", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 20, featuredOrder: 70 },
   { name: "Supermercados", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 30, featuredOrder: 80 },
-  { name: "Electrónica", slug: "electronica", commissionCategory: MerchantCategory.ELECTRONICS, sortOrder: 40, featuredOrder: 90 },
   { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 50, featuredOrder: 100 },
 ];
 
@@ -90,17 +89,6 @@ const productCategories: { name: string; slug: string; children: [name: string, 
       ["Perfumería e higiene", "perfumeria"],
       ["Mascotas", "mascotas"],
       ["Bebés", "bebes"],
-    ],
-  },
-  {
-    name: "Electrónica",
-    slug: "electronica-productos",
-    children: [
-      ["Celulares y accesorios", "celulares"],
-      ["Computación", "computacion"],
-      ["Audio y video", "audio-y-video"],
-      ["Pequeños electrodomésticos", "electrodomesticos"],
-      ["Cables, cargadores y pilas", "cables-y-cargadores"],
     ],
   },
   {

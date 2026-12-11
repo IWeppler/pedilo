@@ -108,7 +108,6 @@ export async function seedDemo(db: Db, opts: { orderTokenSecret: string }): Prom
       ["Gastronomía", "gastronomia", "GASTRONOMY", 10],
       ["Kioscos", "kioscos", "KIOSK", 20],
       ["Supermercados", "supermercados", "SUPERMARKET", 30],
-      ["Electrónica", "electronica", "ELECTRONICS", 40],
       ["Emprendedores", "emprendedores", "ENTREPRENEUR", 50],
     ] as const;
     await db

@@ -18,9 +18,10 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
 import { Photo } from "@/components/photo";
+import { MerchantSkeleton } from "@/components/skeleton";
 import { ProductTile, productPrices } from "@/components/product-tile";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
-import { Badge, Centered, ErrorState, Loading } from "@/components/ui";
+import { Badge, Centered, ErrorState } from "@/components/ui";
 import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { etaLabel } from "@/lib/merchant-labels";
@@ -117,7 +118,23 @@ export default function MerchantScreen() {
     if (key) setActiveKey(key);
   }, []);
 
-  if (menu.isPending) return <Loading />;
+  if (menu.isPending) {
+    return (
+      <View style={styles.screen}>
+        <StatusBar style="light" />
+        <MerchantSkeleton coverColor={t.primary} topInset={insets.top} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          hitSlop={8}
+          style={[styles.floatingBack, { top: insets.top + space.sm, backgroundColor: t.card }]}
+        >
+          <Icon name="back" size={22} color={t.text} />
+        </Pressable>
+      </View>
+    );
+  }
   if (menu.isError) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.background }}>
@@ -447,10 +464,12 @@ function Fact({ icon, label, value, t }: { icon: IconName; label: string; value:
       <View style={[styles.factIcon, { backgroundColor: t.surface }]}>
         <Icon name={icon} size={16} color={t.text} />
       </View>
-      <View>
-        <Text style={[styles.factLabel, { color: t.muted }]}>{label}</Text>
-        <Text style={[styles.factValue, { color: t.text }]}>{value}</Text>
-      </View>
+      <Text style={[styles.factLabel, { color: t.muted }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={[styles.factValue, { color: t.text }]} numberOfLines={1}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -568,10 +587,11 @@ const styles = StyleSheet.create({
   offers: { gap: space.sm, marginTop: space.md },
   offerBox: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
   offerBoxLabel: { fontFamily: font.display, fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
-  facts: { flexDirection: "row", flexWrap: "wrap", gap: space.lg, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
+  // Uno debajo del otro: ícono y nombre a la izquierda, valor a la derecha.
+  facts: { gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
   fact: { flexDirection: "row", alignItems: "center", gap: space.sm },
   factIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  factLabel: { fontSize: 11 },
+  factLabel: { flex: 1, fontSize: 14 },
   factValue: { fontFamily: font.display, fontSize: 15, fontWeight: "700" },
 
   rowTitle: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3, paddingHorizontal: space.lg, marginTop: space.xl, marginBottom: space.md },

@@ -82,8 +82,6 @@ export function categoryIcon(slug: string | undefined): IconName {
       return "kiosk";
     case "supermercados":
       return "grocery";
-    case "electronica":
-      return "electronics";
     case "emprendedores":
       return "handmade";
     default:
