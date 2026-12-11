@@ -73,8 +73,9 @@ export function OfferRow({ offers, onOpen }: { offers: RowOffer[]; onOpen: (slug
 }
 
 /**
- * Oferta de un comercio en el banner del inicio: el descuento grande en tomate, qué es y dónde. Es
- * la única pieza de color fuerte de la pantalla.
+ * Oferta de un comercio en el banner del inicio: el descuento grande, qué es y dónde. Con foto, la
+ * foto cubre la tarjeta entera con un oscurecido parejo para que el texto blanco se lea; sin foto,
+ * fondo tomate. Al tocarla se achica apenas (no se transparenta: dejaría ver el fondo).
  */
 function OfferCard({
   width,
@@ -94,27 +95,28 @@ function OfferCard({
   onPress: () => void;
 }) {
   const t = useTheme();
+  const textColor = logoUrl ? "#fff" : t.accentText;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label} en ${merchantName}: ${title}`}
-      style={({ pressed }) => [styles.offer, { width, backgroundColor: t.accent, opacity: pressed ? 0.88 : 1 }]}
+      style={({ pressed }) => [styles.offer, { width, backgroundColor: t.accent, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
       {logoUrl && (
-        <View pointerEvents="none" style={styles.offerImage}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Photo url={logoUrl} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundImage: `linear-gradient(to right, ${t.accent} 0%, ${t.accent}e6 30%, ${t.accent}00 90%)` }]} />
+          <View style={[StyleSheet.absoluteFill, styles.offerShade]} />
         </View>
       )}
-      <View style={[styles.offerCopy, !logoUrl && styles.offerCopyFull]}>
-        <Text style={[styles.offerLabel, { color: t.accentText }]} numberOfLines={2}>
+      <View style={styles.offerCopy}>
+        <Text style={[styles.offerLabel, { color: textColor }]} numberOfLines={2}>
           {label}
         </Text>
-        <Text style={[styles.offerTitle, { color: t.accentText }]} numberOfLines={2}>
+        <Text style={[styles.offerTitle, { color: textColor }]} numberOfLines={2}>
           {title}
         </Text>
-        <Text style={[styles.offerMeta, { color: t.accentText }]} numberOfLines={2}>
+        <Text style={[styles.offerMeta, { color: textColor }]} numberOfLines={2}>
           {merchantName}
           {minSubtotalMinor > 0 ? ` · desde ${formatARSWhole(minSubtotalMinor)}` : ""}
         </Text>
@@ -126,9 +128,8 @@ function OfferCard({
 const styles = StyleSheet.create({
   row: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: 4, marginTop: space.lg },
   offer: { minHeight: 160, borderRadius: radius.lg, overflow: "hidden", justifyContent: "center" },
-  offerCopy: { width: "60%", paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.lg, gap: 6 },
-  offerCopyFull: { width: "100%", paddingRight: space.lg },
-  offerImage: { position: "absolute", top: 0, right: 0, bottom: 0, width: "62%" },
+  offerCopy: { paddingHorizontal: space.lg, paddingVertical: space.lg, gap: 6 },
+  offerShade: { backgroundColor: "rgba(0,0,0,0.5)" },
   offerLabel: { fontFamily: font.display, fontSize: 28, lineHeight: 30, fontWeight: "800", letterSpacing: -0.6 },
   offerTitle: { fontSize: 15, fontWeight: "700" },
   offerMeta: { fontSize: 13, opacity: 0.85 },

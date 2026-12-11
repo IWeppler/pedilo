@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
-import { categoryIcon, foodTypeEmoji, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
+import { categoryIcon, foodTypeEmoji, foodTypeIllustration, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
 import { OfferRow } from "@/components/offer-row";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
@@ -242,7 +242,7 @@ export default function HomeScreen() {
   const foodTypeName = foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
   const rubroName = rubroId ? homeCategories.data?.find((c) => c.id === rubroId)?.name : undefined;
   const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
-    ? { kind: "food" as const, id: c.id, label: c.name, emoji: foodTypeEmoji(c.slug), illustration: undefined }
+    ? { kind: "food" as const, id: c.id, label: c.name, emoji: foodTypeEmoji(c.slug), illustration: foodTypeIllustration(c.slug) }
     : {
       kind: "rubro" as const,
       id: c.id,

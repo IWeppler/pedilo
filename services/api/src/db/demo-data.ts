@@ -24,7 +24,7 @@ export interface DemoMerchant {
   legalName: string;
   /** DNI o número base para generar un CUIT válido. */
   taxBase: string;
-  rubro: "gastronomia" | "kioscos" | "supermercados" | "electronica" | "emprendedores";
+  rubro: "gastronomia" | "kioscos" | "supermercados" | "emprendedores";
   city: "tostado" | "galvez";
   status: DemoStatus;
   phone: string;

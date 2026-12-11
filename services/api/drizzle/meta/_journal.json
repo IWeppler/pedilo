@@ -428,6 +428,13 @@
       "when": 1796940695621,
       "tag": "0060_mora_y_pago_del_comercio",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796995334696,
+      "tag": "0061_sin_rubro_electronica",
+      "breakpoints": true
     }
   ]
 }
