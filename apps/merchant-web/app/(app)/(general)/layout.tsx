@@ -5,7 +5,6 @@ import { PostHogLogoutForm, UserMenu } from "@/components/user-menu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/api";
-import { UserMenu } from "@/components/user-menu";
 
 import { logout } from "../../login/actions";
 
