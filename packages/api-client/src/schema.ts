@@ -11355,6 +11355,8 @@ export interface paths {
                         "application/json": {
                             line: string;
                             hasStreetNumber: boolean;
+                            /** @description El punto es la puerta. Si es false, la app no lo marca y el cliente lo ubica en el mapa */
+                            precise: boolean;
                             lat: number;
                             lng: number;
                         };
