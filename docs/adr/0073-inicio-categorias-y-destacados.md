@@ -41,6 +41,6 @@
 ## Consecuencias
 - **Migraciones `0064` y `0065`.** La `0064` cambia el catálogo solo si ya estaba cargado; una base vacía no se toca y el seed nuevo ya trae la estructura.
 - **Tarifa de arranque del destacado:** $1.500 por día. Se cambia en «Publicidad» del admin.
-- **Ilustraciones.** Faltan la de Comida y la versión con más color de las demás, de una hoja nueva. Hasta entonces, Comida muestra un emoji.
+- **Ilustraciones (hoja 02).** Cada tipo de local lleva dos objetos que se ven en la mesa argentina (empanada y pizza, cucurucho y pote de kilo, medialuna y torta, alfajor y papas, gaseosa y cerveza, bolsa del súper, perfumería y cruz de farmacia, mermelada y pepas), con un color dominante distinto cada uno. Sin marcas ni envases que se parezcan a una.
 - **Build nuevo.** La app lo necesita por el modo oscuro: `userInterfaceStyle` pasa a `automatic`.
 - **Pendiente:** que el comercio pida el destacado desde su panel y medir sus vistas y toques, como los banners.

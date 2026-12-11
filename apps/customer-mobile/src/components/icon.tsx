@@ -116,9 +116,10 @@ const RUBRO_EMOJI: Record<string, string> = {
 
 /**
  * Ilustración de marca de cada rubro (packages/illustrations). Los que todavía no tienen la suya
- * (uno nuevo del admin) siguen con el emoji.
+ * (uno nuevo del admin) siguen con el emoji. Hoja 02 (ADR 0073): dos objetos por rubro, un color dominante cada uno.
  */
 const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
+  gastronomia: "comida",
   panaderias: "panaderia",
   kioscos: "kiosco",
   supermercados: "almacen",
