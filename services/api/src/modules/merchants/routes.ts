@@ -10,7 +10,8 @@ import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
 import { popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
-import { headlineOffers } from "../promotions/service";
+import { featuredMerchantIdsInCity } from "../ads/featured";
+import { headlineOffers, merchantsWithFreeDelivery } from "../promotions/service";
 import { publicRatingSchema } from "../ratings/routes";
 import { publicRatings } from "../ratings/service";
 import {
@@ -29,6 +30,7 @@ import {
   registerMerchant,
   rejectMerchant,
   setCardPaymentExempt,
+  setHomemade,
   setMerchantSuspended,
   updateListingSettings,
   addCancellationStrike,
@@ -72,6 +74,7 @@ const merchantSchema = z.object({
   taxId: z.string(),
   slug: z.string(),
   categoryId: z.uuid(),
+  homemade: z.boolean().describe("«Hecho en casa» (ADR 0073)"),
   contactPhone: z.string(),
   contactEmail: z.string().nullable(),
   logoUrl: z.string().nullable().describe("Relativa a la API (`/media/...`) en modo local"),
@@ -582,6 +585,14 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
               scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
               isNew: z.boolean().describe("Aprobado en los últimos 30 días: «Nuevo en Pedilo»"),
+              food: z.boolean().describe("Rubro de comida: entra en «Platos para probar» (ADR 0073)"),
+              homemade: z.boolean().describe("«Hecho en casa» (ADR 0073)"),
+              freeDelivery: z.boolean().describe("Tiene envío gratis vigente (sección del inicio, ADR 0073)"),
+              featuredRank: z
+                .number()
+                .int()
+                .nullable()
+                .describe("Destacado pago ahora (ADR 0073): va primero en la lista con «Publicidad», en este orden. Null si no. Solo abiertos"),
               offer: publicOfferSchema.nullable().describe("Su oferta vigente más llamativa (ADR 0030); null si no tiene"),
               rating: publicRatingSchema,
               priceLevel: z
@@ -604,8 +615,23 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       });
       if (!list) throw notFound("Ciudad");
       const ids = list.map((m) => m.id);
-      const [levels, offers, ratings] = await Promise.all([merchantPriceLevels(db, ids), headlineOffers(db, ids), publicRatings(db, ids)]);
-      return list.map((m) => ({ ...m, priceLevel: levels.get(m.id) ?? null, offer: offers.get(m.id) ?? null, rating: ratings.get(m.id) ?? null }));
+      const [levels, offers, ratings, freeDelivery, featured] = await Promise.all([
+        merchantPriceLevels(db, ids),
+        headlineOffers(db, ids),
+        publicRatings(db, ids),
+        merchantsWithFreeDelivery(db, ids),
+        // Solo los abiertos: un comercio cerrado no se publicita (ADR 0073).
+        featuredMerchantIdsInCity(db, request.params.citySlug, list.filter((m) => m.openNow).map((m) => m.id)),
+      ]);
+      const featuredRank = new Map(featured.map((id, i) => [id, i]));
+      return list.map((m) => ({
+        ...m,
+        priceLevel: levels.get(m.id) ?? null,
+        offer: offers.get(m.id) ?? null,
+        rating: ratings.get(m.id) ?? null,
+        freeDelivery: freeDelivery.has(m.id),
+        featuredRank: featuredRank.get(m.id) ?? null,
+      }));
     },
   );
 
@@ -615,7 +641,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       schema: {
         tags: ["merchants"],
         summary: "Ofertas vigentes de los comercios de la ciudad (banner del inicio)",
-        description: "Una por comercio (la más llamativa), abiertos primero (ADR 0030). Los cupones no se publican. 404 si la ciudad no existe.",
+        description: "Una por comercio (la más llamativa), solo de comercios abiertos ahora (ADR 0030, ADR 0073). Los cupones no se publican. 404 si la ciudad no existe.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
         response: {
           200: z.array(
@@ -631,10 +657,11 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     async (request) => {
       const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
       if (!merchants) throw notFound("Ciudad");
-      const offers = await headlineOffers(db, merchants.map((m) => m.id));
-      return merchants
+      // Un comercio cerrado no se publicita (ADR 0073).
+      const open = merchants.filter((m) => m.openNow);
+      const offers = await headlineOffers(db, open.map((m) => m.id));
+      return open
         .filter((m) => offers.has(m.id))
-        .sort((a, b) => Number(b.openNow) - Number(a.openNow))
         .map((m) => ({
           merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow, logoUrl: m.logoUrl, coverUrl: m.coverUrl },
           offer: offers.get(m.id)!,
@@ -649,7 +676,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         tags: ["merchants"],
         summary: "Platos para probar: productos con foto de los comercios de la ciudad",
         description:
-          "Activos y no pausados, de comercios aprobados con sucursal en la ciudad. Abiertos primero y repartidos entre comercios (ADR 0028). 404 si la ciudad no existe.",
+          "Activos y no pausados, de comercios de comida (rubro gastronomía) abiertos ahora, con sucursal en la ciudad. Repartidos entre comercios (ADR 0028, ADR 0073). 404 si la ciudad no existe.",
         params: z.object({ citySlug: z.string().min(1).max(100) }),
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(30).default(12) }),
         response: {
@@ -669,22 +696,25 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     async (request) => {
       const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
       if (!merchants) throw notFound("Ciudad");
-      return listCityDishes(db, merchants, request.query.limit);
+      // Solo comida, y de comercios abiertos: un producto del súper o un local cerrado no van acá (ADR 0073).
+      return listCityDishes(db, merchants.filter((m) => m.food && m.openNow), request.query.limit);
     },
   );
 
   app.get("/public/cities/:citySlug/popular-products", {
     schema: {
       tags: ["merchants"], summary: "Lo más pedido por ciudad: productos en pedidos completados en los últimos 14 días",
-      description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
+      description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios de comida aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
       params: z.object({ citySlug: z.string().min(1).max(100) }),
       response: { 200: z.array(z.object({ productId: z.uuid(), name: z.string(), imageUrl: z.string().nullable(),
         fromPriceMinor: z.number().int(), orderCount: z.number().int().min(3),
         merchant: z.object({ slug: z.string(), name: z.string(), openNow: z.boolean() }) })), 404: errorResponses[404] },
     },
   }, async (request) => {
-    const merchants = await listApprovedMerchantsInCity(db, request.params.citySlug);
-    if (!merchants) throw notFound("Ciudad");
+    const all = await listApprovedMerchantsInCity(db, request.params.citySlug);
+    if (!all) throw notFound("Ciudad");
+    // Solo comercios de comida (ADR 0073): un producto del súper no va al lado de una pizza.
+    const merchants = all.filter((m) => m.food);
     const [branchIds, candidates] = await Promise.all([
       listBranchIdsInCity(db, request.params.citySlug, merchants.map((merchant) => merchant.id)),
       listCityOrderableProducts(db, merchants),
@@ -777,6 +807,22 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => setCardPaymentExempt(db, request.params.id, request.body.exempt, actorOf(request)),
+  );
+
+  app.put(
+    "/admin/merchants/:id/homemade",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Poner o sacar el sello «Hecho en casa» (ADR 0073)",
+        security,
+        params: idParamsSchema,
+        body: z.object({ homemade: z.boolean() }),
+        response: { 200: merchantDetailSchema.extend({ owner: ownerSchema }), ...errorResponses },
+      },
+    },
+    (request) => setHomemade(db, request.params.id, request.body.homemade, actorOf(request)),
   );
 
   app.post(

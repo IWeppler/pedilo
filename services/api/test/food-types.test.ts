@@ -1,9 +1,9 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { localWeekdayMinute } from "@pedilo/domain";
 
-import { products } from "../src/db/schema";
+import { merchants, products } from "../src/db/schema";
 
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -69,7 +69,7 @@ beforeAll(async () => {
   admin = await ctx.adminToken();
   owner = (await ctx.tokenFor()).token;
   const cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
-  const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía" } })).json().id;
+  const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía", commissionCategory: "GASTRONOMY" } })).json().id;
   cityIdForTests = cityId;
   rubroForTests = rubro;
 
@@ -161,6 +161,26 @@ describe("tipos de comida (ADR 0027)", () => {
     expect(((await req("GET", "/v1/public/cities/tostado/dishes?limit=2")).json() as unknown[]).length).toBe(2);
     expect((await req("GET", "/v1/public/cities/no-existe/dishes")).statusCode).toBe(404);
     expect(extra).toBeTruthy();
+  });
+
+  it("platos para probar: solo comercios de comida y abiertos (ADR 0073)", async () => {
+    const superRubro = (
+      await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Súper y almacén", commissionCategory: "SUPERMARKET" } })
+    ).json().id;
+    const superId = await approvedMerchant("Súper Don Luis", cityIdForTests, superRubro);
+    const closedId = await approvedMerchant("Parrilla cerrada", cityIdForTests, rubroForTests);
+    await product(superId, "Lavandina 1 L", null);
+    await product(closedId, "Vacío", null);
+    await ctx.db.update(products).set({ imagePath: "merchants/x/foto.webp" }).where(inArray(products.name, ["Lavandina 1 L", "Vacío"]));
+    await ctx.db.update(merchants).set({ pausedAt: new Date() }).where(eq(merchants.id, closedId));
+
+    const names = ((await req("GET", "/v1/public/cities/tostado/dishes")).json() as Array<{ name: string }>).map((d) => d.name);
+    expect(names).not.toContain("Lavandina 1 L");
+    expect(names).not.toContain("Vacío");
+    expect(names).toContain("Muzzarella");
+    const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; food: boolean; homemade: boolean }>;
+    expect(list.find((m) => m.id === superId)).toMatchObject({ food: false, homemade: false });
+    expect(list.find((m) => m.id === merchantId)).toMatchObject({ food: true });
   });
 
   it("nivel de precio del comercio según la mediana de sus precios", async () => {

@@ -48,6 +48,7 @@ const ICONS = {
   ticket: { ios: "ticket", android: "confirmation_number" },
   bell: { ios: "bell", android: "notifications" },
   sound: { ios: "speaker.wave.2.fill", android: "volume_up" },
+  contrast: { ios: "circle.lefthalf.filled", android: "contrast" },
   person: { ios: "person.crop.circle", android: "account_circle" },
   star: { ios: "star.fill", android: "star" },
   heart: { ios: "heart", android: "favorite_border" },
@@ -104,6 +105,7 @@ const FOOD_EMOJI: Record<string, string> = {
 /** Emoji de cada rubro para las tarjetas grandes del inicio. Uno nuevo del admin usa la tienda. */
 const RUBRO_EMOJI: Record<string, string> = {
   gastronomia: "🍔",
+  panaderias: "🥐",
   kioscos: "🍫",
   supermercados: "🛒",
   emprendedores: "🎁",
@@ -117,6 +119,7 @@ const RUBRO_EMOJI: Record<string, string> = {
  * (uno nuevo del admin) siguen con el emoji.
  */
 const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
+  panaderias: "panaderia",
   kioscos: "kiosco",
   supermercados: "almacen",
   emprendedores: "emprendedores",

@@ -30,7 +30,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0024](0024-hosting.md) | Hosting de la API y los paneles | Aceptada |
 | [0025](0025-push-de-ofertas-al-repartidor.md) | Push de ofertas al repartidor | Aceptada |
 | [0026](0026-cuenta-del-cliente-google-apple.md) | Cuenta del cliente (Google, Apple o email y contraseña) | Reemplazada en parte por 0072 |
-| [0027](0027-tipos-de-comida.md) | Tipos de comida en el inicio de la app | Aceptada |
+| [0027](0027-tipos-de-comida.md) | Tipos de comida en el inicio de la app | Reemplazada en parte por 0073 |
 | [0028](0028-inicio-de-la-app-del-cliente.md) | Inicio de la app del cliente: platos, volver a pedir y una sola lista | Aceptada |
 | [0029](0029-tiempo-estimado-apertura-y-nuevos.md) | Tiempo estimado, próxima apertura y comercios nuevos | Aceptada |
 | [0030](0030-promociones-del-comercio.md) | Promociones del comercio: ofertas y cupones | Aceptada |
@@ -64,6 +64,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0070](0070-temas-de-avisos-del-comercio.md) | Qué avisos recibe cada dispositivo del comercio | Aceptada |
 | [0071](0071-mercado-pago-para-aparecer-y-pago-en-la-app.md) | Mercado Pago para aparecer en la app y pago sin salir de ella | Aceptada |
 | [0072](0072-navegar-sin-cuenta.md) | Navegar sin cuenta; la cuenta se pide al confirmar el pedido | Aceptada |
+| [0073](0073-inicio-categorias-y-destacados.md) | Inicio: tipos de local, «Hecho en casa», modo oscuro y destacados | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

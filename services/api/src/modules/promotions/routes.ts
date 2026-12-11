@@ -46,6 +46,7 @@ export const publicOfferSchema = z.object({
   value: z.number().int(),
   payQuantity: z.number().int().nullable(),
   productIds: z.array(z.uuid()).nullable(),
+  productNames: z.array(z.string()).nullable().describe("A qué productos aplica, para mostrarlo (null = todo el menú)"),
   minSubtotalMinor: z.number().int(),
   maxDiscountMinor: z.number().int().nullable(),
   endsAt: z.string().nullable(),

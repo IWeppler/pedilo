@@ -5,6 +5,7 @@ import type { Db } from "../../db/client";
 import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { cancelFeatured, createFeatured, listFeatured } from "./featured";
 import { AdBannerStatus } from "./schema";
 import {
   approveBanner,
@@ -199,6 +200,8 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
   const settingsSchema = z.object({
     bannerDailyMinor: z.number().int().describe("Precio de un día de banner, en centavos"),
     maxBannersPerCity: z.number().int().describe("Banners aprobados a la vez por ciudad"),
+    featuredDailyMinor: z.number().int().describe("Precio de un día de «Destacado», en centavos (ADR 0073)"),
+    maxFeaturedPerCity: z.number().int().describe("Comercios destacados a la vez por ciudad"),
     updatedAt: z.string().nullable(),
   });
 
@@ -223,11 +226,73 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
         body: z.object({
           bannerDailyMinor: z.number().int().min(0).max(100_000_000),
           maxBannersPerCity: z.number().int().min(1).max(50),
+          featuredDailyMinor: z.number().int().min(0).max(100_000_000).optional(),
+          maxFeaturedPerCity: z.number().int().min(1).max(5).optional(),
         }),
         response: { 200: settingsSchema, ...errorResponses },
       },
     },
     (request) => updateAdSettings(db, request.body, actorOf(request)),
+  );
+
+  // --- Destacados en la lista de comercios (ADR 0073) ---
+
+  const featuredSchema = z.object({
+    id: z.uuid(),
+    merchantId: z.uuid(),
+    merchantName: z.string(),
+    cityId: z.uuid(),
+    startsAt: z.string(),
+    endsAt: z.string(),
+    days: z.number().int(),
+    priceMinor: z.number().int(),
+    phase: z.enum(["SCHEDULED", "LIVE", "ENDED", "CANCELLED"]),
+    cancelledAt: z.string().nullable(),
+  });
+
+  app.get(
+    "/admin/featured",
+    {
+      onRequest: requireAdmin,
+      schema: { tags: ["ads"], summary: "Comercios destacados: vigentes, programados y anteriores", security, response: { 200: z.array(featuredSchema), ...errorResponses } },
+    },
+    () => listFeatured(db),
+  );
+
+  app.post(
+    "/admin/featured",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ads"],
+        summary: "Destacar un comercio en la lista de su ciudad",
+        description: "Precio: días × tarifa del día; se cobra ahora, en la liquidación. 409 si no hay cupo o ya está destacado en esas fechas.",
+        security,
+        body: z.object({
+          merchantId: z.uuid(),
+          cityId: z.uuid(),
+          startsAt: z.iso.datetime({ offset: true }),
+          days: z.number().int().min(1).max(90),
+        }),
+        response: { 201: featuredSchema, ...errorResponses },
+      },
+    },
+    async (request, reply) => reply.code(201).send(await createFeatured(db, request.body, actorOf(request))),
+  );
+
+  app.post(
+    "/admin/featured/:id/cancel",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["ads"],
+        summary: "Sacar un destacado de la lista (no devuelve el cobro)",
+        security,
+        params: z.object({ id: z.uuid() }),
+        response: { 200: featuredSchema, ...errorResponses },
+      },
+    },
+    (request) => cancelFeatured(db, request.params.id, actorOf(request)),
   );
 
   // --- Moderación ---

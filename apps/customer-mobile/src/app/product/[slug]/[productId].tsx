@@ -187,6 +187,7 @@ function ProductDetail({
                     price={formatARSWhole(v.priceMinor)}
                     selected={variantId === v.id}
                     disabled={!v.available}
+                    soldOut={!v.available}
                     kind="radio"
                     last={i === product.variants.length - 1}
                     onPress={() => setVariantId(v.id)}
@@ -199,7 +200,7 @@ function ProductDetail({
               const count = groupCount(g.id);
               const full = count >= g.maxSelect;
               return (
-                <Group key={g.id} title={g.name} required={g.minSelect > 0} done={count >= g.minSelect && count > 0} rule={groupRule(g.minSelect, g.maxSelect)}>
+                <Group key={g.id} title={g.name} required={g.minSelect > 0} done={count >= g.minSelect && count > 0} rule={g.maxSelect > 1 && count > 0 ? `Elegiste ${count} de ${g.maxSelect}` : groupRule(g.minSelect, g.maxSelect)}>
                   {g.modifiers.map((m, i) => {
                     const q = picks[m.id] ?? 0;
                     const price = m.priceDeltaMinor > 0 ? `+ ${formatARSWhole(m.priceDeltaMinor)}` : "";
@@ -224,7 +225,9 @@ function ProductDetail({
                         label={m.name}
                         price={price}
                         selected={q > 0}
+                        // Completo el grupo, las demás quedan en gris pero no «sin stock»: solo ya se eligió el máximo.
                         disabled={!m.available || (g.maxSelect > 1 && full && q === 0)}
+                        soldOut={!m.available}
                         kind={g.maxSelect === 1 ? "radio" : "check"}
                         last={last}
                         onPress={() => setPick(g.id, m.id, g.maxSelect === 1 ? 1 : q > 0 ? 0 : 1)}
@@ -365,6 +368,7 @@ function OptionRow({
   price,
   selected,
   disabled,
+  soldOut,
   kind,
   last,
   onPress,
@@ -373,6 +377,8 @@ function OptionRow({
   price: string;
   selected: boolean;
   disabled: boolean;
+  /** Sin stock de verdad. Si solo está desactivada (el grupo ya está completo), muestra el precio. */
+  soldOut: boolean;
   kind: "radio" | "check";
   last: boolean;
   onPress: () => void;
@@ -384,7 +390,7 @@ function OptionRow({
       disabled={disabled}
       accessibilityRole={kind === "radio" ? "radio" : "checkbox"}
       accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={`${label} ${price}${disabled ? ", no disponible" : ""}`}
+      accessibilityLabel={`${label} ${price}${soldOut ? ", sin stock" : disabled ? ", ya elegiste el máximo" : ""}`}
       style={({ pressed }) => [
         styles.option,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.border },
@@ -401,7 +407,7 @@ function OptionRow({
         </View>
       )}
       <Text style={[styles.optionLabel, { color: t.text, fontWeight: selected ? "600" : "400" }]}>{label}</Text>
-      <Text style={[styles.optionPrice, { color: t.muted }]}>{disabled && !selected ? "Sin stock" : price}</Text>
+      <Text style={[styles.optionPrice, { color: t.muted }]}>{soldOut && !selected ? "Sin stock" : price}</Text>
     </Pressable>
   );
 }

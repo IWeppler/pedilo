@@ -91,13 +91,50 @@ export const adSettings = pgTable(
     bannerDailyMinor: integer("banner_daily_minor").notNull(),
     /** Cuántos banners aprobados puede haber a la vez en una ciudad. */
     maxBannersPerCity: integer("max_banners_per_city").notNull(),
+    /** Precio de un día de «Destacado» en la lista de comercios (ADR 0073), en centavos. */
+    featuredDailyMinor: integer("featured_daily_minor").notNull().default(150_000),
+    /** Cuántos comercios destacados puede haber a la vez en una ciudad: los primeros lugares de la lista. */
+    maxFeaturedPerCity: integer("max_featured_per_city").notNull().default(2),
     updatedBy: uuid("updated_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("ad_settings_single_row_check", sql`${t.id} = 1`),
     check("ad_settings_values_check", sql`${t.bannerDailyMinor} >= 0 AND ${t.maxBannersPerCity} BETWEEN 1 AND 50`),
+    check("ad_settings_featured_check", sql`${t.featuredDailyMinor} >= 0 AND ${t.maxFeaturedPerCity} BETWEEN 1 AND 5`),
+  ],
+);
+
+/**
+ * «Destacado» (ADR 0073): un comercio va en los primeros lugares de la lista de su ciudad, con la
+ * etiqueta «Publicidad», entre dos fechas. Lo carga el admin; se cobra al crearlo, en la
+ * liquidación (como los banners). Cancelarlo lo saca de la lista y no devuelve el cobro.
+ * Un comercio cerrado no se muestra destacado.
+ */
+export const featuredPlacements = pgTable(
+  "featured_placements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchants.id, { onDelete: "cascade" }),
+    cityId: uuid("city_id")
+      .notNull()
+      .references(() => cities.id, { onDelete: "restrict" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Días × tarifa vigente al crearlo. */
+    priceMinor: integer("price_minor").notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("featured_placements_city_idx").on(t.cityId, t.endsAt),
+    check("featured_placements_dates_check", sql`${t.endsAt} > ${t.startsAt}`),
+    check("featured_placements_price_check", sql`${t.priceMinor} >= 0`),
   ],
 );
 
 export type AdBannerRow = typeof adBanners.$inferSelect;
+export type FeaturedPlacementRow = typeof featuredPlacements.$inferSelect;

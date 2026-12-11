@@ -98,6 +98,16 @@ export async function setRequireCardPayment(requireCardPayment: boolean): Promis
 }
 
 /** Dejar (o no) que un comercio aparezca en la app sin Mercado Pago (ADR 0071). */
+export async function setHomemade(id: string, homemade: boolean): Promise<FormState> {
+  try {
+    await adminCall((api) => api.PUT("/v1/admin/merchants/{id}/homemade", { params: { path: { id } }, body: { homemade } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(`/merchants/${id}`);
+  return { saved: true };
+}
+
 export async function setCardPaymentExempt(id: string, exempt: boolean): Promise<FormState> {
   try {
     await adminCall((api) => api.PUT("/v1/admin/merchants/{id}/card-payment-exempt", { params: { path: { id } }, body: { exempt } }));

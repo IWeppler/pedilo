@@ -1,4 +1,8 @@
 import { color as sharedColor, type ThemeTokens } from "@pedilo/ui";
+import { useSyncExternalStore } from "react";
+import { Appearance, useColorScheme } from "react-native";
+
+import { kv } from "@/lib/storage";
 
 /**
  * Paleta de Pedilo. Base blanca para que manden las fotos de comercios y productos.
@@ -11,15 +15,56 @@ import { color as sharedColor, type ThemeTokens } from "@pedilo/ui";
 export type Theme = ThemeTokens;
 
 /**
- * La app se ve siempre en claro, sin importar el tema del teléfono (`userInterfaceStyle: "light"`
- * en app.json). La paleta oscura queda lista por si más adelante se ofrece como opción.
+ * Modo oscuro (ADR 0073): por defecto sigue al celular; en «Cuenta» se puede fijar claro u
+ * oscuro. `Appearance.setColorScheme` cambia el tema de toda la app, también lo nativo (teclado,
+ * alertas, barra de estado en «auto»).
  */
-export const colorScheme: "light" | "dark" = "light";
+export type AppearancePreference = "system" | "light" | "dark";
 
-export function useTheme(): Theme {
-  return sharedColor[colorScheme];
+const KEY = "pedilo.appearance";
+let preference: AppearancePreference = "system";
+const listeners = new Set<() => void>();
+
+function apply(next: AppearancePreference) {
+  preference = next;
+  // En la web no existe: ahí manda el sistema.
+  try {
+    Appearance.setColorScheme?.(next === "system" ? "unspecified" : next);
+  } catch {
+    // Sin el módulo nativo (tests, web): se ignora.
+  }
+  for (const l of listeners) l();
 }
 
+/** Al abrir la app: aplica la preferencia guardada. */
+export async function loadAppearance(): Promise<void> {
+  const saved = await kv.get(KEY).catch(() => null);
+  if (saved === "light" || saved === "dark") apply(saved);
+}
+
+export function setAppearance(next: AppearancePreference): void {
+  apply(next);
+  void kv.set(KEY, next).catch(() => undefined);
+}
+
+export function useAppearance(): AppearancePreference {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => preference,
+  );
+}
+
+/** «light» o «dark», ya resuelto con la preferencia. */
+export function useColorSchemeName(): "light" | "dark" {
+  return useColorScheme() === "dark" ? "dark" : "light";
+}
+
+export function useTheme(): Theme {
+  return sharedColor[useColorSchemeName()];
+}
 
 /**
  * Familias tipográficas. En los estilos se escribe `fontFamily: font.display` (títulos, precios,
@@ -27,4 +72,3 @@ export function useTheme(): Theme {
  * Sin `fontFamily`, el texto usa la familia de lectura.
  */
 export { font, radius, space } from "@pedilo/ui";
-

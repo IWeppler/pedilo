@@ -88,7 +88,7 @@ export default function DeleteAccountScreen() {
               }}
               style={({ pressed }) => [styles.danger, { backgroundColor: t.danger, opacity: remove.isPending ? 0.6 : pressed ? 0.85 : 1 }]}
             >
-              <Text style={[styles.dangerText, { color: "#ffffff" }]}>{remove.isPending ? "Eliminando…" : "Sí, eliminar mi cuenta"}</Text>
+              <Text style={[styles.dangerText, { color: t.primaryText }]}>{remove.isPending ? "Eliminando…" : "Sí, eliminar mi cuenta"}</Text>
             </Pressable>
             <Button label="Cancelar" variant="outline" onPress={() => setConfirming(false)} disabled={remove.isPending} />
           </>

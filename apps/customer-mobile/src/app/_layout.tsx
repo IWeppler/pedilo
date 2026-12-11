@@ -5,6 +5,7 @@ import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
@@ -18,7 +19,7 @@ import { CartProvider } from "@/lib/cart";
 import { DeliveryAddressProvider } from "@/lib/addresses";
 import { CityProvider } from "@/lib/city";
 import { MyOrdersProvider, useMyOrders } from "@/lib/my-orders";
-import { useTheme } from "@/lib/theme";
+import { loadAppearance, useTheme } from "@/lib/theme";
 
 // Sin DSN, Sentry queda apagado. El DSN es público; el token de subida vive solo en el entorno de EAS.
 Sentry.init({
@@ -29,7 +30,7 @@ Sentry.init({
   tracesSampleRate: __DEV__ ? 1 : 0.1,
 });
 
-// La pantalla de inicio queda hasta que cargan las tipografías.
+// La pantalla de inicio queda hasta que cargan las tipografías y la preferencia de tema.
 void SplashScreen.preventAutoHideAsync();
 
 /**
@@ -193,13 +194,19 @@ function RootLayout() {
   );
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const fontsReady = fontsLoaded || Boolean(fontError);
+  // Claro u oscuro fijado en «Cuenta» (ADR 0073): se aplica antes de mostrar nada, sin parpadeo.
+  const [appearanceReady, setAppearanceReady] = useState(false);
+  useEffect(() => {
+    void loadAppearance().finally(() => setAppearanceReady(true));
+  }, []);
+  const ready = fontsReady && appearanceReady;
 
   useEffect(() => {
-    if (fontsReady) void SplashScreen.hideAsync();
-  }, [fontsReady]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
   // Si una fuente no carga, la app sigue con la del sistema en vez de quedarse trabada.
-  if (!fontsReady) return null;
+  if (!ready) return null;
 
   return (
     <AnalyticsProvider>
@@ -209,6 +216,7 @@ function RootLayout() {
         <CartProvider>
           <MyOrdersProvider>
             <DeliveryAddressProvider>
+              <StatusBar style="auto" />
               <Routes />
             </DeliveryAddressProvider>
           </MyOrdersProvider>

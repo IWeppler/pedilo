@@ -14,6 +14,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "dr
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
+import { products } from "../menu/schema";
 import { productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
 import { type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
@@ -67,6 +68,8 @@ export interface PublicOfferDto {
   value: number;
   payQuantity: number | null;
   productIds: string[] | null;
+  /** Nombres de esos productos, en orden alfabético (null = todo el menú). Para decir a qué aplica. */
+  productNames: string[] | null;
   minSubtotalMinor: number;
   maxDiscountMinor: number | null;
   endsAt: string | null;
@@ -262,7 +265,9 @@ export async function updatePromotion(db: Db, merchantId: string, promotionId: s
 // Público: ofertas vigentes (los cupones no se publican)
 // ---------------------------------------------------------------------------
 
-async function liveOffers(db: DbOrTx, merchantIds: string[], now: Date): Promise<Array<{ row: PromotionRow; productIds: string[] | null }>> {
+type LiveOffer = { row: PromotionRow; productIds: string[] | null; productNames: string[] | null };
+
+async function liveOffers(db: DbOrTx, merchantIds: string[], now: Date): Promise<LiveOffer[]> {
   if (merchantIds.length === 0) return [];
   const rows = await db
     .select()
@@ -279,10 +284,24 @@ async function liveOffers(db: DbOrTx, merchantIds: string[], now: Date): Promise
     )
     .orderBy(asc(promotions.createdAt));
   const prods = await productsOf(db, rows.map((r) => r.id));
-  return rows.map((row) => ({ row, productIds: row.allProducts ? null : (prods.get(row.id) ?? []) }));
+  const ids = [...new Set([...prods.values()].flat())];
+  const names = new Map(
+    ids.length === 0
+      ? []
+      : (await db.select({ id: products.id, name: products.name }).from(products).where(and(inArray(products.id, ids), eq(products.active, true)))).map(
+          (p) => [p.id, p.name] as const,
+        ),
+  );
+  return rows.map((row) => {
+    const productIds = row.allProducts ? null : (prods.get(row.id) ?? []);
+    const productNames = productIds
+      ? productIds.flatMap((id) => (names.has(id) ? [names.get(id)!] : [])).sort((a, b) => a.localeCompare(b, "es"))
+      : null;
+    return { row, productIds, productNames };
+  });
 }
 
-const toPublic = (o: { row: PromotionRow; productIds: string[] | null }): PublicOfferDto => ({
+const toPublic = (o: LiveOffer): PublicOfferDto => ({
   id: o.row.id,
   title: o.row.title,
   label: discountLabel(o.row),
@@ -290,6 +309,7 @@ const toPublic = (o: { row: PromotionRow; productIds: string[] | null }): Public
   value: o.row.value,
   payQuantity: o.row.payQuantity,
   productIds: o.productIds,
+  productNames: o.productNames,
   minSubtotalMinor: o.row.minSubtotalMinor,
   maxDiscountMinor: o.row.maxDiscountMinor,
   endsAt: o.row.endsAt?.toISOString() ?? null,
@@ -313,12 +333,18 @@ export async function headlineOffers(db: DbOrTx, merchantIds: string[], now = ne
       : p.discountType === DiscountType.NXM
         ? 1_000_000_000 + Math.floor(((p.value - (p.payQuantity ?? p.value)) * 100) / p.value)
         : p.value;
-  const best = new Map<string, { row: PromotionRow; productIds: string[] | null }>();
+  const best = new Map<string, LiveOffer>();
   for (const o of offers) {
     const cur = best.get(o.row.merchantId);
     if (!cur || score(o.row) > score(cur.row)) best.set(o.row.merchantId, o);
   }
   return new Map([...best].map(([id, o]) => [id, toPublic(o)]));
+}
+
+/** Comercios con envío gratis vigente, sin importar si es su oferta más llamativa (sección del inicio, ADR 0073). */
+export async function merchantsWithFreeDelivery(db: DbOrTx, merchantIds: string[], now = new Date()): Promise<Set<string>> {
+  const offers = await liveOffers(db, merchantIds, now);
+  return new Set(offers.filter((o) => o.row.discountType === DiscountType.FREE_DELIVERY).map((o) => o.row.merchantId));
 }
 
 // ---------------------------------------------------------------------------

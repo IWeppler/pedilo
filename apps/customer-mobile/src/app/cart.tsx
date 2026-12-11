@@ -482,7 +482,7 @@ export default function CartScreen() {
               <SectionTitle t={t}>¿Cómo querés pagar?</SectionTitle>
               <PaymentPicker options={paymentOptions} value={paymentMethod} onChange={setPayWith} bleed={space.lg} />
               {paymentMethod === "CASH" && (
-                <Card t={t}>
+                <Card t={t} tone="cash">
                 {paymentMethod === "CASH" && (
                   <DetailRow
                     icon="cash"
@@ -942,8 +942,9 @@ function SectionTitle({ t, children }: { t: Theme; children: ReactNode }) {
   return <Text style={[styles.section, { color: t.text }]}>{children}</Text>;
 }
 
-function Card({ t, padded, children }: { t: Theme; padded?: boolean; children: ReactNode }) {
-  return <View style={[styles.card, padded && styles.cardPadded, { backgroundColor: t.surface }]}>{children}</View>;
+/** `tone="cash"`: el recuadro del efectivo, en verde (ADR 0073). */
+function Card({ t, padded, tone, children }: { t: Theme; padded?: boolean; tone?: "cash"; children: ReactNode }) {
+  return <View style={[styles.card, padded && styles.cardPadded, { backgroundColor: tone === "cash" ? t.successBg : t.surface }]}>{children}</View>;
 }
 
 function LineRow({
