@@ -138,6 +138,7 @@ function Routes() {
           <Stack.Screen name="product/[slug]/[productId]" options={MODAL} />
           <Stack.Screen name="cart" />
           <Stack.Screen name="order/[id]" />
+          <Stack.Screen name="pay/[orderId]" options={MODAL} />
           <Stack.Screen name="chat/[orderId]" />
           <Stack.Screen name="account" options={MODAL} />
           <Stack.Screen name="notifications" />

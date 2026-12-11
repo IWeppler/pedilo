@@ -197,7 +197,7 @@ export default function OrderScreen() {
       {o.status === "PENDING_PAYMENT" && (
         <Button
           label="Pagar con tarjeta"
-          onPress={() => void openCardPayment(o.id, token).then(() => order.refetch())}
+          onPress={() => openCardPayment(router, o.id, token)}
         />
       )}
 

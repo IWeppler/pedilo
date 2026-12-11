@@ -7328,6 +7328,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -7368,6 +7376,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -8083,6 +8093,14 @@
                           "acceptsTransfer": {
                             "type": "boolean"
                           },
+                          "acceptsCard": {
+                            "type": "boolean",
+                            "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                          },
+                          "cardExempt": {
+                            "type": "boolean",
+                            "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                          },
                           "transfer": {
                             "anyOf": [
                               {
@@ -8123,6 +8141,8 @@
                         "required": [
                           "acceptsCash",
                           "acceptsTransfer",
+                          "acceptsCard",
+                          "cardExempt",
                           "transfer"
                         ],
                         "additionalProperties": false
@@ -8377,6 +8397,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -8417,6 +8445,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -9211,6 +9241,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -9251,6 +9289,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -10406,6 +10446,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -10446,6 +10494,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -11184,6 +11234,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -11224,6 +11282,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -11959,6 +12019,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -11999,6 +12067,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -12725,6 +12795,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -12765,6 +12843,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -17864,6 +17944,14 @@
                           "acceptsTransfer": {
                             "type": "boolean"
                           },
+                          "acceptsCard": {
+                            "type": "boolean",
+                            "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                          },
+                          "cardExempt": {
+                            "type": "boolean",
+                            "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                          },
                           "transfer": {
                             "anyOf": [
                               {
@@ -17904,6 +17992,8 @@
                         "required": [
                           "acceptsCash",
                           "acceptsTransfer",
+                          "acceptsCard",
+                          "cardExempt",
                           "transfer"
                         ],
                         "additionalProperties": false
@@ -18225,6 +18315,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -18265,6 +18363,1342 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
+                        "transfer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "PENDING_REVIEW",
+                        "APPROVED",
+                        "REJECTED",
+                        "SUSPENDED"
+                      ]
+                    },
+                    "rejectionReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "submittedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reviewedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "availability": {
+                      "type": "object",
+                      "properties": {
+                        "pausedAt": {
+                          "description": "Pausado desde (manual); null = toma pedidos",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delay": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "description": "Termina sola a esta hora"
+                                }
+                              },
+                              "required": [
+                                "minutes",
+                                "until"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Demora vigente; null = sin demora"
+                        }
+                      },
+                      "required": [
+                        "pausedAt",
+                        "delay"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Pausa y demora por mucho trabajo (ADR 0056)"
+                    },
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "cityId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "addressLine": {
+                            "type": "string"
+                          },
+                          "addressNotes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lat": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "lng": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "timezone": {
+                            "type": "string"
+                          },
+                          "acceptsPickup": {
+                            "type": "boolean"
+                          },
+                          "acceptsDelivery": {
+                            "type": "boolean"
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "scheduling": {
+                            "type": "object",
+                            "properties": {
+                              "enabled": {
+                                "type": "boolean",
+                                "description": "Acepta pedidos programados"
+                              },
+                              "scheduledOnly": {
+                                "type": "boolean",
+                                "description": "No acepta pedidos inmediatos; el cliente debe elegir una franja"
+                              },
+                              "leadMinutes": {
+                                "type": "integer",
+                                "minimum": 15,
+                                "maximum": 2880,
+                                "description": "Anticipación mínima en minutos"
+                              },
+                              "maxDays": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 14,
+                                "description": "Hasta cuántos días adelante"
+                              },
+                              "slotCapacity": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Pedidos por franja de 30 min; null = sin límite"
+                              }
+                            },
+                            "required": [
+                              "enabled",
+                              "scheduledOnly",
+                              "leadMinutes",
+                              "maxDays",
+                              "slotCapacity"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "hours": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "weekday": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6,
+                                  "description": "0 = domingo … 6 = sábado"
+                                },
+                                "opensAt": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-4]):[0-5]\\d$"
+                                },
+                                "closesAt": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-4]):[0-5]\\d$",
+                                  "description": "Si es menor o igual que opensAt, el rango cruza la medianoche"
+                                }
+                              },
+                              "required": [
+                                "weekday",
+                                "opensAt",
+                                "closesAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "zones": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "feeMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Tarifa de envío en centavos"
+                                },
+                                "minOrderMinor": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Pedido mínimo en centavos"
+                                },
+                                "maxDistanceM": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037)"
+                                },
+                                "active": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "description",
+                                "feeMinor",
+                                "minOrderMinor",
+                                "maxDistanceM",
+                                "active"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "closures": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "startsOn": {
+                                  "type": "string"
+                                },
+                                "endsOn": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "startsOn",
+                                "endsOn",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Cierres excepcionales vigentes o futuros (fecha local de la sucursal)"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "cityId",
+                          "addressLine",
+                          "addressNotes",
+                          "lat",
+                          "lng",
+                          "phone",
+                          "timezone",
+                          "acceptsPickup",
+                          "acceptsDelivery",
+                          "active",
+                          "scheduling",
+                          "hours",
+                          "zones",
+                          "closures"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "onboarding": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "issue": {
+                                "type": "string",
+                                "enum": [
+                                  "NO_ACTIVE_BRANCH",
+                                  "BRANCH_WITHOUT_HOURS",
+                                  "BRANCH_WITHOUT_FULFILLMENT"
+                                ]
+                              },
+                              "branchId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            "required": [
+                              "issue"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "problems"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "strikes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "level",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado"
+                    },
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "email",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "displayName",
+                    "legalName",
+                    "taxId",
+                    "slug",
+                    "categoryId",
+                    "contactPhone",
+                    "contactEmail",
+                    "logoUrl",
+                    "coverUrl",
+                    "prepMinutes",
+                    "payment",
+                    "status",
+                    "rejectionReason",
+                    "submittedAt",
+                    "reviewedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "availability",
+                    "branches",
+                    "onboarding",
+                    "strikes",
+                    "owner"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/merchant-listing-settings": {
+      "get": {
+        "summary": "Qué hace falta para aparecer en la app (ADR 0071)",
+        "tags": [
+          "merchants"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requireCardPayment": {
+                      "type": "boolean",
+                      "description": "Sin Mercado Pago conectado (ni excepción) no aparece en la app"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "requireCardPayment",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/merchant-listing-settings": {
+      "put": {
+        "summary": "Exigir (o no) Mercado Pago para aparecer en la app",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requireCardPayment": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "requireCardPayment"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requireCardPayment": {
+                      "type": "boolean",
+                      "description": "Sin Mercado Pago conectado (ni excepción) no aparece en la app"
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "requireCardPayment",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/merchants/{id}/card-payment-exempt": {
+      "put": {
+        "summary": "Dejar que el comercio aparezca en la app sin Mercado Pago",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "exempt": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "exempt"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "legalName": {
+                      "type": "string"
+                    },
+                    "taxId": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "categoryId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "contactPhone": {
+                      "type": "string"
+                    },
+                    "contactEmail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "logoUrl": {
+                      "description": "Relativa a la API (`/media/...`) en modo local",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "coverUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "prepMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Minutos que tarda en preparar un pedido típico (ADR 0029)"
+                    },
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "acceptsCash": {
+                          "type": "boolean"
+                        },
+                        "acceptsTransfer": {
+                          "type": "boolean"
+                        },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
+                        "transfer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "alias": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "cbu": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "holder": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "alias",
+                                "cbu",
+                                "holder"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acceptsCash",
+                        "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -19026,6 +20460,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -19066,6 +20508,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -20125,6 +21569,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -20165,6 +21617,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -20926,6 +22380,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -20966,6 +22428,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false
@@ -21747,6 +23211,14 @@
                         "acceptsTransfer": {
                           "type": "boolean"
                         },
+                        "acceptsCard": {
+                          "type": "boolean",
+                          "description": "Tiene Mercado Pago conectado (ADR 0021)"
+                        },
+                        "cardExempt": {
+                          "type": "boolean",
+                          "description": "Puede aparecer en la app sin Mercado Pago (ADR 0071)"
+                        },
                         "transfer": {
                           "anyOf": [
                             {
@@ -21787,6 +23259,8 @@
                       "required": [
                         "acceptsCash",
                         "acceptsTransfer",
+                        "acceptsCard",
+                        "cardExempt",
                         "transfer"
                       ],
                       "additionalProperties": false

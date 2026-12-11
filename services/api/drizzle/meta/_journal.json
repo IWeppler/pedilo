@@ -442,6 +442,13 @@
       "when": 1797000495699,
       "tag": "0062_temas_de_avisos_del_comercio",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797002457582,
+      "tag": "0063_requisito_mercado_pago",
+      "breakpoints": true
     }
   ]
 }

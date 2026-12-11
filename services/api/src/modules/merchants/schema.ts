@@ -42,6 +42,11 @@ export const merchants = pgTable(
     acceptsTransfer: boolean("accepts_transfer").notNull().default(false),
     /** Tarjeta con Mercado Pago: lo activa el módulo de pagos al conectar la cuenta por OAuth (ADR 0021). */
     acceptsMercadoPago: boolean("accepts_mercado_pago").notNull().default(false),
+    /**
+     * El admin lo deja aparecer en la app sin Mercado Pago conectado, aunque la plataforma lo
+     * exija (ADR 0071). Por ejemplo, un comercio de prueba o uno que está tramitando su cuenta.
+     */
+    cardPaymentExempt: boolean("card_payment_exempt").notNull().default(false),
     /** Datos para transferir: se copian al pedido (el cliente los ve solo después de pedir). */
     transferAlias: text("transfer_alias"),
     transferCbu: text("transfer_cbu"),
@@ -265,3 +270,19 @@ export type BranchRow = typeof branches.$inferSelect;
 export type BusinessHoursRow = typeof businessHours.$inferSelect;
 export type DeliveryZoneRow = typeof deliveryZones.$inferSelect;
 export type BranchClosureRow = typeof branchClosures.$inferSelect;
+
+/**
+ * Reglas para aparecer en la app (ADR 0071), una sola fila. Sin fila valen los valores por defecto:
+ * no se exige Mercado Pago. Se cambia desde el admin.
+ */
+export const merchantListingSettings = pgTable(
+  "merchant_listing_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    /** Un comercio sin Mercado Pago conectado (y sin excepción) no aparece en la app. */
+    requireCardPayment: boolean("require_card_payment").notNull().default(false),
+    updatedBy: uuid("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("merchant_listing_settings_single_row_check", sql`${t.id} = 1`)],
+);

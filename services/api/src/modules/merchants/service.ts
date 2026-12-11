@@ -36,6 +36,7 @@ import {
   type BusinessHoursRow,
   deliveryZones,
   type DeliveryZoneRow,
+  merchantListingSettings,
   merchantMembers,
   type MerchantRow,
   merchants,
@@ -82,6 +83,10 @@ export interface AvailabilityDto {
 export interface PaymentSettingsDto {
   acceptsCash: boolean;
   acceptsTransfer: boolean;
+  /** Tiene Mercado Pago conectado: cobra con tarjeta (ADR 0021). */
+  acceptsCard: boolean;
+  /** El admin lo deja aparecer en la app sin Mercado Pago (ADR 0071). */
+  cardExempt: boolean;
   /** Datos para transferir (null si no cargó ninguno). */
   transfer: { alias: string | null; cbu: string | null; holder: string | null } | null;
 }
@@ -181,6 +186,8 @@ export function toMerchantDto(row: MerchantRow): MerchantDto {
     payment: {
       acceptsCash: row.acceptsCash,
       acceptsTransfer: row.acceptsTransfer,
+      acceptsCard: row.acceptsMercadoPago,
+      cardExempt: row.cardPaymentExempt,
       transfer:
         row.transferAlias || row.transferCbu || row.transferHolder
           ? { alias: row.transferAlias, cbu: row.transferCbu, holder: row.transferHolder }
@@ -1053,6 +1060,68 @@ export async function getBranchSummary(db: DbOrTx, branchId: string): Promise<{ 
   return row;
 }
 
+// ---------------------------------------------------------------------------
+// Qué hace falta para aparecer en la app (ADR 0068, ADR 0071)
+// ---------------------------------------------------------------------------
+
+export interface ListingSettingsDto {
+  requireCardPayment: boolean;
+  updatedAt: string | null;
+}
+
+export async function getListingSettings(db: DbOrTx): Promise<ListingSettingsDto> {
+  const [row] = await db.select().from(merchantListingSettings).where(eq(merchantListingSettings.id, 1));
+  return { requireCardPayment: row?.requireCardPayment ?? false, updatedAt: row?.updatedAt.toISOString() ?? null };
+}
+
+/** El admin decide si se exige Mercado Pago para aparecer en la app. */
+export async function updateListingSettings(db: Db, input: { requireCardPayment: boolean }, actor: Actor): Promise<ListingSettingsDto> {
+  return db.transaction(async (tx) => {
+    const before = await getListingSettings(tx);
+    const values = { requireCardPayment: input.requireCardPayment, updatedBy: actor.userId, updatedAt: new Date() };
+    await tx.insert(merchantListingSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: merchantListingSettings.id, set: values });
+    await recordAudit(tx, actor, {
+      action: "merchant_listing.update",
+      entityType: "merchant_listing_settings",
+      entityId: "global",
+      before: { requireCardPayment: before.requireCardPayment },
+      after: input,
+    });
+    return getListingSettings(tx);
+  });
+}
+
+/**
+ * Condición para que un comercio aparezca en la app y reciba pedidos: aprobado, sin pausa por
+ * mora y, si la plataforma lo exige, con Mercado Pago conectado o eximido por el admin.
+ */
+export async function merchantListedCondition(db: DbOrTx): Promise<SQL> {
+  const { requireCardPayment } = await getListingSettings(db);
+  return and(
+    eq(merchants.status, MerchantStatus.APPROVED),
+    isNull(merchants.billingPausedAt),
+    requireCardPayment ? or(eq(merchants.acceptsMercadoPago, true), eq(merchants.cardPaymentExempt, true)) : undefined,
+  )!;
+}
+
+/** El admin deja (o no) que el comercio aparezca en la app sin Mercado Pago. */
+export async function setCardPaymentExempt(db: Db, merchantId: string, exempt: boolean, actor: Actor): Promise<AdminMerchantDetailDto> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select({ exempt: merchants.cardPaymentExempt }).from(merchants).where(eq(merchants.id, merchantId)).for("update");
+    if (!row) throw notFound("Comercio");
+    if (row.exempt === exempt) return;
+    await tx.update(merchants).set({ cardPaymentExempt: exempt }).where(eq(merchants.id, merchantId));
+    await recordAudit(tx, actor, {
+      action: "merchant.card_payment_exempt",
+      entityType: "merchant",
+      entityId: merchantId,
+      before: { exempt: row.exempt },
+      after: { exempt },
+    });
+  });
+  return getMerchantForAdmin(db, merchantId);
+}
+
 /** Lo llama el módulo de pagos al conectar o desconectar Mercado Pago (ADR 0021). */
 export async function setAcceptsMercadoPago(db: DbOrTx, merchantId: string, enabled: boolean): Promise<void> {
   await db.update(merchants).set({ acceptsMercadoPago: enabled }).where(eq(merchants.id, merchantId));
@@ -1184,8 +1253,7 @@ export async function findApprovedMerchantBySlug(
   const [row] = await db
     .select()
     .from(merchants)
-    // Pausado por mora (ADR 0068): no aparece en la app ni recibe pedidos.
-    .where(and(eq(merchants.slug, slug), eq(merchants.status, MerchantStatus.APPROVED), isNull(merchants.billingPausedAt)));
+    .where(and(eq(merchants.slug, slug), await merchantListedCondition(db)));
   if (!row) return null;
   const detail = await loadDetail(db, row);
   const surcharges = await activeSurcharges(db, [...new Set(detail.branches.map((b) => b.cityId))], now);
@@ -1265,8 +1333,7 @@ export async function listApprovedMerchantsInCity(
     .innerJoin(branches, and(eq(branches.merchantId, merchants.id), eq(branches.cityId, city.id), eq(branches.active, true)))
     .where(
       and(
-        eq(merchants.status, MerchantStatus.APPROVED),
-        isNull(merchants.billingPausedAt),
+        await merchantListedCondition(db),
         opts.categoryId ? eq(merchants.categoryId, opts.categoryId) : undefined,
         opts.merchantIds ? inArray(merchants.id, opts.merchantIds) : undefined,
       ),
