@@ -42,7 +42,7 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
     adminCall((api) => api.GET("/v1/admin/cities")),
     adminCall((api) => api.GET("/v1/admin/merchants/{merchantId}/billing", { params: { path: { merchantId: id } } })),
     adminCall((api) => api.GET("/v1/admin/merchants/{merchantId}/debt", { params: { path: { merchantId: id } } })),
-    adminCall((api) => api.GET("/v1/merchant-listing-settings")),
+    adminCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
   ]);
   const rubro = rubros.find((r) => r.id === merchant.categoryId);
   const cityName = new Map(cities.map((c) => [c.id, `${c.name}, ${c.province}`]));
