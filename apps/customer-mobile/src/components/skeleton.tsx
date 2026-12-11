@@ -40,9 +40,8 @@ export function MerchantSkeleton({ coverColor, topInset }: { coverColor: string;
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.fact}>
               <Bone width={32} height={32} round />
-              <Bone width="35%" height={14} />
-              <View style={{ flex: 1 }} />
-              <Bone width={70} height={14} />
+              <Bone width="70%" height={14} />
+              <Bone width="45%" height={10} />
             </View>
           ))}
         </View>
@@ -69,8 +68,8 @@ export function MerchantSkeleton({ coverColor, topInset }: { coverColor: string;
 const styles = StyleSheet.create({
   info: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.sm },
   logo: { width: 72, height: 72, borderRadius: radius.md, padding: 3, marginTop: -36 - space.lg, marginBottom: space.xs },
-  facts: { gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
-  fact: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
+  fact: { flex: 1, alignItems: "center", gap: 4 },
   tabs: { flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, marginTop: space.xl },
   product: { flexDirection: "row", gap: space.md, marginHorizontal: space.lg, paddingVertical: space.lg, borderBottomWidth: StyleSheet.hairlineWidth },
 });
