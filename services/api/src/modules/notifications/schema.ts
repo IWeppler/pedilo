@@ -24,6 +24,8 @@ export const pushSubscriptions = pgTable(
     auth: text("auth").notNull(),
     userAgent: text("user_agent"),
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    /** Temas que este dispositivo no quiere recibir (ADR 0070, `MerchantAlertTopic`). */
+    mutedTopics: text("muted_topics").array().notNull().default(sql`'{}'::text[]`),
     ...timestamps,
   },
   (t) => [uniqueIndex("push_subscriptions_endpoint_unique").on(t.endpoint), index("push_subscriptions_merchant_idx").on(t.merchantId)],

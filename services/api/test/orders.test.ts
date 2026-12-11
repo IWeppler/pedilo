@@ -560,6 +560,40 @@ describe("avisos push (outbox)", () => {
     expect(remove.statusCode).toBe(204);
     expect(await ctx.db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, merchantId))).toHaveLength(0);
   });
+
+  it("cada dispositivo elige qué avisos recibe (ADR 0070); la prueba llega siempre", async () => {
+    await drain();
+    await clearSubs();
+    const muted = sub(6);
+    const all = sub(7);
+    await register(muted);
+    await register(all);
+    const prefs = `/v1/merchants/${merchantId}/push-subscriptions/preferences`;
+
+    // Sin elegir nada, recibe todo.
+    expect((await req("GET", `${prefs}?endpoint=${encodeURIComponent(muted.endpoint)}`, { token: owner })).json()).toEqual({ mutedTopics: [] });
+    const put = await req("PUT", prefs, { token: owner, payload: { endpoint: muted.endpoint, mutedTopics: ["ORDERS", "CHAT", "ORDERS"] } });
+    expect(put.statusCode).toBe(200);
+    expect(put.json()).toEqual({ mutedTopics: ["ORDERS", "CHAT"] });
+    expect((await req("GET", `${prefs}?endpoint=${encodeURIComponent(muted.endpoint)}`, { token: owner })).json()).toEqual({
+      mutedTopics: ["ORDERS", "CHAT"],
+    });
+    // Un tema que no existe, o un dispositivo que no es del comercio.
+    expect((await req("PUT", prefs, { token: owner, payload: { endpoint: muted.endpoint, mutedTopics: ["OTRO"] } })).statusCode).toBe(400);
+    expect((await req("PUT", prefs, { token: owner, payload: { endpoint: "https://push.example.test/ajeno", mutedTopics: [] } })).statusCode).toBe(404);
+
+    // El pedido nuevo llega solo al dispositivo que no lo apagó.
+    await placeOrder(pickupBody());
+    const { sender, sent } = fakeSender(() => ({ ok: true }));
+    await processOutbox(ctx.db, sender);
+    expect(sent.map((x) => x.endpoint)).toEqual([all.endpoint]);
+
+    // La prueba llega a los dos.
+    await req("POST", `/v1/merchants/${merchantId}/push-subscriptions/test`, { token: owner });
+    sent.length = 0;
+    await processOutbox(ctx.db, sender);
+    expect(sent.map((x) => x.endpoint).sort()).toEqual([muted.endpoint, all.endpoint].sort());
+  });
 });
 
 describe("límites anti-abuso por teléfono (ADR 0010)", () => {

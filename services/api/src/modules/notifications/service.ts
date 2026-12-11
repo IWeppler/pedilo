@@ -1,4 +1,4 @@
-import { formatARS, OrderStatus } from "@pedilo/domain";
+import { formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus } from "@pedilo/domain";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -118,6 +118,27 @@ export async function subscribe(db: Db, merchantId: string, userId: string, inpu
       target: pushSubscriptions.endpoint,
       set: { merchantId, userId, p256dh: input.keys.p256dh, auth: input.keys.auth, userAgent },
     });
+}
+
+/** Temas apagados en este dispositivo (ADR 0070). null = el dispositivo no está registrado en el comercio. */
+export async function getMutedTopics(db: Db, merchantId: string, userId: string, endpoint: string): Promise<MerchantAlertTopic[] | null> {
+  await getMerchantAccess(db, merchantId, userId);
+  const [row] = await db
+    .select({ mutedTopics: pushSubscriptions.mutedTopics })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.merchantId, merchantId), eq(pushSubscriptions.endpoint, endpoint)));
+  return row ? (row.mutedTopics as MerchantAlertTopic[]) : null;
+}
+
+/** Guarda qué temas no quiere recibir este dispositivo. false = no está registrado en el comercio. */
+export async function setMutedTopics(db: Db, merchantId: string, userId: string, endpoint: string, muted: MerchantAlertTopic[]): Promise<boolean> {
+  await getMerchantAccess(db, merchantId, userId);
+  const rows = await db
+    .update(pushSubscriptions)
+    .set({ mutedTopics: [...new Set(muted)], updatedAt: new Date() })
+    .where(and(eq(pushSubscriptions.merchantId, merchantId), eq(pushSubscriptions.endpoint, endpoint)))
+    .returning({ id: pushSubscriptions.id });
+  return rows.length > 0;
 }
 
 export async function unsubscribe(db: Db, merchantId: string, userId: string, endpoint: string) {
@@ -345,10 +366,13 @@ export async function processOutbox(
           ? expoTargets(await db.select().from(courierPushTokens).where(eq(courierPushTokens.courierId, row.courierId!)))
           : audience === NotificationAudience.ADMIN
             ? (await db.select().from(adminPushSubscriptions)).map((s) => ({ id: s.id, send: () => sender!.send(s, row.payload) }))
-            : (await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, row.merchantId!))).map((s) => ({
-                id: s.id,
-                send: () => sender!.send(s, row.payload),
-              }));
+            : (await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, row.merchantId!)))
+                // Cada dispositivo puede apagar temas (ADR 0070); la prueba llega siempre.
+                .filter((s) => {
+                  const topic = merchantAlertTopic(row.kind);
+                  return topic === null || !s.mutedTopics.includes(topic);
+                })
+                .map((s) => ({ id: s.id, send: () => sender!.send(s, row.payload) }));
     if (targets.length === 0) {
       await finish(db, row.id, {
         status: OutboxStatus.SKIPPED,
@@ -359,7 +383,7 @@ export async function processOutbox(
               ? "El repartidor no registró su celular"
               : audience === NotificationAudience.ADMIN
                 ? "Ningún admin activó los avisos"
-                : "El comercio no tiene dispositivos registrados",
+                : "Ningún dispositivo del comercio recibe este aviso (sin registrar o con el tema apagado)",
       });
       continue;
     }

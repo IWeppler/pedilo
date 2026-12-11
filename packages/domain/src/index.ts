@@ -20,3 +20,4 @@ export * from "./analytics";
 export * from "./analytics-session";
 export * from "./search";
 export * from "./billing-lateness";
+export * from "./notifications";

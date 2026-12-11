@@ -15,8 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getMyMerchant, getReferenceData } from "@/lib/api";
 import { mainLocation } from "@/lib/location";
 
-import { AlertSettings } from "./order-alerts";
-import { PushSetup } from "./orders/push-setup";
+import { AlertPreferences } from "./order-alerts";
 import { SubmitForReview } from "./submit-button";
 
 type Params = PageProps<"/m/[merchantId]">["params"];
@@ -72,12 +71,11 @@ async function MerchantHome({ params }: { params: Params }) {
       {merchant.status === "APPROVED" && (
         <Card id="avisos" className="scroll-mt-20">
           <CardHeader>
-            <CardTitle>Avisos de pedidos</CardTitle>
-            <CardDescription>Cómo te enteras de un pedido nuevo en este navegador. Se configura en cada dispositivo.</CardDescription>
+            <CardTitle>Avisos</CardTitle>
+            <CardDescription>Cómo te enterás de los pedidos y las novedades. Vale para este navegador: cada dispositivo se configura aparte.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-2">
-            <AlertSettings />
-            <PushSetup merchantId={merchant.id} />
+          <CardContent>
+            <AlertPreferences merchantId={merchant.id} />
           </CardContent>
         </Card>
       )}
