@@ -94,6 +94,8 @@ const envSchema = z
      * Sin las dos, la búsqueda en el catálogo queda apagada.
      */
     CATALOGO_MAESTRO_SUPABASE_URL: z.url().optional(),
+    /** Google Places API (New) para autocompletar direcciones (ADR 0069). Sin ella, el campo queda libre. */
+    GOOGLE_PLACES_API_KEY: z.string().min(10).optional(),
     CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
     CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:8082"),
   })
@@ -162,6 +164,8 @@ export interface Config {
   supabaseAdmin: { url: string; secretKey: string } | null;
   /** Catálogo maestro (ADR 0042). */
   masterCatalog: { url: string; key: string } | null;
+  /** Autocompletado de direcciones (ADR 0069). null = el campo queda libre. */
+  places: { googleApiKey: string } | null;
 }
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
@@ -248,6 +252,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       env.CATALOGO_MAESTRO_SUPABASE_URL && env.CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY
         ? { url: env.CATALOGO_MAESTRO_SUPABASE_URL.replace(/\/+$/, ""), key: env.CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY }
         : null,
+    places: env.GOOGLE_PLACES_API_KEY ? { googleApiKey: env.GOOGLE_PLACES_API_KEY } : null,
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((o) => o.trim())
       .filter(Boolean),
