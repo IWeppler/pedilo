@@ -1,9 +1,9 @@
-import { MerchantStatus } from "@pedilo/domain";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
 import { notFound } from "../../lib/errors";
 import { merchants } from "../merchants/schema";
+import { merchantListedCondition } from "../merchants/service";
 import { customerFavorites } from "./schema";
 
 export async function listCustomerFavorites(db: Db, userId: string): Promise<{ merchantIds: string[] }> {
@@ -19,7 +19,7 @@ export async function addCustomerFavorite(db: Db, userId: string, merchantId: st
   const [merchant] = await db
     .select({ id: merchants.id })
     .from(merchants)
-    .where(and(eq(merchants.id, merchantId), eq(merchants.status, MerchantStatus.APPROVED), isNull(merchants.billingPausedAt)));
+    .where(and(eq(merchants.id, merchantId), await merchantListedCondition(db)));
   if (!merchant) throw notFound("Comercio");
 
   await db.insert(customerFavorites).values({ userId, merchantId }).onConflictDoNothing();

@@ -5,10 +5,13 @@ import { Suspense } from "react";
 import { MerchantStatusBadge } from "@/components/merchant-status-badge";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adminCall } from "@/lib/api";
+
+import { ListingRule } from "./listing-rule";
 
 export default function MerchantsPage() {
   return (
@@ -25,15 +28,20 @@ export default function MerchantsPage() {
 }
 
 async function MerchantsSection() {
-  const [merchants, rubros] = await Promise.all([
+  const [merchants, rubros, listing] = await Promise.all([
     adminCall((api) => api.GET("/v1/admin/merchants")),
     adminCall((api) => api.GET("/v1/admin/categories", { params: { query: { kind: "MERCHANT" } } })),
+    adminCall((api) => api.GET("/v1/merchant-listing-settings")),
   ]);
+  // Sin Mercado Pago ni excepción: con el requisito activo no aparecen en la app (ADR 0071).
+  const withoutCard = (m: (typeof merchants)[number]) => !m.payment.acceptsCard && !m.payment.cardExempt;
+  const hidden = merchants.filter((m) => m.status === "APPROVED" && withoutCard(m)).length;
   const rubroName = new Map(rubros.map((r) => [r.id, r.name]));
   const pending = merchants.filter((m) => m.status === "PENDING_REVIEW").length;
 
   return (
     <div className="grid gap-4">
+      <ListingRule required={listing.requireCardPayment} hidden={hidden} />
       <Card>
         <CardContent>
           {merchants.length === 0 ? (
@@ -65,7 +73,12 @@ async function MerchantsSection() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <MerchantStatusBadge status={m.status} />
+                        <div className="flex flex-wrap items-center gap-1">
+                          <MerchantStatusBadge status={m.status} />
+                          {m.status === "APPROVED" && withoutCard(m) && (
+                            <Badge variant={listing.requireCardPayment ? "destructive" : "outline"}>Sin Mercado Pago</Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{rubroName.get(m.categoryId) ?? "—"}</TableCell>
                       <TableCell className="hidden text-sm lg:table-cell">{m.owner?.email ?? "—"}</TableCell>

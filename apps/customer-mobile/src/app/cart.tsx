@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
+import { type PayMethod, PaymentPicker } from "@/components/payment-picker";
 import { Photo } from "@/components/photo";
 import { ProductTile } from "@/components/product-tile";
 import { describeSlot, SlotPicker } from "@/components/slot-picker";
@@ -75,13 +76,12 @@ function cashSuggestions(totalMinor: number): number[] {
   return [...out].sort((a, b) => a - b).slice(0, 3);
 }
 
-type PayMethod = "CASH" | "TRANSFER" | "MERCADO_PAGO";
-type Row = "zone" | "when" | "pay" | "cash" | "coupon" | "note" | "recipient";
+type Row = "zone" | "when" | "cash" | "coupon" | "note" | "recipient";
 
 const PAYMENT: Record<PayMethod, { icon: IconName; label: string; detail: string }> = {
+  MERCADO_PAGO: { icon: "card", label: "Tarjeta o Mercado Pago", detail: "Débito, crédito o tu cuenta, sin salir de la app" },
   CASH: { icon: "cash", label: "Efectivo", detail: "" },
-  TRANSFER: { icon: "bank", label: "Transferencia", detail: "Al confirmar te mostramos los datos de la cuenta" },
-  MERCADO_PAGO: { icon: "card", label: "Mercado Pago", detail: "Pagá con tarjeta o con el saldo de tu cuenta. El pedido se confirma al aprobarse el pago." },
+  TRANSFER: { icon: "bank", label: "Transferencia", detail: "Al confirmar te mostramos el alias" },
 };
 
 const paymentDetail = (m: PayMethod, mode: "PICKUP" | "DELIVERY") =>
@@ -129,8 +129,9 @@ export default function CartScreen() {
   const scheduledOnly = Boolean(branch?.scheduling.scheduledOnly);
   const timing = when ?? (branch && canSchedule && (scheduledOnly || !branch.openNow) ? "LATER" : "NOW");
   const payments = menu.data?.merchant.payment;
+  // Con Mercado Pago conectado, la tarjeta va primero y elegida (ADR 0071).
   const paymentMethod: PayMethod =
-    payWith ?? (payments?.cash === false ? (payments.transfer ? "TRANSFER" : payments.card ? "MERCADO_PAGO" : "CASH") : "CASH");
+    payWith ?? (payments?.card ? "MERCADO_PAGO" : payments?.cash === false ? (payments.transfer ? "TRANSFER" : "CASH") : "CASH");
   const slots = useBranchSlots(cart?.merchantSlug ?? "", branch?.id, canSchedule && timing === "LATER");
   const mode = fulfillment ?? (branch?.acceptsPickup ? "PICKUP" : branch?.acceptsDelivery ? "DELIVERY" : null);
   // Zonas con radio (ADR 0037): solo valen las que llegan hasta el punto marcado.
@@ -256,7 +257,7 @@ export default function CartScreen() {
         params: { id: order.id, ...(paymentMethod !== "MERCADO_PAGO" && { celebrate: "1" }) },
       });
       // Con tarjeta el pedido espera el pago: se abre la pantalla de pago enseguida.
-      if (paymentMethod === "MERCADO_PAGO") void openCardPayment(order.id, trackingToken);
+      if (paymentMethod === "MERCADO_PAGO") openCardPayment(router, order.id, trackingToken);
     },
     onError: (err) => {
       track("checkout_failed", {
@@ -338,9 +339,9 @@ export default function CartScreen() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpen(row === null || row === expanded ? null : row);
   };
-  const paymentOptions = (["CASH", "TRANSFER", "MERCADO_PAGO"] as const).filter((m) =>
-    m === "CASH" ? (payments?.cash ?? true) : m === "TRANSFER" ? payments?.transfer : payments?.card,
-  );
+  const paymentOptions = (["MERCADO_PAGO", "CASH", "TRANSFER"] as const)
+    .filter((m) => (m === "CASH" ? (payments?.cash ?? true) : m === "TRANSFER" ? payments?.transfer : payments?.card))
+    .map((m) => ({ method: m, icon: PAYMENT[m].icon, label: PAYMENT[m].label, detail: mode ? paymentDetail(m, mode) : PAYMENT[m].detail }));
   const couponApplied =
     Boolean(coupon) && couponUsable && (quote.data?.promotion?.code === coupon || quote.data?.platformPromotion?.code === coupon);
   const platformDiscount = quote.data?.platformDiscountMinor ?? 0;
@@ -472,10 +473,91 @@ export default function CartScreen() {
             </>
           )}
 
-          {/* Entrega y pago: una fila por dato, con «Cambiar» que abre las opciones en el lugar */}
+          {/* Cómo paga (ADR 0071): tarjetas que se deslizan, con la tarjeta primero */}
+          {branch && mode && paymentOptions.length > 0 && (
+            <>
+              <SectionTitle t={t}>¿Cómo querés pagar?</SectionTitle>
+              <PaymentPicker options={paymentOptions} value={paymentMethod} onChange={setPayWith} bleed={space.lg} />
+              {paymentMethod === "CASH" && (
+                <Card t={t}>
+                {paymentMethod === "CASH" && (
+                  <DetailRow
+                    icon="cash"
+                    title={cashPaysWith === null ? "¿Con cuánto pagás?" : `Pagás con ${formatARSWhole(cashPaysWith)}`}
+                    detail={
+                      cashShort
+                        ? "No alcanza para el total: elegí otro monto"
+                        : cashPaysWith === null
+                          ? "Opcional: así te llevan el vuelto"
+                          : cashPaysWith === total
+                            ? "Justo, sin vuelto"
+                            : `Vuelto ${formatARSWhole(cashPaysWith - total)}`
+                    }
+                    detailTone={cashShort ? "danger" : undefined}
+                    action={cashPaysWith === null ? "Elegir" : "Cambiar"}
+                    actionLabel="Con cuánto pagás en efectivo"
+                    expanded={expanded === "cash"}
+                    onAction={() => toggle("cash")}
+                  >
+                    {expanded === "cash" && (
+                      <>
+                        <View style={styles.chipRow}>
+                          {[{ key: "exact", label: "Justo", value: "exact" as const }, ...cashSuggestions(total).map((v) => ({ key: String(v), label: formatARSWhole(v), value: v }))].map(
+                            (c) => {
+                              const selected = cashChoice === c.value;
+                              return (
+                                <Pressable
+                                  key={c.key}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ checked: selected }}
+                                  onPress={() => {
+                                    setCashChoice(c.value);
+                                    toggle(null);
+                                  }}
+                                  style={[styles.chip, { backgroundColor: selected ? t.primary : t.background }]}
+                                >
+                                  <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{c.label}</Text>
+                                </Pressable>
+                              );
+                            },
+                          )}
+                        </View>
+                        <View style={styles.couponRow}>
+                          <TextInput
+                            value={cashCustom}
+                            onChangeText={setCashCustom}
+                            placeholder="Otro monto"
+                            placeholderTextColor={t.muted}
+                            accessibilityLabel="Otro monto en pesos"
+                            keyboardType="number-pad"
+                            returnKeyType="done"
+                            style={[styles.input, { flex: 1, backgroundColor: t.background, color: t.text }]}
+                          />
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={!cashCustom.replace(/\D/g, "")}
+                            onPress={() => {
+                              setCashChoice(Number(cashCustom.replace(/\D/g, "")) * 100);
+                              toggle(null);
+                            }}
+                            style={[styles.couponApply, { backgroundColor: t.primary, opacity: cashCustom.replace(/\D/g, "") ? 1 : 0.4 }]}
+                          >
+                            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Usar</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
+                  </DetailRow>
+                )}
+                </Card>
+              )}
+            </>
+          )}
+
+          {/* Entrega: una fila por dato, con «Cambiar» que abre las opciones en el lugar */}
           {branch && mode && (
             <>
-              <SectionTitle t={t}>Entrega y pago</SectionTitle>
+              <SectionTitle t={t}>Entrega</SectionTitle>
               <Card t={t}>
                 {mode === "PICKUP" && <DetailRow icon="pickup" title={`Retirás en ${branch.addressLine}`} detail={branch.addressNotes} />}
 
@@ -659,100 +741,6 @@ export default function CartScreen() {
                   </DetailRow>
                 )}
 
-                <DetailRow
-                  icon={PAYMENT[paymentMethod].icon}
-                  title={PAYMENT[paymentMethod].label}
-                  detail={paymentDetail(paymentMethod, mode)}
-                  action={paymentOptions.length > 1 ? "Cambiar" : undefined}
-                  actionLabel="Cambiar cómo pagás"
-                  expanded={expanded === "pay"}
-                  onAction={() => toggle("pay")}
-                >
-                  {expanded === "pay" &&
-                    paymentOptions.map((m) => (
-                      <OptionRow
-                        key={m}
-                        label={PAYMENT[m].label}
-                        detail={paymentDetail(m, mode)}
-                        selected={paymentMethod === m}
-                        onPress={() => {
-                          setPayWith(m);
-                          toggle(null);
-                        }}
-                      />
-                    ))}
-                </DetailRow>
-
-                {paymentMethod === "CASH" && (
-                  <DetailRow
-                    icon="cash"
-                    title={cashPaysWith === null ? "¿Con cuánto pagás?" : `Pagás con ${formatARSWhole(cashPaysWith)}`}
-                    detail={
-                      cashShort
-                        ? "No alcanza para el total: elegí otro monto"
-                        : cashPaysWith === null
-                          ? "Opcional: así te llevan el vuelto"
-                          : cashPaysWith === total
-                            ? "Justo, sin vuelto"
-                            : `Vuelto ${formatARSWhole(cashPaysWith - total)}`
-                    }
-                    detailTone={cashShort ? "danger" : undefined}
-                    action={cashPaysWith === null ? "Elegir" : "Cambiar"}
-                    actionLabel="Con cuánto pagás en efectivo"
-                    expanded={expanded === "cash"}
-                    onAction={() => toggle("cash")}
-                  >
-                    {expanded === "cash" && (
-                      <>
-                        <View style={styles.chipRow}>
-                          {[{ key: "exact", label: "Justo", value: "exact" as const }, ...cashSuggestions(total).map((v) => ({ key: String(v), label: formatARSWhole(v), value: v }))].map(
-                            (c) => {
-                              const selected = cashChoice === c.value;
-                              return (
-                                <Pressable
-                                  key={c.key}
-                                  accessibilityRole="radio"
-                                  accessibilityState={{ checked: selected }}
-                                  onPress={() => {
-                                    setCashChoice(c.value);
-                                    toggle(null);
-                                  }}
-                                  style={[styles.chip, { backgroundColor: selected ? t.primary : t.background }]}
-                                >
-                                  <Text style={[styles.chipText, { color: selected ? t.primaryText : t.text }]}>{c.label}</Text>
-                                </Pressable>
-                              );
-                            },
-                          )}
-                        </View>
-                        <View style={styles.couponRow}>
-                          <TextInput
-                            value={cashCustom}
-                            onChangeText={setCashCustom}
-                            placeholder="Otro monto"
-                            placeholderTextColor={t.muted}
-                            accessibilityLabel="Otro monto en pesos"
-                            keyboardType="number-pad"
-                            returnKeyType="done"
-                            style={[styles.input, { flex: 1, backgroundColor: t.background, color: t.text }]}
-                          />
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={!cashCustom.replace(/\D/g, "")}
-                            onPress={() => {
-                              setCashChoice(Number(cashCustom.replace(/\D/g, "")) * 100);
-                              toggle(null);
-                            }}
-                            style={[styles.couponApply, { backgroundColor: t.primary, opacity: cashCustom.replace(/\D/g, "") ? 1 : 0.4 }]}
-                          >
-                            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Usar</Text>
-                          </Pressable>
-                        </View>
-                      </>
-                    )}
-                  </DetailRow>
-                )}
-
                 {ageRestricted && (
                   <DetailRow icon="warning" title="Productos para mayores de 18" detail="Al recibirlo te pueden pedir el DNI.">
                     <Pressable
@@ -906,7 +894,7 @@ export default function CartScreen() {
             accessibilityState={{ disabled: !canSubmit }}
             style={({ pressed }) => [styles.confirm, { backgroundColor: t.primary, opacity: !canSubmit ? 0.4 : pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.confirmText, { color: t.primaryText }]}>{submit.isPending ? "Enviando…" : "Confirmar pedido"}</Text>
+            <Text style={[styles.confirmText, { color: t.primaryText }]}>{submit.isPending ? "Enviando…" : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido"}</Text>
             <Text style={[styles.confirmText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>
           </Pressable>
         </View>

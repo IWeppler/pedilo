@@ -62,6 +62,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0068](0068-pago-del-comercio-y-mora.md) | Pago del comercio con link de Mercado Pago y mora escalonada | Aceptada |
 | [0069](0069-autocompletado-de-direcciones.md) | Autocompletado de direcciones (OpenStreetMap; Google comentado) | Aceptada |
 | [0070](0070-temas-de-avisos-del-comercio.md) | Qué avisos recibe cada dispositivo del comercio | Aceptada |
+| [0071](0071-mercado-pago-para-aparecer-y-pago-en-la-app.md) | Mercado Pago para aparecer en la app y pago sin salir de ella | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 
