@@ -7,6 +7,7 @@ import {
   nextOpening,
   validateClosure,
   formatTime,
+  MerchantCategory,
   merchantStateMachine,
   MerchantRole,
   MerchantStatus,
@@ -24,6 +25,7 @@ import { AppError, badRequest, conflict, ErrorCode, forbidden, notFound } from "
 import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
 import { slugify } from "../../lib/slug";
 import { type Actor, recordAudit } from "../audit/service";
+import { categories } from "../catalog/schema";
 import { getCategory } from "../catalog/service";
 import { activeSurcharges, findActiveCityBySlug, getCity, surchargedFee } from "../geography/service";
 import { getUserSummaries } from "../identity/service";
@@ -56,6 +58,8 @@ export interface MerchantDto {
   taxId: string;
   slug: string;
   categoryId: string;
+  /** «Hecho en casa» (ADR 0073): lo marca el admin. */
+  homemade: boolean;
   contactPhone: string;
   contactEmail: string | null;
   /** Medios de pago (ADR 0011). */
@@ -181,6 +185,7 @@ export function toMerchantDto(row: MerchantRow): MerchantDto {
     taxId: row.taxId,
     slug: row.slug,
     categoryId: row.categoryId,
+    homemade: row.homemade,
     contactPhone: row.contactPhone,
     contactEmail: row.contactEmail,
     payment: {
@@ -1122,6 +1127,24 @@ export async function setCardPaymentExempt(db: Db, merchantId: string, exempt: b
   return getMerchantForAdmin(db, merchantId);
 }
 
+/** Sello «Hecho en casa» (ADR 0073): lo pone o lo saca el admin. */
+export async function setHomemade(db: Db, merchantId: string, homemade: boolean, actor: Actor): Promise<AdminMerchantDetailDto> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select({ homemade: merchants.homemade }).from(merchants).where(eq(merchants.id, merchantId)).for("update");
+    if (!row) throw notFound("Comercio");
+    if (row.homemade === homemade) return;
+    await tx.update(merchants).set({ homemade }).where(eq(merchants.id, merchantId));
+    await recordAudit(tx, actor, {
+      action: "merchant.homemade",
+      entityType: "merchant",
+      entityId: merchantId,
+      before: { homemade: row.homemade },
+      after: { homemade },
+    });
+  });
+  return getMerchantForAdmin(db, merchantId);
+}
+
 /** Lo llama el módulo de pagos al conectar o desconectar Mercado Pago (ADR 0021). */
 export async function setAcceptsMercadoPago(db: DbOrTx, merchantId: string, enabled: boolean): Promise<void> {
   await db.update(merchants).set({ acceptsMercadoPago: enabled }).where(eq(merchants.id, merchantId));
@@ -1298,6 +1321,10 @@ export interface CityMerchantDto {
   scheduledOnly: boolean;
   /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Pedilo». */
   isNew: boolean;
+  /** Su rubro es de comida (categoría de cobro gastronomía): entra en «Platos para probar» (ADR 0073). */
+  food: boolean;
+  /** «Hecho en casa» (ADR 0073). */
+  homemade: boolean;
 }
 
 /** Cuántos días se muestra «Nuevo en Pedilo» desde que se aprueba el comercio. */
@@ -1340,6 +1367,14 @@ export async function listApprovedMerchantsInCity(
     );
 
   const surcharges = await activeSurcharges(db, [city.id], now);
+  const foodRubros = new Set(
+    (
+      await db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.kind, "MERCHANT"), eq(categories.commissionCategory, MerchantCategory.GASTRONOMY)))
+    ).map((c) => c.id),
+  );
   const result: CityMerchantDto[] = [];
   for (const { merchant } of rows) {
     const detail = await loadDetail(db, merchant);
@@ -1372,6 +1407,8 @@ export async function listApprovedMerchantsInCity(
       schedulingEnabled: here.some((b) => b.scheduling.enabled),
       scheduledOnly: here.length > 0 && here.every((b) => b.scheduling.scheduledOnly),
       isNew: now.getTime() - approvedAt.getTime() < NEW_MERCHANT_DAYS * 86_400_000,
+      food: foodRubros.has(merchant.categoryId),
+      homemade: merchant.homemade,
     });
   }
   // Con dos advertencias por cancelaciones o más, el comercio baja en la lista (ADR 0038).

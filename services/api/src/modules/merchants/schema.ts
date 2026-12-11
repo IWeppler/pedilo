@@ -47,6 +47,8 @@ export const merchants = pgTable(
      * exija (ADR 0071). Por ejemplo, un comercio de prueba o uno que está tramitando su cuenta.
      */
     cardPaymentExempt: boolean("card_payment_exempt").notNull().default(false),
+    /** «Hecho en casa» (ADR 0073): emprendedor que cocina o produce en su casa. Sello y sección del inicio. */
+    homemade: boolean("homemade").notNull().default(false),
     /** Datos para transferir: se copian al pedido (el cliente los ve solo después de pedir). */
     transferAlias: text("transfer_alias"),
     transferCbu: text("transfer_cbu"),

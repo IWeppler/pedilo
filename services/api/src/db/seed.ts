@@ -14,10 +14,15 @@ import { createDb } from "./client";
 const { db, close } = createDb(loadConfig().databaseUrl);
 
 const merchantCategories = [
-  { name: "Gastronomía", slug: "gastronomia", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 10 },
-  { name: "Kioscos", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 20, featuredOrder: 70 },
-  { name: "Supermercados", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 30, featuredOrder: 80 },
-  { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 50, featuredOrder: 100 },
+  // Los 7 tipos de local del inicio (ADR 0073). Emprendedores no va en el inicio: es el sello «Hecho en casa».
+  { name: "Comida", slug: "gastronomia", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 10, featuredOrder: 10 },
+  { name: "Heladerías", slug: "heladerias", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 20, featuredOrder: 20 },
+  { name: "Panadería y pastelería", slug: "panaderias", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 30, featuredOrder: 30 },
+  { name: "Kiosco", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 40, featuredOrder: 40 },
+  { name: "Bebidas", slug: "bebidas", commissionCategory: MerchantCategory.KIOSK, sortOrder: 50, featuredOrder: 50 },
+  { name: "Súper y almacén", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 60, featuredOrder: 60 },
+  { name: "Farmacias", slug: "farmacias", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 70, featuredOrder: 70 },
+  { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 90 },
 ];
 
 /** Grupo → categorías. El slug sale del nombre; los de categoría llevan prefijo si se repetirían. */
@@ -36,6 +41,7 @@ const productCategories: { name: string; slug: string; children: [name: string, 
       ["Pastas", "pastas"],
       ["Ensaladas y opciones livianas", "ensaladas"],
       ["Saludable", "saludable"],
+      ["Viandas", "viandas"],
       ["Sushi", "sushi"],
       ["Comida árabe", "comida-arabe"],
       ["Platos del día", "platos-del-dia"],
@@ -43,14 +49,16 @@ const productCategories: { name: string; slug: string; children: [name: string, 
     ],
   },
   {
-    name: "Dulces y cafetería",
+    name: "Dulce y café",
     slug: "dulces-y-cafeteria",
     children: [
-      ["Cafetería", "cafeteria"],
-      ["Panadería y facturas", "panaderia"],
-      ["Tortas y pastelería", "pasteleria"],
-      ["Postres", "postres"],
       ["Helados", "helados"],
+      ["Tortas y postres", "pasteleria"],
+      ["Facturas y medialunas", "panaderia"],
+      ["Pan", "pan"],
+      ["Alfajores y budines", "alfajores-y-budines"],
+      ["Box dulces", "box-dulces"],
+      ["Cafetería", "cafeteria"],
     ],
   },
   {
@@ -63,26 +71,27 @@ const productCategories: { name: string; slug: string; children: [name: string, 
       ["Vinos", "vinos"],
       ["Bebidas espirituosas", "espirituosas"],
       ["Energizantes", "energizantes"],
+      ["Hielo", "hielo"],
     ],
   },
   {
     name: "Kiosco",
     slug: "kiosco",
     children: [
-      ["Golosinas", "golosinas"],
+      ["Golosinas y chocolates", "golosinas"],
       ["Snacks", "snacks"],
       ["Galletitas", "galletitas"],
       ["Helados envasados", "helados-envasados"],
     ],
   },
   {
-    name: "Almacén y supermercado",
+    name: "Súper",
     slug: "almacen-y-supermercado",
     children: [
       ["Almacén", "almacen"],
-      ["Lácteos y fiambres", "lacteos-y-fiambres"],
-      ["Carnes", "carnes"],
-      ["Frutas y verduras", "frutas-y-verduras"],
+      ["Fiambrería y lácteos", "lacteos-y-fiambres"],
+      ["Carnicería", "carnes"],
+      ["Verdulería", "frutas-y-verduras"],
       ["Panificados", "panificados"],
       ["Congelados", "congelados"],
       ["Limpieza", "limpieza"],
@@ -91,22 +100,9 @@ const productCategories: { name: string; slug: string; children: [name: string, 
       ["Bebés", "bebes"],
     ],
   },
-  {
-    name: "Emprendimientos",
-    slug: "emprendimientos",
-    children: [
-      ["Ropa y accesorios", "ropa-y-accesorios"],
-      ["Artesanías y decoración", "artesanias"],
-      ["Regalos", "regalos"],
-      ["Cosmética natural", "cosmetica-natural"],
-      ["Comida casera", "comida-casera"],
-    ],
-  },
 ];
 
 try {
-  const [{ initialProductCount } = { initialProductCount: 0 }] = await db.select({ initialProductCount: sql<number>`count(*)::int` })
-    .from(categories).where(eq(categories.kind, "PRODUCT"));
   await db
     .insert(cities)
     .values({ name: "Tostado", slug: "tostado", province: "Santa Fe" })
@@ -142,17 +138,6 @@ try {
       )
       .onConflictDoNothing({ target: [categories.kind, categories.slug] });
     productCount += 1 + group.children.length;
-  }
-
-  // Tipos de comida del inicio de la app (ADR 0027): solo al inicializar el catálogo.
-  const foodTypes = ["hamburguesas", "pizzas", "snacks", "bebidas", "postres", "saludable"];
-  if (initialProductCount === 0) {
-    for (const [i, slug] of foodTypes.entries()) {
-      await db
-        .update(categories)
-        .set({ featuredOrder: (i + 1) * 10 })
-        .where(and(eq(categories.kind, "PRODUCT"), eq(categories.slug, slug)));
-    }
   }
 
   console.log(

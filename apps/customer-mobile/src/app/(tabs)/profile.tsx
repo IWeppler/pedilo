@@ -16,7 +16,7 @@ import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
-import { font, radius, space, useTheme } from "@/lib/theme";
+import { type AppearancePreference, font, radius, setAppearance, space, useAppearance, useTheme } from "@/lib/theme";
 
 /**
  * Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, ciudad, avisos). Sin
@@ -64,6 +64,7 @@ function GuestProfile() {
               trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
+          <AppearanceRow />
         </Group>
       </ScrollView>
     </SafeAreaView>
@@ -134,6 +135,7 @@ function AccountProfile() {
               trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
+          <AppearanceRow />
         </Group>
 
         <Group>
@@ -162,6 +164,42 @@ function AccountProfile() {
         </Group>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const APPEARANCE: { value: AppearancePreference; label: string }[] = [
+  { value: "system", label: "Automático" },
+  { value: "light", label: "Claro" },
+  { value: "dark", label: "Oscuro" },
+];
+
+/** Claro u oscuro (ADR 0073). «Automático» sigue al celular. */
+function AppearanceRow() {
+  const t = useTheme();
+  const current = useAppearance();
+  return (
+    <View style={[styles.item, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border, flexDirection: "column", alignItems: "stretch", gap: space.sm }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <Icon name="contrast" size={22} color={t.text} />
+        <Text style={[styles.itemLabel, { color: t.text }]}>Apariencia</Text>
+      </View>
+      <View style={[styles.segment, { backgroundColor: t.background }]} accessibilityRole="radiogroup" accessibilityLabel="Apariencia">
+        {APPEARANCE.map((o) => {
+          const selected = o.value === current;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => setAppearance(o.value)}
+              style={[styles.segmentItem, selected && { backgroundColor: t.primary }]}
+            >
+              <Text style={[styles.segmentLabel, { color: selected ? t.primaryText : t.text }]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -203,4 +241,7 @@ const styles = StyleSheet.create({
   group: { borderRadius: radius.md, paddingHorizontal: space.lg },
   item: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   itemLabel: { fontSize: 16, fontWeight: "600" },
+  segment: { flexDirection: "row", borderRadius: radius.pill, padding: 3 },
+  segmentItem: { flex: 1, minHeight: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  segmentLabel: { fontSize: 14, fontWeight: "700" },
 });

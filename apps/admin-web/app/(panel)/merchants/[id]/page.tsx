@@ -16,6 +16,7 @@ import { commissionLabel } from "@/lib/categories";
 
 import { BillingCard } from "./billing-card";
 import { CardPaymentCard } from "./card-payment-card";
+import { HomemadeCard } from "./homemade-card";
 import { DebtCard } from "./debt-card";
 import { ReviewActions } from "./review-actions";
 import { CancelOrderCard, StrikesCard } from "./leak-actions";
@@ -172,6 +173,7 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
         exempt={merchant.payment.cardExempt}
         required={listing.requireCardPayment}
       />
+      <HomemadeCard merchantId={merchant.id} homemade={merchant.homemade} />
       <BillingCard merchantId={merchant.id} billing={billing} />
       {(merchant.status === "APPROVED" || merchant.status === "SUSPENDED") && <DebtCard merchantId={merchant.id} debt={debt} />}
 

@@ -81,3 +81,33 @@ describe("Mercado Pago para aparecer en la app (ADR 0071)", () => {
     expect((await req("GET", "/v1/public/merchants/la-esquina")).json().merchant.payment).toMatchObject({ card: true, cash: true });
   });
 });
+
+describe("inicio (ADR 0073)", () => {
+  it("una oferta de un comercio cerrado no se publica, y dice a qué productos aplica", async () => {
+    const pizza = (
+      await req("POST", `/v1/merchants/${merchantId}/menu/products`, {
+        token: owner,
+        payload: { name: "Muzzarella", priceMinor: 500000, categoryId: null, variants: [], modifierGroups: [] },
+      })
+    ).json().id;
+    expect(
+      (await req("POST", `/v1/merchants/${merchantId}/promotions`, { token: owner, payload: { kind: "OFFER", title: "10% off", discountType: "PERCENT", value: 10, productIds: [pizza] } }))
+        .statusCode,
+    ).toBe(201);
+    const offers = async () => (await req("GET", "/v1/public/cities/tostado/offers")).json() as Array<{ offer: { productNames: string[] | null } }>;
+    expect((await offers())[0]!.offer.productNames).toEqual(["Muzzarella"]);
+
+    await ctx.db.update(merchants).set({ pausedAt: new Date() }).where(eq(merchants.id, merchantId));
+    expect(await offers()).toEqual([]);
+    await ctx.db.update(merchants).set({ pausedAt: null }).where(eq(merchants.id, merchantId));
+  });
+
+  it("el admin pone el sello «Hecho en casa»", async () => {
+    expect((await req("PUT", `/v1/admin/merchants/${merchantId}/homemade`, { token: owner, payload: { homemade: true } })).statusCode).toBe(403);
+    const res = await req("PUT", `/v1/admin/merchants/${merchantId}/homemade`, { token: admin, payload: { homemade: true } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().homemade).toBe(true);
+    const list = (await req("GET", "/v1/public/cities/tostado/merchants")).json() as Array<{ id: string; homemade: boolean; food: boolean }>;
+    expect(list.find((m) => m.id === merchantId)).toMatchObject({ homemade: true, food: true });
+  });
+});

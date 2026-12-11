@@ -9,7 +9,8 @@ import { Icon } from "@/components/icon";
 import { MapPin } from "@/components/map-pin";
 import { Text } from "@/components/text";
 import { Button } from "@/components/ui";
-import { font, radius, space, useTheme } from "@/lib/theme";
+import { DARK_MAP_STYLE } from "@/lib/map-style";
+import { font, radius, space, useColorSchemeName, useTheme } from "@/lib/theme";
 
 /** Zoom de cuadra: se distingue una casa de la de al lado. */
 const DELTA = 0.004;
@@ -37,6 +38,7 @@ export interface LocationPickerProps {
  */
 export function LocationPicker({ visible, addressQuery, initial, fallback, onConfirm, onClose, hint }: LocationPickerProps) {
   const t = useTheme();
+  const scheme = useColorSchemeName();
   const map = useRef<MapView>(null);
   const [start, setStart] = useState<LatLng | null>(null);
   const [center, setCenter] = useState<LatLng | null>(null);
@@ -81,6 +83,8 @@ export function LocationPicker({ visible, addressQuery, initial, fallback, onCon
             ref={map}
             style={StyleSheet.absoluteFill}
             provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+            userInterfaceStyle={scheme}
+            customMapStyle={scheme === "dark" ? DARK_MAP_STYLE : undefined}
             initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }}
             onRegionChangeComplete={(r) => setCenter({ lat: r.latitude, lng: r.longitude })}
             showsUserLocation

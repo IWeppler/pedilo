@@ -5,7 +5,8 @@ import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
 import { Icon, type IconName } from "@/components/icon";
 import type { CourierLocation } from "@/lib/courier-location";
-import { useTheme } from "@/lib/theme";
+import { DARK_MAP_STYLE } from "@/lib/map-style";
+import { useColorSchemeName, useTheme } from "@/lib/theme";
 
 /** Zoom de barrio cuando hay un solo punto. */
 const DELTA = 0.012;
@@ -29,6 +30,7 @@ export function OrderMap({
   bottomInset?: number;
 }) {
   const t = useTheme();
+  const scheme = useColorSchemeName();
   const map = useRef<MapView>(null);
   // Android dibuja los marcadores propios como imagen: se dejan de redibujar cuando ya se pintaron.
   const [tracksView, setTracksView] = useState(true);
@@ -65,6 +67,8 @@ export function OrderMap({
       ref={map}
       style={StyleSheet.absoluteFill}
       provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+      userInterfaceStyle={scheme}
+      customMapStyle={scheme === "dark" ? DARK_MAP_STYLE : undefined}
       initialRegion={{ latitude: first.lat, longitude: first.lng, latitudeDelta: DELTA, longitudeDelta: DELTA }}
       mapPadding={{ top: 0, right: 0, bottom: bottomInset, left: 0 }}
       showsMyLocationButton={false}

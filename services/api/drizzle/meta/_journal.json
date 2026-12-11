@@ -449,6 +449,20 @@
       "when": 1797002457582,
       "tag": "0063_requisito_mercado_pago",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797026090894,
+      "tag": "0064_inicio_y_categorias",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797027285549,
+      "tag": "0065_destacados",
+      "breakpoints": true
     }
   ]
 }

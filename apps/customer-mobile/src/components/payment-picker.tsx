@@ -50,7 +50,10 @@ export function PaymentPicker({
     >
       {options.map((o) => {
         const selected = o.method === value;
-        const ink = selected ? t.primaryText : t.text;
+        // El efectivo elegido va en verde (ADR 0073): se distingue de un vistazo del pago con tarjeta.
+        const cash = selected && o.method === "CASH";
+        const ink = selected && !cash ? t.primaryText : t.text;
+        const soft = selected && !cash ? t.primaryText : t.muted;
         return (
           <Pressable
             key={o.method}
@@ -62,24 +65,25 @@ export function PaymentPicker({
               styles.card,
               {
                 width: cardWidth,
-                backgroundColor: selected ? t.primary : t.surface,
+                backgroundColor: cash ? t.successBg : selected ? t.primary : t.surface,
+                borderColor: cash ? t.success : "transparent",
                 transform: [{ scale: pressed ? 0.98 : 1 }],
               },
             ]}
           >
-            <View style={[styles.iconWrap, { backgroundColor: selected ? "rgba(255,255,255,0.14)" : t.background }]}>
-              <Icon name={o.icon} size={22} color={ink} />
+            <View style={[styles.iconWrap, { backgroundColor: cash ? t.background : selected ? "rgba(255,255,255,0.14)" : t.background }]}>
+              <Icon name={o.icon} size={22} color={cash ? t.success : ink} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
                 {o.label}
               </Text>
-              <Text style={[styles.detail, { color: selected ? t.primaryText : t.muted, opacity: selected ? 0.8 : 1 }]} numberOfLines={2}>
+              <Text style={[styles.detail, { color: soft, opacity: selected && !cash ? 0.8 : 1 }]} numberOfLines={2}>
                 {o.detail}
               </Text>
             </View>
-            <View style={[styles.radio, { borderColor: selected ? t.primaryText : t.border }]}>
-              {selected && <View style={[styles.radioDot, { backgroundColor: t.primaryText }]} />}
+            <View style={[styles.radio, { borderColor: cash ? t.success : selected ? t.primaryText : t.border }]}>
+              {selected && <View style={[styles.radioDot, { backgroundColor: cash ? t.success : t.primaryText }]} />}
             </View>
           </Pressable>
         );
@@ -96,6 +100,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
+    borderWidth: 1.5,
+    borderColor: "transparent",
   },
   iconWrap: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   label: { fontFamily: font.display, fontSize: 17, fontWeight: "700" },

@@ -24,6 +24,7 @@ import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, Centered, ErrorState } from "@/components/ui";
 import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
+import { offerScope, offerTitleAddsInfo } from "@/lib/offers";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
@@ -189,8 +190,8 @@ export default function MerchantScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: t.background }]}>
-      {/* Íconos claros sobre la portada oscura; normales con la barra compacta. */}
-      <StatusBar style={compact ? "dark" : "light"} />
+      {/* Íconos claros sobre la portada oscura; con la barra compacta, los del tema. */}
+      <StatusBar style={compact ? "auto" : "light"} />
       <SectionList
         ref={listRef}
         sections={sections}
@@ -287,19 +288,24 @@ export default function MerchantScreen() {
             {offers.length > 0 && (
               <View style={styles.offers}>
                 {offers.map((o) => (
+                  // El descuento una sola vez, a qué aplica con nombres y las condiciones (ADR 0073).
                   <View key={o.id} style={[styles.offerBox, { backgroundColor: t.accentSoft }]}>
-                    <Text style={[styles.offerBoxLabel, { color: t.accent }]}>{o.label}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>{o.title}</Text>
-                      <Text style={[styles.meta, { color: t.muted }]}>
-                        {[
-                          o.productIds ? "En productos marcados" : "En todo el menú",
-                          o.minSubtotalMinor > 0 ? `desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
-                          o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
+                    <Text style={[styles.offerBoxLabel, { color: t.accent }]} numberOfLines={2}>
+                      {o.label}
+                    </Text>
+                    <View style={styles.offerBoxCopy}>
+                      {offerTitleAddsInfo(o.title, o.label) && <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>{o.title}</Text>}
+                      <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }}>{offerScope(o.productNames)}</Text>
+                      {(o.minSubtotalMinor > 0 || o.maxDiscountMinor) && (
+                        <Text style={[styles.meta, { color: t.muted }]}>
+                          {[
+                            o.minSubtotalMinor > 0 ? `Comprando desde ${formatARSWhole(o.minSubtotalMinor)}` : null,
+                            o.maxDiscountMinor ? `hasta ${formatARSWhole(o.maxDiscountMinor)} de descuento` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </Text>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -585,8 +591,9 @@ const styles = StyleSheet.create({
   address: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
   meta: { fontSize: 13 },
   offers: { gap: space.sm, marginTop: space.md },
-  offerBox: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
-  offerBoxLabel: { fontFamily: font.display, fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
+  offerBox: { flexDirection: "row", alignItems: "center", gap: space.lg, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.lg },
+  offerBoxLabel: { fontFamily: font.display, fontSize: 22, lineHeight: 24, fontWeight: "800", letterSpacing: -0.4, maxWidth: 96 },
+  offerBoxCopy: { flex: 1, gap: 2 },
   // Todos en una fila, en columnas iguales: ícono, valor y nombre centrados.
   facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
   fact: { flex: 1, alignItems: "center", gap: 4 },

@@ -428,7 +428,7 @@ export default function OrderScreen() {
                 disabled={cancel.isPending}
                 style={[styles.confirmButton, { backgroundColor: t.danger, opacity: cancel.isPending ? 0.6 : 1 }]}
               >
-                <Text style={[styles.confirmButtonText, { color: "#ffffff" }]}>{cancel.isPending ? "Cancelando…" : "Sí, cancelar"}</Text>
+                <Text style={[styles.confirmButtonText, { color: t.primaryText }]}>{cancel.isPending ? "Cancelando…" : "Sí, cancelar"}</Text>
               </Pressable>
             </View>
           </View>
@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
   progressFill: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 2 },
   chatLink: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
-  unreadText: { color: "#ffffff", fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  unreadText: { color: "#ffffff" /* sobre el tomate, en claro y en oscuro */, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   detailToggle: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   backButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   topTitle: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },

@@ -142,28 +142,44 @@ export const quoteBanner = (cfg: AdSettingsDto, startsAt: Date, endsAt: Date) =>
 export interface AdSettingsDto {
   bannerDailyMinor: number;
   maxBannersPerCity: number;
+  /** «Destacado» en la lista de comercios (ADR 0073). */
+  featuredDailyMinor: number;
+  maxFeaturedPerCity: number;
   updatedAt: string | null;
 }
 
 /** Valores iniciales hasta que el admin los cambie (la migración ya los carga). */
-const DEFAULT_SETTINGS = { bannerDailyMinor: 200_000, maxBannersPerCity: 6 } as const;
+const DEFAULT_SETTINGS = { bannerDailyMinor: 200_000, maxBannersPerCity: 6, featuredDailyMinor: 150_000, maxFeaturedPerCity: 2 } as const;
 
 export async function getAdSettings(db: DbOrTx): Promise<AdSettingsDto> {
   const [row] = await db.select().from(adSettings).where(eq(adSettings.id, 1));
   return row
-    ? { bannerDailyMinor: row.bannerDailyMinor, maxBannersPerCity: row.maxBannersPerCity, updatedAt: row.updatedAt.toISOString() }
+    ? {
+        bannerDailyMinor: row.bannerDailyMinor,
+        maxBannersPerCity: row.maxBannersPerCity,
+        featuredDailyMinor: row.featuredDailyMinor,
+        maxFeaturedPerCity: row.maxFeaturedPerCity,
+        updatedAt: row.updatedAt.toISOString(),
+      }
     : { ...DEFAULT_SETTINGS, updatedAt: null };
 }
 
 /** El admin cambia la tarifa y el cupo. Los banners ya enviados conservan su precio. */
 export async function updateAdSettings(
   db: Db,
-  input: { bannerDailyMinor: number; maxBannersPerCity: number },
+  input: { bannerDailyMinor: number; maxBannersPerCity: number; featuredDailyMinor?: number | undefined; maxFeaturedPerCity?: number | undefined },
   actor: Actor,
 ): Promise<AdSettingsDto> {
   return db.transaction(async (tx) => {
     const before = await getAdSettings(tx);
-    const values = { ...input, updatedBy: actor.userId, updatedAt: new Date() };
+    const values = {
+      bannerDailyMinor: input.bannerDailyMinor,
+      maxBannersPerCity: input.maxBannersPerCity,
+      featuredDailyMinor: input.featuredDailyMinor ?? before.featuredDailyMinor,
+      maxFeaturedPerCity: input.maxFeaturedPerCity ?? before.maxFeaturedPerCity,
+      updatedBy: actor.userId,
+      updatedAt: new Date(),
+    };
     await tx.insert(adSettings).values({ id: 1, ...values }).onConflictDoUpdate({ target: adSettings.id, set: values });
     await recordAudit(tx, actor, { action: "ad_settings.update", entityType: "ad_settings", entityId: "global", before, after: input });
     return getAdSettings(tx);
@@ -389,7 +405,8 @@ export async function listCityBanners(db: Db, citySlug: string, now = new Date()
   const bySlug = new Map((merchants ?? []).map((m) => [m.id, m]));
   return rows.flatMap((b) => {
     const m = bySlug.get(b.merchantId);
-    return m && b.imagePath ? [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName } }] : [];
+    // Un comercio cerrado no se publicita (ADR 0073).
+    return m && m.openNow && b.imagePath ? [{ id: b.id, imageUrl: mediaUrl(b.imagePath)!, title: b.title, merchant: { slug: m.slug, name: m.displayName } }] : [];
   });
 }
 

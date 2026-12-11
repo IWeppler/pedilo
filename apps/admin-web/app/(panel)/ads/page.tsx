@@ -10,6 +10,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { FeaturedCancel } from "./featured-cancel";
+import { FeaturedForm } from "./featured-form";
 import { ReviewButtons } from "./review-buttons";
 import { AdSettingsForm } from "./settings-form";
 
@@ -41,14 +43,14 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
     <>
       <PageHeader
         title="Moderación publicitaria"
-        description="Banners de los comercios (ADR 0048). Aprobar los publica entre sus fechas y carga el cobro en la liquidación; rechazar pide un motivo concreto."
+        description="Banners de los comercios (ADR 0048) y destacados en la lista (ADR 0073). Aprobar un banner o cargar un destacado lo publica entre sus fechas y carga el cobro en la liquidación."
       />
       <Card className="mb-6">
         <CardContent className="grid gap-3">
           <div>
             <h2 className="font-medium">Tarifa y cupo</h2>
             <p className="text-sm text-muted-foreground">
-              El precio de un banner es días × precio por día; se fija al enviarlo a revisión y se cobra al aprobarlo.
+              El precio es días × precio por día. El de un banner se fija al enviarlo a revisión y se cobra al aprobarlo; el de un destacado, al cargarlo.
             </p>
           </div>
           <Suspense fallback={<TableSkeleton rows={1} />}>
@@ -56,6 +58,20 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
           </Suspense>
         </CardContent>
       </Card>
+      <Card className="mb-6">
+        <CardContent className="grid gap-4">
+          <div>
+            <h2 className="font-medium">Destacados en la lista de comercios</h2>
+            <p className="text-sm text-muted-foreground">
+              El comercio va en los primeros lugares de la lista de su ciudad, con la etiqueta «Publicidad». Solo se muestra mientras está abierto.
+            </p>
+          </div>
+          <Suspense fallback={<TableSkeleton rows={2} />}>
+            <FeaturedSection />
+          </Suspense>
+        </CardContent>
+      </Card>
+      <h2 className="mb-3 font-medium">Banners</h2>
       <Suspense fallback={<TableSkeleton rows={3} />}>
         <AdsSection searchParams={searchParams} />
       </Suspense>
@@ -66,6 +82,46 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
 async function Settings() {
   const settings = await adminCall((api) => api.GET("/v1/admin/ads/settings"));
   return <AdSettingsForm settings={settings} />;
+}
+
+const FEATURED_PHASE: Record<string, string> = { SCHEDULED: "Programado", LIVE: "Activo", ENDED: "Terminado", CANCELLED: "Sacado" };
+
+async function FeaturedSection() {
+  const [featured, merchants, cities, settings] = await Promise.all([
+    adminCall((api) => api.GET("/v1/admin/featured")),
+    adminCall((api) => api.GET("/v1/admin/merchants", { params: { query: { status: "APPROVED" } } })),
+    adminCall((api) => api.GET("/v1/admin/cities")),
+    adminCall((api) => api.GET("/v1/admin/ads/settings")),
+  ]);
+  const cityName = new Map(cities.map((c) => [c.id, c.name]));
+  return (
+    <div className="grid gap-4">
+      <FeaturedForm
+        merchants={merchants.map((m) => ({ id: m.id, name: m.displayName })).sort((a, b) => a.name.localeCompare(b.name, "es"))}
+        cities={cities.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name }))}
+        dailyMinor={settings.featuredDailyMinor}
+      />
+      {featured.length > 0 && (
+        <ul className="divide-y rounded-lg border text-sm">
+          {featured.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div className="grid gap-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{f.merchantName}</span>
+                  <Badge variant={f.phase === "LIVE" ? "secondary" : "outline"}>{FEATURED_PHASE[f.phase] ?? f.phase}</Badge>
+                </div>
+                <span className="text-muted-foreground">
+                  {cityName.get(f.cityId) ?? "—"} · {formatDateTime(f.startsAt)} → {formatDateTime(f.endsAt)} · {f.days} {f.days === 1 ? "día" : "días"} ·{" "}
+                  {formatARS(f.priceMinor)}
+                </span>
+              </div>
+              {(f.phase === "LIVE" || f.phase === "SCHEDULED") && <FeaturedCancel id={f.id} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 async function AdsSection({ searchParams }: { searchParams: PageProps<"/ads">["searchParams"] }) {

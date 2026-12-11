@@ -9,6 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { categoryIcon, foodTypeEmoji, foodTypeIllustration, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
+import { MerchantShelf } from "@/components/merchant-shelf";
 import { OfferRow } from "@/components/offer-row";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
@@ -19,7 +20,7 @@ import { useDeliveryAddress } from "@/lib/addresses";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useCity } from "@/lib/city";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
-import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
+import { font, radius, space, type Theme, useColorSchemeName, useTheme } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
 // Orden y filtros de la lista de comercios (ADR 0028)
@@ -233,13 +234,22 @@ export default function HomeScreen() {
     if (sort === "cheapest") {
       return [...list].sort((a, b) => Number(b.openNow) - Number(a.openNow) || (a.priceLevel ?? 4) - (b.priceLevel ?? 4));
     }
-    return list; // Sugeridos: abiertos primero (lo resuelve la API).
-  }, [merchants.data, query, localType, price, toggles, sort]);
+    // Sugeridos: abiertos primero (lo resuelve la API). Sin búsqueda, los destacados pagos van
+    // arriba, con «Publicidad» (ADR 0073); la API ya deja afuera a los cerrados.
+    if (searching) return list;
+    const rank = (m: CityMerchant) => m.featuredRank ?? Number.MAX_SAFE_INTEGER;
+    return [...list].sort((a, b) => rank(a) - rank(b));
+  }, [merchants.data, query, localType, price, toggles, sort, searching]);
 
   if (!ready) return <Loading />;
   if (!city) return <Redirect href="/city" />;
 
   const openMerchant = (slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } });
+  // Filas del inicio (ADR 0073): solo comercios abiertos, para no mostrar algo que no se puede pedir.
+  const openMerchants = (merchants.data ?? []).filter((m) => m.openNow);
+  const freeDelivery = openMerchants.filter((m) => m.acceptsDelivery && (m.freeDelivery || m.minDeliveryFeeMinor === 0));
+  const homemade = openMerchants.filter((m) => m.homemade);
+  const newcomers = openMerchants.filter((m) => m.isNew);
   const foodTypeName = foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
   const rubroName = rubroId ? homeCategories.data?.find((c) => c.id === rubroId)?.name : undefined;
   const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
@@ -395,6 +405,17 @@ export default function HomeScreen() {
           </>
         )}
 
+        {browsing && (
+          <MerchantShelf
+            title="Envío gratis"
+            lede="Abiertos ahora, sin pagar el envío."
+            merchants={freeDelivery}
+            icon="delivery"
+            note={() => "Envío gratis"}
+            onOpen={openMerchant}
+          />
+        )}
+
         {browsing && (popularProducts.data?.length ?? 0) > 0 && (
           <>
             <SectionHeader title="Lo más pedido" />
@@ -406,6 +427,17 @@ export default function HomeScreen() {
               ))}
             </ScrollView>
           </>
+        )}
+
+        {browsing && (
+          <MerchantShelf
+            title="Hecho en casa"
+            lede="Emprendedores de la ciudad que cocinan en su casa."
+            merchants={homemade}
+            icon="handmade"
+            note={(m) => categoryById.get(m.categoryId)?.name ?? null}
+            onOpen={openMerchant}
+          />
         )}
 
         {/* Platos para probar: sin repetir los productos destacados por pedidos. */}
@@ -426,6 +458,17 @@ export default function HomeScreen() {
               ))}
             </ScrollView>
           </>
+        )}
+
+        {browsing && (
+          <MerchantShelf
+            title="Nuevos en Pedilo"
+            lede="Se sumaron este mes."
+            merchants={newcomers}
+            icon="store"
+            note={(m) => categoryById.get(m.categoryId)?.name ?? null}
+            onOpen={openMerchant}
+          />
         )}
 
         {/* Comercios: una sola lista, con orden y filtros en una fila deslizable */}
@@ -489,6 +532,7 @@ export default function HomeScreen() {
                   merchant={m}
                   categorySlug={categoryById.get(m.categoryId)?.slug}
                   categoryName={categoryById.get(m.categoryId)?.name}
+                  sponsored={!searching && sort === "suggested" && m.featuredRank != null}
                   favorite={favoriteIds.has(m.id)}
                   favoritePending={toggleFavorite.isPending && toggleFavorite.variables?.merchantId === m.id}
                   onToggleFavorite={() => {
@@ -546,6 +590,12 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
+/**
+ * Fondo del círculo de las ilustraciones (ADR 0073): crema cálido en claro, en vez del gris que las
+ * apagaba; en oscuro, un marrón medio para que los colores no se pierdan sobre el fondo.
+ */
+const PILL_BG = { light: "#FFF1E2", dark: "#3A3129" } as const;
+
 /** Tipo de comida o rubro: su ilustración (o el emoji si no tiene) en un círculo y el nombre en una sola línea. */
 function FoodTypePill({
   label,
@@ -561,6 +611,7 @@ function FoodTypePill({
   onPress: () => void;
 }) {
   const t = useTheme();
+  const scheme = useColorSchemeName();
   return (
     <Pressable
       onPress={onPress}
@@ -569,7 +620,7 @@ function FoodTypePill({
       accessibilityLabel={label}
       style={({ pressed }) => [styles.pill, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <View style={[styles.pillIcon, { backgroundColor: selected ? t.accentSoft : t.surface, borderColor: selected ? t.accent : "transparent" }]}>
+      <View style={[styles.pillIcon, { backgroundColor: selected ? t.accentSoft : scheme === "dark" ? PILL_BG.dark : PILL_BG.light, borderColor: selected ? t.accent : "transparent" }]}>
         {illustration ? (
           <Image source={illustration} style={styles.pillIllustration} contentFit="contain" aria-hidden />
         ) : (
@@ -751,6 +802,7 @@ function MerchantRow({
   merchant: m,
   categorySlug,
   categoryName,
+  sponsored,
   favorite,
   favoritePending,
   onToggleFavorite,
@@ -759,6 +811,8 @@ function MerchantRow({
   merchant: CityMerchant;
   categorySlug: string | undefined;
   categoryName: string | undefined;
+  /** Destacado pago (ADR 0073): lleva «Publicidad», como los banners. */
+  sponsored: boolean;
   favorite: boolean;
   favoritePending: boolean;
   onToggleFavorite: () => void;
@@ -773,7 +827,7 @@ function MerchantRow({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={[m.displayName, m.isNew ? "nuevo en Voyya" : null, m.openNow && m.delayMinutes != null ? "con demora" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
+        accessibilityLabel={[m.displayName, sponsored ? "publicidad" : null, m.isNew ? "nuevo en Voyya" : null, m.openNow && m.delayMinutes != null ? "con demora" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
         style={({ pressed }) => [styles.merchantMain, { opacity: pressed ? 0.65 : 1 }]}
       >
       <View style={[styles.merchantLogo, { backgroundColor: t.surface }]}>
@@ -803,6 +857,11 @@ function MerchantRow({
               <Text style={[styles.newTagText, { color: t.accent }]}>Nuevo</Text>
             </View>
           )}
+          {m.homemade && (
+            <View style={[styles.newTag, { backgroundColor: t.surface }]}>
+              <Text style={[styles.newTagText, { color: t.text }]}>Hecho en casa</Text>
+            </View>
+          )}
           {m.scheduledOnly && (
             <View style={[styles.newTag, { backgroundColor: t.surface }]}>
               <Text style={[styles.newTagText, { color: t.text }]}>Solo programados</Text>
@@ -810,6 +869,7 @@ function MerchantRow({
           )}
         </View>
         <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
+          {sponsored && <Text style={{ color: t.muted, fontWeight: "600" }}>Publicidad{"  "}</Text>}
           {m.rating && (
             <Text style={{ color: t.text, fontWeight: "700" }}>
               <Text style={{ color: t.accent }}>★</Text> {m.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })} ({m.rating.count}){"  "}

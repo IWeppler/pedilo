@@ -6,11 +6,12 @@ import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { trackOffer } from "@/lib/api";
 import { rememberSource } from "@/lib/attribution";
+import { offerScope, offerTitleAddsInfo } from "@/lib/offers";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 export interface RowOffer {
   merchant: { slug: string; name: string; logoUrl: string | null };
-  offer: { id: string; title: string; label: string; minSubtotalMinor: number };
+  offer: { id: string; title: string; label: string; minSubtotalMinor: number; productNames: string[] | null };
 }
 
 /** Impresiones ya contadas en esta sesión de la app: una por oferta. */
@@ -59,6 +60,7 @@ export function OfferRow({ offers, onOpen }: { offers: RowOffer[]; onOpen: (slug
             label={o.offer.label}
             merchantName={o.merchant.name}
             minSubtotalMinor={o.offer.minSubtotalMinor}
+            productNames={o.offer.productNames}
             logoUrl={o.merchant.logoUrl}
             onPress={() => {
               trackOffer(o.offer.id, "click");
@@ -73,7 +75,8 @@ export function OfferRow({ offers, onOpen }: { offers: RowOffer[]; onOpen: (slug
 }
 
 /**
- * Oferta de un comercio en el banner del inicio: el descuento grande, qué es y dónde. Con foto, la
+ * Oferta de un comercio en el banner del inicio: el descuento grande una sola vez, a qué aplica y
+ * dónde (ADR 0073). El título del comercio va solo si agrega algo. Con foto, la
  * foto cubre la tarjeta entera con un oscurecido parejo para que el texto blanco se lea; sin foto,
  * fondo tomate. Al tocarla se achica apenas (no se transparenta: dejaría ver el fondo).
  */
@@ -83,6 +86,7 @@ function OfferCard({
   label,
   merchantName,
   minSubtotalMinor,
+  productNames,
   logoUrl,
   onPress,
 }: {
@@ -91,16 +95,19 @@ function OfferCard({
   label: string;
   merchantName: string;
   minSubtotalMinor: number;
+  productNames: string[] | null;
   logoUrl: string | null;
   onPress: () => void;
 }) {
   const t = useTheme();
   const textColor = logoUrl ? "#fff" : t.accentText;
+  const showTitle = offerTitleAddsInfo(title, label);
+  const scope = [offerScope(productNames), minSubtotalMinor > 0 ? `desde ${formatARSWhole(minSubtotalMinor)}` : null].filter(Boolean).join(", ");
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label} en ${merchantName}: ${title}`}
+      accessibilityLabel={`${label} en ${merchantName}. ${showTitle ? `${title}. ` : ""}${scope}`}
       style={({ pressed }) => [styles.offer, { width, backgroundColor: t.accent, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
       {logoUrl && (
@@ -113,12 +120,16 @@ function OfferCard({
         <Text style={[styles.offerLabel, { color: textColor }]} numberOfLines={2}>
           {label}
         </Text>
-        <Text style={[styles.offerTitle, { color: textColor }]} numberOfLines={2}>
-          {title}
+        {showTitle && (
+          <Text style={[styles.offerTitle, { color: textColor }]} numberOfLines={1}>
+            {title}
+          </Text>
+        )}
+        <Text style={[styles.offerScope, { color: textColor }]} numberOfLines={2}>
+          {scope}
         </Text>
-        <Text style={[styles.offerMeta, { color: textColor }]} numberOfLines={2}>
+        <Text style={[styles.offerMeta, { color: textColor }]} numberOfLines={1}>
           {merchantName}
-          {minSubtotalMinor > 0 ? ` · desde ${formatARSWhole(minSubtotalMinor)}` : ""}
         </Text>
       </View>
     </Pressable>
@@ -128,9 +139,10 @@ function OfferCard({
 const styles = StyleSheet.create({
   row: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: 4, marginTop: space.lg },
   offer: { minHeight: 160, borderRadius: radius.lg, overflow: "hidden", justifyContent: "center" },
-  offerCopy: { paddingHorizontal: space.lg, paddingVertical: space.lg, gap: 6 },
+  offerCopy: { paddingHorizontal: space.xl, paddingVertical: space.lg, gap: 4 },
   offerShade: { backgroundColor: "rgba(0,0,0,0.5)" },
   offerLabel: { fontFamily: font.display, fontSize: 28, lineHeight: 30, fontWeight: "800", letterSpacing: -0.6 },
-  offerTitle: { fontSize: 15, fontWeight: "700" },
-  offerMeta: { fontSize: 13, opacity: 0.85 },
+  offerTitle: { fontSize: 15, fontWeight: "700", marginTop: 2 },
+  offerScope: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+  offerMeta: { fontSize: 13, opacity: 0.85, marginTop: space.xs },
 });
