@@ -435,6 +435,13 @@
       "when": 1796995334696,
       "tag": "0061_sin_rubro_electronica",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797000495699,
+      "tag": "0062_temas_de_avisos_del_comercio",
+      "breakpoints": true
     }
   ]
 }

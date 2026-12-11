@@ -464,11 +464,11 @@ function Fact({ icon, label, value, t }: { icon: IconName; label: string; value:
       <View style={[styles.factIcon, { backgroundColor: t.surface }]}>
         <Icon name={icon} size={16} color={t.text} />
       </View>
+      <Text style={[styles.factValue, { color: t.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {value}
+      </Text>
       <Text style={[styles.factLabel, { color: t.muted }]} numberOfLines={1}>
         {label}
-      </Text>
-      <Text style={[styles.factValue, { color: t.text }]} numberOfLines={1}>
-        {value}
       </Text>
     </View>
   );
@@ -587,11 +587,11 @@ const styles = StyleSheet.create({
   offers: { gap: space.sm, marginTop: space.md },
   offerBox: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
   offerBoxLabel: { fontFamily: font.display, fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
-  // Uno debajo del otro: ícono y nombre a la izquierda, valor a la derecha.
-  facts: { gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
-  fact: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  // Todos en una fila, en columnas iguales: ícono, valor y nombre centrados.
+  facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
+  fact: { flex: 1, alignItems: "center", gap: 4 },
   factIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  factLabel: { flex: 1, fontSize: 14 },
+  factLabel: { fontSize: 11 },
   factValue: { fontFamily: font.display, fontSize: 15, fontWeight: "700" },
 
   rowTitle: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3, paddingHorizontal: space.lg, marginTop: space.xl, marginBottom: space.md },

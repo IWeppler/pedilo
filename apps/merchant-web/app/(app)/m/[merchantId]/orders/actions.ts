@@ -95,6 +95,10 @@ export async function reofferDispatch(merchantId: string, deliveryId: string, _p
   return { saved: true };
 }
 
+/**
+ * Cancelar la búsqueda de repartidor. Con `departOrderId` («Lo llevo yo» con el pedido listo),
+ * además lo marca como salido: el comercio no tiene que tocar «Salió el envío» después.
+ */
 export async function cancelDispatch(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   try {
     await merchantCall((api) =>
@@ -105,6 +109,20 @@ export async function cancelDispatch(merchantId: string, deliveryId: string, _pr
     );
   } catch (err) {
     return errorToFormState(err, {});
+  }
+  const departOrderId = optionalText(formData, "departOrderId");
+  if (departOrderId) {
+    try {
+      await merchantCall((api) =>
+        api.POST("/v1/merchants/{merchantId}/orders/{orderId}/transition", {
+          params: { path: { merchantId, orderId: departOrderId } },
+          body: { to: "PICKED_UP_BY_COURIER", reason: null },
+        }),
+      );
+    } catch {
+      revalidatePath(`/m/${merchantId}/orders`);
+      return { message: "Cancelamos la búsqueda, pero no pudimos marcarlo como salido. Tocá «Ya salió (lo llevo yo)»." };
+    }
   }
   revalidatePath(`/m/${merchantId}/orders`);
   return { saved: true };

@@ -12,7 +12,16 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -23,6 +32,7 @@ import { OrderCelebration } from "@/components/order-celebration";
 import { RatingCard } from "@/components/rating-card";
 import { TransferReceipt } from "@/components/transfer-receipt";
 import { OrderMap } from "@/components/order-map";
+import { TrackingSheet } from "@/components/tracking-sheet";
 import { describeSlot } from "@/components/slot-picker";
 import { Badge, Button, ErrorState, Loading } from "@/components/ui";
 import { api, useAccountOrders, useOrder } from "@/lib/api";
@@ -38,9 +48,6 @@ type Status = Order["status"];
 
 /** Todas las sucursales están hoy en Argentina; el pedido no trae la zona horaria. */
 const ORDER_TIMEZONE = "America/Argentina/Buenos_Aires";
-
-/** Cuánto tapa la hoja al mapa: sus bordes redondeados quedan sobre el mapa. */
-const SHEET_OVERLAP = 20;
 
 // Barra de progreso (ADR 0057): cuatro pasos con ícono. Sin un paso «Aceptado»: el cliente ve el
 // pedido confirmado desde que llega al comercio (ADR 0008).
@@ -101,7 +108,6 @@ export default function OrderScreen() {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
 
   const cancel = useMutation({
     mutationFn: () =>
@@ -147,342 +153,359 @@ export default function OrderScreen() {
   const mapStore = o.branchLocation;
   const mapHome = o.fulfillmentType === "DELIVERY" ? (o.delivery?.location ?? null) : null;
   const showMap = Platform.OS !== "web" && !failed && (mapStore !== null || mapHome !== null);
-  const mapHeight = Math.round(height * 0.4);
 
   // Retiro listo: la franja es «ya»; se dice en el mensaje, no como horario.
   const eta = o.eta && o.eta.from !== o.eta.to ? o.eta : null;
   const doneAt = completed ? [...o.events].reverse().find((e) => e.toStatus === o.status)?.createdAt : undefined;
   const message = statusMessage(o);
 
+  // Qué está pasando, cuándo llega y en qué paso va: arriba de la hoja, lo que queda a la vista al bajarla.
+  const headerBlock = (
+    <View style={styles.header}>
+      <Text style={[styles.overline, { color: t.muted }]} numberOfLines={1}>
+        {o.merchant.name} · Pedido {o.code}
+      </Text>
+      <Text
+        style={[styles.headline, { color: failed ? t.danger : t.text }]}
+        accessibilityRole="header"
+        accessibilityLiveRegion="polite"
+      >
+        {headline(o)}
+      </Text>
+      {eta && (
+        <View style={styles.etaRow}>
+          <Badge label={eta.late ? "Con demora" : "A tiempo"} tone={eta.late ? "accent" : "success"} />
+          <Text style={[styles.etaText, { color: t.text }]}>
+            {o.fulfillmentType === "PICKUP" ? "Para retirar" : "Llega"} {timeOf(eta.from)} – {timeOf(eta.to)}
+          </Text>
+        </View>
+      )}
+      {doneAt && (
+        <Text style={[styles.etaText, { color: t.text }]}>
+          {o.status === "DELIVERED" ? "Llegó" : "Lo retiraste"} a las {timeOf(doneAt)}
+        </Text>
+      )}
+      {!failed && o.status !== "PENDING_PAYMENT" && <Progress o={o} t={t} />}
+      {message && <Text style={[styles.message, { color: t.muted }]}>{message}</Text>}
+      {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
+    </View>
+  );
+
+  const bodyBlock = (
+    <>
+      {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
+      {o.status === "PENDING_PAYMENT" && (
+        <Button
+          label="Pagar con tarjeta"
+          onPress={() => void openCardPayment(o.id, token).then(() => order.refetch())}
+        />
+      )}
+
+      {/* Repartidor de Pedilo y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
+      {o.tracking && (o.tracking.pin || courier) && (
+        <Card t={t} padded>
+          {courier && (
+            <View style={styles.rowStart}>
+              <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
+                <Icon name="person" size={22} color={t.text} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.infoTitle, { color: t.text }]}>{courier.name}</Text>
+                <Text style={[styles.meta, { color: t.muted }]}>
+                  {[
+                    courier.rating ? `★ ${courier.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}` : null,
+                    courier.deliveries > 0 ? `${courier.deliveries} ${courier.deliveries === 1 ? "entrega" : "entregas"}` : "Nuevo en Pedilo",
+                    VEHICLE_LABELS[courier.vehicle as Vehicle],
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
+            </View>
+          )}
+          {courier && courierLocation && Platform.OS === "web" && (
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(googleMapsUrl(courierLocation))}>
+              <Text style={[styles.infoTitle, { color: t.primary }]}>Ver dónde está {courier.name} en el mapa</Text>
+            </Pressable>
+          )}
+          {courier && courierLocation && Platform.OS !== "web" && (
+            <Text style={[styles.meta, { color: t.muted }]}>Ubicación en el mapa {locationAgeLabel(courierLocation.recordedAt)}</Text>
+          )}
+          {courier && !courierLocation && CUSTOMER_TRACKING_STATUSES.includes(o.tracking.status as DeliveryStatus) && (
+            <Text style={[styles.meta, { color: t.muted }]}>Ya está en camino. Cuando tengamos su ubicación la vas a ver en el mapa.</Text>
+          )}
+          {o.chat.courier?.open && (
+            <ChatLink
+              t={t}
+              label={`Escribile a ${o.chat.courier.name}`}
+              unread={o.chat.courier.unread}
+              onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "COURIER" } })}
+            />
+          )}
+          {o.tracking.pin && (
+            <View style={{ gap: 4 }}>
+              <Text style={[styles.meta, { color: t.muted }]}>PIN de entrega: dáselo al repartidor cuando te entregue el pedido.</Text>
+              <Text selectable style={[styles.pin, { color: t.text }]} accessibilityLabel={`PIN de entrega ${o.tracking.pin.split("").join(" ")}`}>
+                {o.tracking.pin}
+              </Text>
+            </View>
+          )}
+        </Card>
+      )}
+
+      {/* Entrega */}
+      <Card t={t}>
+        <View style={styles.infoRow}>
+          <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
+            <Icon name={o.fulfillmentType === "PICKUP" ? "pickup" : "delivery"} size={20} color={t.text} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.infoTitle, { color: t.text }]}>{o.fulfillmentType === "PICKUP" ? "Retiro en el local" : "Envío a domicilio"}</Text>
+            <Text style={[styles.meta, { color: t.muted }]}>
+              {o.delivery ? `${o.delivery.addressLine}${o.delivery.addressNotes ? ` (${o.delivery.addressNotes})` : ""}` : o.branch.address}
+            </Text>
+            {o.recipient && (
+              <Text style={[styles.meta, { color: t.muted }]}>Recibe {o.recipient.name} · {o.recipient.phone}</Text>
+            )}
+          </View>
+          <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : "Efectivo"} />
+        </View>
+        {o.scheduledFor && (
+          <View style={[styles.infoRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border }]}>
+            <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
+              <Icon name="calendar" size={20} color={t.text} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.infoTitle, { color: t.text }]}>Programado</Text>
+              <Text style={[styles.meta, { color: t.muted }]}>
+                {describeSlot(o.scheduledFor, ORDER_TIMEZONE)} · franja de 30 min
+              </Text>
+            </View>
+          </View>
+        )}
+      </Card>
+
+      {/* Transferencia */}
+      {o.transfer && !(failed && o.paymentStatus !== "APPROVED") && (
+        <>
+          <Text style={[styles.section, { color: t.text }]}>Transferencia</Text>
+          <Card t={t} padded>
+            {o.paymentStatus === "APPROVED" ? (
+              <View style={styles.rowStart}>
+                <Icon name="check" size={20} color={t.success} />
+                <Text style={[styles.infoTitle, { color: t.success, flex: 1 }]}>El comercio confirmó que le llegó tu transferencia.</Text>
+              </View>
+            ) : (
+              <>
+                <Text style={[styles.meta, { color: t.muted }]}>
+                  Transferí {formatARSWhole(o.totalMinor)} a esta cuenta. Mantené apretado un dato para copiarlo. El comercio
+                  confirma cuando le llega.
+                </Text>
+                <TransferRow t={t} label="Titular" value={o.transfer.holder} />
+                {o.transfer.alias && <TransferRow t={t} label="Alias" value={o.transfer.alias} />}
+                {o.transfer.cbu && <TransferRow t={t} label="CBU / CVU" value={o.transfer.cbu} />}
+                <TransferRow t={t} label="Monto" value={formatARSWhole(o.totalMinor)} />
+                <TransferReceipt order={o} token={token} t={t} />
+              </>
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* Chat con el comercio (ADR 0058): sin teléfonos de por medio */}
+      {o.chat.merchant && (o.chat.merchant.open || o.chat.merchant.unread > 0) && (
+        <ChatLink
+          t={t}
+          label={`Escribile a ${o.merchant.name}`}
+          unread={o.chat.merchant.unread}
+          onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "MERCHANT" } })}
+        />
+      )}
+
+      {/* Detalle: cerrado, para que no compita con el seguimiento */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: detailOpen }}
+        onPress={() => setDetailOpen((v) => !v)}
+        style={[styles.detailToggle, { backgroundColor: t.surface }]}
+      >
+        <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]}>
+          Detalle del pedido · {o.items.reduce((n, i) => n + i.quantity, 0)} {o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "producto" : "productos"}
+        </Text>
+        <Text style={[styles.infoTitle, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
+        <View style={{ transform: [{ rotate: detailOpen ? "180deg" : "0deg" }] }}>
+          <Icon name="chevronDown" size={18} color={t.muted} />
+        </View>
+      </Pressable>
+      {detailOpen && (
+      <Card t={t} padded>
+        {o.items.map((item) => (
+          <View key={item.id} style={styles.item}>
+            <View style={[styles.qtyPill, { backgroundColor: t.background }]}>
+              <Text style={[styles.qtyText, { color: t.text }]}>{item.quantity}×</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.itemName, { color: t.text }]}>
+                {item.productName}
+                {item.variantName ? ` (${item.variantName})` : ""}
+              </Text>
+              {item.comboItems.length > 0 && (
+                <Text style={[styles.meta, { color: t.muted }]}>
+                  Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
+                </Text>
+              )}
+              {item.options.length > 0 && <Text style={[styles.meta, { color: t.muted }]}>{item.options.map((op) => op.name).join(", ")}</Text>}
+            </View>
+            <Text style={[styles.itemPrice, { color: t.text }]}>{formatARSWhole(item.totalMinor)}</Text>
+          </View>
+        ))}
+        <View style={[styles.divider, { backgroundColor: t.border }]} />
+        {o.discountMinor > 0 && !o.promotion?.freeDelivery && (
+          <View style={styles.rowBetween}>
+            <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
+              {o.promotion?.code ? `Cupón ${o.promotion.code}` : (o.promotion?.title ?? "Descuento")}
+            </Text>
+            <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.discountMinor)}</Text>
+          </View>
+        )}
+        {o.deliveryFeeMinor > 0 && (
+          <View style={styles.rowBetween}>
+            <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Envío</Text>
+            {o.promotion?.freeDelivery ? (
+              // Envío gratis del comercio: el costo tachado y «Gratis».
+              <Text style={{ fontSize: 15 }}>
+                <Text style={{ color: t.muted, textDecorationLine: "line-through" }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+                <Text style={{ color: t.success, fontWeight: "600" }}> Gratis</Text>
+              </Text>
+            ) : (
+              <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
+            )}
+          </View>
+        )}
+        {o.platformDiscountMinor > 0 && (
+          <View style={styles.rowBetween}>
+            <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
+              {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Pedilo)`}
+            </Text>
+            <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
+          </View>
+        )}
+        {o.serviceFeeMinor > 0 && (
+          <View style={styles.rowBetween}>
+            <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Tarifa de servicio</Text>
+            <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.serviceFeeMinor)}</Text>
+          </View>
+        )}
+        <View style={styles.rowBetween}>
+          <Text style={[styles.total, { color: t.text }]}>Total</Text>
+          <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
+        </View>
+      </Card>
+      )}
+
+      {/* Acciones */}
+      {customerCanCancel(o.status) &&
+        (confirmingCancel ? (
+          <View style={[styles.confirmBox, { backgroundColor: t.dangerBg }]}>
+            <Text style={[styles.confirmText, { color: t.danger }]}>¿Seguro que querés cancelar el pedido?</Text>
+            <View style={styles.confirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setConfirmingCancel(false)}
+                disabled={cancel.isPending}
+                style={[styles.confirmButton, { backgroundColor: t.card }]}
+              >
+                <Text style={[styles.confirmButtonText, { color: t.text }]}>No, seguir</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setCancelError(null);
+                  cancel.mutate();
+                }}
+                disabled={cancel.isPending}
+                style={[styles.confirmButton, { backgroundColor: t.danger, opacity: cancel.isPending ? 0.6 : 1 }]}
+              >
+                <Text style={[styles.confirmButtonText, { color: "#ffffff" }]}>{cancel.isPending ? "Cancelando…" : "Sí, cancelar"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setConfirmingCancel(true)} style={styles.cancelLink} hitSlop={8}>
+            <Text style={[styles.cancelLinkText, { color: t.danger }]}>Cancelar pedido</Text>
+          </Pressable>
+        ))}
+      {cancelError && <Text style={{ color: t.danger, textAlign: "center" }}>{cancelError}</Text>}
+      {mine && (mine.rating !== null || mine.ratableUntil !== null) && (
+        <RatingCard orderId={o.id} merchantName={o.merchant.name} rated={mine.rating} initialStars={rate ? Number(rate) : undefined} />
+      )}
+      {mine && o.tracking?.courier && (mine.courierRating !== null || mine.courierRatableUntil !== null) && (
+        <RatingCard orderId={o.id} merchantName={o.merchant.name} courierName={o.tracking.courier.name} rated={mine.courierRating} />
+      )}
+      {o.leakCheck && (
+        <LeakCheckCard
+          orderId={o.id}
+          token={token}
+          merchantName={o.merchant.name}
+          answer={o.leakCheck.answer}
+          askable={o.leakCheck.askableUntil !== null && new Date(o.leakCheck.askableUntil) > new Date()}
+        />
+      )}
+      <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
+      {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}
+    </>
+  );
+
+  const refresh = <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={t.primary} />;
+
   return (
     <View style={[styles.screen, { backgroundColor: t.background }]}>
       {showMap ? (
-        <View style={{ height: mapHeight }}>
-          <OrderMap store={mapStore} home={mapHome} courier={courierLocation} courierName={courier?.name ?? null} bottomInset={SHEET_OVERLAP} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={back}
-            hitSlop={8}
-            style={[styles.backButton, styles.floatingBack, { top: insets.top + space.sm, backgroundColor: t.card }]}
-          >
-            <Icon name="back" size={20} color={t.text} />
-          </Pressable>
-        </View>
-      ) : (
-        <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            onPress={back}
-            hitSlop={8}
-            style={[styles.backButton, { backgroundColor: t.surface }]}
-          >
-            <Icon name="back" size={20} color={t.text} />
-          </Pressable>
-          <Text style={[styles.topTitle, { color: t.text }]}>Pedido {o.code}</Text>
-          <View style={styles.backButton} />
-        </View>
-      )}
-
-      <ScrollView
-        style={[styles.sheet, showMap && { marginTop: -SHEET_OVERLAP, backgroundColor: t.background }]}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
-        refreshControl={<RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={t.primary} />}
-      >
-        {showMap && <View style={[styles.grabber, { backgroundColor: t.border }]} />}
-
-        {/* Qué está pasando, cuándo llega y en qué paso va */}
-        <View style={styles.header}>
-          <Text style={[styles.overline, { color: t.muted }]} numberOfLines={1}>
-            {o.merchant.name} · Pedido {o.code}
-          </Text>
-          <Text
-            style={[styles.headline, { color: failed ? t.danger : t.text }]}
-            accessibilityRole="header"
-            accessibilityLiveRegion="polite"
-          >
-            {headline(o)}
-          </Text>
-          {eta && (
-            <View style={styles.etaRow}>
-              <Badge label={eta.late ? "Con demora" : "A tiempo"} tone={eta.late ? "accent" : "success"} />
-              <Text style={[styles.etaText, { color: t.text }]}>
-                {o.fulfillmentType === "PICKUP" ? "Para retirar" : "Llega"} {timeOf(eta.from)} – {timeOf(eta.to)}
-              </Text>
-            </View>
-          )}
-          {doneAt && (
-            <Text style={[styles.etaText, { color: t.text }]}>
-              {o.status === "DELIVERED" ? "Llegó" : "Lo retiraste"} a las {timeOf(doneAt)}
-            </Text>
-          )}
-          {!failed && o.status !== "PENDING_PAYMENT" && <Progress o={o} t={t} />}
-          {message && <Text style={[styles.message, { color: t.muted }]}>{message}</Text>}
-          {!final && <Text style={[styles.autoRefresh, { color: t.muted }]}>Se actualiza solo · deslizá para refrescar</Text>}
-        </View>
-
-        {/* Pago con tarjeta pendiente (ADR 0021): el comercio lo recibe cuando se aprueba. */}
-        {o.status === "PENDING_PAYMENT" && (
-          <Button
-            label="Pagar con tarjeta"
-            onPress={() => void openCardPayment(o.id, token).then(() => order.refetch())}
-          />
-        )}
-
-        {/* Repartidor de Pedilo y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
-        {o.tracking && (o.tracking.pin || courier) && (
-          <Card t={t} padded>
-            {courier && (
-              <View style={styles.rowStart}>
-                <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
-                  <Icon name="person" size={22} color={t.text} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.infoTitle, { color: t.text }]}>{courier.name}</Text>
-                  <Text style={[styles.meta, { color: t.muted }]}>
-                    {[
-                      courier.rating ? `★ ${courier.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}` : null,
-                      courier.deliveries > 0 ? `${courier.deliveries} ${courier.deliveries === 1 ? "entrega" : "entregas"}` : "Nuevo en Pedilo",
-                      VEHICLE_LABELS[courier.vehicle as Vehicle],
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-              </View>
-            )}
-            {courier && courierLocation && Platform.OS === "web" && (
-              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(googleMapsUrl(courierLocation))}>
-                <Text style={[styles.infoTitle, { color: t.primary }]}>Ver dónde está {courier.name} en el mapa</Text>
+        <TrackingSheet
+          renderMap={(bottomInset) => (
+            <>
+              <OrderMap store={mapStore} home={mapHome} courier={courierLocation} courierName={courier?.name ?? null} bottomInset={bottomInset} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Volver"
+                onPress={back}
+                hitSlop={8}
+                style={[styles.backButton, styles.floatingBack, { top: insets.top + space.sm, backgroundColor: t.card }]}
+              >
+                <Icon name="back" size={20} color={t.text} />
               </Pressable>
-            )}
-            {courier && courierLocation && Platform.OS !== "web" && (
-              <Text style={[styles.meta, { color: t.muted }]}>Ubicación en el mapa {locationAgeLabel(courierLocation.recordedAt)}</Text>
-            )}
-            {courier && !courierLocation && CUSTOMER_TRACKING_STATUSES.includes(o.tracking.status as DeliveryStatus) && (
-              <Text style={[styles.meta, { color: t.muted }]}>Ya está en camino. Cuando tengamos su ubicación la vas a ver en el mapa.</Text>
-            )}
-            {o.chat.courier?.open && (
-              <ChatLink
-                t={t}
-                label={`Escribile a ${o.chat.courier.name}`}
-                unread={o.chat.courier.unread}
-                onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "COURIER" } })}
-              />
-            )}
-            {o.tracking.pin && (
-              <View style={{ gap: 4 }}>
-                <Text style={[styles.meta, { color: t.muted }]}>PIN de entrega: dáselo al repartidor cuando te entregue el pedido.</Text>
-                <Text selectable style={[styles.pin, { color: t.text }]} accessibilityLabel={`PIN de entrega ${o.tracking.pin.split("").join(" ")}`}>
-                  {o.tracking.pin}
-                </Text>
-              </View>
-            )}
-          </Card>
-        )}
-
-        {/* Entrega */}
-        <Card t={t}>
-          <View style={styles.infoRow}>
-            <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
-              <Icon name={o.fulfillmentType === "PICKUP" ? "pickup" : "delivery"} size={20} color={t.text} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.infoTitle, { color: t.text }]}>{o.fulfillmentType === "PICKUP" ? "Retiro en el local" : "Envío a domicilio"}</Text>
-              <Text style={[styles.meta, { color: t.muted }]}>
-                {o.delivery ? `${o.delivery.addressLine}${o.delivery.addressNotes ? ` (${o.delivery.addressNotes})` : ""}` : o.branch.address}
-              </Text>
-              {o.recipient && (
-                <Text style={[styles.meta, { color: t.muted }]}>Recibe {o.recipient.name} · {o.recipient.phone}</Text>
-              )}
-            </View>
-            <Badge label={o.paymentMethod === "TRANSFER" ? "Transferencia" : "Efectivo"} />
-          </View>
-          {o.scheduledFor && (
-            <View style={[styles.infoRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.border }]}>
-              <View style={[styles.infoIcon, { backgroundColor: t.background }]}>
-                <Icon name="calendar" size={20} color={t.text} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.infoTitle, { color: t.text }]}>Programado</Text>
-                <Text style={[styles.meta, { color: t.muted }]}>
-                  {describeSlot(o.scheduledFor, ORDER_TIMEZONE)} · franja de 30 min
-                </Text>
-              </View>
-            </View>
+            </>
           )}
-        </Card>
-
-        {/* Transferencia */}
-        {o.transfer && !(failed && o.paymentStatus !== "APPROVED") && (
-          <>
-            <Text style={[styles.section, { color: t.text }]}>Transferencia</Text>
-            <Card t={t} padded>
-              {o.paymentStatus === "APPROVED" ? (
-                <View style={styles.rowStart}>
-                  <Icon name="check" size={20} color={t.success} />
-                  <Text style={[styles.infoTitle, { color: t.success, flex: 1 }]}>El comercio confirmó que le llegó tu transferencia.</Text>
-                </View>
-              ) : (
-                <>
-                  <Text style={[styles.meta, { color: t.muted }]}>
-                    Transferí {formatARSWhole(o.totalMinor)} a esta cuenta. Mantené apretado un dato para copiarlo. El comercio
-                    confirma cuando le llega.
-                  </Text>
-                  <TransferRow t={t} label="Titular" value={o.transfer.holder} />
-                  {o.transfer.alias && <TransferRow t={t} label="Alias" value={o.transfer.alias} />}
-                  {o.transfer.cbu && <TransferRow t={t} label="CBU / CVU" value={o.transfer.cbu} />}
-                  <TransferRow t={t} label="Monto" value={formatARSWhole(o.totalMinor)} />
-                  <TransferReceipt order={o} token={token} t={t} />
-                </>
-              )}
-            </Card>
-          </>
-        )}
-
-        {/* Chat con el comercio (ADR 0058): sin teléfonos de por medio */}
-        {o.chat.merchant && (o.chat.merchant.open || o.chat.merchant.unread > 0) && (
-          <ChatLink
-            t={t}
-            label={`Escribile a ${o.merchant.name}`}
-            unread={o.chat.merchant.unread}
-            onPress={() => router.push({ pathname: "/chat/[orderId]", params: { orderId: o.id, thread: "MERCHANT" } })}
-          />
-        )}
-
-        {/* Detalle: cerrado, para que no compita con el seguimiento */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: detailOpen }}
-          onPress={() => setDetailOpen((v) => !v)}
-          style={[styles.detailToggle, { backgroundColor: t.surface }]}
+          header={headerBlock}
         >
-          <Text style={[styles.infoTitle, { color: t.text, flex: 1 }]}>
-            Detalle del pedido · {o.items.reduce((n, i) => n + i.quantity, 0)} {o.items.reduce((n, i) => n + i.quantity, 0) === 1 ? "producto" : "productos"}
-          </Text>
-          <Text style={[styles.infoTitle, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
-          <View style={{ transform: [{ rotate: detailOpen ? "180deg" : "0deg" }] }}>
-            <Icon name="chevronDown" size={18} color={t.muted} />
-          </View>
-        </Pressable>
-        {detailOpen && (
-        <Card t={t} padded>
-          {o.items.map((item) => (
-            <View key={item.id} style={styles.item}>
-              <View style={[styles.qtyPill, { backgroundColor: t.background }]}>
-                <Text style={[styles.qtyText, { color: t.text }]}>{item.quantity}×</Text>
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.itemName, { color: t.text }]}>
-                  {item.productName}
-                  {item.variantName ? ` (${item.variantName})` : ""}
-                </Text>
-                {item.comboItems.length > 0 && (
-                  <Text style={[styles.meta, { color: t.muted }]}>
-                    Trae: {item.comboItems.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.name}`).join(", ")}
-                  </Text>
-                )}
-                {item.options.length > 0 && <Text style={[styles.meta, { color: t.muted }]}>{item.options.map((op) => op.name).join(", ")}</Text>}
-              </View>
-              <Text style={[styles.itemPrice, { color: t.text }]}>{formatARSWhole(item.totalMinor)}</Text>
-            </View>
-          ))}
-          <View style={[styles.divider, { backgroundColor: t.border }]} />
-          {o.discountMinor > 0 && !o.promotion?.freeDelivery && (
-            <View style={styles.rowBetween}>
-              <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
-                {o.promotion?.code ? `Cupón ${o.promotion.code}` : (o.promotion?.title ?? "Descuento")}
-              </Text>
-              <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.discountMinor)}</Text>
-            </View>
-          )}
-          {o.deliveryFeeMinor > 0 && (
-            <View style={styles.rowBetween}>
-              <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Envío</Text>
-              {o.promotion?.freeDelivery ? (
-                // Envío gratis del comercio: el costo tachado y «Gratis».
-                <Text style={{ fontSize: 15 }}>
-                  <Text style={{ color: t.muted, textDecorationLine: "line-through" }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
-                  <Text style={{ color: t.success, fontWeight: "600" }}> Gratis</Text>
-                </Text>
-              ) : (
-                <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.deliveryFeeMinor)}</Text>
-              )}
-            </View>
-          )}
-          {o.platformDiscountMinor > 0 && (
-            <View style={styles.rowBetween}>
-              <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
-                {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Pedilo)`}
-              </Text>
-              <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
-            </View>
-          )}
-          {o.serviceFeeMinor > 0 && (
-            <View style={styles.rowBetween}>
-              <Text style={[styles.meta, { color: t.muted, fontSize: 15 }]}>Tarifa de servicio</Text>
-              <Text style={{ color: t.text, fontSize: 15 }}>{formatARSWhole(o.serviceFeeMinor)}</Text>
-            </View>
-          )}
-          <View style={styles.rowBetween}>
-            <Text style={[styles.total, { color: t.text }]}>Total</Text>
-            <Text style={[styles.total, { color: t.text }]}>{formatARSWhole(o.totalMinor)}</Text>
-          </View>
-        </Card>
-        )}
-
-        {/* Acciones */}
-        {customerCanCancel(o.status) &&
-          (confirmingCancel ? (
-            <View style={[styles.confirmBox, { backgroundColor: t.dangerBg }]}>
-              <Text style={[styles.confirmText, { color: t.danger }]}>¿Seguro que querés cancelar el pedido?</Text>
-              <View style={styles.confirmActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setConfirmingCancel(false)}
-                  disabled={cancel.isPending}
-                  style={[styles.confirmButton, { backgroundColor: t.card }]}
-                >
-                  <Text style={[styles.confirmButtonText, { color: t.text }]}>No, seguir</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setCancelError(null);
-                    cancel.mutate();
-                  }}
-                  disabled={cancel.isPending}
-                  style={[styles.confirmButton, { backgroundColor: t.danger, opacity: cancel.isPending ? 0.6 : 1 }]}
-                >
-                  <Text style={[styles.confirmButtonText, { color: "#ffffff" }]}>{cancel.isPending ? "Cancelando…" : "Sí, cancelar"}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable accessibilityRole="button" onPress={() => setConfirmingCancel(true)} style={styles.cancelLink} hitSlop={8}>
-              <Text style={[styles.cancelLinkText, { color: t.danger }]}>Cancelar pedido</Text>
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + space.xl }]}
+            refreshControl={refresh}
+          >
+            {bodyBlock}
+          </ScrollView>
+        </TrackingSheet>
+      ) : (
+        <>
+          <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+              onPress={back}
+              hitSlop={8}
+              style={[styles.backButton, { backgroundColor: t.surface }]}
+            >
+              <Icon name="back" size={20} color={t.text} />
             </Pressable>
-          ))}
-        {cancelError && <Text style={{ color: t.danger, textAlign: "center" }}>{cancelError}</Text>}
-        {mine && (mine.rating !== null || mine.ratableUntil !== null) && (
-          <RatingCard orderId={o.id} merchantName={o.merchant.name} rated={mine.rating} initialStars={rate ? Number(rate) : undefined} />
-        )}
-        {mine && o.tracking?.courier && (mine.courierRating !== null || mine.courierRatableUntil !== null) && (
-          <RatingCard orderId={o.id} merchantName={o.merchant.name} courierName={o.tracking.courier.name} rated={mine.courierRating} />
-        )}
-        {o.leakCheck && (
-          <LeakCheckCard
-            orderId={o.id}
-            token={token}
-            merchantName={o.merchant.name}
-            answer={o.leakCheck.answer}
-            askable={o.leakCheck.askableUntil !== null && new Date(o.leakCheck.askableUntil) > new Date()}
-          />
-        )}
-        <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
-        {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}
-      </ScrollView>
+            <Text style={[styles.topTitle, { color: t.text }]}>Pedido {o.code}</Text>
+            <View style={styles.backButton} />
+          </View>
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]} refreshControl={refresh}>
+            {headerBlock}
+            {bodyBlock}
+          </ScrollView>
+        </>
+      )}
       {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
     </View>
   );
@@ -557,7 +580,7 @@ function headline(o: Order): string {
   }
 }
 
-/** Barra de 4 pasos: los hechos llenos y la mitad del tramo que sigue, como «en eso». */
+/** Barra de 4 pasos: los hechos llenos y, en el tramo que sigue, un segmento que avanza («en eso»). */
 function Progress({ o, t }: { o: Order; t: Theme }) {
   const steps = PROGRESS[o.fulfillmentType];
   const current = PROGRESS_STEP[o.status] ?? 0;
@@ -577,19 +600,52 @@ function Progress({ o, t }: { o: Order; t: Theme }) {
               <Icon name={step.icon} size={16} color={reached ? t.primaryText : t.muted} />
             </View>
             {i < steps.length - 1 && (
-              <View style={[styles.progressBar, { backgroundColor: t.surface }]}>
-                <View
-                  style={{
-                    width: i < current ? "100%" : i === current && !done ? "50%" : "0%",
-                    height: "100%",
-                    backgroundColor: t.primary,
-                  }}
-                />
-              </View>
+              <ProgressSegment state={i < current ? "done" : i === current && !done ? "active" : "todo"} t={t} />
             )}
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * Un tramo de la barra. Hecho: se llena con una transición (al pasar de paso se ve avanzar). En
+ * curso: un segmento corto lo recorre de izquierda a derecha sin parar. Con «reducir movimiento»,
+ * el tramo en curso queda fijo a la mitad.
+ */
+function ProgressSegment({ state, t }: { state: "done" | "active" | "todo"; t: Theme }) {
+  const reduced = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const fill = useSharedValue(state === "done" ? 1 : 0);
+  const sweep = useSharedValue(0);
+
+  useEffect(() => {
+    fill.value = withTiming(state === "done" ? 1 : 0, { duration: reduced ? 0 : 600, easing: Easing.out(Easing.cubic) });
+  }, [state, reduced, fill]);
+  useEffect(() => {
+    if (state !== "active" || reduced) {
+      cancelAnimation(sweep);
+      sweep.value = 0;
+      return;
+    }
+    sweep.value = 0;
+    sweep.value = withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), -1, false);
+  }, [state, reduced, sweep]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: fill.value * width }));
+  // El segmento mide un 35 % del tramo y entra y sale por los bordes.
+  const sweepStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -0.35 * width + sweep.value * 1.35 * width }] }));
+
+  return (
+    <View style={[styles.progressBar, { backgroundColor: t.surface }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.progressFill, { backgroundColor: t.primary }, fillStyle]} />
+      {state === "active" &&
+        (reduced ? (
+          <View style={[styles.progressFill, { width: "50%", backgroundColor: t.primary }]} />
+        ) : (
+          <Animated.View style={[styles.progressFill, { width: width * 0.35, backgroundColor: t.primary }, sweepStyle]} />
+        ))}
     </View>
   );
 }
@@ -652,8 +708,6 @@ const styles = StyleSheet.create({
 
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingBottom: space.sm },
   floatingBack: { position: "absolute", left: space.lg, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  sheet: { flex: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, marginTop: -space.xs },
   header: { gap: space.sm },
   overline: { fontSize: 13, fontWeight: "600" },
   headline: { fontFamily: font.display, fontSize: 26, fontWeight: "800", letterSpacing: -0.4 },
@@ -664,6 +718,7 @@ const styles = StyleSheet.create({
   progressStep: { flex: 1, flexDirection: "row", alignItems: "center" },
   progressDot: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   progressBar: { flex: 1, height: 4, borderRadius: 2, marginHorizontal: 4, overflow: "hidden" },
+  progressFill: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 2 },
   chatLink: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   unreadText: { color: "#ffffff", fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },

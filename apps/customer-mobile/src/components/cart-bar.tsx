@@ -5,9 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
 import { useCart } from "@/lib/cart";
-import { font, space, useTheme } from "@/lib/theme";
+import { font, radius, space, useTheme } from "@/lib/theme";
 
-/** Barra fija abajo con el pedido en curso. `onlyFor`: mostrarla solo si el carrito es de ese comercio. */
+/**
+ * Botón del pedido en curso, abajo de la pantalla. Sin caja alrededor: la píldora sola sobre el
+ * fondo, un poco separada del borde (igual que «Confirmar pedido»). `onlyFor`: mostrarla solo si el
+ * carrito es de ese comercio.
+ */
 export function CartBar({ onlyFor }: { onlyFor?: string }) {
   const t = useTheme();
   const router = useRouter();
@@ -16,7 +20,7 @@ export function CartBar({ onlyFor }: { onlyFor?: string }) {
   if (!cart || (onlyFor && cart.merchantSlug !== onlyFor)) return null;
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: t.background, borderColor: t.border }]}>
+    <View style={[styles.wrap, { paddingBottom: insets.bottom + space.lg }]}>
       <Pressable
         onPress={() => router.push("/cart")}
         accessibilityRole="button"
@@ -34,8 +38,8 @@ export function CartBar({ onlyFor }: { onlyFor?: string }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth },
-  bar: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: 14, paddingVertical: 14, paddingHorizontal: space.lg },
+  wrap: { paddingHorizontal: space.lg, paddingTop: space.sm },
+  bar: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.pill, height: 54, paddingHorizontal: space.lg },
   count: { borderRadius: 999, minWidth: 26, textAlign: "center", paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden", fontWeight: "700" },
   label: { fontFamily: font.display, fontSize: 16, fontWeight: "700", flexShrink: 1 },
 });

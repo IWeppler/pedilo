@@ -1,10 +1,11 @@
+import { MerchantAlertTopic } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
 import type { Db } from "../../db/client";
-import { errorResponses } from "../../lib/errors";
+import { errorResponses, notFound } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
-import { enqueueAdminTest, enqueueTest, subscribe, subscribeAdmin, unsubscribe, unsubscribeAdmin } from "./service";
+import { enqueueAdminTest, enqueueTest, getMutedTopics, setMutedTopics, subscribe, subscribeAdmin, unsubscribe, unsubscribeAdmin } from "./service";
 
 const merchantParams = z.object({ merchantId: z.uuid() });
 const security = [{ bearerAuth: [] }];
@@ -60,6 +61,51 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ db: Db; vapidPublicKey:
     async (request, reply) => {
       await unsubscribe(db, request.params.merchantId, authOf(request).userId, request.body.endpoint);
       return reply.code(204).send(null);
+    },
+  );
+
+  const topicSchema = z.enum(Object.values(MerchantAlertTopic) as [MerchantAlertTopic, ...MerchantAlertTopic[]]);
+  const preferencesSchema = z.object({ mutedTopics: z.array(topicSchema).max(10).describe("Temas que este dispositivo no recibe") });
+
+  app.get(
+    "/merchants/:merchantId/push-subscriptions/preferences",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["notifications"],
+        summary: "Qué avisos recibe este dispositivo",
+        description: "Por endpoint (ADR 0070). 404 si el dispositivo no está registrado en el comercio.",
+        security,
+        params: merchantParams,
+        querystring: z.object({ endpoint: endpointSchema }),
+        response: { 200: preferencesSchema, ...errorResponses },
+      },
+    },
+    async (request) => {
+      const muted = await getMutedTopics(db, request.params.merchantId, authOf(request).userId, request.query.endpoint);
+      if (!muted) throw notFound("Dispositivo");
+      return { mutedTopics: muted };
+    },
+  );
+
+  app.put(
+    "/merchants/:merchantId/push-subscriptions/preferences",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["notifications"],
+        summary: "Elegir qué avisos recibe este dispositivo",
+        description: "Los temas apagados no le llegan; el aviso de prueba llega siempre (ADR 0070).",
+        security,
+        params: merchantParams,
+        body: preferencesSchema.extend({ endpoint: endpointSchema }),
+        response: { 200: preferencesSchema, ...errorResponses },
+      },
+    },
+    async (request) => {
+      const { endpoint, mutedTopics } = request.body;
+      if (!(await setMutedTopics(db, request.params.merchantId, authOf(request).userId, endpoint, mutedTopics))) throw notFound("Dispositivo");
+      return { mutedTopics: [...new Set(mutedTopics)] };
     },
   );
 
