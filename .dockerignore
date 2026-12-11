@@ -11,3 +11,4 @@
 **/*.tsbuildinfo
 .git
 docs
+**/.tmp
