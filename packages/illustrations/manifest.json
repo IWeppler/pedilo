@@ -1,0 +1,51 @@
+{
+  "canvas": 256,
+  "padding": 0.1,
+  "illustrations": [
+    {
+      "name": "almacen",
+      "file": "dist/almacen.webp",
+      "ink": 0.657
+    },
+    {
+      "name": "bebidas",
+      "file": "dist/bebidas.webp",
+      "ink": 0.611
+    },
+    {
+      "name": "cafeteria",
+      "file": "dist/cafeteria.webp",
+      "ink": 0.385
+    },
+    {
+      "name": "emprendedores",
+      "file": "dist/emprendedores.webp",
+      "ink": 0.657
+    },
+    {
+      "name": "farmacia",
+      "file": "dist/farmacia.webp",
+      "ink": 0.657
+    },
+    {
+      "name": "heladeria",
+      "file": "dist/heladeria.webp",
+      "ink": 0.52
+    },
+    {
+      "name": "kiosco",
+      "file": "dist/kiosco.webp",
+      "ink": 0.657
+    },
+    {
+      "name": "panaderia",
+      "file": "dist/panaderia.webp",
+      "ink": 0.657
+    },
+    {
+      "name": "pasteleria",
+      "file": "dist/pasteleria.webp",
+      "ink": 0.593
+    }
+  ]
+}

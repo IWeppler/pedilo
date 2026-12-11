@@ -11,6 +11,7 @@ import { Icon } from "@/components/icon";
 import { Badge, Card, Loading } from "@/components/ui";
 import { api, type Courier, type Offer, useMe, useOffers } from "@/lib/api";
 import { useOfferPush } from "@/lib/push";
+import { track } from "@/lib/analytics-client";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -36,6 +37,7 @@ export default function OffersScreen() {
   const toggle = useMutation({
     mutationFn: (next: boolean) => unwrap(api.PATCH("/v1/courier/me", { body: { available: next } })),
     onSuccess: (data) => {
+      track("courier_availability_changed", { available: data.available });
       // El PATCH no trae los equipos: se conservan los que ya estaban.
       queryClient.setQueryData<Courier | null>(["courier", "me"], (old) => (old ? { ...old, ...data } : old));
       void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
@@ -51,7 +53,8 @@ export default function OffersScreen() {
 
   const accept = useMutation({
     mutationFn: (id: string) => unwrap(api.POST("/v1/courier/offers/{deliveryId}/accept", { params: { path: { deliveryId: id } } })),
-    onSuccess: async () => {
+    onSuccess: async (_data, id) => {
+      track("courier_offer_accepted", { delivery_id: id });
       setMessage(null);
       await queryClient.invalidateQueries({ queryKey: ["courier"] });
       router.navigate("/active");
@@ -75,6 +78,7 @@ export default function OffersScreen() {
 
   const decline = useMutation({
     mutationFn: (id: string) => unwrap(api.POST("/v1/courier/offers/{deliveryId}/decline", { params: { path: { deliveryId: id } } })),
+    onSuccess: (_data, id) => track("courier_offer_declined", { delivery_id: id }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] }),
   });
 

@@ -1,5 +1,5 @@
 import type { paths, PublicProduct } from "@pedilo/api-client";
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, rankSearchResults } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,7 @@ import { Photo } from "@/components/photo";
 import { ProductTile, productPrices } from "@/components/product-tile";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, Centered, ErrorState, Loading } from "@/components/ui";
-import { track } from "@/lib/analytics";
+import { onAnalyticsReady, track } from "@/lib/analytics";
 import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
@@ -59,12 +59,11 @@ export default function MerchantScreen() {
   const jumpingTo = useRef<string | null>(null);
 
   const sections = useMemo<MenuSectionData[]>(() => {
-    const q = normalize(query);
     return (menu.data?.sections ?? [])
       .map((s) => ({
         key: s.id ?? "otros",
         title: s.name,
-        data: s.products.filter((p) => !q || normalize(`${p.name} ${p.description ?? ""}`).includes(q)),
+        data: rankSearchResults(s.products, query, (product) => `${product.name} ${product.description ?? ""}`),
       }))
       .filter((s) => s.data.length > 0);
   }, [menu.data, query]);
@@ -96,7 +95,7 @@ export default function MerchantScreen() {
   const viewedSlug = menu.data?.merchant.slug;
   const viewedOpen = firstBranch?.openNow ?? false;
   useEffect(() => {
-    if (viewedSlug) track("merchant_viewed", { merchant_slug: viewedSlug, is_open: viewedOpen });
+    if (viewedSlug) return onAnalyticsReady(() => track("merchant_viewed", { merchant_slug: viewedSlug, is_open: viewedOpen }));
     // Solo al cambiar de comercio: que abra o cierre mientras mira no es otra visita.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewedSlug]);
@@ -543,13 +542,6 @@ function ProductCard({
     </Pressable>
   );
 }
-
-const normalize = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

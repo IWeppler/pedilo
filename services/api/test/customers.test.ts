@@ -9,6 +9,8 @@ import { bearer, createTestContext, type TestContext } from "./helpers";
 let ctx: TestContext;
 let branchId: string;
 let productId: string;
+let merchantOwner: string;
+let merchantId: string;
 
 type Body = Record<string, unknown>;
 const req = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, opts: { token?: string; payload?: Body; headers?: Record<string, string> } = {}) =>
@@ -36,9 +38,10 @@ beforeAll(async () => {
   ctx = await createTestContext();
   const admin = await ctx.adminToken();
   const owner = (await ctx.tokenFor()).token;
+  merchantOwner = owner;
   const cityId = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Tostado", province: "Santa Fe" } })).json().id;
   const rubro = (await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Kioscos" } })).json().id;
-  const merchantId = (
+  merchantId = (
     await req("POST", "/v1/merchants", {
       token: owner,
       payload: { displayName: "Kiosco Cuentas", legalName: "Ana Gómez", taxId: "20-12345678-6", categoryId: rubro, contactPhone: "3491 123456" },
@@ -243,5 +246,27 @@ describe("analítica de producto (ADR 0062)", () => {
   it("sin perfil, 404", async () => {
     const { token } = await ctx.tokenFor();
     expect((await req("PUT", "/v1/customer/me/analytics", { token, payload: { optOut: true } })).statusCode).toBe(404);
+  });
+
+  it("tracks operational stages and merchant actions, respecting each account's own preference", async () => {
+    const { token } = await register();
+    const orderId = (await placeOrder(token)).json().order.id;
+    const transition = (to: string) => req("POST", `/v1/merchants/${merchantId}/orders/${orderId}/transition`, { token: merchantOwner, payload: { to, reason: null } });
+    expect((await transition("ACCEPTED")).statusCode).toBe(200);
+    expect(captured.find((e) => e.event === "order_progressed" && e.properties.order_id === orderId)).toMatchObject({ properties: {
+      status: "ACCEPTED", from_status: "PLACED", minutes_in_previous_status: expect.any(Number), minutes_since_placed: expect.any(Number), scheduled: false,
+    } });
+    expect(captured.some((e) => e.event === "merchant_order_transitioned" && e.properties.order_id === orderId)).toBe(true);
+    await req("PUT", "/v1/me/analytics/merchant", { token: merchantOwner, payload: { optOut: true } });
+    const previousMerchantEvents = captured.filter((e) => e.event === "merchant_order_transitioned").length;
+    // Accepting an immediate order starts PREPARING automatically.
+    expect((await transition("READY")).statusCode).toBe(200);
+    expect(captured.filter((e) => e.event === "merchant_order_transitioned")).toHaveLength(previousMerchantEvents);
+    expect(captured.some((e) => e.event === "order_progressed" && e.properties.order_id === orderId && e.properties.status === "READY")).toBe(true);
+    await req("PUT", "/v1/customer/me/analytics", { token, payload: { optOut: true } });
+    const before = captured.length;
+    expect((await transition("PICKED_UP")).statusCode).toBe(200);
+    expect(captured).toHaveLength(before);
+    await req("PUT", "/v1/me/analytics/merchant", { token: merchantOwner, payload: { optOut: false } });
   });
 });

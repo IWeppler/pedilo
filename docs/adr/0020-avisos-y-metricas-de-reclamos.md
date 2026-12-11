@@ -24,6 +24,6 @@ Los reclamos (ADR 0019) dependen de que cada parte se entere a tiempo: el comerc
 - **Métricas** (`GET /merchants/{id}/claims/metrics`, `GET /admin/claims/metrics`, últimos N días): pedidos completados, reclamos, reclamos cada 100 pedidos, abiertos, escalados, vencidos sin respuesta (sin contar los de salud o seguridad), mediana de minutos hasta la primera propuesta, monto devuelto y motivos. En el panel, resumen en «Reclamos»; en el admin, tabla por comercio con la mayor tasa primero.
 
 ## Consecuencias
-- **Pendiente para que los avisos al cliente lleguen de verdad**: `eas init` (projectId), credenciales de FCM en EAS y un build de desarrollo o producción. Probarlo en un dispositivo real.
+- **Estado de push Android**: `ar.voyya.customer` está registrado en Firebase; su `google-services.json` está cargado como archivo secreto `GOOGLE_SERVICES_JSON` y la clave de cuenta de servicio FCM V1 está asignada en EAS. Falta generar un build propio y probarlo en un dispositivo real.
 - Los avisos al cliente cubren reclamos; extenderlos al estado del pedido (aceptado, en camino) es directo con el mismo canal.
 - Las métricas se calculan al pedirlas (volumen del piloto). Con más volumen, materializarlas.

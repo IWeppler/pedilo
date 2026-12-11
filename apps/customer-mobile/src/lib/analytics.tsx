@@ -1,73 +1,79 @@
-import type { AnalyticsEventName, AnalyticsEvents } from "@pedilo/domain";
+import { AnalyticsSession, type AnalyticsEventName, type AnalyticsEvents } from "@pedilo/domain";
 import { useSegments } from "expo-router";
-import { PostHog, PostHogProvider } from "posthog-react-native";
+import { PostHog } from "posthog-react-native";
 import { type ReactNode, useEffect } from "react";
+import { AppState, Platform } from "react-native";
+import { kv } from "./storage";
 
-/**
- * Analítica de producto de la app del cliente (backlog 19.2, ADR 0062).
- *
- * - Sin `EXPO_PUBLIC_POSTHOG_KEY` no se manda nada (desarrollo, Expo Go sin configurar).
- * - Se identifica solo por el id de usuario. Nunca nombre, teléfono, email ni dirección.
- * - Pantallas por ruta (`merchant/[slug]`), no por URL: agrupa sin mandar ids sueltos.
- * - Sin grabación de sesiones ni captura de toques: eso es 19.14, aparte.
- * - «No compartir datos de uso» (19.7) apaga el envío acá y, por la API, los eventos del servidor.
- */
-const KEY = process.env.EXPO_PUBLIC_POSTHOG_KEY;
-const HOST = process.env.EXPO_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
+const key = process.env.EXPO_PUBLIC_POSTHOG_KEY;
+let client: PostHog | null = null;
+function getClient(): PostHog {
+  if (client) return client;
+  client = new PostHog(key!, {
+  host: process.env.EXPO_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
+  defaultOptIn: false, captureAppLifecycleEvents: false, enableSessionReplay: false,
+  preloadFeatureFlags: false, disableGeoip: true, flushAt: 20,
+  customStorage: { getItem: kv.get, setItem: kv.set },
+  });
+  client.reset();
+  return client;
+}
+const session = new AnalyticsSession(key ? {
+  optIn: () => getClient().optIn(), optOut: () => client?.optOut(),
+  reset: () => client?.reset(), identify: (id) => { client?.identify(id); },
+  capture: (event, properties) => { client?.capture(event, properties); },
+} : null, "customer");
+let accountId: string | null = null;
 
-const client: PostHog | null = KEY
-  ? new PostHog(KEY, { host: HOST, captureAppLifecycleEvents: true, enableSessionReplay: false, flushAt: 20 })
-  : null;
-void client?.register({ app: "customer" });
-
-/** Manda un evento del plan (packages/domain/src/analytics.ts): uno fuera de la lista no compila. */
 export function track<E extends AnalyticsEventName>(event: E, properties: AnalyticsEvents[E]): void {
-  client?.capture(event, properties);
+  session.track(event, properties);
 }
 
-/** Después de entrar y completar el perfil: une los eventos a la cuenta y respeta su preferencia. */
+// Register before route effects so cold links still emit opening before the first funnel step.
+session.subscribe(() => track("application_opened", { platform: Platform.OS }));
+
+export function onAnalyticsReady(callback: () => void): () => void {
+  callback();
+  return session.subscribe(callback);
+}
+
 export function identifyCustomer(userId: string, optOut: boolean): void {
-  if (!client) return;
-  if (optOut) {
-    void client.optOut();
-    return;
-  }
-  void client.optIn().then(() => client.identify(userId));
+  accountId = userId;
+  void session.configure(userId, optOut);
 }
 
-/** Al salir: lo que siga ya no se une a la cuenta anterior. */
 export function resetAnalytics(): void {
-  client?.reset();
+  accountId = null;
+  void session.configure(null, true);
 }
 
 export function setAnalyticsOptOut(optOut: boolean): void {
-  if (!client) return;
-  void (optOut ? client.optOut() : client.optIn());
+  void session.updateOptOut(accountId, optOut);
 }
 
-/** La ciudad elegida va en todos los eventos: el embudo se corta por ciudad. */
-export function setAnalyticsCity(cityId: string | null): void {
-  if (!client) return;
-  void (cityId ? client.register({ city_id: cityId }) : client.unregister("city_id"));
+export function analyticsAccountIs(id: string | undefined): boolean { return Boolean(id && id === accountId); }
+
+export function setAnalyticsCity(citySlug: string | null): void {
+  session.setContext({ city_slug: citySlug });
 }
 
-/** Pantallas por ruta de expo-router (`(tabs)/index`, `merchant/[slug]`). */
-function ScreenTracker() {
+/** Route templates only: never URLs, search terms, addresses or order tokens. */
+export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const segments = useSegments();
   const screen = segments.join("/") || "index";
   useEffect(() => {
-    void client?.screen(screen);
+    const opened = () => track("application_opened", { platform: Platform.OS });
+    let previous = AppState.currentState;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active" && previous !== "active") opened();
+      previous = next;
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    const viewed = () => track("screen_viewed", { screen });
+    viewed();
+    return session.subscribe(viewed);
   }, [screen]);
-  return null;
-}
-
-export function AnalyticsProvider({ children }: { children: ReactNode }) {
-  if (!client) return <>{children}</>;
-  return (
-    // Las pantallas las manda ScreenTracker (expo-router no usa el contenedor que espera el SDK).
-    <PostHogProvider client={client} autocapture={{ captureScreens: false, captureTouches: false }}>
-      <ScreenTracker />
-      {children}
-    </PostHogProvider>
-  );
+  return <>{children}</>;
 }

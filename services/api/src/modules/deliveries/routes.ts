@@ -104,7 +104,7 @@ const deliverySchema = z.object({
     notes: z.string().nullable(),
     location: latLngSchema.nullable().describe("Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado"),
   }),
-  recipient: z.object({ name: z.string(), phone: z.string() }).nullable(),
+  recipient: z.object({ name: z.string(), phone: z.string().nullable() }).nullable(),
   packageDescription: z.string(),
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
@@ -344,7 +344,8 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         summary: "Avanzar el estado de mi reparto",
         description:
           "Solo las acciones de `courierDeliveryActions` (@pedilo/domain). `eventId` lo genera la app por acción: " +
-          "reintentar con el mismo no duplica nada (SPEC §9.3). Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED.",
+          "reintentar con el mismo no duplica nada (SPEC §9.3). El teléfono del destinatario se oculta al terminar el reparto. " +
+          "Entregado con PIN: 409 PIN_INVALID (con `attemptsLeft`) o PIN_LOCKED.",
         security,
         params: deliveryParams,
         body: z.object({

@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
 import type { FastifyBaseLogger } from "fastify";
+import { track } from "./analytics";
 
 /**
  * Corre `run` cada `intervalMs` dentro del proceso de la API, sin ejecuciones superpuestas.
@@ -21,15 +22,25 @@ export function startIntervalWorker(opts: {
 
   let running: Promise<void> | null = null;
   let stopped = false;
+  let lastAnalyticsAt = 0;
 
   const sweep = async () => {
+    const startedAt = performance.now();
+    let total = 0;
+    let success = false;
     try {
-      let total = 0;
       for (let n = await run(); n > 0 && !stopped; n = await run()) total += n;
+      success = true;
       if (total > 0) log.info({ worker: name, processed: total }, "worker procesó elementos");
     } catch (err) {
       log.error({ err, worker: name }, "falló el worker; se reintenta en el próximo ciclo");
       Sentry.captureException(err, { tags: { worker: name } });
+    } finally {
+      // Empty successful sweeps are heartbeats, at most once every five minutes per worker.
+      if (!success || total > 0 || Date.now() - lastAnalyticsAt >= 5 * 60_000) {
+        lastAnalyticsAt = Date.now();
+        track("system:api", "worker_run", { worker: name, success, duration_ms: Math.round(performance.now() - startedAt), processed: total });
+      }
     }
   };
 

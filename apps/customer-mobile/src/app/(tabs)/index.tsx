@@ -1,22 +1,25 @@
-import type { CityMerchant } from "@pedilo/api-client";
-import { addressTitle, formatARSWhole, isOrderFinal } from "@pedilo/domain";
+import { type CityMerchant, unwrap } from "@pedilo/api-client";
+import { addressTitle, formatARSWhole, isOrderFinal, normalizeSearch, priceSelection, rankSearchResults } from "@pedilo/domain";
 import { Redirect, useRouter } from "expo-router";
+import { Image } from "expo-image";
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
-import { categoryIcon, foodTypeEmoji, Icon, type IconName, rubroEmoji } from "@/components/icon";
+import { categoryIcon, foodTypeEmoji, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
 import { OfferRow } from "@/components/offer-row";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
 import { Button, ErrorState, Loading } from "@/components/ui";
-import { useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useFoodTypes, useMerchantCategories } from "@/lib/api";
+import { api, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
+import { type CartLine, useCart } from "@/lib/cart";
 import { useCity } from "@/lib/city";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
+import { useAuth } from "@/lib/auth";
 
 // ---------------------------------------------------------------------------
 // Orden y filtros de la lista de comercios (ADR 0028)
@@ -57,10 +60,15 @@ const COMPLETED = new Set(["DELIVERED", "PICKED_UP"]);
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
   const { city, ready } = useCity();
+  const { cart, loaded: cartLoaded, replaceWith } = useCart();
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   // Lo elegido en «¿Qué tenés ganas de pedir?»: un tipo de comida (ADR 0027) o un rubro. Uno a la vez.
-  const [pick, setPick] = useState<{ kind: "food" | "rubro"; id: string } | null>(null);
+  const homeCategories = useHomeCategories();
+  const [selectedPick, setPick] = useState<{ kind: "food" | "rubro"; id: string } | null>(null);
+  const pick = selectedPick && (!homeCategories.data || homeCategories.data.some((category) => category.id === selectedPick.id)) ? selectedPick : null;
   const foodTypeId = pick?.kind === "food" ? pick.id : null;
   const rubroId = pick?.kind === "rubro" ? pick.id : null;
   const [query, setQuery] = useState("");
@@ -71,13 +79,128 @@ export default function HomeScreen() {
   const [sheet, setSheet] = useState<"sort" | "localType" | "price" | null>(null);
 
   const categories = useMerchantCategories();
-  const foodTypes = useFoodTypes();
   const merchants = useCityMerchants(city?.slug ?? null, foodTypeId, rubroId);
   const dishes = useCityDishes(city?.slug ?? null);
+  const popularProducts = useCityPopularProducts(city?.slug ?? null);
+  const exploreDishes = useMemo(() => {
+    const popular = new Set((popularProducts.data ?? []).map((product) => product.productId));
+    return (dishes.data ?? []).filter((dish) => !popular.has(dish.productId));
+  }, [dishes.data, popularProducts.data]);
   const offers = useCityOffers(city?.slug ?? null);
   const banners = useCityBanners(city?.slug ?? null);
   const accountOrders = useAccountOrders(true);
+  const customerFavorites = useCustomerFavorites(Boolean(user));
+  const toggleFavorite = useToggleCustomerFavorite();
+  const favoriteIds = new Set(customerFavorites.data?.merchantIds ?? []);
   const { selected: address } = useDeliveryAddress();
+
+  const buildCartFromOrder = async (order: NonNullable<typeof accountOrders.data>[number]) => {
+    setReorderingId(order.id);
+    try {
+      const previous = await unwrap(api.GET("/v1/public/orders/{orderId}", {
+        params: { path: { orderId: order.id }, header: { "x-order-token": order.trackingToken } },
+      }));
+      const menu = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug: order.merchantSlug } } }));
+      const branch = menu.merchant.branches.find((candidate) => candidate.id === previous.branch.id) ?? menu.merchant.branches[0];
+      if (!branch) {
+        Alert.alert("No se puede pedir acá", "Este comercio no tiene una sucursal disponible para tomar pedidos.");
+        return;
+      }
+
+      const products = new Map(menu.sections.flatMap((section) => section.products).map((product) => [product.id, product]));
+      const lines: Omit<CartLine, "key">[] = [];
+      let unavailable = 0;
+
+      for (const item of previous.items) {
+        const productMatches = [...products.values()].filter((candidate) => candidate.name === item.productName);
+        const product = (item.productId ? products.get(item.productId) : undefined)
+          ?? (productMatches.length === 1 ? productMatches[0] : undefined);
+        if (!product) {
+          unavailable++;
+          continue;
+        }
+
+        const modifiers: { modifierId: string; quantity: number }[] = [];
+        const savedModifiers: { modifierId: string | null; groupName: string; name: string; quantity: number }[] = item.options;
+        let optionsChanged = false;
+        for (const saved of savedModifiers) {
+          const byId = saved.modifierId
+            ? product.modifierGroups.flatMap((group) => group.modifiers).find((modifier) => modifier.id === saved.modifierId)
+            : undefined;
+          const byName = product.modifierGroups
+            .find((group) => normalizeSearch(group.name) === normalizeSearch(saved.groupName))
+            ?.modifiers.find((modifier) => normalizeSearch(modifier.name) === normalizeSearch(saved.name));
+          const current = byId ?? byName;
+          if (!current) {
+            optionsChanged = true;
+            break;
+          }
+          modifiers.push({ modifierId: current.id, quantity: saved.quantity });
+        }
+
+        const variant = (item.variantId ? product.variants.find((candidate) => candidate.id === item.variantId) : undefined)
+          ?? (item.variantName ? product.variants.find((candidate) => candidate.name === item.variantName) : undefined);
+        const selection = optionsChanged
+          ? { ok: false as const }
+          : priceSelection(product, { variantId: variant?.id ?? null, modifiers });
+        if (!selection.ok) {
+          unavailable++;
+          continue;
+        }
+
+        lines.push({
+          productId: product.id,
+          productName: product.name,
+          imageUrl: product.imageUrl,
+          variantId: selection.variantId,
+          variantName: variant?.name ?? null,
+          modifiers: modifiers.map(({ modifierId, quantity }) => {
+            const current = product.modifierGroups.flatMap((group) => group.modifiers).find((modifier) => modifier.id === modifierId)!;
+            return { modifierId, name: current.name, quantity, priceDeltaMinor: current.priceDeltaMinor };
+          }),
+          quantity: item.quantity,
+          unitPriceMinor: selection.unitPriceMinor,
+          notes: item.notes,
+        });
+      }
+
+      if (lines.length === 0) {
+        Alert.alert("No se pudo armar el carrito", "Los productos del pedido anterior ya no están disponibles con las mismas opciones.");
+        return;
+      }
+
+      replaceWith({ merchantSlug: menu.merchant.slug, merchantName: menu.merchant.displayName, branchId: branch.id }, lines);
+      const branchChanged = branch.id !== previous.branch.id;
+      if (unavailable > 0 || branchChanged) {
+        const details = [
+          `${lines.length} ${lines.length === 1 ? "producto quedó" : "productos quedaron"} en el carrito.`,
+          unavailable > 0 ? `${unavailable} ${unavailable === 1 ? "producto ya no está" : "productos ya no están"} disponibles con las mismas opciones.` : "",
+          branchChanged ? "Usamos la sucursal disponible actualmente." : "",
+          "Revisá el carrito, los precios y la forma de entrega antes de confirmar.",
+        ].filter(Boolean).join(" ");
+        Alert.alert("Revisá el pedido", details, [{ text: "Ir al carrito", onPress: () => router.push("/cart") }]);
+      } else {
+        router.push("/cart");
+      }
+    } catch {
+      Alert.alert("No pudimos repetir el pedido", "Revisá tu conexión e intentá de nuevo.");
+    } finally {
+      setReorderingId(null);
+    }
+  };
+
+  const repeatOrder = (order: NonNullable<typeof accountOrders.data>[number]) => {
+    if (!cartLoaded || reorderingId) return;
+    const proceed = () => void buildCartFromOrder(order);
+    if (cart?.lines.length) {
+      Alert.alert("¿Reemplazar el carrito?", "Pedir de nuevo va a reemplazar los productos que ya tenés cargados.", [
+        { text: "Seguir con mi carrito", style: "cancel" },
+        { text: "Reemplazar", style: "destructive", onPress: proceed },
+      ]);
+    } else {
+      proceed();
+    }
+  };
 
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
   const activeOrders = (accountOrders.data ?? []).filter((o) => !isOrderFinal(o.status)).length;
@@ -87,17 +210,15 @@ export default function HomeScreen() {
     return (accountOrders.data ?? []).filter((o) => COMPLETED.has(o.status) && !seen.has(o.merchantSlug) && seen.add(o.merchantSlug)).slice(0, 8);
   }, [accountOrders.data]);
 
-  const searching = normalize(query).length > 0;
+  const searching = normalizeSearch(query).length > 0;
   const filtersActive = sort !== "suggested" || localType !== null || price !== null || toggles.size > 0;
   const results = useMemo(() => {
-    const q = normalize(query);
-    const list = (merchants.data ?? []).filter(
+    const list = rankSearchResults((merchants.data ?? []).filter(
       (m) =>
-        (!q || normalize(m.displayName).includes(q)) &&
         (!localType || m.categoryId === localType) &&
         (!price || m.priceLevel === price) &&
         TOGGLES.every((tg) => !toggles.has(tg.id) || tg.test(m)),
-    );
+    ), query, (merchant) => merchant.displayName);
     if (sort === "rating") {
       return [...list].sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
     }
@@ -118,14 +239,17 @@ export default function HomeScreen() {
   if (!city) return <Redirect href="/city" />;
 
   const openMerchant = (slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } });
-  const foodTypeName = foodTypeId ? foodTypes.data?.find((c) => c.id === foodTypeId)?.name : undefined;
-  const rubroName = rubroId ? categoryById.get(rubroId)?.name : undefined;
-  // «Gastronomía» ya está desglosada en los tipos de comida: no se repite en la fila.
-  const rubros = (categories.data ?? []).filter((c) => c.slug !== "gastronomia");
-  const choices = [
-    ...(foodTypes.data ?? []).map((c) => ({ kind: "food" as const, id: c.id, label: c.name, emoji: foodTypeEmoji(c.slug) })),
-    ...rubros.map((c) => ({ kind: "rubro" as const, id: c.id, label: c.name, emoji: rubroEmoji(c.slug) })),
-  ];
+  const foodTypeName = foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
+  const rubroName = rubroId ? homeCategories.data?.find((c) => c.id === rubroId)?.name : undefined;
+  const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
+    ? { kind: "food" as const, id: c.id, label: c.name, emoji: foodTypeEmoji(c.slug), illustration: undefined }
+    : {
+      kind: "rubro" as const,
+      id: c.id,
+      label: c.name,
+      emoji: rubroEmoji(c.slug),
+      illustration: rubroIllustration(c.slug),
+    });
   const togglePick = (kind: "food" | "rubro", id: string) => setPick((cur) => (cur?.kind === kind && cur.id === id ? null : { kind, id }));
   const toggle = (id: Toggle) =>
     setToggles((cur) => {
@@ -159,7 +283,7 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={merchants.isRefetching}
-            onRefresh={() => void Promise.all([merchants.refetch(), dishes.refetch(), accountOrders.refetch(), banners.refetch()])}
+            onRefresh={() => void Promise.all([merchants.refetch(), homeCategories.refetch(), dishes.refetch(), popularProducts.refetch(), accountOrders.refetch(), banners.refetch(), customerFavorites.refetch()])}
             tintColor={t.primary}
           />
         }
@@ -206,7 +330,6 @@ export default function HomeScreen() {
         </View>
 
         {/* Tipos de comida y rubros, en una sola fila */}
-        {choices.length > 0 && (
           <>
             <SectionHeader title="¿Qué tenés ganas de pedir?" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -216,13 +339,13 @@ export default function HomeScreen() {
                   key={`${c.kind}-${c.id}`}
                   label={c.label}
                   emoji={c.emoji}
+                  illustration={c.illustration}
                   selected={pick?.kind === c.kind && pick.id === c.id}
                   onPress={() => togglePick(c.kind, c.id)}
                 />
               ))}
             </ScrollView>
           </>
-        )}
 
         {/* Banners de los comercios (ADR 0048), con la etiqueta «Publicidad» */}
         {browsing && (banners.data?.length ?? 0) > 0 && <BannerCarousel banners={banners.data!} onOpen={openMerchant} />}
@@ -258,18 +381,38 @@ export default function HomeScreen() {
             <SectionHeader title="Volver a pedir" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
               {reorders.map((o) => (
-                <ReorderCard key={o.id} merchantName={o.merchantName} items={o.itemsSummary} onPress={() => openMerchant(o.merchantSlug)} />
+                <ReorderCard
+                  key={o.id}
+                  merchantName={o.merchantName}
+                  items={o.itemsSummary}
+                  loading={reorderingId === o.id}
+                  disabled={!cartLoaded || reorderingId !== null}
+                  onPress={() => repeatOrder(o)}
+                />
               ))}
             </ScrollView>
           </>
         )}
 
-        {/* Platos para probar: lo que abre el apetito */}
-        {browsing && (dishes.data?.length ?? 0) > 0 && (
+        {browsing && (popularProducts.data?.length ?? 0) > 0 && (
+          <>
+            <SectionHeader title="Lo más pedido" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} decelerationRate="fast">
+              {popularProducts.data!.map((product) => (
+                <DishCard key={product.productId} name={product.name} imageUrl={product.imageUrl}
+                  priceMinor={product.fromPriceMinor} merchantName={product.merchant.name} open={product.merchant.openNow}
+                  onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: product.merchant.slug, productId: product.productId } })} />
+              ))}
+            </ScrollView>
+          </>
+        )}
+
+        {/* Platos para probar: sin repetir los productos destacados por pedidos. */}
+        {browsing && exploreDishes.length > 0 && (
           <>
             <SectionHeader title="Platos para probar" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} decelerationRate="fast">
-              {dishes.data!.map((d) => (
+              {exploreDishes.map((d) => (
                 <DishCard
                   key={d.productId}
                   name={d.name}
@@ -286,8 +429,12 @@ export default function HomeScreen() {
 
         {/* Comercios: una sola lista, con orden y filtros en una fila deslizable */}
         <SectionHeader title={listTitle} />
+        {toggleFavorite.isError && <Text accessibilityRole="alert" style={{ color: t.danger, marginHorizontal: space.lg }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {filtersActive && <FilterChip label="Limpiar" icon="close" onPress={clearFilters} />}
+          {TOGGLES.filter((tg) => tg.id === "freeDelivery" || tg.id === "pickup").map((tg) => (
+            <FilterChip key={tg.id} label={tg.label} selected={toggles.has(tg.id)} onPress={() => toggle(tg.id)} />
+          ))}
           <FilterChip label={(sorts.find((s) => s.id === sort) ?? sorts[0]!).label} icon="filter" selected={sort !== "suggested"} dropdown onPress={() => setSheet("sort")} />
           <FilterChip
             label={localType ? (categoryById.get(localType)?.name ?? "Tipo de local") : "Tipo de local"}
@@ -296,7 +443,7 @@ export default function HomeScreen() {
             onPress={() => setSheet("localType")}
           />
           <FilterChip label={price ? PRICE_LABEL[price] : "Precio"} selected={price !== null} dropdown onPress={() => setSheet("price")} />
-          {toggles_.map((tg) => (
+          {toggles_.filter((tg) => tg.id !== "freeDelivery" && tg.id !== "pickup").map((tg) => (
             <FilterChip key={tg.id} label={tg.label} selected={toggles.has(tg.id)} onPress={() => toggle(tg.id)} />
           ))}
         </ScrollView>
@@ -341,6 +488,9 @@ export default function HomeScreen() {
                   merchant={m}
                   categorySlug={categoryById.get(m.categoryId)?.slug}
                   categoryName={categoryById.get(m.categoryId)?.name}
+                  favorite={favoriteIds.has(m.id)}
+                  favoritePending={toggleFavorite.isPending && toggleFavorite.variables?.merchantId === m.id}
+                  onToggleFavorite={() => toggleFavorite.mutate({ merchantId: m.id, favorite: !favoriteIds.has(m.id) })}
                   onPress={() => openMerchant(m.slug)}
                 />
               ))
@@ -393,8 +543,20 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
-/** Tipo de comida o rubro: emoji en un círculo y el nombre en una sola línea. */
-function FoodTypePill({ label, emoji, selected, onPress }: { label: string; emoji: string; selected: boolean; onPress: () => void }) {
+/** Tipo de comida o rubro: su ilustración (o el emoji si no tiene) en un círculo y el nombre en una sola línea. */
+function FoodTypePill({
+  label,
+  emoji,
+  illustration,
+  selected,
+  onPress,
+}: {
+  label: string;
+  emoji: string;
+  illustration?: number;
+  selected: boolean;
+  onPress: () => void;
+}) {
   const t = useTheme();
   return (
     <Pressable
@@ -405,9 +567,13 @@ function FoodTypePill({ label, emoji, selected, onPress }: { label: string; emoj
       style={({ pressed }) => [styles.pill, { opacity: pressed ? 0.7 : 1 }]}
     >
       <View style={[styles.pillIcon, { backgroundColor: selected ? t.accentSoft : t.surface, borderColor: selected ? t.accent : "transparent" }]}>
-        <Text style={styles.pillEmoji} aria-hidden>
-          {emoji}
-        </Text>
+        {illustration ? (
+          <Image source={illustration} style={styles.pillIllustration} contentFit="contain" aria-hidden />
+        ) : (
+          <Text style={styles.pillEmoji} aria-hidden>
+            {emoji}
+          </Text>
+        )}
       </View>
       <Text style={[styles.pillText, { color: selected ? t.text : t.muted, fontWeight: selected ? "700" : "500" }]} numberOfLines={1}>
         {label}
@@ -417,14 +583,16 @@ function FoodTypePill({ label, emoji, selected, onPress }: { label: string; emoj
 }
 
 /** «Volver a pedir»: el comercio y lo que pediste la última vez. Abre su menú. */
-function ReorderCard({ merchantName, items, onPress }: { merchantName: string; items: string; onPress: () => void }) {
+function ReorderCard({ merchantName, items, loading, disabled, onPress }: { merchantName: string; items: string; loading: boolean; disabled: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Volver a pedir en ${merchantName}: ${items}`}
-      style={({ pressed }) => [styles.reorder, { backgroundColor: t.surface, opacity: pressed ? 0.75 : 1 }]}
+      accessibilityState={{ disabled, busy: loading }}
+      disabled={disabled}
+      style={({ pressed }) => [styles.reorder, { backgroundColor: t.surface, opacity: disabled ? 0.55 : pressed ? 0.75 : 1 }]}
     >
       <Text style={[styles.reorderName, { color: t.text }]} numberOfLines={1}>
         {merchantName}
@@ -432,7 +600,7 @@ function ReorderCard({ merchantName, items, onPress }: { merchantName: string; i
       <Text style={[styles.reorderItems, { color: t.muted }]} numberOfLines={2}>
         {items}
       </Text>
-      <Text style={[styles.reorderCta, { color: t.text }]}>Pedir de nuevo</Text>
+      <Text style={[styles.reorderCta, { color: t.text }]}>{loading ? "Armando carrito…" : "Pedir de nuevo"}</Text>
     </Pressable>
   );
 }
@@ -450,7 +618,7 @@ function DishCard({
   onPress,
 }: {
   name: string;
-  imageUrl: string;
+  imageUrl: string | null;
   priceMinor: number;
   merchantName: string;
   open: boolean;
@@ -580,11 +748,17 @@ function MerchantRow({
   merchant: m,
   categorySlug,
   categoryName,
+  favorite,
+  favoritePending,
+  onToggleFavorite,
   onPress,
 }: {
   merchant: CityMerchant;
   categorySlug: string | undefined;
   categoryName: string | undefined;
+  favorite: boolean;
+  favoritePending: boolean;
+  onToggleFavorite: () => void;
   onPress: () => void;
 }) {
   const t = useTheme();
@@ -592,12 +766,13 @@ function MerchantRow({
   const eta = etaLabel(m);
   const closed = m.openNow ? null : closedLabel(m);
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[m.displayName, m.isNew ? "nuevo en Pedilo" : null, m.openNow && m.delayMinutes != null ? "con demora" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
-      style={({ pressed }) => [styles.merchant, { opacity: pressed ? 0.6 : 1 }]}
-    >
+    <View style={styles.merchant}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={[m.displayName, m.isNew ? "nuevo en Voyya" : null, m.openNow && m.delayMinutes != null ? "con demora" : null, m.openNow ? eta ?? "abierto" : closed].filter(Boolean).join(", ")}
+        style={({ pressed }) => [styles.merchantMain, { opacity: pressed ? 0.65 : 1 }]}
+      >
       <View style={[styles.merchantLogo, { backgroundColor: t.surface }]}>
         <Photo
           url={m.logoUrl}
@@ -625,6 +800,11 @@ function MerchantRow({
               <Text style={[styles.newTagText, { color: t.accent }]}>Nuevo</Text>
             </View>
           )}
+          {m.scheduledOnly && (
+            <View style={[styles.newTag, { backgroundColor: t.surface }]}>
+              <Text style={[styles.newTagText, { color: t.text }]}>Solo programados</Text>
+            </View>
+          )}
         </View>
         <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
           {m.rating && (
@@ -646,7 +826,19 @@ function MerchantRow({
           </View>
         )}
       </View>
-    </Pressable>
+      </Pressable>
+      <Pressable
+        onPress={onToggleFavorite}
+        disabled={favoritePending}
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? `Quitar ${m.displayName} de favoritos` : `Guardar ${m.displayName} en favoritos`}
+        accessibilityState={{ selected: favorite, disabled: favoritePending }}
+        hitSlop={8}
+        style={({ pressed }) => [styles.favorite, { backgroundColor: favorite ? t.accentSoft : t.surface, opacity: pressed || favoritePending ? 0.65 : 1 }]}
+      >
+        <Icon name={favorite ? "heartFilled" : "heart"} size={21} color={favorite ? t.accent : t.muted} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -668,13 +860,6 @@ function EmptyResults({ t, message, onClear }: { t: Theme; message: string; onCl
     </View>
   );
 }
-
-const normalize = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -711,6 +896,7 @@ const styles = StyleSheet.create({
   pill: { alignItems: "center", gap: 6, minWidth: 68 },
   pillIcon: { width: 60, height: 60, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   pillEmoji: { fontSize: 28, lineHeight: 34 },
+  pillIllustration: { width: 48, height: 48 },
   pillText: { fontSize: 13, lineHeight: 16, textAlign: "center" },
 
   rateNudge: { marginHorizontal: space.lg, marginTop: space.lg, borderRadius: radius.md, padding: space.md, gap: 4 },
@@ -738,6 +924,8 @@ const styles = StyleSheet.create({
   state: { paddingVertical: space.xl * 2 },
   list: { paddingHorizontal: space.lg },
   merchant: { flexDirection: "row", gap: space.md, paddingVertical: space.md },
+  merchantMain: { flex: 1, minWidth: 0, flexDirection: "row", gap: space.md },
+  favorite: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   merchantLogo: { width: 64, height: 64, borderRadius: radius.md, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   merchantBody: { flex: 1, gap: 3 },
   merchantTop: { flexDirection: "row", alignItems: "center", gap: space.sm },

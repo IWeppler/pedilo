@@ -1,5 +1,5 @@
 import { OrderStatus, type PaymentMethod } from "@pedilo/domain";
-import { and, eq, gte, inArray, isNotNull, min } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, min, ne } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
 import { commissionEntries } from "../billing/schema";
@@ -84,7 +84,7 @@ export async function earningsReport(
     db
       .select({ amountMinor: commissionEntries.amountMinor, at: commissionEntries.createdAt })
       .from(commissionEntries)
-      .where(and(eq(commissionEntries.merchantId, merchantId), gte(commissionEntries.createdAt, since))),
+      .where(and(eq(commissionEntries.merchantId, merchantId), gte(commissionEntries.createdAt, since), ne(commissionEntries.kind, "SERVICE_FEE"))),
     db
       .select({ amountMinor: claims.refundedMinor, at: claims.refundedAt })
       .from(claims)
@@ -98,6 +98,7 @@ export async function earningsReport(
           id: orders.id,
           status: orders.status,
           totalMinor: orders.totalMinor,
+          serviceFeeMinor: orders.serviceFeeMinor,
           deliveryFeeMinor: orders.deliveryFeeMinor,
           paymentMethod: orders.paymentMethod,
         })
@@ -124,14 +125,15 @@ export async function earningsReport(
     const order = orderById.get(c.orderId);
     const b = c.at ? bucket(c.at) : null;
     if (!order || !b) continue;
+    const merchantSaleMinor = order.totalMinor - order.serviceFeeMinor;
     b.period.orders += 1;
-    b.period.salesMinor += order.totalMinor;
+    b.period.salesMinor += merchantSaleMinor;
     b.period.deliveryFeesMinor += order.deliveryFeeMinor;
     if (b.period === totals) {
       const day = current.get(b.date)!;
       day.orders += 1;
-      day.salesMinor += order.totalMinor;
-      salesByPaymentMethod[order.paymentMethod] += order.totalMinor;
+      day.salesMinor += merchantSaleMinor;
+      salesByPaymentMethod[order.paymentMethod] += merchantSaleMinor;
     }
   }
   for (const e of entries) {

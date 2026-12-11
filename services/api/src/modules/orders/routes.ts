@@ -26,6 +26,8 @@ import {
   quoteOrder,
   registerOrderPushToken,
   listMerchantOrders,
+  listPaymentDifferences,
+  reportMerchantPaymentDifference,
   requestOrderDelivery,
   transitionMerchantOrder,
   uploadTransferReceipt,
@@ -46,6 +48,7 @@ const orderSchema = z.object({
   paymentMethod: z.enum(["MERCADO_PAGO", "CASH", "TRANSFER"]),
   paymentStatus: z.string(),
   customer: z.object({ name: z.string(), phone: z.string() }),
+  recipient: z.object({ name: z.string(), phone: z.string() }).nullable(),
   delivery: z
     .object({
       zoneName: z.string(),
@@ -58,7 +61,9 @@ const orderSchema = z.object({
   items: z.array(
     z.object({
       id: z.uuid(),
+      productId: z.uuid().nullable().describe("Identificador actual del producto, si sigue existiendo"),
       productName: z.string(),
+      variantId: z.uuid().nullable().describe("Variante elegida, si se puede volver a identificar"),
       variantName: z.string().nullable(),
       unitPriceMinor: z.number().int(),
       quantity: z.number().int(),
@@ -66,7 +71,7 @@ const orderSchema = z.object({
       notes: z.string().nullable(),
       comboItems: z.array(z.object({ name: z.string(), quantity: z.number().int() })).describe("Combo (ADR 0046): lo que trae; vacío si no es combo"),
       options: z.array(
-        z.object({ groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
+        z.object({ modifierId: z.uuid().nullable(), groupName: z.string(), name: z.string(), quantity: z.number().int(), priceDeltaMinor: z.number().int() }),
       ),
     }),
   ),
@@ -158,7 +163,7 @@ const deliverySchema = z.object({
     notes: z.string().nullable(),
     location: latLngSchema.nullable().describe("Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado"),
   }),
-  recipient: z.object({ name: z.string(), phone: z.string() }).nullable(),
+  recipient: z.object({ name: z.string(), phone: z.string().nullable() }).nullable(),
   packageDescription: z.string(),
   courierFeeMinor: z.number().int(),
   tipMinor: z.number().int(),
@@ -238,6 +243,11 @@ const createOrderBody = z.object({
   merchantSlug: z.string().min(1).max(100),
   branchId: z.uuid(),
   fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
+  recipient: z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().regex(/^[0-9+()\s-]{8,24}$/, "Teléfono inválido")
+      .refine((value) => value.replace(/\D/g, "").length >= 8, "Teléfono inválido"),
+  }).nullable().optional().describe("Nombre y teléfono de otra persona que recibe el envío; no cambia los datos del cliente"),
   deliveryZoneId: z.uuid().optional(),
   deliveryAddress: z
     .object({
@@ -331,7 +341,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         summary: "Crear un pedido (cliente registrado; efectivo, transferencia o tarjeta; inmediato o programado)",
         description:
           "Requiere sesión y perfil completo: 401 sin sesión, 403 PROFILE_REQUIRED sin nombre y teléfono (ADR 0026). " +
-          "El nombre y el teléfono del pedido son los del perfil. " +
+          "El nombre y el teléfono del cliente son los del perfil. recipient permite indicar otra persona que recibe el envío. " +
           "Reusar la Idempotency-Key de otro cliente: 409 IDEMPOTENCY_KEY_REUSED. " +
           "La API recalcula precios, disponibilidad, horario, zona y mínimo. Errores de negocio: 409 con `details.reason` " +
           "(BRANCH_CLOSED, PRODUCT_UNAVAILABLE, ITEM_INVALID, MIN_ORDER_NOT_MET, PICKUP_NOT_AVAILABLE, DELIVERY_NOT_AVAILABLE, " +
@@ -731,6 +741,34 @@ export const orderRoutes: FastifyPluginAsyncZod<{
       );
     },
   );
+
+  app.get("/admin/payment-differences", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["orders"],
+      security,
+      response: { 200: z.array(z.object({
+        orderId: z.uuid(), orderCode: z.string(), merchantName: z.string(), paymentStatus: z.string(),
+        collectedMinor: z.number().int(), totalMinor: z.number().int(), reason: z.string(), reportedAt: z.string(),
+      })), ...errorResponses },
+    },
+  }, () => listPaymentDifferences(db));
+
+  app.post("/merchants/:merchantId/orders/:orderId/payment/difference", {
+    onRequest: requireAuth,
+    schema: {
+      tags: ["orders"],
+      security,
+      params: merchantParams.extend({ orderId: z.uuid() }),
+      body: z.object({ collectedMinor: z.number().int().nonnegative().max(2_147_483_647), reason: z.string().trim().min(1).max(300) }),
+      response: { 200: z.object({ saved: z.literal(true) }), ...errorResponses },
+    },
+  }, async (request) => {
+    await reportMerchantPaymentDifference(db, request.params.merchantId, request.params.orderId, {
+      userId: authOf(request).userId, requestId: request.id,
+    }, request.body);
+    return { saved: true as const };
+  });
 
   app.post(
     "/merchants/:merchantId/orders/:orderId/payment/confirm",

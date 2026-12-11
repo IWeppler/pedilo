@@ -2,7 +2,7 @@ import { unwrap } from "@pedilo/api-client";
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PickupRating } from "@/components/pickup-rating";
@@ -10,9 +10,11 @@ import { Text } from "@/components/text";
 import { Button, Card, Field, Loading } from "@/components/ui";
 import { api, type Courier, useBalances, useMe, useMyDeliveries } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useUsageSharing } from "@/lib/analytics";
 import { font, space, useTheme } from "@/lib/theme";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 /** Perfil, tarifa mínima e historial de repartos terminados. */
 export default function ProfileScreen() {
@@ -22,6 +24,7 @@ export default function ProfileScreen() {
   const me = useMe();
   const done = useMyDeliveries("done");
   const balances = useBalances();
+  const usage = useUsageSharing();
   const ratings = useQuery({ queryKey: ["courier", "ratings"], queryFn: () => unwrap(api.GET("/v1/courier/ratings")) });
   const [minFee, setMinFee] = useState<string | null>(null);
 
@@ -37,6 +40,14 @@ export default function ProfileScreen() {
   const c = me.data;
   const minFeeValue = minFee ?? String(c.minFeeMinor / 100);
   const parsed = Math.round(Number(minFeeValue.replace(",", ".")) * 100);
+  const today = dayKey(new Date());
+  const todayDeliveries = (done.data ?? []).filter((d) => {
+    const completedAt = d.deliveredAt ?? (d.status === "DELIVERY_FAILED" ? d.updatedAt : null);
+    return completedAt !== null && dayKey(new Date(completedAt)) === today;
+  });
+  const todayCompleted = todayDeliveries.filter((d) => d.status === "DELIVERED");
+  const todayFailed = todayDeliveries.filter((d) => d.status === "DELIVERY_FAILED");
+  const todayGenerated = todayCompleted.reduce((n, d) => n + d.courierFeeMinor + d.tipMinor, 0);
   const earned = (done.data ?? []).filter((d) => d.status === "DELIVERED").reduce((n, d) => n + d.courierFeeMinor + d.tipMinor, 0);
 
   return (
@@ -50,6 +61,33 @@ export default function ProfileScreen() {
             {email ? ` · ${email}` : ""}
           </Text>
         </Card>
+
+        <View style={{ gap: space.sm }}>
+          <Text style={[styles.section, { color: t.text }]}>Resumen de hoy</Text>
+          <Card>
+            {done.isPending ? (
+              <Text style={{ color: t.muted }}>Cargando tus repartos de hoy…</Text>
+            ) : done.isError ? (
+              <Text style={{ color: t.danger }}>No pudimos cargar el resumen. Revisá tu conexión.</Text>
+            ) : (
+              <>
+                <View style={styles.row}>
+                  <Text style={{ color: t.text, fontWeight: "700" }}>Entregados</Text>
+                  <Text style={{ color: t.text, fontWeight: "800" }}>{todayCompleted.length}</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text style={{ color: t.text, fontWeight: "700" }}>No entregados</Text>
+                  <Text style={{ color: t.text, fontWeight: "800" }}>{todayFailed.length}</Text>
+                </View>
+                <View style={[styles.row, { marginTop: space.xs }]}>
+                  <Text style={{ color: t.text, fontWeight: "700" }}>Generado</Text>
+                  <Text style={{ color: t.success, fontWeight: "800" }}>{formatARS(todayGenerated)}</Text>
+                </View>
+                <Text style={{ color: t.muted, fontSize: 12 }}>Incluye tarifa y propinas de las entregas de hoy. El pago lo registra el comercio.</Text>
+              </>
+            )}
+          </Card>
+        </View>
 
         <Card>
           <Field
@@ -145,6 +183,18 @@ export default function ProfileScreen() {
           {done.data?.length === 0 && <Text style={{ color: t.muted }}>Todavía no hiciste repartos.</Text>}
         </Card>
 
+        <Card>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontWeight: "700" }}>Compartir datos de uso</Text>
+              <Text style={{ color: t.muted, fontSize: 13 }}>Nos ayuda a mejorar la app. Sin tu nombre, teléfono, direcciones ni ubicación GPS.</Text>
+            </View>
+            <Switch value={usage.sharing} disabled={!usage.preference.data || usage.save.isPending}
+              onValueChange={(value) => usage.save.mutate(value)} accessibilityLabel="Compartir datos de uso"
+              trackColor={{ true: t.accent, false: t.border }} />
+          </View>
+          {(usage.save.isError || usage.preference.isError) && <Text style={{ color: t.danger }}>No pudimos guardar o cargar tu preferencia. Revisá tu conexión.</Text>}
+        </Card>
         <Button label="Cerrar sesión" variant="outline" onPress={() => void signOut()} />
       </ScrollView>
     </SafeAreaView>

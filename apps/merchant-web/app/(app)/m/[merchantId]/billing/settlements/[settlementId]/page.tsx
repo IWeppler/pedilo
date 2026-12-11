@@ -19,7 +19,7 @@ export default function SettlementPage({ params }: Props) {
   );
 }
 
-/** Detalle de una liquidación semanal: qué comisiones incluye y qué pagos se registraron. */
+/** Detalle de una liquidación semanal: qué cargos incluye y qué pagos se registraron. */
 async function Settlement({ params }: { params: Props["params"] }) {
   const { merchantId, settlementId } = await params;
   const s = await merchantCall(
@@ -76,7 +76,7 @@ async function Settlement({ params }: { params: Props["params"] }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Comisiones incluidas ({s.entryCount})</CardTitle>
+          <CardTitle>Cargos incluidos ({s.entryCount})</CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="grid gap-1.5 text-sm">

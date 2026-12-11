@@ -7,8 +7,22 @@
  */
 module.exports = ({ config }) => ({
   ...config,
+  android: {
+    ...config.android,
+    ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
+  },
   plugins: [
     ...(config.plugins ?? []),
+    "./plugins/with-android-workmanager-r8-fix",
     ["react-native-maps", { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? "" }],
+    [
+      "@sentry/react-native/expo",
+      {
+        url: "https://sentry.io/",
+        note: "Set SENTRY_AUTH_TOKEN in the EAS build environment.",
+        organization: "voyya",
+        project: "pedilo-customer-mobile",
+      },
+    ],
   ],
 });

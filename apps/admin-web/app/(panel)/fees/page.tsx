@@ -30,6 +30,35 @@ export default function FeesPage() {
           </Suspense>
         </CardContent>
       </Card>
+      <Card className="mt-4">
+        <CardContent className="grid gap-3">
+          <Suspense fallback={<TableSkeleton rows={2} />}>
+            <PaymentDifferences />
+          </Suspense>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+async function PaymentDifferences() {
+  const reports = await adminCall((api) => api.GET("/v1/admin/payment-differences"));
+  return (
+    <>
+      <h2 className="font-medium">Diferencias de cobro</h2>
+      {reports.length === 0 && <p className="text-sm text-muted-foreground">Todavía no hay reportes.</p>}
+      <ul className="grid gap-3">
+        {reports.map((report) => (
+          <li key={report.orderId} className="grid gap-1 rounded-lg border p-3 text-sm">
+            <p className="font-medium">{report.orderCode} · {report.merchantName}</p>
+            <p>Recibido {formatARS(report.collectedMinor)} de {formatARS(report.totalMinor)}</p>
+            <p>{report.reason}</p>
+            <p className="text-muted-foreground">
+              {formatDateTime(report.reportedAt)} · {report.paymentStatus === "APPROVED" ? "Pago confirmado" : "Reporte registrado"}
+            </p>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -72,7 +101,7 @@ async function Surcharges() {
 
 async function ServiceFee() {
   const s = await adminCall((api) => api.GET("/v1/admin/service-fee"));
-  const scheduled = s.startsAt !== null && !s.active;
+  const scheduled = s.startsAt !== null && s.amountMinor > 0 && !s.active;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">

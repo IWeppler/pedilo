@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, HandCoins, MapPin, Megaphone, MessageSquareWarning, ReceiptText, Store, Tags, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, HandCoins, MapPin, Megaphone, MessageSquare, MessageSquareWarning, ReceiptText, Store, Tags, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -11,12 +11,14 @@ export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/metrics", label: "Métricas", icon: ChartColumn },
   { href: "/merchants", label: "Comercios", icon: Store },
   { href: "/settlements", label: "Liquidaciones", icon: ReceiptText },
+  { href: "/subscriptions", label: "Suscripciones", icon: ReceiptText },
   { href: "/fees", label: "Tarifas", icon: HandCoins },
   { href: "/couriers", label: "Repartidores", icon: Bike },
   { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
   { href: "/cancellations", label: "Cancelaciones", icon: Ban },
   { href: "/promotions", label: "Promos de Pedilo", icon: BadgePercent },
   { href: "/ads", label: "Moderación publicitaria", icon: Megaphone },
+  { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
   { href: "/cities", label: "Ciudades", icon: MapPin },
   { href: "/categories", label: "Categorías", icon: Tags },
 ];

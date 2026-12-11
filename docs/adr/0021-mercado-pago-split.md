@@ -15,7 +15,7 @@ SPEC §8: el cliente paga con tarjeta, el dinero va al comercio y Pedilo cobra s
 - Con tarjeta la comisión **no** se devenga como deuda del comercio (ya la retuvo el split).
 - Módulos sin ciclos: pedidos emite «pedido pagado que no sigue» y pagos emite «reembolso resuelto»; `app.ts` conecta los listeners.
 
-- **Pantalla de pago**: la API sirve `/pay/{orderId}#t={token}` (Card Payment Brick, 1 cuota). El token de seguimiento va en el fragmento; la public key (la de la app de Pedilo, como indica la guía de marketplace) se pide sin caché a `/v1/payments/config`. La app la abre con `expo-web-browser` y la página vuelve a `pedilo://order/{id}`.
+- **Pantalla de pago**: la API sirve `/pay/{orderId}#t={token}` (Payment Brick para tarjeta y Cuenta Mercado Pago). La opción de Wallet usa una preferencia con `wallet_purchase`, `marketplace_fee` y referencia del pedido; el intento queda asociado a la preferencia hasta verificar el pago por webhook o consulta al proveedor. El token de seguimiento va en el fragmento; la public key del marketplace se pide sin caché a `/v1/payments/config`. La app la abre con `expo-web-browser` y el retorno se verifica antes de volver a `pedilo://order/{id}`.
 - **Panel**: «Tarjeta con Mercado Pago» en Perfil (conectar/desconectar; solo el dueño). Los pedidos con tarjeta nunca pagados no aparecen en la lista del comercio.
 
 ## Consecuencias

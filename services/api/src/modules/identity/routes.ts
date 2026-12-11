@@ -6,6 +6,7 @@ import { errorResponseSchema, errorResponses, notFound } from "../../lib/errors"
 import { nameSchema } from "../../lib/schemas";
 import { type AccountDeletionConfig, deleteCustomerAccount } from "./account-deletion";
 import { authOf, requireAuth } from "./auth-plugin";
+import { getUsagePreference, setUsagePreference } from "./usage-preferences";
 import {
   addCustomerAddress,
   deleteCustomerAddress,
@@ -60,6 +61,18 @@ const phoneSchema = z
 const security = [{ bearerAuth: [] }];
 
 export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: AccountDeletionConfig }> = async (app, { db, accountDeletion }) => {
+  const usageParams = z.object({ app: z.enum(["courier", "merchant"]) });
+  const usageResult = z.object({ optOut: z.boolean() });
+  app.get("/me/analytics/:app", {
+    onRequest: requireAuth,
+    schema: { tags: ["identity"], summary: "Mi preferencia de datos de uso por aplicación", security,
+      params: usageParams, response: { 200: usageResult, ...errorResponses } },
+  }, (request) => getUsagePreference(db, authOf(request).userId, request.params.app));
+  app.put("/me/analytics/:app", {
+    onRequest: requireAuth,
+    schema: { tags: ["identity"], summary: "Compartir o no datos de uso en repartidores o comercios", security,
+      params: usageParams, body: usageResult, response: { 200: usageResult, ...errorResponses } },
+  }, (request) => setUsagePreference(db, authOf(request).userId, request.params.app, request.body.optOut));
   app.get(
     "/me",
     {

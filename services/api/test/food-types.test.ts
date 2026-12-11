@@ -98,7 +98,7 @@ describe("tipos de comida (ADR 0027)", () => {
     expect(all.map((c) => c.name)).toEqual(expect.arrayContaining(["Empanadas", "Cervezas"]));
   });
 
-  it("el admin la saca o la mueve; un rubro no puede ser tipo de comida", async () => {
+  it("el admin la saca o la mueve; los rubros comparten el orden del inicio", async () => {
     expect((await req("PATCH", `/v1/admin/categories/${ids.pizzas}`, { token: admin, payload: { featuredOrder: 5 } })).statusCode).toBe(200);
     let featured = (await req("GET", "/v1/categories?kind=PRODUCT&featured=true")).json() as Array<{ name: string }>;
     expect(featured.map((c) => c.name)).toEqual(["Pizzas", "Hamburguesas", "Bebidas"]);
@@ -108,7 +108,27 @@ describe("tipos de comida (ADR 0027)", () => {
     await req("PATCH", `/v1/admin/categories/${ids.bebidas}`, { token: admin, payload: { featuredOrder: 40 } });
 
     const rubro = await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Kioscos", featuredOrder: 1 } });
-    expect(rubro.statusCode).toBe(400);
+    expect(rubro.statusCode).toBe(201);
+    const home = await req("GET", "/v1/categories?featured=true");
+    expect(home.json().map((category: { name: string }) => category.name)).toEqual(["Kioscos", "Pizzas", "Hamburguesas", "Bebidas"]);
+    expect((await req("GET", "/v1/categories?kind=MERCHANT&featured=true")).json().map((category: { name: string }) => category.name)).toEqual(["Kioscos"]);
+    expect((await req("PATCH", `/v1/admin/categories/${rubro.json().id}`, { token: admin, payload: { featuredOrder: 15, name: "Kioscos y almacenes" } })).statusCode).toBe(200);
+    expect((await req("GET", "/v1/categories?featured=true")).json().map((category: { name: string }) => category.name))
+      .toEqual(["Pizzas", "Hamburguesas", "Kioscos y almacenes", "Bebidas"]);
+    expect((await req("PATCH", `/v1/admin/categories/${rubro.json().id}`, { token: admin, payload: { featuredOrder: null } })).statusCode).toBe(200);
+    expect((await req("GET", "/v1/categories?featured=true")).json().map((category: { name: string }) => category.name)).toEqual(["Pizzas", "Hamburguesas", "Bebidas"]);
+    expect((await req("GET", "/v1/categories?kind=MERCHANT")).json().some((category: { id: string }) => category.id === rubro.json().id)).toBe(true);
+  });
+
+  it("oculta categorías de inicio con padres inactivos y solo permite gestionarlas al admin", async () => {
+    const parent = await category({ kind: "MERCHANT", name: "Rubros ocultos", active: false });
+    const child = await category({ kind: "MERCHANT", name: "Subrubro destacado", parentId: parent, featuredOrder: 0 });
+    expect((await req("GET", "/v1/categories?featured=true")).json().some((category: { id: string }) => category.id === child)).toBe(false);
+    expect((await req("PATCH", `/v1/admin/categories/${parent}`, { token: admin, payload: { active: true } })).statusCode).toBe(200);
+    expect((await req("GET", "/v1/categories?featured=true")).json()[0].id).toBe(child);
+    expect((await req("PATCH", `/v1/admin/categories/${child}`, { token: owner, payload: { featuredOrder: 999 } })).statusCode).toBe(403);
+    expect((await req("PATCH", `/v1/admin/categories/${child}`, { token: admin, payload: { featuredOrder: -1 } })).statusCode).toBe(400);
+    await req("PATCH", `/v1/admin/categories/${child}`, { token: admin, payload: { featuredOrder: null } });
   });
 
   it("filtra comercios por lo que venden: incluye la rama y no cuenta productos pausados", async () => {

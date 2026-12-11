@@ -8,6 +8,9 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "@pedilo/ui": [
+        "../../packages/ui/src/index.ts"
       ]
     }
   },

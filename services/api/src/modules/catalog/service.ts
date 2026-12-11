@@ -16,7 +16,7 @@ export interface CategoryDto {
   commissionCategory: MerchantCategory | null;
   sortOrder: number;
   active: boolean;
-  /** Posición como tipo de comida en el inicio de la app; null = no aparece (solo de producto). */
+  /** Posición en la fila del inicio del cliente; null = no aparece. */
   featuredOrder: number | null;
   createdAt: string;
   updatedAt: string;
@@ -59,10 +59,10 @@ const ordering = [asc(categories.sortOrder), asc(categories.name)];
  * (desactivar un padre oculta a toda su rama).
  */
 export async function listPublicCategories(db: Db, kind?: CategoryKind, featured?: boolean): Promise<CategoryDto[]> {
-  // Tipos de comida del inicio: en su posición, no en el orden del catálogo.
+  // Fila del inicio: tipos de comida y rubros comparten un solo orden.
   if (featured) {
     const all = await listPublicCategories(db, kind);
-    return all.filter((c) => c.featuredOrder !== null).sort((a, b) => a.featuredOrder! - b.featuredOrder! || a.name.localeCompare(b.name, "es"));
+    return all.filter((c) => c.featuredOrder !== null).sort((a, b) => a.featuredOrder! - b.featuredOrder! || a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
   }
   const rows = await db
     .select()
@@ -115,7 +115,6 @@ export async function getCategory(db: DbOrTx, id: string): Promise<CategoryDto> 
 
 export async function createCategory(db: Db, input: CreateCategoryInput, actor: Actor): Promise<CategoryDto> {
   assertCommissionCategoryAllowed(input.kind, input.commissionCategory);
-  assertFeaturedAllowed(input.kind, input.featuredOrder);
   try {
     return await db.transaction(async (tx) => {
       if (input.parentId) await assertValidParent(tx, input.kind, input.parentId, null);
@@ -165,7 +164,6 @@ export async function updateCategory(
         assertCommissionCategoryAllowed(current.kind, input.commissionCategory);
       }
       if (input.parentId) await assertValidParent(tx, current.kind, input.parentId, id);
-      assertFeaturedAllowed(current.kind, input.featuredOrder);
 
       const [row] = await tx
         .update(categories)
@@ -201,12 +199,6 @@ export async function updateCategory(
 function assertCommissionCategoryAllowed(kind: CategoryKind, value: MerchantCategory | null | undefined) {
   if (value && kind !== CategoryKind.MERCHANT) {
     throw badRequest("Solo los rubros (kind MERCHANT) tienen categoría de comisión");
-  }
-}
-
-function assertFeaturedAllowed(kind: CategoryKind, featuredOrder: number | null | undefined) {
-  if (featuredOrder !== undefined && featuredOrder !== null && kind !== CategoryKind.PRODUCT) {
-    throw badRequest("Solo las categorías de producto se muestran como tipo de comida en la app");
   }
 }
 

@@ -5,7 +5,7 @@
  * de admin se conserva.
  */
 import { MerchantCategory } from "@pedilo/domain";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { loadConfig } from "../config";
 import { categories, cities } from "./schema";
@@ -15,10 +15,10 @@ const { db, close } = createDb(loadConfig().databaseUrl);
 
 const merchantCategories = [
   { name: "Gastronomía", slug: "gastronomia", commissionCategory: MerchantCategory.GASTRONOMY, sortOrder: 10 },
-  { name: "Kioscos", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 20 },
-  { name: "Supermercados", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 30 },
-  { name: "Electrónica", slug: "electronica", commissionCategory: MerchantCategory.ELECTRONICS, sortOrder: 40 },
-  { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 50 },
+  { name: "Kioscos", slug: "kioscos", commissionCategory: MerchantCategory.KIOSK, sortOrder: 20, featuredOrder: 70 },
+  { name: "Supermercados", slug: "supermercados", commissionCategory: MerchantCategory.SUPERMARKET, sortOrder: 30, featuredOrder: 80 },
+  { name: "Electrónica", slug: "electronica", commissionCategory: MerchantCategory.ELECTRONICS, sortOrder: 40, featuredOrder: 90 },
+  { name: "Emprendedores", slug: "emprendedores", commissionCategory: MerchantCategory.ENTREPRENEUR, sortOrder: 50, featuredOrder: 100 },
 ];
 
 /** Grupo → categorías. El slug sale del nombre; los de categoría llevan prefijo si se repetirían. */
@@ -117,6 +117,8 @@ const productCategories: { name: string; slug: string; children: [name: string, 
 ];
 
 try {
+  const [{ initialProductCount } = { initialProductCount: 0 }] = await db.select({ initialProductCount: sql<number>`count(*)::int` })
+    .from(categories).where(eq(categories.kind, "PRODUCT"));
   await db
     .insert(cities)
     .values({ name: "Tostado", slug: "tostado", province: "Santa Fe" })
@@ -154,13 +156,9 @@ try {
     productCount += 1 + group.children.length;
   }
 
-  // Tipos de comida del inicio de la app (ADR 0027): solo si todavía no se eligieron.
+  // Tipos de comida del inicio de la app (ADR 0027): solo al inicializar el catálogo.
   const foodTypes = ["hamburguesas", "pizzas", "snacks", "bebidas", "postres", "saludable"];
-  const [{ featured } = { featured: 0 }] = await db
-    .select({ featured: sql<number>`count(*)::int` })
-    .from(categories)
-    .where(and(eq(categories.kind, "PRODUCT"), isNotNull(categories.featuredOrder)));
-  if (featured === 0) {
+  if (initialProductCount === 0) {
     for (const [i, slug] of foodTypes.entries()) {
       await db
         .update(categories)

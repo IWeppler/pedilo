@@ -171,6 +171,7 @@ function BagTicket({ o, narrow }: { o: Order; narrow: boolean }) {
         <p className="text-[10px] font-semibold uppercase">Cliente</p>
         <p className={cn("leading-tight font-black", narrow ? "text-[16px]" : "text-[20px]")}>{o.customer.name}</p>
         <p className="font-semibold">{o.customer.phone}</p>
+        {o.recipient && <p className="font-semibold">Recibe {o.recipient.name} · {o.recipient.phone}</p>}
         {o.delivery && (
           <p className={cn("mt-1 font-bold", narrow ? "text-[12px]" : "text-[14px]")}>
             {o.delivery.addressLine}

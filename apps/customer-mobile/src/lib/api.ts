@@ -1,15 +1,30 @@
 import { ApiError, createApiClient, type paths, unwrap } from "@pedilo/api-client";
 import { isOrderFinal } from "@pedilo/domain";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { currentAccessToken } from "./auth";
 import { API_URL } from "./config";
+import { kv } from "./storage";
+import { setOfflineStatus } from "./network-status";
 
 /**
  * Cliente de la API. Con sesión (Google o Apple, ADR 0026) manda el token: así el pedido queda en
  * la cuenta. Sin sesión, todo sigue como invitado.
  */
-export const api = createApiClient({ baseUrl: API_URL, getToken: currentAccessToken });
+export const api = createApiClient({
+  baseUrl: API_URL,
+  getToken: currentAccessToken,
+  fetch: async (request) => {
+    try {
+      const response = await fetch(request);
+      setOfflineStatus(false);
+      return response;
+    } catch (error) {
+      setOfflineStatus(true);
+      throw error;
+    }
+  },
+});
 
 /** Perfil del cliente con cuenta. `null` = entró pero todavía no completó nombre y teléfono. */
 export function useCustomerProfile(enabled: boolean) {
@@ -37,6 +52,40 @@ export function useAccountOrders(enabled: boolean) {
   });
 }
 
+export function useCustomerFavorites(enabled: boolean) {
+  return useQuery({
+    queryKey: ["customer", "favorites"],
+    queryFn: () => unwrap(api.GET("/v1/customer/favorites")),
+    enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Optimistic toggle shared by the home list and the favorites page. */
+export function useToggleCustomerFavorite() {
+  const queryClient = useQueryClient();
+  const queryKey = ["customer", "favorites"] as const;
+  return useMutation({
+    mutationFn: ({ merchantId, favorite }: { merchantId: string; favorite: boolean }) =>
+      favorite
+        ? unwrap(api.PUT("/v1/customer/favorites/{merchantId}", { params: { path: { merchantId } } }))
+        : unwrap(api.DELETE("/v1/customer/favorites/{merchantId}", { params: { path: { merchantId } } })),
+    onMutate: async ({ merchantId, favorite }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<{ merchantIds: string[] }>(queryKey);
+      const current = previous?.merchantIds ?? [];
+      const next = favorite ? [...new Set([...current, merchantId])] : current.filter((id) => id !== merchantId);
+      queryClient.setQueryData(queryKey, { merchantIds: next });
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+      else queryClient.removeQueries({ queryKey });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+}
+
 export function useCities() {
   return useQuery({
     queryKey: ["cities"],
@@ -53,12 +102,12 @@ export function useMerchantCategories() {
   });
 }
 
-/** Tipos de comida del inicio (Hamburguesas, Pizzas…), en el orden que elige Pedilo (ADR 0027). */
-export function useFoodTypes() {
+/** Tipos de comida y rubros del inicio, en un único orden administrado por Pedilo. */
+export function useHomeCategories() {
   return useQuery({
-    queryKey: ["categories", "PRODUCT", "featured"],
-    queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { kind: "PRODUCT", featured: "true" } } })),
-    staleTime: 60 * 60 * 1000,
+    queryKey: ["categories", "home"],
+    queryFn: () => unwrap(api.GET("/v1/categories", { params: { query: { featured: "true" } } })),
+    staleTime: 60 * 1000,
   });
 }
 
@@ -140,6 +189,16 @@ export function useCityDishes(citySlug: string | null) {
   });
 }
 
+/** Distinct completed orders at this city's branches; never substitutes a photo-based selection. */
+export function useCityPopularProducts(citySlug: string | null) {
+  return useQuery({
+    queryKey: ["city-popular-products", citySlug],
+    queryFn: () => unwrap(api.GET("/v1/public/cities/{citySlug}/popular-products", { params: { path: { citySlug: citySlug! } } })),
+    enabled: citySlug !== null,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /**
  * Seguimiento de un pedido con su token. Se refresca cada 10 s mientras no esté finalizado; con el
  * canal en vivo abierto (ADR 0059) los cambios llegan solos y la consulta queda de respaldo.
@@ -161,10 +220,37 @@ export function useOrder(orderId: string, token: string | undefined, live = fals
 }
 
 export function useMerchantMenu(slug: string) {
+  const queryClient = useQueryClient();
+  const queryKey = ["merchant-menu", slug] as const;
   return useQuery({
-    queryKey: ["merchant-menu", slug],
-    queryFn: () => unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug } } })),
+    queryKey,
+    queryFn: async () => {
+      const cacheKey = `merchant-menu:${slug}`;
+      const cachedRaw = await kv.get(cacheKey).catch(() => null);
+      let cached: { savedAt: number; data: paths["/v1/public/merchants/{slug}"]["get"]["responses"][200]["content"]["application/json"] } | null = null;
+      try {
+        cached = cachedRaw ? JSON.parse(cachedRaw) : null;
+      } catch {
+        await kv.remove(cacheKey).catch(() => undefined);
+      }
+      const usableCache = cached && Date.now() - cached.savedAt < 7 * 24 * 60 * 60 * 1000 ? cached.data : undefined;
+
+      const refresh = async () => {
+        const data = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug } } }));
+        await kv.set(cacheKey, JSON.stringify({ savedAt: Date.now(), data })).catch(() => undefined);
+        return data;
+      };
+
+      if (!usableCache) return refresh();
+
+      // Renderiza la última carta guardada de inmediato y la actualiza en segundo plano.
+      void refresh()
+        .then((fresh) => queryClient.setQueryData(queryKey, fresh))
+        .catch(() => undefined);
+      return usableCache;
+    },
     staleTime: 60 * 1000,
+    retry: false,
   });
 }
 

@@ -1,4 +1,4 @@
-import type { AnalyticsEventName, AnalyticsEvents } from "@pedilo/domain";
+import type { AnalyticsContext, AnalyticsEventName, AnalyticsEvents } from "@pedilo/domain";
 import { PostHog } from "posthog-node";
 
 /**
@@ -17,7 +17,7 @@ export interface AnalyticsSink {
 let sink: AnalyticsSink | null = null;
 
 export function initAnalytics(config: { apiKey: string; host: string } | null): void {
-  sink = config ? new PostHog(config.apiKey, { host: config.host, flushAt: 20, flushInterval: 10_000 }) : null;
+  sink = config ? new PostHog(config.apiKey, { host: config.host, flushAt: 20, flushInterval: 10_000, disableGeoip: true }) : null;
 }
 
 /** Para los tests: un sink en memoria. */
@@ -27,10 +27,10 @@ export function setAnalyticsSink(next: AnalyticsSink | null): void {
 
 export const analyticsEnabled = (): boolean => sink !== null;
 
-export function track<E extends AnalyticsEventName>(distinctId: string, event: E, properties: AnalyticsEvents[E]): void {
+export function track<E extends AnalyticsEventName>(distinctId: string, event: E, properties: AnalyticsEvents[E], app: AnalyticsContext["app"] = "api"): void {
   if (!sink) return;
   try {
-    sink.capture({ distinctId, event, properties: { ...properties, app: "api" } });
+    sink.capture({ distinctId, event, properties: { ...properties, app, $geoip_disable: true } });
   } catch {
     // La analítica nunca tumba un pedido.
   }

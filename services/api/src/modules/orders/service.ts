@@ -42,7 +42,9 @@ import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
 import { type Actor, recordAudit } from "../audit/service";
-import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee, quoteOrderCommission } from "../billing/service";
+import { auditLogs } from "../audit/schema";
+import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee } from "../billing/service";
+import { assertOfflineOrderCredit } from "../billing/settlements";
 import {
   cancelDeliveriesForOrder,
   markPickupReady,
@@ -104,6 +106,7 @@ export interface OrderDto {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   customer: { name: string; phone: string };
+  recipient: { name: string; phone: string } | null;
   delivery: {
     zoneName: string;
     addressLine: string;
@@ -124,7 +127,9 @@ export interface OrderDto {
   leakCheck: { answer: LeakCheckAnswer | null; askableUntil: string | null } | null;
   items: Array<{
     id: string;
+    productId: string | null;
     productName: string;
+    variantId: string | null;
     variantName: string | null;
     unitPriceMinor: number;
     quantity: number;
@@ -132,7 +137,7 @@ export interface OrderDto {
     notes: string | null;
     /** Combo (ADR 0046): lo que trae; vacío si no es combo. */
     comboItems: Array<{ name: string; quantity: number }>;
-    options: Array<{ groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
+    options: Array<{ modifierId: string | null; groupName: string; name: string; quantity: number; priceDeltaMinor: number }>;
   }>;
   subtotalMinor: number;
   /** Descuento de una promo del comercio (ADR 0030). */
@@ -192,6 +197,7 @@ function toOrderDto(
     paymentMethod: o.paymentMethod,
     paymentStatus: o.paymentStatus,
     customer: { name: o.customerName, phone: o.customerPhone },
+    recipient: o.recipient,
     delivery:
       o.fulfillmentType === FulfillmentType.DELIVERY && o.deliveryAddressLine && o.deliveryZoneName
         ? {
@@ -209,7 +215,9 @@ function toOrderDto(
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({
         id: i.id,
+        productId: i.productId,
         productName: i.productName,
+        variantId: i.variantId,
         variantName: i.variantName,
         unitPriceMinor: i.unitPriceMinor,
         quantity: i.quantity,
@@ -218,7 +226,7 @@ function toOrderDto(
         comboItems: i.comboItems ?? [],
         options: options
           .filter((op) => op.orderItemId === i.id)
-          .map((op) => ({ groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
+          .map((op) => ({ modifierId: op.modifierId, groupName: op.groupName, name: op.name, quantity: op.quantity, priceDeltaMinor: op.priceDeltaMinor })),
       })),
     subtotalMinor: o.subtotalMinor,
     discountMinor: o.discountMinor,
@@ -408,6 +416,7 @@ export interface CreateOrderInput {
     | { line: string; notes?: string | null | undefined; location?: { lat: number; lng: number } | null | undefined }
     | undefined;
   customer: { name: string; phone: string };
+  recipient?: { name: string; phone: string } | null | undefined;
   notes?: string | null | undefined;
   /** Cupón del comercio (ADR 0030). Sin cupón, se aplica sola la mejor oferta vigente. */
   couponCode?: string | null | undefined;
@@ -458,6 +467,10 @@ export async function createOrder(
   const existing = await findByIdempotencyKey(db, idempotencyKey, opts.customerUserId ?? null);
   if (existing) return { order: existing, trackingToken: trackingToken(opts.secret, existing.id), replayed: true };
 
+  if (input.recipient && input.fulfillmentType !== FulfillmentType.DELIVERY) {
+    throw badRequest("Los datos de quien recibe solo se usan en pedidos con envío", { field: "recipient" });
+  }
+
   const merchant = await findApprovedMerchantBySlug(db, input.merchantSlug, opts.now ?? new Date());
   if (!merchant) throw notFound("Comercio");
   if (opts.limits) await assertPhoneLimits(db, merchant.id, input.customer.phone, opts.limits, opts.now ?? new Date());
@@ -478,6 +491,8 @@ export async function createOrder(
     ) {
       throw conflict("Ese horario ya no está disponible. Elegí otro.", { reason: "SLOT_UNAVAILABLE" });
     }
+  } else if (branch.scheduling.scheduledOnly) {
+    throw conflict("Este comercio solo acepta pedidos programados. Elegí una franja.", { reason: "SCHEDULING_ONLY" });
   } else if (merchant.paused) {
     throw conflict("El comercio pausó los pedidos por un rato. Probá en unos minutos.", {
       reason: "MERCHANT_PAUSED",
@@ -582,12 +597,14 @@ export async function createOrder(
     throw badRequest("Con ese monto no llegás al total del pedido", { field: "cashPaysWithMinor", totalMinor });
   }
 
-  // Comisión con el plan y el pricing de este momento: queda congelada en el pedido. La paga el
-  // comercio sobre lo que cobra: subtotal menos su descuento (SPEC §6.2, base comisionable).
-  const commission = await quoteOrderCommission(db, merchant, subtotalMinor - merchantSplit.productsMinor, now);
-
   try {
     const orderId = await db.transaction(async (tx) => {
+      if (!digital && serviceFeeMinor > 0) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`offline-order:${merchant.id}`}))`);
+        const replay = await findByIdempotencyKey(tx, idempotencyKey, opts.customerUserId ?? null);
+        if (replay) return { id: replay.id, replayed: true };
+        await assertOfflineOrderCredit(tx, merchant.id, serviceFeeMinor);
+      }
       if (scheduledFor && branch.scheduling.slotCapacity !== null) {
         // Un lock por franja: dos pedidos simultáneos no pueden pasarse del cupo.
         const lockKey = `slot:${branch.id}:${scheduledFor.toISOString()}`;
@@ -618,14 +635,10 @@ export async function createOrder(
           paymentStatus: PaymentStatus.PENDING,
           transferDetails,
           scheduledFor,
-          pricingVersionId: commission.pricingVersionId,
-          commissionPlan: commission.plan,
-          commissionCategory: commission.category,
-          commissionBasisMinor: commission.basisMinor,
-          commissionMinor: commission.result.commissionMinor,
-          commissionDetail: commission.result,
           customerName: input.customer.name,
           customerPhone: input.customer.phone,
+          recipient: input.fulfillmentType === FulfillmentType.DELIVERY && input.recipient
+            ? { name: input.recipient.name.trim(), phone: input.recipient.phone.trim() } : null,
           customerUserId: opts.customerUserId ?? null,
           deliveryZoneId: zone?.id ?? null,
           deliveryZoneName: zone?.name ?? null,
@@ -683,7 +696,7 @@ export async function createOrder(
         actorType: "CUSTOMER",
         actorUserId: opts.customerUserId ?? null,
       });
-      if (digital) return id;
+      if (digital) return { id, replayed: false };
       const [created] = await tx.select().from(orders).where(eq(orders.id, id));
       await trackOrderStatus(tx, created!, null, OrderStatus.PLACED, "CUSTOMER", now);
       // Aviso push al comercio: misma transacción, se envía después (outbox, ADR 0009).
@@ -698,9 +711,9 @@ export async function createOrder(
         scheduledFor,
         timezone: branch.timezone,
       });
-      return id;
+      return { id, replayed: false };
     });
-    return { order: await loadOrder(db, orderId), trackingToken: trackingToken(opts.secret, orderId), replayed: false };
+    return { order: await loadOrder(db, orderId.id), trackingToken: trackingToken(opts.secret, orderId.id), replayed: orderId.replayed };
   } catch (err) {
     // Dos requests simultáneos con la misma clave: gana uno y el otro devuelve ese pedido.
     if (isUniqueViolation(err)) {
@@ -779,6 +792,9 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   if (!merchant) throw notFound("Comercio");
   const branch = merchant.branches.find((b) => b.id === input.branchId);
   if (!branch) throw badRequest("Sucursal inválida", { field: "branchId" });
+  if (branch.scheduling.scheduledOnly && !input.scheduledFor) {
+    throw conflict("Este comercio solo acepta pedidos programados. Elegí una franja.", { reason: "SCHEDULING_ONLY" });
+  }
   const zone = input.fulfillmentType === FulfillmentType.DELIVERY ? branch.zones.find((z) => z.id === input.deliveryZoneId) : undefined;
   const lines = await priceLines(db, merchant.id, input.items);
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);
@@ -1314,13 +1330,13 @@ async function applyTransition(
     createdAt: at,
   });
   // Analítica (ADR 0062): llegó al comercio, se entregó o se cayó.
-  await trackOrderStatus(tx, updated!, row.status, to, actor.actorType, at);
+  await trackOrderStatus(tx, updated!, row.status, to, actor.actorType, at, actor.actorUserId);
   // Venta concluida: se devenga la comisión en el ledger (SPEC §6.3), en la misma transacción.
   // Con tarjeta la comisión ya la retuvo el split (application_fee): no es deuda del comercio.
   // Lo mismo con la tarifa de servicio (ADR 0049): en efectivo o transferencia la cobró el comercio.
   if ((to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) && row.paymentMethod !== PaymentMethod.MERCADO_PAGO) {
     await accrueOrderCommission(tx, updated!);
-    await accrueServiceFee(tx, updated!);
+    if (updated!.paymentStatus === PaymentStatus.APPROVED) await accrueServiceFee(tx, updated!);
   }
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
@@ -1496,7 +1512,7 @@ export async function requestOrderDelivery(
           notes: deliveryNotesFor(row),
           location: row.deliveryLat !== null && row.deliveryLng !== null ? { lat: row.deliveryLat, lng: row.deliveryLng } : null,
         },
-        recipient: { name: row.customerName, phone: row.customerPhone },
+        recipient: row.recipient ?? { name: row.customerName, phone: row.customerPhone },
         packageDescription: description.length > 300 ? `${description.slice(0, 297)}…` : description,
         // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
         cashToCollectMinor:
@@ -1587,6 +1603,9 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
       .update(orders)
       .set({ paymentStatus: PaymentStatus.APPROVED, paymentConfirmedAt: confirmedAt, paymentConfirmedBy: actor.userId })
       .where(eq(orders.id, row.id));
+    if (row.status === OrderStatus.PICKED_UP || row.status === OrderStatus.DELIVERED) {
+      await accrueServiceFee(tx, row);
+    }
     await publishLive(
       tx,
       { topic: `merchant:${row.merchantId}`, event: { type: "orders", orderId: row.id } },
@@ -1601,6 +1620,56 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
     });
   });
   return loadOrder(db, orderId);
+}
+
+export async function reportMerchantPaymentDifference(
+  db: Db,
+  merchantId: string,
+  orderId: string,
+  actor: Actor,
+  input: { collectedMinor: number; reason: string },
+): Promise<void> {
+  await getMerchantAccess(db, merchantId, actor.userId);
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.merchantId, merchantId))).for("update");
+    if (!row) throw notFound("Pedido");
+    if (row.paymentMethod === PaymentMethod.MERCADO_PAGO || row.paymentStatus !== PaymentStatus.PENDING) {
+      throw conflict("El pedido no tiene un cobro manual pendiente.");
+    }
+    if (input.collectedMinor >= row.totalMinor) throw badRequest("El monto recibido debe ser menor que el total.");
+    const [previous] = await tx.select({ id: auditLogs.id }).from(auditLogs).where(and(
+      eq(auditLogs.entityType, "order"),
+      eq(auditLogs.entityId, orderId),
+      eq(auditLogs.action, "order.payment_difference_reported"),
+    )).limit(1);
+    if (previous) throw conflict("Ya se registró una diferencia para este pedido.");
+    await recordAudit(tx, actor, {
+      action: "order.payment_difference_reported",
+      entityType: "order",
+      entityId: orderId,
+      after: { ...input, totalMinor: row.totalMinor, paymentMethod: row.paymentMethod },
+    });
+  });
+}
+
+export async function listPaymentDifferences(db: Db) {
+  const rows = await db.select({
+    orderId: orders.id,
+    orderCode: orders.code,
+    merchantName: orders.merchantName,
+    paymentStatus: orders.paymentStatus,
+    reportedAt: auditLogs.createdAt,
+    details: auditLogs.after,
+  }).from(auditLogs)
+    .innerJoin(orders, sql`${orders.id}::text = ${auditLogs.entityId}`)
+    .where(and(eq(auditLogs.entityType, "order"), eq(auditLogs.action, "order.payment_difference_reported")))
+    .orderBy(desc(auditLogs.createdAt)).limit(100);
+  return rows.map(({ reportedAt, details, ...row }) => ({
+    ...row,
+    ...(details as { collectedMinor: number; totalMinor: number; reason: string }),
+    reportedAt: reportedAt.toISOString(),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1843,6 +1912,24 @@ export async function getRatableOrder(db: DbOrTx, orderId: string, userId: strin
 /** Ventana, tope y mínimo de «Lo más pedido» (menú público). */
 export const POPULAR_PRODUCTS = { days: 14, limit: 6, minOrders: 3 } as const;
 
+/** Popularity by distinct completed orders at the requested city's branches, not by units. */
+export async function popularCityProductCounts(db: DbOrTx, branchIds: string[], productIds: string[], now = new Date()) {
+  if (!branchIds.length || !productIds.length) return [];
+  const since = new Date(now.getTime() - POPULAR_PRODUCTS.days * 24 * 60 * 60 * 1000);
+  const completed = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
+  const orderCount = sql<number>`count(distinct ${orders.id})::int`;
+  const rows = await db.select({ productId: orderItems.productId, orderCount }).from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .innerJoin(orderEvents, eq(orderEvents.orderId, orders.id))
+    .where(and(inArray(orders.branchId, branchIds), inArray(orderItems.productId, productIds),
+      inArray(orders.status, completed), inArray(orderEvents.toStatus, completed),
+      gte(orderEvents.createdAt, since), lte(orderEvents.createdAt, now)))
+    .groupBy(orderItems.productId)
+    .having(sql`count(distinct ${orders.id}) >= ${POPULAR_PRODUCTS.minOrders}`)
+    .orderBy(desc(orderCount), asc(orderItems.productId)).limit(POPULAR_PRODUCTS.limit);
+  return rows.map((row) => ({ productId: row.productId!, orderCount: row.orderCount }));
+}
+
 /**
  * «Lo más pedido» de un comercio: sus productos en más pedidos completados (entregados o retirados)
  * de los últimos 14 días (hoja Decisiones del backlog). Cuenta pedidos, no unidades, para que un pedido grande no mande; con
@@ -1899,6 +1986,7 @@ export async function anonymizeCustomerOrders(tx: DbOrTx, userId: string): Promi
       customerUserId: null,
       customerName: DELETED_CUSTOMER_NAME,
       customerPhone: "",
+      recipient: null,
       // El check pide una dirección en los envíos: queda el texto genérico.
       deliveryAddressLine: sql`CASE WHEN ${orders.fulfillmentType} = 'DELIVERY' THEN ${DELETED_ADDRESS} ELSE NULL END`,
       deliveryAddressNotes: null,

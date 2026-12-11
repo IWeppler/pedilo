@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import type { Config } from "./config";
 import type { Db } from "./db/client";
+import { installAnalyticsHealth } from "./lib/analytics-health";
 import { AppError, ErrorCode, tooManyRequests } from "./lib/errors";
 import multipart from "@fastify/multipart";
 
@@ -30,6 +31,7 @@ import { chatRoutes } from "./modules/chat/routes";
 import { liveRoutes } from "./modules/live/routes";
 import type { LiveHub } from "./lib/live-events";
 import { claimRoutes } from "./modules/claims/routes";
+import { customerRoutes } from "./modules/customers/routes";
 import { deliveryRoutes } from "./modules/deliveries/routes";
 import { onDeliveryStatusChange } from "./modules/deliveries/service";
 import { applyDeliveryEvent } from "./modules/orders/service";
@@ -91,6 +93,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   Sentry.setupFastifyErrorHandler(app);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  installAnalyticsHealth(app);
 
   app.addHook("onSend", async (request, reply) => {
     reply.header("x-request-id", request.id);
@@ -178,6 +181,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     db,
     accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION,
   });
+  await app.register(customerRoutes, { prefix: "/v1", db });
   await app.register(geographyRoutes, { prefix: "/v1", db });
   await app.register(catalogRoutes, { prefix: "/v1", db });
   await app.register(merchantRoutes, { prefix: "/v1", db });

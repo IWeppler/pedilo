@@ -31,7 +31,7 @@ const req = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, o
 
 let seq = 0;
 const DROPOFF = "Belgrano 456";
-const placeOrder = async (fulfillment: "DELIVERY" | "PICKUP" = "DELIVERY") => {
+const placeOrder = async (fulfillment: "DELIVERY" | "PICKUP" = "DELIVERY", extra: Body = {}) => {
   const res = await req("POST", "/v1/public/orders", {
     token: buyer,
     headers: { "idempotency-key": `delivery-${++seq}-${Date.now()}` },
@@ -41,6 +41,7 @@ const placeOrder = async (fulfillment: "DELIVERY" | "PICKUP" = "DELIVERY") => {
       fulfillmentType: fulfillment,
       ...(fulfillment === "DELIVERY" && { deliveryZoneId: zoneId, deliveryAddress: { line: DROPOFF, notes: "Timbre B" } }),
       items: [{ productId, modifiers: [], quantity: 2 }],
+      ...extra,
     },
   });
   expect(res.statusCode).toBe(201);
@@ -176,6 +177,7 @@ describe("pedir repartidor y ofertas", () => {
       cashToCollectMinor: order.totalMinor, // efectivo sin cobrar: lo cobra el repartidor
       pickup: { name: "Pizzería Centro", address: "San Martín 123", phone: "3491 111222" },
       dropoff: { area: "Barrio Norte", address: DROPOFF },
+      recipient: { name: "Ana", phone: "3491 555-123" },
       packageDescription: "2 × Muzzarella",
     });
     expect((await requestCourier(order.id)).json().error.details.reason).toBe("DELIVERY_EXISTS");
@@ -948,5 +950,33 @@ describe("avisos push al cliente y al repartidor (ADR 0054)", () => {
     expect(res.statusCode).toBe(201);
     const paid = await outbox((n) => n.courierId === c2Id && n.kind === "DELIVERY_UPDATE" && n.orderId === null);
     expect(paid.at(-1)!.payload).toMatchObject({ title: expect.stringMatching(/^Pizzería Centro te pagó \$ ?2\.500/), url: "/profile" });
+  });
+});
+
+describe("pedir para otra persona", () => {
+  it("el repartidor asignado recibe el contacto del destinatario; las ofertas lo ocultan", async () => {
+    const recipient = { name: "Lucía Ruiz", phone: "3491 444-222" };
+    const order = await placeOrder("DELIVERY", { recipient });
+    await transition(order.id, "ACCEPTED");
+    const dispatch = await requestCourier(order.id);
+    expect(dispatch.statusCode).toBe(201);
+    expect(dispatch.json()).toMatchObject({ customer: { name: "Ana", phone: "3491 555-123" }, recipient,
+      dispatch: { recipient } });
+    const { token } = await ctx.tokenFor();
+    const registered = await registerCourier(token);
+    expect(registered.statusCode).toBe(201);
+    expect((await req("POST", `/v1/admin/couriers/${registered.json().id}/review`, {
+      token: admin, payload: { status: "APPROVED" },
+    })).statusCode).toBe(200);
+    await req("PATCH", "/v1/courier/me", { token, payload: { available: true } });
+    const available = await offers(token);
+    expect(available.json().some((offer: { id: string }) => offer.id === dispatch.json().dispatch.id)).toBe(true);
+    expect(available.body).not.toContain(recipient.name);
+    expect(available.body).not.toContain(recipient.phone);
+    const assigned = await accept(token, dispatch.json().dispatch.id);
+    expect(assigned.statusCode).toBe(200);
+    expect(assigned.json().recipient).toEqual(recipient);
+    const active = await req("GET", "/v1/courier/deliveries", { token });
+    expect(active.json()).toEqual([expect.objectContaining({ recipient })]);
   });
 });

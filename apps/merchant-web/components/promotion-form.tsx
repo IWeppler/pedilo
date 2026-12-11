@@ -274,8 +274,8 @@ export function PromotionForm({
 
       <p className="text-sm text-muted-foreground">
         {freeDelivery
-          ? "El envío lo regalás vos: al repartidor le pagás su tarifa igual. La comisión de Pedilo no cambia, porque se calcula sobre los productos."
-          : "El descuento lo pagás vos: la comisión de Pedilo se calcula sobre lo que cobrás después del descuento."}
+          ? "El envío lo regalás vos: al repartidor le pagás su tarifa igual."
+          : "El descuento lo pagás vos y se descuenta de lo que cobra el cliente."}
       </p>
 
       <div className="flex gap-2">

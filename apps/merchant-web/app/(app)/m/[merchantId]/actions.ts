@@ -151,6 +151,7 @@ export async function saveScheduling(
 ): Promise<FormState> {
   const values = formValues(formData);
   const enabled = checkbox(formData, "enabled");
+  const scheduledOnly = enabled && checkbox(formData, "scheduledOnly");
   try {
     await merchantCall((api) =>
       api.PATCH("/v1/merchants/{merchantId}/branches/{branchId}", {
@@ -159,11 +160,12 @@ export async function saveScheduling(
           scheduling: enabled
             ? {
                 enabled,
+                scheduledOnly,
                 leadMinutes: optionalInt(formData, "leadMinutes") ?? Number.NaN,
                 maxDays: optionalInt(formData, "maxDays") ?? Number.NaN,
                 slotCapacity: optionalInt(formData, "slotCapacity") ?? null,
               }
-            : { enabled },
+            : { enabled, scheduledOnly: false },
         },
       }),
     );

@@ -102,7 +102,7 @@ describe("reporte de ganancias", () => {
     expect(body.totals).toMatchObject({ orders: 0, salesMinor: 0, netMinor: 0, averageTicketMinor: null });
   });
 
-  it("cuenta solo pedidos completados: ventas, comisión, neto y acumulado del día", async () => {
+  it("cuenta solo pedidos completados: ventas, neto y acumulado del día", async () => {
     await complete(await order(1)); // $9.000
     await complete(await order(2)); // $18.000
     const rejected = await order(1);
@@ -112,7 +112,7 @@ describe("reporte de ganancias", () => {
     const body = (await earnings(7)).json();
     expect(body.totals.orders).toBe(2);
     expect(body.totals.salesMinor).toBe(2_700_000);
-    expect(body.totals.commissionMinor).toBeGreaterThan(0);
+    expect(body.totals.commissionMinor).toBe(0);
     expect(body.totals.netMinor).toBe(body.totals.salesMinor - body.totals.commissionMinor - body.totals.refundsMinor);
     expect(body.totals.averageTicketMinor).toBe(1_350_000);
     expect(body.salesByPaymentMethod.CASH).toBe(2_700_000);

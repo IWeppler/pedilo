@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
 import { Text } from "@/components/text";
-import { setAnalyticsOptOut } from "@/lib/analytics";
+import { analyticsAccountIs, setAnalyticsOptOut } from "@/lib/analytics";
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
@@ -27,9 +27,13 @@ export default function ProfileScreen() {
   // «No compartir datos de uso» (backlog 19.7, ADR 0062): se apaga en el celular al instante y en la API.
   const shareUsage = useMutation({
     mutationFn: (share: boolean) => unwrap(api.PUT("/v1/customer/me/analytics", { body: { optOut: !share } })),
-    onMutate: (share) => setAnalyticsOptOut(!share),
-    onSuccess: (data) => queryClient.setQueryData(["customer", "me"], data),
-    onError: () => setAnalyticsOptOut(profile?.analyticsOptOut ?? false),
+    onMutate: (share) => { if (!share && analyticsAccountIs(user?.id)) setAnalyticsOptOut(true); },
+    onSuccess: (data) => {
+      if (!analyticsAccountIs(user?.id)) return;
+      queryClient.setQueryData(["customer", "me"], data);
+      setAnalyticsOptOut(data.analyticsOptOut);
+    },
+    onError: () => { if (analyticsAccountIs(user?.id)) setAnalyticsOptOut(profile?.analyticsOptOut ?? false); },
   });
   const sharing = shareUsage.isPending ? shareUsage.variables : !(profile?.analyticsOptOut ?? false);
 
@@ -53,6 +57,7 @@ export default function ProfileScreen() {
         </View>
 
         <Group>
+          <Item icon="heartFilled" label="Favoritos" detail="Tus comercios guardados" onPress={() => router.push({ pathname: "/favorites" } as never)} />
           <Item icon="person" label="Tus datos" detail={profile ? `${profile.displayName} · ${profile.phone}` : undefined} onPress={() => router.push("/account")} />
           <Item
             icon="location"
@@ -89,11 +94,12 @@ export default function ProfileScreen() {
             <Switch
               value={sharing}
               onValueChange={(v) => shareUsage.mutate(v)}
-              disabled={!profile}
+              disabled={!profile || shareUsage.isPending}
               accessibilityLabel="Compartir datos de uso"
               trackColor={{ true: t.accent, false: t.border }}
             />
           </View>
+          {shareUsage.isError && <Text accessibilityRole="alert" style={{ color: t.danger, padding: space.md }}>No pudimos guardar tu preferencia. Revisá tu conexión y probá de nuevo.</Text>}
         </Group>
 
         <Group>

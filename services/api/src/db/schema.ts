@@ -3,6 +3,7 @@
  * Cada módulo es dueño de su `schema.ts`; los módulos no importan tablas de otros módulos.
  */
 export * from "../modules/identity/schema";
+export * from "../modules/customers/schema";
 export * from "../modules/audit/schema";
 export * from "../modules/geography/schema";
 export * from "../modules/catalog/schema";

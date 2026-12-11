@@ -17,3 +17,5 @@ export * from "./ratings";
 export * from "./eta";
 export * from "./chat";
 export * from "./analytics";
+export * from "./analytics-session";
+export * from "./search";

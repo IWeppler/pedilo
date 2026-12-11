@@ -1,0 +1,23 @@
+{
+  "name": "@pedilo/illustrations",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema de ilustraciones de Pedilo: masters, WebP de producción y reglas para sumar nuevas.",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest.json": "./manifest.json",
+    "./dist/*": "./dist/*"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "slice": "node scripts/slice-sheet.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check"
+  },
+  "devDependencies": {
+    "sharp": "*"
+  }
+}
