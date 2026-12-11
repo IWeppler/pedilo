@@ -178,6 +178,18 @@ export async function enqueueNotification(
 }
 
 /**
+ * Aviso a los navegadores del comercio sobre un envío, que puede no tener pedido (ADR 0067).
+ * Reemplaza al aviso pendiente con el mismo tag. El tablero ya se refresca con el cambio del reparto.
+ */
+export async function enqueueMerchantDeliveryNotification(
+  tx: DbOrTx,
+  n: { kind: NotificationKind; merchantId: string; orderId: string | null; payload: PushPayload },
+): Promise<void> {
+  await skipPendingNotifications(tx, n.payload.tag, "Hay un aviso más nuevo");
+  await tx.insert(notificationOutbox).values({ ...n, audience: NotificationAudience.MERCHANT });
+}
+
+/**
  * Oferta de reparto → aviso a cada repartidor que puede tomarla (ADR 0025). Quién puede tomarla lo
  * decide `deliveries`; acá solo se encola, una fila por repartidor, en la transacción de la oferta.
  */

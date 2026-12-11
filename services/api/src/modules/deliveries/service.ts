@@ -25,6 +25,7 @@ import { getMerchantAccess, getMerchantNames } from "../merchants/service";
 import { NotificationKind } from "../notifications/schema";
 import {
   enqueueCourierNotifications,
+  enqueueMerchantDeliveryNotification,
   releasePendingNotifications,
   removeCourierPushToken,
   saveCourierPushToken,
@@ -111,6 +112,10 @@ async function changeStatus(
       tag: deliveryTag(row.id),
     });
   }
+  // Incidencia del repartidor (ADR 0067): el comercio se entera aunque no tenga el tablero abierto.
+  if (actor.type === "COURIER" && (to === DeliveryStatus.COURIER_CANCELLED || to === DeliveryStatus.DELIVERY_FAILED)) {
+    await notifyMerchantIncident(tx, row, to, actor.reason ?? null);
+  }
   for (const listener of listeners) {
     await listener(tx, { deliveryId: row.id, orderId: row.orderId, from: row.status, to, reason: actor.reason ?? null });
   }
@@ -133,6 +138,38 @@ async function publishDeliveryLive(tx: DbOrTx, row: Pick<DeliveryRow, "merchantI
 // ---------------------------------------------------------------------------
 
 /** Canal de Android de las novedades de sus envíos y su cuenta (ADR 0054): lo crea la app. */
+async function notifyMerchantIncident(
+  tx: DbOrTx,
+  row: DeliveryRow,
+  to: typeof DeliveryStatus.COURIER_CANCELLED | typeof DeliveryStatus.DELIVERY_FAILED,
+  reason: string | null,
+): Promise<void> {
+  const [courier] = row.courierId
+    ? await tx.select({ name: courierProfiles.displayName }).from(courierProfiles).where(eq(courierProfiles.id, row.courierId))
+    : [];
+  const who = courier?.name ?? "El repartidor";
+  const why = reason ? ` Motivo: ${reason}.` : "";
+  await enqueueMerchantDeliveryNotification(tx, {
+    kind: NotificationKind.DELIVERY_INCIDENT,
+    merchantId: row.merchantId,
+    orderId: row.orderId,
+    payload:
+      to === DeliveryStatus.COURIER_CANCELLED
+        ? {
+            title: `${who} dejó el envío ${row.reference}`,
+            body: `Todavía no lo retiró.${why} Volvé a publicarlo para que lo tome otro repartidor.`,
+            url: `/m/${row.merchantId}/orders`,
+            tag: `delivery-incident-${row.id}`,
+          }
+        : {
+            title: `No se pudo entregar ${row.reference}`,
+            body: `${who} no pudo entregarlo.${why}${row.cashToCollectMinor > 0 ? " No cobró el efectivo." : ""} Coordiná la devolución del pedido.`,
+            url: `/m/${row.merchantId}/orders`,
+            tag: `delivery-incident-${row.id}`,
+          },
+  });
+}
+
 export const DELIVERIES_CHANNEL_ID = "deliveries";
 const deliveryTag = (deliveryId: string) => `delivery-${deliveryId}`;
 
