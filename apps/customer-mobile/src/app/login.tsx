@@ -1,52 +1,78 @@
-import { type ComponentRef, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, type TextInput as RNTextInput, StyleSheet, View } from "react-native";
 
 import {
   AuthHeading,
   AuthScreen,
+  CodeInput,
   EMAIL_PATTERN,
   EmailInput,
   ErrorNotice,
   Field,
-  MIN_PASSWORD,
   PasswordInput,
   PrimaryButton,
   TextLink,
 } from "@/components/auth-ui";
 import { AppleLogo, GoogleLogo } from "@/components/brand-logos";
+import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
+import type { AccountReason } from "@/lib/account";
 import { authConfigured, type SignInProvider, useAuth } from "@/lib/auth";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
-type Mode = "signIn" | "signUp";
-/** Qué muestra la pantalla: el formulario, o el aviso de que le mandamos un email. */
+/** Qué muestra la pantalla. */
 type View_ =
   | { kind: "form" }
+  | { kind: "code"; email: string }
+  | { kind: "password" }
   | { kind: "confirmSent"; email: string }
   | { kind: "forgot" }
   | { kind: "resetSent"; email: string };
 
+/** Para qué se pide la cuenta (ADR 0072): el título lo dice. */
+const TITLES: Record<AccountReason | "default", { title: string; lede: string }> = {
+  order: { title: "Ingresá para confirmar tu pedido", lede: "Tu carrito queda como está." },
+  favorite: { title: "Ingresá para guardar tus favoritos", lede: "Los vas a ver también desde otros celulares." },
+  orders: { title: "Ingresá para ver tus pedidos", lede: "Con tu cuenta ves todos, también los de otros celulares." },
+  default: { title: "Ingresá a Pedilo", lede: "Con tu cuenta pedís sin volver a cargar tus datos." },
+};
+
+const CODE_PATTERN = /^\d{6,10}$/;
+
 /**
- * Lo primero que ve el cliente (ADR 0026): ingresar o crear la cuenta con Google, Apple o email y
- * contraseña. Con email, la cuenta se confirma con el link que le llega; si olvidó la contraseña,
- * pide un link para elegir otra. Al entrar, `_layout` lleva a donde corresponde.
+ * Ingreso (ADR 0026, ADR 0072). La app se navega sin cuenta: esta hoja se abre al confirmar un
+ * pedido, al guardar un favorito o desde «Cuenta», y al entrar se cierra y vuelve a donde estaba.
+ * - Google o Apple: un toque.
+ * - Email: le llega un código y lo escribe acá, sin abrir links. Sirve para ingresar y para crear
+ *   la cuenta.
+ * - Contraseña: para las cuentas que ya tienen una.
  */
 export default function LoginScreen() {
   const t = useTheme();
-  const { signIn, signInWithPassword, signUpWithPassword, resendConfirmation, sendPasswordReset } = useAuth();
+  const router = useRouter();
+  const { reason } = useLocalSearchParams<{ reason?: AccountReason }>();
+  const { status, signIn, sendEmailCode, verifyEmailCode, signInWithPassword, resendConfirmation, sendPasswordReset } = useAuth();
   const [view, setView] = useState<View_>({ kind: "form" });
-  const [mode, setMode] = useState<Mode>("signIn");
   const [busy, setBusy] = useState<SignInProvider | "email" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [resent, setResent] = useState(false);
   const passwordInput = useRef<ComponentRef<typeof RNTextInput>>(null);
 
-  const signUp = mode === "signUp";
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  // Al abrirse la sesión vuelve a donde estaba. Si le falta el nombre y el teléfono, `_layout`
+  // abre el registro enseguida.
+  useEffect(() => {
+    if (status === "signedIn") close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar la sesión
+  }, [status]);
+
   const cleanEmail = email.trim().toLowerCase();
   const emailOk = EMAIL_PATTERN.test(cleanEmail);
-  const ready = emailOk && password.length >= (signUp ? MIN_PASSWORD : 1);
+  const copy = TITLES[reason ?? "default"] ?? TITLES.default;
 
   const go = (next: View_) => {
     setError(null);
@@ -62,11 +88,34 @@ export default function LoginScreen() {
     if (result !== null && result !== "cancelled") setError(result);
   };
 
-  const submit = async () => {
-    if (!ready || busy) return;
+  const requestCode = async () => {
+    if (!emailOk || busy) return;
     setError(null);
     setBusy("email");
-    const result = signUp ? await signUpWithPassword(cleanEmail, password) : await signInWithPassword(cleanEmail, password);
+    const failed = await sendEmailCode(cleanEmail);
+    setBusy(null);
+    if (failed) setError(failed);
+    else {
+      setCode("");
+      go({ kind: "code", email: cleanEmail });
+    }
+  };
+
+  const submitCode = async (sentTo: string, value = code) => {
+    const clean = value.replace(/\D/g, "");
+    if (!CODE_PATTERN.test(clean) || busy) return;
+    setError(null);
+    setBusy("email");
+    const failed = await verifyEmailCode(sentTo, clean);
+    setBusy(null);
+    if (failed) setError(failed);
+  };
+
+  const submitPassword = async () => {
+    if (!emailOk || !password || busy) return;
+    setError(null);
+    setBusy("email");
+    const result = await signInWithPassword(cleanEmail, password);
     setBusy(null);
     if (result?.kind === "confirm") go({ kind: "confirmSent", email: result.email });
     else if (result?.kind === "error") setError(result.message);
@@ -89,12 +138,71 @@ export default function LoginScreen() {
     else setResent(true);
   };
 
+  const closeButton = router.canGoBack() ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Cerrar"
+      onPress={close}
+      hitSlop={8}
+      style={[styles.close, { backgroundColor: t.surface }]}
+    >
+      <Icon name="close" size={20} color={t.text} />
+    </Pressable>
+  ) : null;
+
+  // --- Escribe el código que le llegó por email ---
+  if (view.kind === "code") {
+    const sentTo = view.email;
+    return (
+      <AuthScreen>
+        {closeButton}
+        <AuthHeading
+          icon="note"
+          title="Revisá tu email"
+          lede={
+            <>
+              Te mandamos un código a <Text style={{ color: t.text, fontWeight: "700" }}>{sentTo}</Text>. Escribilo acá.
+            </>
+          }
+        />
+        <View style={styles.stack}>
+          <CodeInput
+            value={code}
+            onChangeText={(v) => {
+              const clean = v.replace(/\D/g, "");
+              setCode(clean);
+              // Con los 6 dígitos (o al pegarlo) entra solo.
+              if (clean.length === 6) void submitCode(sentTo, clean);
+            }}
+            autoFocus
+            returnKeyType="go"
+            onSubmitEditing={() => void submitCode(sentTo)}
+          />
+          {error && <ErrorNotice message={error} />}
+          <PrimaryButton
+            label="Ingresar"
+            busy={busy === "email"}
+            disabled={!CODE_PATTERN.test(code) || busy !== null}
+            onPress={() => void submitCode(sentTo)}
+          />
+          <TextLink
+            label={resent ? "Te mandamos otro código" : "Mandar otro código"}
+            disabled={resent}
+            onPress={() => void resend(() => sendEmailCode(sentTo))}
+          />
+          <TextLink label="Usar otro email" onPress={() => go({ kind: "form" })} />
+        </View>
+      </AuthScreen>
+    );
+  }
+
   // --- Le mandamos un email: confirmar la cuenta o elegir otra contraseña ---
   if (view.kind === "confirmSent" || view.kind === "resetSent") {
     const reset = view.kind === "resetSent";
     const sentTo = view.email;
     return (
       <AuthScreen>
+        {closeButton}
         <AuthHeading
           icon="check"
           title="Revisá tu email"
@@ -113,13 +221,7 @@ export default function LoginScreen() {
           }
         />
         <View style={styles.stack}>
-          <PrimaryButton
-            label={reset ? "Volver a ingresar" : "Ya lo confirmé"}
-            onPress={() => {
-              setMode("signIn");
-              go({ kind: "form" });
-            }}
-          />
+          <PrimaryButton label="Volver a ingresar" onPress={() => go({ kind: reset ? "password" : "form" })} />
           <TextLink
             label={resent ? "Te mandamos otro email" : "Mandar el email de nuevo"}
             disabled={resent}
@@ -135,6 +237,7 @@ export default function LoginScreen() {
   if (view.kind === "forgot") {
     return (
       <AuthScreen>
+        {closeButton}
         <AuthHeading title="Elegí una contraseña nueva" lede="Te mandamos un link a tu email para cambiarla." />
         <View style={styles.stack}>
           <Field label="Email">
@@ -142,7 +245,37 @@ export default function LoginScreen() {
           </Field>
           {error && <ErrorNotice message={error} />}
           <PrimaryButton label="Mandarme el link" busy={busy === "email"} disabled={!emailOk || busy !== null} onPress={() => void requestReset()} />
-          <TextLink label="Volver" onPress={() => go({ kind: "form" })} />
+          <TextLink label="Volver" onPress={() => go({ kind: "password" })} />
+        </View>
+      </AuthScreen>
+    );
+  }
+
+  // --- Cuentas que ya tienen contraseña ---
+  if (view.kind === "password") {
+    return (
+      <AuthScreen>
+        {closeButton}
+        <AuthHeading title="Ingresá con tu contraseña" />
+        <View style={styles.stack}>
+          <Field label="Email">
+            <EmailInput value={email} onChangeText={setEmail} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} />
+          </Field>
+          <Field label="Contraseña">
+            <PasswordInput
+              inputRef={passwordInput}
+              isNew={false}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Tu contraseña"
+              returnKeyType="go"
+              onSubmitEditing={() => void submitPassword()}
+            />
+          </Field>
+          <TextLink label="¿Olvidaste tu contraseña?" align="end" onPress={() => go({ kind: "forgot" })} />
+          {error && <ErrorNotice message={error} />}
+          <PrimaryButton label="Ingresar" busy={busy === "email"} disabled={!emailOk || !password || busy !== null} onPress={() => void submitPassword()} />
+          <TextLink label="Mejor con un código por email" onPress={() => go({ kind: "form" })} />
         </View>
       </AuthScreen>
     );
@@ -151,10 +284,14 @@ export default function LoginScreen() {
   // --- Ingresar o crear la cuenta ---
   return (
     <AuthScreen>
-      <Text style={[styles.wordmark, { color: t.accent }]} accessibilityRole="header" accessibilityLabel="Pedilo">
+      {closeButton}
+      <Text style={[styles.wordmark, { color: t.accent }]} accessibilityLabel="Pedilo">
         pedilo
       </Text>
-      <Text style={[styles.lede, { color: t.text }]}>{signUp ? "Creá tu cuenta para pedir." : "Ingresá para pedir."}</Text>
+      <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
+        {copy.title}
+      </Text>
+      <Text style={[styles.lede, { color: t.muted }]}>{copy.lede}</Text>
 
       {!authConfigured ? (
         <ErrorNotice message="El ingreso no está configurado en esta versión de la app." />
@@ -171,46 +308,13 @@ export default function LoginScreen() {
             <View style={[styles.rule, { backgroundColor: t.border }]} />
           </View>
 
-          <View style={[styles.segment, { backgroundColor: t.surface }]} accessibilityRole="tablist">
-            {(["signIn", "signUp"] as const).map((m) => {
-              const selected = mode === m;
-              return (
-                <Pressable
-                  key={m}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setMode(m);
-                    setError(null);
-                  }}
-                  style={[styles.segmentItem, selected && { backgroundColor: t.background, borderColor: t.border }]}
-                >
-                  <Text style={[styles.segmentLabel, { color: selected ? t.text : t.muted }]}>{m === "signIn" ? "Ingresar" : "Crear cuenta"}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
           <View style={styles.stack}>
-            <Field label="Email">
-              <EmailInput value={email} onChangeText={setEmail} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} />
+            <Field label="Email" hint="Te mandamos un código para entrar. Si no tenés cuenta, se crea sola.">
+              <EmailInput value={email} onChangeText={setEmail} returnKeyType="send" onSubmitEditing={() => void requestCode()} />
             </Field>
-            <Field label="Contraseña" hint={signUp ? `Al menos ${MIN_PASSWORD} caracteres.` : undefined}>
-              <PasswordInput
-                inputRef={passwordInput}
-                isNew={signUp}
-                value={password}
-                onChangeText={setPassword}
-                placeholder={signUp ? "Elegí una contraseña" : "Tu contraseña"}
-                returnKeyType="go"
-                onSubmitEditing={() => void submit()}
-              />
-            </Field>
-            {!signUp && <TextLink label="¿Olvidaste tu contraseña?" align="end" onPress={() => go({ kind: "forgot" })} />}
-
             {error && <ErrorNotice message={error} />}
-
-            <PrimaryButton label={signUp ? "Crear cuenta" : "Ingresar"} busy={busy === "email"} disabled={!ready || busy !== null} onPress={() => void submit()} />
+            <PrimaryButton label="Mandarme un código" busy={busy === "email"} disabled={!emailOk || busy !== null} onPress={() => void requestCode()} />
+            <TextLink label="Tengo contraseña" onPress={() => go({ kind: "password" })} />
           </View>
         </>
       )}
@@ -253,8 +357,10 @@ function ProviderButton({
 }
 
 const styles = StyleSheet.create({
-  wordmark: { fontFamily: font.display, fontWeight: "800", fontSize: 64, lineHeight: 64, letterSpacing: -2.5 },
-  lede: { fontSize: 18, lineHeight: 25, marginTop: -space.sm, marginBottom: space.sm },
+  close: { alignSelf: "flex-end", width: 38, height: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  wordmark: { fontFamily: font.display, fontWeight: "800", fontSize: 40, lineHeight: 44, letterSpacing: -1.5 },
+  title: { fontFamily: font.display, fontWeight: "800", fontSize: 26, lineHeight: 31, letterSpacing: -0.4 },
+  lede: { fontSize: 16, lineHeight: 23, marginTop: -space.sm, marginBottom: space.sm },
   stack: { gap: space.md },
 
   provider: {
@@ -274,16 +380,4 @@ const styles = StyleSheet.create({
   divider: { flexDirection: "row", alignItems: "center", gap: space.md },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerText: { fontSize: 14 },
-
-  segment: { flexDirection: "row", borderRadius: radius.pill, padding: 4 },
-  segmentItem: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  segmentLabel: { fontSize: 15, fontWeight: "700" },
 });

@@ -48,8 +48,8 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe("autocompletado de direcciones", () => {
-  it("pide sesión iniciada y una sesión de búsqueda válida", async () => {
-    expect((await get(`/v1/places/autocomplete?q=san&session=${session}`, false)).statusCode).toBe(401);
+  it("no pide cuenta (ADR 0072), pero sí una sesión de búsqueda válida", async () => {
+    expect((await get(`/v1/places/autocomplete?q=San%20Mart&citySlug=tostado&session=${session}`, false)).statusCode).toBe(200);
     expect((await get("/v1/places/autocomplete?q=san&session=no")).statusCode).toBe(400);
     expect((await get(`/v1/places/autocomplete?q=sa&session=${session}`)).statusCode).toBe(400);
   });

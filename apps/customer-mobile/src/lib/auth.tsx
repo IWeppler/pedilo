@@ -76,6 +76,13 @@ interface AuthValue {
   /** Nombre que dio Google o Apple, para no hacerlo tipear en el registro. */
   suggestedName: string;
   signIn: (provider: SignInProvider) => Promise<SignInResult>;
+  /**
+   * Manda un código de un solo uso al email (ADR 0072): sirve para ingresar y para crear la cuenta,
+   * sin salir de la app. `null` = enviado; si no, el error.
+   */
+  sendEmailCode: (email: string) => Promise<string | null>;
+  /** Canjea el código del email por la sesión (`null` = listo; si no, el error). */
+  verifyEmailCode: (email: string, code: string) => Promise<string | null>;
   /** Ingresar con email y contraseña (`null` = listo; si no, qué pasó). */
   signInWithPassword: (email: string, password: string) => Promise<PasswordResult>;
   /** Crear la cuenta: queda pendiente hasta que confirme el link del email. */
@@ -204,6 +211,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Código por email (ADR 0072): el email queda verificado al escribir el código, sin abrir links.
+  const sendEmailCode = useCallback(async (email: string) => {
+    if (!supabase) return "El ingreso no está configurado en esta versión.";
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: redirectTo() } });
+      if (!error) return null;
+      return error.status === 429 ? "Ya te mandamos un código hace poco. Esperá un minuto." : "No pudimos mandar el código. Probá de nuevo.";
+    } catch {
+      return "No hay conexión. Revisala y probá de nuevo.";
+    }
+  }, []);
+
+  const verifyEmailCode = useCallback(async (email: string, code: string) => {
+    if (!supabase) return "El ingreso no está configurado en esta versión.";
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+      if (!error) return null;
+      if (error.code === "otp_expired") return "El código venció o no es correcto. Pedí uno nuevo.";
+      if (error.status === 429) return "Hubo muchos intentos seguidos. Esperá un minuto y probá de nuevo.";
+      return "No pudimos verificar el código. Revisalo y probá de nuevo.";
+    } catch {
+      return "No hay conexión. Revisala y probá de nuevo.";
+    }
+  }, []);
+
   // El email se verifica con el link de confirmación: no hace falta verificar el teléfono por SMS.
   const signInWithPassword = useCallback(async (email: string, password: string): Promise<PasswordResult> => {
     if (!supabase) return { kind: "error", message: "El ingreso no está configurado en esta versión." };
@@ -290,6 +322,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       suggestedName,
       signIn,
+      sendEmailCode,
+      verifyEmailCode,
       signInWithPassword,
       signUpWithPassword,
       resendConfirmation,
@@ -298,7 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePassword,
       signOut,
     }),
-    [status, user, suggestedName, signIn, signInWithPassword, signUpWithPassword, resendConfirmation, sendPasswordReset, recovering, updatePassword, signOut],
+    [status, user, suggestedName, signIn, sendEmailCode, verifyEmailCode, signInWithPassword, signUpWithPassword, resendConfirmation, sendPasswordReset, recovering, updatePassword, signOut],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

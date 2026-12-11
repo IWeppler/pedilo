@@ -2,8 +2,10 @@ import { useRouter } from "expo-router";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { SignInPrompt } from "@/components/sign-in-prompt";
 import { Text } from "@/components/text";
 import { Centered } from "@/components/ui";
+import { useAccount } from "@/lib/account";
 import { useMyOrders } from "@/lib/my-orders";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -17,6 +19,22 @@ export default function MyOrdersScreen() {
   const t = useTheme();
   const router = useRouter();
   const { orders } = useMyOrders();
+  const { registered, checking } = useAccount();
+
+  // Sin cuenta no hay pedidos (ADR 0072): la cuenta se pide al confirmar el primero.
+  if (!registered && !checking) {
+    return (
+      <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+        <Text style={[styles.title, { color: t.text }]}>Mis pedidos</Text>
+        <SignInPrompt
+          icon="orders"
+          reason="orders"
+          title="Tus pedidos, en un solo lugar"
+          lede="Ingresá para seguir los que están en camino y repetir los que ya hiciste, también desde otro celular."
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>

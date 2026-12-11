@@ -81,6 +81,24 @@ export function EmailInput(props: Omit<ComponentProps<typeof TextInput>, "style"
   );
 }
 
+/** El código de un solo uso que llega por email (ADR 0072): números grandes y espaciados. */
+export function CodeInput(props: Omit<ComponentProps<typeof TextInput>, "style">) {
+  const t = useTheme();
+  return (
+    <TextInput
+      placeholder="000000"
+      placeholderTextColor={t.border}
+      accessibilityLabel="Código del email"
+      keyboardType="number-pad"
+      autoComplete="one-time-code"
+      textContentType="oneTimeCode"
+      maxLength={10}
+      {...props}
+      style={[styles.input, styles.code, { backgroundColor: t.surface, color: t.text }]}
+    />
+  );
+}
+
 /** Contraseña con «Mostrar / Ocultar»: más fácil que pedirla dos veces. */
 export function PasswordInput({
   inputRef,
@@ -168,6 +186,7 @@ export function TextLink({
 }
 
 const styles = StyleSheet.create({
+  code: { fontSize: 28, fontWeight: "700", letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   screen: { flex: 1 },
   content: { flexGrow: 1, justifyContent: "center", paddingHorizontal: space.xl, paddingVertical: space.xl },
   column: { width: "100%", maxWidth: 400, alignSelf: "center", gap: space.lg },

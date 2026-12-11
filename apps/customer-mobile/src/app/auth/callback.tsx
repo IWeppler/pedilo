@@ -22,7 +22,11 @@ export default function AuthCallback() {
     let cancelled = false;
     void completeSignInFromUrl(providerError ? undefined : code).then((ok) => {
       if (cancelled) return;
-      if (ok) router.replace("/");
+      // Vuelve a donde estaba (por ejemplo, al carrito) en vez de empezar de cero (ADR 0072).
+      if (ok) {
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      }
       else setFailed(true);
     });
     return () => {
