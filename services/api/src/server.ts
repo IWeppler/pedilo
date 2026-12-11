@@ -20,6 +20,7 @@ import { type PaymentsContext, processRefunds } from "./modules/payments/service
 import { createSecretBox } from "./lib/secret-box";
 import { deleteAuthUser } from "./lib/supabase-admin";
 import { createSupabaseMasterCatalog } from "./modules/master-catalog/client";
+import { createGooglePlaces } from "./modules/places/client";
 
 const config = loadConfig();
 const { db, listen, close } = createDb(config.databaseUrl, config.dbPoolMax);
@@ -49,6 +50,7 @@ const app = await buildApp({
   tokenVerifier,
   payments: paymentsCtx && mp ? { ctx: paymentsCtx, webhookSecret: mp.webhookSecret, panelUrl: mp.panelUrl } : null,
   masterCatalog: config.masterCatalog ? createSupabaseMasterCatalog(config.masterCatalog) : null,
+  places: config.places ? createGooglePlaces(config.places.googleApiKey) : null,
   live,
   accountDeletion: {
     authInSupabase: config.auth.mode === "supabase",
@@ -58,6 +60,7 @@ const app = await buildApp({
 if (config.auth.mode === "supabase" && !config.supabaseAdmin) {
   app.log.warn("Sin SUPABASE_SECRET_KEY: los clientes no pueden eliminar su cuenta desde la app.");
 }
+if (!config.places) app.log.warn("Autocompletado de direcciones sin configurar (GOOGLE_PLACES_API_KEY): el campo queda libre.");
 if (!config.masterCatalog) app.log.warn("Catálogo maestro sin configurar (CATALOGO_MAESTRO_SUPABASE_URL/_PUBLISHABLE_KEY): sin búsqueda en el catálogo.");
 if (!config.analytics) app.log.warn("PostHog sin configurar (POSTHOG_API_KEY): la API no manda eventos de analítica.");
 if (!mp) app.log.warn("Mercado Pago sin configurar (MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY): sin pago con tarjeta.");

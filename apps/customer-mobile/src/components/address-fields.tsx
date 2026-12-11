@@ -6,6 +6,8 @@ import { Icon } from "@/components/icon";
 import { LocationPicker } from "@/components/location-picker";
 import { PinPreview } from "@/components/pin-preview";
 import { Text, TextInput } from "@/components/text";
+import { useCity } from "@/lib/city";
+import { type PlaceSuggestion, useAddressSuggestions } from "@/lib/places";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export interface AddressValue {
@@ -46,13 +48,53 @@ export function AddressFields({
 }) {
   const t = useTheme();
   const [picking, setPicking] = useState(suggestedPin !== null && !value.pin);
+  // Sugerencias solo mientras el cliente escribe: al elegir una (o al abrir con datos) no se buscan.
+  const [typing, setTyping] = useState(false);
+  const [needsNumber, setNeedsNumber] = useState(false);
+  const { city } = useCity();
+  const { suggestions, resolve } = useAddressSuggestions(value.line, { enabled: typing, citySlug: city?.slug });
   const line = value.line.trim();
   const pin = validPinOf(value);
   const canPin = line.length >= 3;
 
   return (
     <View style={{ gap: space.md }}>
-      <Input label="Dirección" value={value.line} onChange={(v) => onChange({ ...value, line: v })} placeholder="Calle y número" background={inputBackground} autoComplete="street-address" />
+      <View style={{ gap: space.xs }}>
+        <Input
+          label="Dirección"
+          value={value.line}
+          onChange={(v) => {
+            setTyping(true);
+            setNeedsNumber(false);
+            onChange({ ...value, line: v });
+          }}
+          placeholder="Calle y número"
+          background={inputBackground}
+          autoComplete="street-address"
+        />
+        {suggestions.length > 0 && (
+          <Suggestions
+            items={suggestions}
+            background={inputBackground}
+            onPick={async (s) => {
+              setTyping(false);
+              const place = await resolve(s);
+              if (!place) {
+                onChange({ ...value, line: s.main, pin: null });
+                return;
+              }
+              // Con altura, el punto ya sirve: el cliente lo confirma en el mapa si quiere.
+              setNeedsNumber(!place.hasStreetNumber);
+              onChange({
+                ...value,
+                line: place.hasStreetNumber ? place.line : `${place.line} `,
+                pin: place.hasStreetNumber ? { lat: place.lat, lng: place.lng, forLine: place.line } : null,
+              });
+            }}
+          />
+        )}
+        {needsNumber && <Text style={{ fontSize: 13, color: t.muted }}>Agregá la altura de la calle.</Text>}
+      </View>
       {pin ? (
         <PinPreview pin={pin} onPress={() => setPicking(true)} />
       ) : (
@@ -90,6 +132,47 @@ export function AddressFields({
           setPicking(false);
         }}
       />
+    </View>
+  );
+}
+
+/** Lista de sugerencias debajo del campo. Google pide mostrar de dónde salen. */
+function Suggestions({
+  items,
+  background,
+  onPick,
+}: {
+  items: PlaceSuggestion[];
+  background: string;
+  onPick: (s: PlaceSuggestion) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.suggestions, { backgroundColor: background }]} accessibilityRole="list">
+      {items.map((s) => (
+        <Pressable
+          key={s.placeId}
+          accessibilityRole="button"
+          accessibilityLabel={[s.main, s.secondary].filter(Boolean).join(", ")}
+          onPress={() => onPick(s)}
+          style={({ pressed }) => [styles.suggestion, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Icon name="map" size={18} color={t.muted} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, color: t.text, fontWeight: "600" }} numberOfLines={1}>
+              {s.main}
+            </Text>
+            {s.secondary && (
+              <Text style={{ fontSize: 13, color: t.muted }} numberOfLines={1}>
+                {s.secondary}
+              </Text>
+            )}
+          </View>
+        </Pressable>
+      ))}
+      <Text style={{ fontSize: 11, color: t.muted, textAlign: "right", paddingHorizontal: space.md, paddingBottom: space.xs }}>
+        Sugerencias de Google Maps
+      </Text>
     </View>
   );
 }
@@ -141,4 +224,6 @@ const styles = StyleSheet.create({
   labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   pinRow: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
   input: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 },
+  suggestions: { borderRadius: radius.md, paddingTop: space.xs, overflow: "hidden" },
+  suggestion: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.md, paddingVertical: 10 },
 });

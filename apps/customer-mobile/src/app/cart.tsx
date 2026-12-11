@@ -407,9 +407,6 @@ export default function CartScreen() {
                 {itemCount === 1 ? "1 producto" : `${itemCount} productos`}
               </Text>
             </View>
-            <Pressable accessibilityRole="button" onPress={back} hitSlop={8}>
-              <Text style={[styles.link, { color: t.text, textDecorationLine: "underline" }]}>+ Agregar más</Text>
-            </Pressable>
           </View>
 
           {/* Envío o retiro: va antes que los productos porque cambia el costo y el mínimo */}
@@ -439,6 +436,7 @@ export default function CartScreen() {
                 line={l}
                 icon={icon}
                 last={i === cart.lines.length - 1}
+                editable={isEditable(l, productsById.get(l.productId))}
                 onDecrease={() => (l.quantity === 1 ? remove(l.key) : setQuantity(l.key, l.quantity - 1))}
                 onIncrease={() => setQuantity(l.key, Math.min(50, l.quantity + 1))}
                 onEdit={() =>
@@ -885,7 +883,7 @@ export default function CartScreen() {
           </Card>
         </ScrollView>
 
-        <View style={[styles.footer, { backgroundColor: t.card, borderColor: t.border }]}>
+        <View style={styles.footer}>
           {(error || blocker) && (
             <View style={styles.footerStatus} accessibilityLiveRegion="polite">
               <Icon name="warning" size={16} color={error ? t.danger : t.muted} />
@@ -940,6 +938,15 @@ function TopBar({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
+/**
+ * «Editar» solo cuando hay algo para cambiar: el producto tiene variantes u opciones, o la línea ya
+ * trae una elección o una aclaración. Un alfajor o una gaseosa solo cambian de cantidad.
+ */
+function isEditable(l: CartLine, product: PublicProduct | undefined): boolean {
+  if (l.variantId || l.modifiers.length > 0 || l.notes) return true;
+  return product ? product.variants.length > 0 || product.modifierGroups.length > 0 : false;
+}
+
 function SectionTitle({ t, children }: { t: Theme; children: ReactNode }) {
   return <Text style={[styles.section, { color: t.text }]}>{children}</Text>;
 }
@@ -952,6 +959,7 @@ function LineRow({
   line: l,
   icon,
   last,
+  editable,
   onDecrease,
   onIncrease,
   onEdit,
@@ -959,6 +967,7 @@ function LineRow({
   line: CartLine;
   icon: IconName;
   last: boolean;
+  editable: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
   onEdit: () => void;
@@ -980,9 +989,11 @@ function LineRow({
           </Text>
         )}
         {l.notes && <Text style={[styles.meta, { color: t.muted, fontStyle: "italic" }]}>«{l.notes}»</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${l.productName}`} onPress={onEdit} hitSlop={8} style={styles.lineEdit}>
-          <Text style={[styles.rowAction, { color: t.text }]}>Editar</Text>
-        </Pressable>
+        {editable && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${l.productName}`} onPress={onEdit} hitSlop={8} style={styles.lineEdit}>
+            <Text style={[styles.rowAction, { color: t.text }]}>Editar</Text>
+          </Pressable>
+        )}
         <View style={styles.lineFooter}>
           <Text style={[styles.linePrice, { color: t.text }]}>{formatARSWhole(l.unitPriceMinor * l.quantity)}</Text>
           <View style={[styles.qty, { backgroundColor: t.surface }]}>
@@ -1207,7 +1218,6 @@ const styles = StyleSheet.create({
   merchant: { flexDirection: "row", alignItems: "center", gap: space.md },
   merchantIcon: { width: 44, height: 44, borderRadius: radius.sm, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   merchantName: { fontFamily: font.display, fontSize: 17, fontWeight: "700" },
-  link: { fontSize: 14, fontWeight: "700" },
   meta: { fontSize: 13 },
 
   card: { borderRadius: radius.lg, paddingHorizontal: space.md },
@@ -1235,7 +1245,8 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   divider: { height: StyleSheet.hairlineWidth },
 
-  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, gap: space.sm },
+  // Sin caja: el botón solo sobre el fondo, un poco separado del borde de abajo.
+  footer: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg, gap: space.sm },
   footerStatus: { flexDirection: "row", alignItems: "center", gap: space.sm },
   footerStatusText: { fontSize: 14, fontWeight: "600", flex: 1 },
   savings: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: space.xl },

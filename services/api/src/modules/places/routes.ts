@@ -1,0 +1,112 @@
+import { and, avg, eq, isNotNull } from "drizzle-orm";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+
+import type { Db } from "../../db/client";
+import { errorResponses, errorResponseSchema, serviceUnavailable } from "../../lib/errors";
+import { requireAuth } from "../identity/auth-plugin";
+import { findActiveCityBySlug } from "../geography/service";
+import { branches } from "../merchants/schema";
+import { type LatLngPoint, PlacesError, type PlacesProvider } from "./client";
+
+const security = [{ bearerAuth: [] }];
+const responses = { ...errorResponses, 503: errorResponseSchema };
+/** Token de sesión de Google: hasta 36 caracteres seguros para URL. Lo genera la app por búsqueda. */
+const sessionSchema = z.string().regex(/^[A-Za-z0-9_-]{8,36}$/);
+
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX = 500;
+
+/**
+ * Autocompletado de direcciones (ADR 0069). Sin proveedor configurado responde 503 y la app deja
+ * el campo libre, como antes. Busca cerca de la ciudad: el centro es el promedio de sus sucursales.
+ */
+export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvider | null }> = async (app, { db, places }) => {
+  const cache = new Map<string, { at: number; value: unknown }>();
+  const cached = async <T>(key: string, load: () => Promise<T>): Promise<T> => {
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value as T;
+    const value = await load();
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(key, { at: Date.now(), value });
+    return value;
+  };
+  const provider = (): PlacesProvider => {
+    if (!places) throw serviceUnavailable("El autocompletado de direcciones no está disponible", { reason: "NOT_CONFIGURED" });
+    return places;
+  };
+  const upstream = <T>(p: Promise<T>): Promise<T> =>
+    p.catch((err: unknown) => {
+      if (err instanceof PlacesError) {
+        app.log.warn({ err }, "autocompletado de direcciones");
+        throw serviceUnavailable("No pudimos buscar la dirección. Escribila a mano.", { reason: "UPSTREAM" });
+      }
+      throw err;
+    });
+  const cityCenter = (citySlug: string) =>
+    cached<LatLngPoint | null>(`center:${citySlug}`, async () => {
+      const city = await findActiveCityBySlug(db, citySlug);
+      if (!city) return null;
+      const cityId = city.id;
+      const [row] = await db
+        .select({ lat: avg(branches.lat).mapWith(Number), lng: avg(branches.lng).mapWith(Number) })
+        .from(branches)
+        .where(and(eq(branches.cityId, cityId), eq(branches.active, true), isNotNull(branches.lat)));
+      return row && Number.isFinite(row.lat) && Number.isFinite(row.lng) ? { lat: row.lat, lng: row.lng } : null;
+    });
+
+  app.get(
+    "/places/autocomplete",
+    {
+      onRequest: requireAuth,
+      config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["geography"],
+        summary: "Sugerencias de direcciones mientras se escribe",
+        description: "Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.",
+        security,
+        querystring: z.object({
+          q: z.string().trim().min(3).max(120),
+          citySlug: z.string().trim().min(1).max(80).optional().describe("Ciudad elegida en la app"),
+          session: sessionSchema,
+        }),
+        response: {
+          200: z.object({ suggestions: z.array(z.object({ placeId: z.string(), main: z.string(), secondary: z.string().nullable() })) }),
+          ...responses,
+        },
+      },
+    },
+    async (request) => {
+      const places = provider();
+      const { q, citySlug, session } = request.query;
+      const center = citySlug ? await cityCenter(citySlug) : null;
+      const suggestions = await cached(`q:${citySlug ?? ""}:${q.toLowerCase()}`, () => upstream(places.autocomplete(q, { session, center })));
+      return { suggestions };
+    },
+  );
+
+  app.get(
+    "/places/details",
+    {
+      onRequest: requireAuth,
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["geography"],
+        summary: "Calle, número y ubicación de una sugerencia",
+        description: "Con la misma `session` que la búsqueda. Sin altura, `hasStreetNumber` es false y el cliente la completa.",
+        security,
+        querystring: z.object({ placeId: z.string().min(1).max(300), session: sessionSchema }),
+        response: {
+          200: z.object({ line: z.string(), hasStreetNumber: z.boolean(), lat: z.number(), lng: z.number() }),
+          ...responses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { placeId, session } = request.query;
+      const detail = await cached(`d:${placeId}`, () => upstream(provider().details(placeId, session)));
+      if (!detail) return reply.code(404).send({ error: { code: "NOT_FOUND", message: "No encontramos esa dirección" } });
+      return detail;
+    },
+  );
+};
