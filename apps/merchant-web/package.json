@@ -17,6 +17,7 @@
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@pedilo/api-client": "*",
     "@pedilo/domain": "*",
+    "@pedilo/ui": "*",
     "@pedilo/web-utils": "*",
     "@sentry/nextjs": "^11.23.0",
     "@supabase/ssr": "^0.12.7",
