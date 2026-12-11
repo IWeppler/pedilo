@@ -13,13 +13,13 @@ import { OfferRow } from "@/components/offer-row";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
 import { Button, ErrorState, Loading } from "@/components/ui";
+import { useAccount, useRequireAccount } from "@/lib/account";
 import { api, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useCity } from "@/lib/city";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
 import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
-import { useAuth } from "@/lib/auth";
 
 // ---------------------------------------------------------------------------
 // Orden y filtros de la lista de comercios (ADR 0028)
@@ -60,7 +60,6 @@ const COMPLETED = new Set(["DELIVERED", "PICKED_UP"]);
 export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
   const { city, ready } = useCity();
   const { cart, loaded: cartLoaded, replaceWith } = useCart();
   const [reorderingId, setReorderingId] = useState<string | null>(null);
@@ -88,8 +87,10 @@ export default function HomeScreen() {
   }, [dishes.data, popularProducts.data]);
   const offers = useCityOffers(city?.slug ?? null);
   const banners = useCityBanners(city?.slug ?? null);
-  const accountOrders = useAccountOrders(true);
-  const customerFavorites = useCustomerFavorites(Boolean(user));
+  const { registered } = useAccount();
+  const requireAccount = useRequireAccount();
+  const accountOrders = useAccountOrders(registered);
+  const customerFavorites = useCustomerFavorites(registered);
   const toggleFavorite = useToggleCustomerFavorite();
   const favoriteIds = new Set(customerFavorites.data?.merchantIds ?? []);
   const { selected: address } = useDeliveryAddress();
@@ -490,7 +491,9 @@ export default function HomeScreen() {
                   categoryName={categoryById.get(m.categoryId)?.name}
                   favorite={favoriteIds.has(m.id)}
                   favoritePending={toggleFavorite.isPending && toggleFavorite.variables?.merchantId === m.id}
-                  onToggleFavorite={() => toggleFavorite.mutate({ merchantId: m.id, favorite: !favoriteIds.has(m.id) })}
+                  onToggleFavorite={() => {
+                    if (requireAccount("favorite")) toggleFavorite.mutate({ merchantId: m.id, favorite: !favoriteIds.has(m.id) });
+                  }}
                   onPress={() => openMerchant(m.slug)}
                 />
               ))

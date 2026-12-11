@@ -35,6 +35,7 @@ import { OrderMap } from "@/components/order-map";
 import { TrackingSheet } from "@/components/tracking-sheet";
 import { describeSlot } from "@/components/slot-picker";
 import { Badge, Button, ErrorState, Loading } from "@/components/ui";
+import { useAccount } from "@/lib/account";
 import { api, useAccountOrders, useOrder } from "@/lib/api";
 import { API_URL } from "@/lib/config";
 import { googleMapsUrl, locationAgeLabel } from "@/lib/courier-location";
@@ -85,7 +86,8 @@ export default function OrderScreen() {
   const { id, rate, celebrate } = useLocalSearchParams<{ id: string; rate?: string; celebrate?: string }>();
   const { tokenFor } = useMyOrders();
   // Calificación (ADR 0031): si ya calificó o hasta cuándo puede, sale de «Mis pedidos».
-  const mine = useAccountOrders(true).data?.find((o) => o.id === id);
+  const { registered } = useAccount();
+  const mine = useAccountOrders(registered).data?.find((o) => o.id === id);
   const token = tokenFor(id);
   const queryClient = useQueryClient();
   // En vivo (ADR 0059): estado, hora, repartidor, su ubicación y mensajes nuevos llegan solos.

@@ -4,12 +4,10 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses, errorResponseSchema, serviceUnavailable } from "../../lib/errors";
-import { requireAuth } from "../identity/auth-plugin";
 import { findActiveCityBySlug } from "../geography/service";
 import { branches } from "../merchants/schema";
 import { type LatLngPoint, PlacesError, type PlacesProvider } from "./client";
 
-const security = [{ bearerAuth: [] }];
 const responses = { ...errorResponses, 503: errorResponseSchema };
 /** Token de sesión de Google: hasta 36 caracteres seguros para URL. Lo genera la app por búsqueda. */
 const sessionSchema = z.string().regex(/^[A-Za-z0-9_-]{8,36}$/);
@@ -20,6 +18,8 @@ const CACHE_MAX = 500;
 /**
  * Autocompletado de direcciones (ADR 0069). Sin proveedor configurado responde 503 y la app deja
  * el campo libre, como antes. Busca cerca de la ciudad: el centro es el promedio de sus sucursales.
+ * No pide sesión (ADR 0072): sin cuenta también se carga la dirección. Lo cuidan el límite por IP
+ * y la caché.
  */
 export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvider | null }> = async (app, { db, places }) => {
   const cache = new Map<string, { at: number; value: unknown }>();
@@ -58,13 +58,11 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
   app.get(
     "/places/autocomplete",
     {
-      onRequest: requireAuth,
       config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
       schema: {
         tags: ["geography"],
         summary: "Sugerencias de direcciones mientras se escribe",
         description: "Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.",
-        security,
         querystring: z.object({
           q: z.string().trim().min(3).max(120),
           citySlug: z.string().trim().min(1).max(80).optional().describe("Ciudad elegida en la app"),
@@ -88,13 +86,11 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
   app.get(
     "/places/details",
     {
-      onRequest: requireAuth,
       config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
       schema: {
         tags: ["geography"],
         summary: "Calle, número y ubicación de una sugerencia",
         description: "Con la misma `session` que la búsqueda. Sin altura, `hasStreetNumber` es false y el cliente la completa.",
-        security,
         querystring: z.object({ placeId: z.string().min(1).max(400), session: sessionSchema }),
         response: {
           200: z.object({

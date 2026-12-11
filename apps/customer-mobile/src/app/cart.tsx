@@ -26,6 +26,7 @@ import { onAnalyticsReady, track } from "@/lib/analytics";
 import { openCardPayment } from "@/lib/card-payment";
 import { type CartLine, useCart } from "@/lib/cart";
 import { useDeliveryAddress } from "@/lib/addresses";
+import { useRequireAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
 import { positionIfAllowed } from "@/lib/current-position";
 import { etaLabel } from "@/lib/merchant-labels";
@@ -103,6 +104,7 @@ export default function CartScreen() {
   const { status: authStatus } = useAuth();
   const profile = useCustomerProfile(authStatus === "signedIn");
   const { selected: address } = useDeliveryAddress();
+  const requireAccount = useRequireAccount();
   const farFrom = useFarFromAddress(address?.location ?? null);
   const [notes, setNotes] = useState("");
   const [forSomeoneElse, setForSomeoneElse] = useState(false);
@@ -268,7 +270,7 @@ export default function CartScreen() {
       // La sesión venció o falta el registro: se resuelve y el carrito queda como estaba.
       if (err instanceof ApiError && err.status === 401) {
         setError("Tu sesión venció. Entrá de nuevo para confirmar el pedido.");
-        router.push("/login");
+        router.push({ pathname: "/login", params: { reason: "order" } });
       } else if (err instanceof ApiError && (err.details as { reason?: string } | undefined)?.reason === "PROFILE_REQUIRED") {
         router.push("/register");
       } else if (err instanceof ApiError && err.code === "CONFLICT") {
@@ -317,7 +319,8 @@ export default function CartScreen() {
   // Con la cotización de la API (promo incluida); mientras llega, la cuenta local sin descuento.
   const discount = quote.data?.discountMinor ?? 0;
   const total = quote.data ? quote.data.totalMinor : subtotalMinor + deliveryFee;
-  const missing = !profile.data || (mode === "DELIVERY" && !address) || !mode;
+  // Sin cuenta se arma igual el pedido (ADR 0072): la cuenta se pide al tocar «Confirmar».
+  const missing = (mode === "DELIVERY" && !address) || !mode;
   const recipientInvalid = mode === "DELIVERY" && forSomeoneElse && (
     recipientName.trim().length < 2 || !/^[0-9+()\s-]{8,24}$/.test(recipientPhone.trim()) || recipientPhone.replace(/\D/g, "").length < 8
   );
@@ -887,7 +890,7 @@ export default function CartScreen() {
           <Pressable
             onPress={() => {
               setError(null);
-              submit.mutate();
+              if (requireAccount("order")) submit.mutate();
             }}
             disabled={!canSubmit}
             accessibilityRole="button"

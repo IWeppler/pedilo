@@ -31478,11 +31478,6 @@
             "required": true
           }
         ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -31793,11 +31788,6 @@
             "in": "query",
             "name": "session",
             "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {

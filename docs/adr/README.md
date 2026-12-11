@@ -29,7 +29,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0023](0023-punto-exacto-de-entrega.md) | Punto exacto de entrega | Aceptada |
 | [0024](0024-hosting.md) | Hosting de la API y los paneles | Aceptada |
 | [0025](0025-push-de-ofertas-al-repartidor.md) | Push de ofertas al repartidor | Aceptada |
-| [0026](0026-cuenta-del-cliente-google-apple.md) | Cuenta del cliente (Google, Apple o email y contraseña) | Aceptada |
+| [0026](0026-cuenta-del-cliente-google-apple.md) | Cuenta del cliente (Google, Apple o email y contraseña) | Reemplazada en parte por 0072 |
 | [0027](0027-tipos-de-comida.md) | Tipos de comida en el inicio de la app | Aceptada |
 | [0028](0028-inicio-de-la-app-del-cliente.md) | Inicio de la app del cliente: platos, volver a pedir y una sola lista | Aceptada |
 | [0029](0029-tiempo-estimado-apertura-y-nuevos.md) | Tiempo estimado, próxima apertura y comercios nuevos | Aceptada |
@@ -63,6 +63,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0069](0069-autocompletado-de-direcciones.md) | Autocompletado de direcciones (OpenStreetMap; Google comentado) | Aceptada |
 | [0070](0070-temas-de-avisos-del-comercio.md) | Qué avisos recibe cada dispositivo del comercio | Aceptada |
 | [0071](0071-mercado-pago-para-aparecer-y-pago-en-la-app.md) | Mercado Pago para aparecer en la app y pago sin salir de ella | Aceptada |
+| [0072](0072-navegar-sin-cuenta.md) | Navegar sin cuenta; la cuenta se pide al confirmar el pedido | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

@@ -5,87 +5,62 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AddressFields, type AddressValue, validPinOf } from "@/components/address-fields";
-import { Icon, type IconName } from "@/components/icon";
+import { addressTitle } from "@pedilo/domain";
+
+import { Icon } from "@/components/icon";
 import { Text, TextInput } from "@/components/text";
 import { Button } from "@/components/ui";
-import { useDeliveryAddress } from "@/lib/addresses";
+import { moveGuestAddressesToAccount, useDeliveryAddress } from "@/lib/addresses";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useCity } from "@/lib/city";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 type Profile = { displayName: string; phone: string };
 
-type AddressSlot = { enabled: boolean; value: AddressValue };
-const emptyAddress = (): AddressValue => ({ line: "", notes: "", pin: null });
 const digits = (s: string) => s.replace(/\D/g, "");
 
 /**
- * Nombre y teléfono de la cuenta (ADR 0026) y, en el registro, Casa y/o Trabajo (ADR 0034): con
- * esto el checkout no vuelve a pedir nada. Lo usan el registro (la primera vez) y «Tus datos»
- * (solo nombre y teléfono; las direcciones se editan en «¿Desde dónde pedís?»).
+ * Nombre y teléfono de la cuenta (ADR 0026): con esto el checkout no vuelve a pedir nada. Lo usan
+ * el registro (la primera vez, casi siempre al confirmar el primer pedido) y «Tus datos». El
+ * registro no pide direcciones (ADR 0072): las que cargó sin cuenta pasan solas a la cuenta, y las
+ * demás se suman en «¿Desde dónde pedís?».
  */
 export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDone?: () => void }) {
   const t = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, suggestedName, signOut } = useAuth();
-  const { city } = useCity();
-  const { select } = useDeliveryAddress();
+  const { addresses: guestAddresses, guest, selected, select, setGuestAddresses } = useDeliveryAddress();
   const editing = initial !== null;
   const [name, setName] = useState(initial?.displayName ?? suggestedName);
   const [phone, setPhone] = useState(initial?.phone ?? "");
-  const [home, setHome] = useState<AddressSlot>({ enabled: true, value: emptyAddress() });
-  const [work, setWork] = useState<AddressSlot>({ enabled: false, value: emptyAddress() });
   const [error, setError] = useState<string | null>(null);
-
-  const filled = (slot: AddressSlot) => slot.enabled && slot.value.line.trim().length >= 3;
-  const toSave = editing
-    ? []
-    : (
-        [
-          ["HOME", home],
-          ["WORK", work],
-        ] as const
-      ).filter(([, slot]) => filled(slot));
+  // Las del celular, solo mientras no hay cuenta registrada.
+  const toMove = !editing && guest ? guestAddresses : [];
 
   const save = useMutation({
     mutationFn: async () => {
       const profile = await unwrap(api.PUT("/v1/customer/me", { body: { displayName: name.trim(), phone: phone.trim() } }));
-      if (editing) return profile;
-      // Un reintento no duplica: se saltean las que ya quedaron guardadas.
-      const have = new Set(profile.addresses.map((a) => a.label));
-      let first: string | null = null;
-      for (const [label, slot] of toSave) {
-        if (have.has(label)) continue;
-        const created = await unwrap(
-          api.POST("/v1/customer/me/addresses", {
-            body: { label, line: slot.value.line.trim(), notes: slot.value.notes.trim() || null, location: validPinOf(slot.value) },
-          }),
-        );
-        first ??= created.id;
-      }
-      if (first) select(first);
+      if (editing || toMove.length === 0) return profile;
+      const moved = await moveGuestAddressesToAccount(toMove, selected?.id ?? null, profile.addresses);
+      if (moved) select(moved);
+      await setGuestAddresses([]);
       return unwrap(api.GET("/v1/customer/me"));
     },
     onSuccess: (data) => {
-      // Al quedar registrado, la app pasa sola a los comercios.
+      // Al quedar registrado, vuelve a donde estaba (por ejemplo, a confirmar el pedido).
       queryClient.setQueryData(["customer", "me"], data);
       onDone?.();
     },
     onError: (err) =>
       setError(
         err instanceof ApiError && err.status === 400
-          ? "Revisá el nombre (al menos 2 letras), el teléfono (con característica) y la dirección."
+          ? "Revisá el nombre (al menos 2 letras) y el teléfono (con característica)."
           : "No pudimos guardar tus datos. Revisá tu conexión y probá de nuevo.",
       ),
   });
 
-  const ready =
-    name.trim().length >= 2 &&
-    digits(phone).length >= 8 &&
-    (editing || (toSave.length > 0 && [home, work].every((slot) => !slot.enabled || filled(slot))));
+  const ready = name.trim().length >= 2 && digits(phone).length >= 8;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.background }]}>
@@ -108,7 +83,7 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
             {editing ? "Tus datos" : "Un paso más"}
           </Text>
           <Text style={[styles.subtitle, { color: t.muted }]}>
-            {editing ? "Los usamos en todos tus pedidos." : "Con esto no te volvemos a pedir nada al hacer un pedido."}
+            {editing ? "Los usamos en todos tus pedidos." : "Para que el comercio y el repartidor sepan a quién le llevan el pedido."}
           </Text>
 
           <Field label="Nombre y apellido" value={name} onChange={setName} autoComplete="name" />
@@ -133,12 +108,15 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
               <Icon name="chevronRight" size={18} color={t.muted} />
             </Pressable>
           ) : (
-            <>
-              <Text style={[styles.section, { color: t.text }]}>¿Dónde te llevamos los pedidos?</Text>
-              <Text style={{ color: t.muted, marginTop: -space.sm }}>Cargá tu casa, tu trabajo o las dos. Después podés sumar más.</Text>
-              <AddressSlotCard title="Casa" icon="home" slot={home} onChange={setHome} cityName={city?.name} canSkip={work.enabled} />
-              <AddressSlotCard title="Trabajo" icon="work" slot={work} onChange={setWork} cityName={city?.name} canSkip={home.enabled} />
-            </>
+            toMove.length > 0 && (
+              <View style={[styles.linkRow, { backgroundColor: t.surface }]}>
+                <Icon name="location" size={20} color={t.text} />
+                <Text style={{ color: t.text, flex: 1 }}>
+                  Guardamos en tu cuenta {toMove.length === 1 ? "tu dirección" : "tus direcciones"}:{" "}
+                  <Text style={{ fontWeight: "700" }}>{toMove.map((a) => addressTitle(a)).join(" · ")}</Text>
+                </Text>
+              </View>
+            )
           )}
 
           {error && (
@@ -149,7 +127,7 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
           )}
 
           <Button
-            label={save.isPending ? "Guardando…" : editing ? "Guardar" : "Empezar a pedir"}
+            label={save.isPending ? "Guardando…" : editing ? "Guardar" : "Continuar"}
             onPress={() => {
               setError(null);
               save.mutate();
@@ -165,56 +143,6 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-/** Casa o Trabajo en el registro: se completa o se saltea (siempre queda al menos una). */
-function AddressSlotCard({
-  title,
-  icon,
-  slot,
-  onChange,
-  cityName,
-  canSkip,
-}: {
-  title: string;
-  icon: IconName;
-  slot: AddressSlot;
-  onChange: (next: AddressSlot) => void;
-  cityName: string | undefined;
-  canSkip: boolean;
-}) {
-  const t = useTheme();
-  if (!slot.enabled) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onChange({ ...slot, enabled: true })}
-        style={({ pressed }) => [styles.linkRow, { backgroundColor: t.surface, opacity: pressed ? 0.75 : 1 }]}
-      >
-        <Icon name="add" size={20} color={t.text} />
-        <Text style={{ color: t.text, fontSize: 16, fontWeight: "700", flex: 1 }}>Agregar {title.toLowerCase()}</Text>
-      </Pressable>
-    );
-  }
-  return (
-    <View style={[styles.slot, { backgroundColor: t.surface }]}>
-      <View style={styles.slotHeader}>
-        <Icon name={icon} size={20} color={t.text} />
-        <Text style={{ color: t.text, fontSize: 16, fontWeight: "800", flex: 1 }}>{title}</Text>
-        {canSkip && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Saltear ${title.toLowerCase()}`}
-            onPress={() => onChange({ ...slot, enabled: false })}
-            hitSlop={8}
-          >
-            <Text style={{ color: t.muted, fontWeight: "600", textDecorationLine: "underline" }}>Saltear</Text>
-          </Pressable>
-        )}
-      </View>
-      <AddressFields value={slot.value} onChange={(value) => onChange({ ...slot, value })} cityName={cityName} fallback={null} inputBackground={t.background} />
-    </View>
   );
 }
 
@@ -261,10 +189,7 @@ const styles = StyleSheet.create({
   content: { padding: space.lg, paddingTop: space.xl, gap: space.md, paddingBottom: space.xl },
   title: { fontFamily: font.display, fontSize: 32, lineHeight: 36, fontWeight: "800", letterSpacing: -0.6 },
   subtitle: { fontSize: 16, lineHeight: 23, marginBottom: space.sm, maxWidth: 360 },
-  section: { fontFamily: font.display, fontSize: 18, fontWeight: "700", marginTop: space.sm },
   linkRow: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, padding: space.md },
-  slot: { borderRadius: radius.md, padding: space.md, gap: space.md },
-  slotHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
   input: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 },
   notice: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, padding: space.md },
   signOut: { alignSelf: "center", paddingVertical: space.sm },

@@ -5,7 +5,7 @@ import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 import { fontAssets } from "@/components/text";
@@ -68,8 +68,24 @@ function AccountSync() {
 }
 
 /**
- * Sin cuenta no se entra a la app (ADR 0026): primero el ingreso, después nombre, teléfono y
- * dirección, y recién ahí los comercios.
+ * Entró pero le falta el nombre y el teléfono (ADR 0072): abre el registro una vez por sesión. Pasa
+ * al volver del ingreso (Google, Apple o el código del email) o al abrir la app con esa sesión.
+ */
+function RegisterPrompt({ userId }: { userId: string }) {
+  const router = useRouter();
+  const prompted = useRef<string | null>(null);
+  useEffect(() => {
+    if (prompted.current === userId) return;
+    prompted.current = userId;
+    router.push("/register");
+  }, [userId, router]);
+  return null;
+}
+
+/**
+ * La app se navega sin cuenta (ADR 0072): comercios, productos y carrito. La cuenta se pide al
+ * confirmar el pedido, al guardar un favorito o para ver los pedidos de la cuenta; el ingreso y
+ * el registro se abren como hojas y, al terminar, vuelven a donde estaba.
  */
 function Routes() {
   const t = useTheme();
@@ -89,14 +105,19 @@ function Routes() {
 
   // Analítica (ADR 0062): con el perfil completo, los eventos se unen a la cuenta (solo su id) y
   // se respeta «No compartir datos de uso».
+  const [booted, setBooted] = useState(false);
   const analyticsUserId = signedIn && !resetting && profile.data ? user?.id : undefined;
   const analyticsOptOut = profile.data?.analyticsOptOut ?? false;
   useEffect(() => {
     if (analyticsUserId) identifyCustomer(analyticsUserId, analyticsOptOut);
   }, [analyticsUserId, analyticsOptOut]);
 
-  if (status === "loading" || (signedIn && !resetting && profile.isPending)) return <Loading />;
-  if (signedIn && !resetting && profile.isError) {
+  // La carga tapa solo la apertura: después, ingresar no desmonta la navegación (el carrito queda
+  // abierto debajo del ingreso y se vuelve a él).
+  const booting = status === "loading" || (signedIn && !resetting && profile.isPending);
+  if (!booting && !booted) setBooted(true);
+  if (booting && !booted) return <Loading />;
+  if (signedIn && !resetting && profile.isError && !profile.data) {
     const err = profile.error;
     // La API no acepta la sesión (venció o es de otro proyecto): reintentar no sirve, hay que volver a entrar.
     if (err instanceof ApiError && err.status === 401) {
@@ -113,25 +134,22 @@ function Routes() {
       />
     );
   }
-  const registered = signedIn && !resetting && profile.data !== null;
+  const registered = signedIn && !resetting && profile.data != null;
+  const needsRegister = signedIn && !resetting && profile.data === null;
 
   return (
     <>
       {registered && <AccountSync />}
+      {needsRegister && user && <RegisterPrompt userId={user.id} />}
       <ConnectionBanner />
       {/* Los avisos push solo existen en el celular; en web esta API no está. */}
       {registered && Platform.OS !== "web" && <NotificationRouter />}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="login" />
-        </Stack.Protected>
         <Stack.Protected guard={resetting}>
           <Stack.Screen name="reset-password" />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !resetting && !registered}>
-          <Stack.Screen name="register" />
-        </Stack.Protected>
-        <Stack.Protected guard={registered}>
+        <Stack.Protected guard={!resetting}>
+          {/* Sin cuenta: se navega y se arma el pedido. */}
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="city" options={MODAL} />
           <Stack.Screen name="merchant/[slug]" />
@@ -139,12 +157,17 @@ function Routes() {
           <Stack.Screen name="cart" />
           <Stack.Screen name="order/[id]" />
           <Stack.Screen name="pay/[orderId]" options={MODAL} />
+          <Stack.Screen name="address" options={MODAL} />
+          <Stack.Screen name="address-edit" options={MODAL} />
+          <Stack.Screen name="login" options={MODAL} />
+          <Stack.Screen name="register" options={MODAL} />
+        </Stack.Protected>
+        <Stack.Protected guard={registered}>
+          {/* Con cuenta. */}
           <Stack.Screen name="chat/[orderId]" />
           <Stack.Screen name="account" options={MODAL} />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="favorites" options={MODAL} />
-          <Stack.Screen name="address" options={MODAL} />
-          <Stack.Screen name="address-edit" options={MODAL} />
           <Stack.Screen name="delete-account" options={MODAL} />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />

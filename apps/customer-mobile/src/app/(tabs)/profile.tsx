@@ -7,7 +7,10 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/icon";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 import { Text } from "@/components/text";
+import { useAccount } from "@/lib/account";
+import { useDeliveryAddress } from "@/lib/addresses";
 import { analyticsAccountIs, setAnalyticsOptOut } from "@/lib/analytics";
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -15,8 +18,59 @@ import { useCity } from "@/lib/city";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
-/** Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, ciudad, avisos). */
+/**
+ * Pestaña «Cuenta»: quién sos y lo que podés configurar (datos, dirección, ciudad, avisos). Sin
+ * cuenta (ADR 0072): la invitación a ingresar y lo que se guarda en el celular.
+ */
 export default function ProfileScreen() {
+  const { registered, checking } = useAccount();
+  if (!registered && !checking) return <GuestProfile />;
+  return <AccountProfile />;
+}
+
+function GuestProfile() {
+  const t = useTheme();
+  const router = useRouter();
+  const { city } = useCity();
+  const { addresses } = useDeliveryAddress();
+  const sounds = useSoundsEnabled();
+  return (
+    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <SignInPrompt
+          icon="person"
+          reason="orders"
+          title="Ingresá a Pedilo"
+          lede="Con tu cuenta pedís sin volver a cargar tus datos, guardás tus favoritos y seguís tus pedidos."
+        />
+        <Group>
+          <Item
+            icon="location"
+            label="Tus direcciones"
+            detail={addresses.length ? addresses.map((a) => addressTitle(a)).join(" · ") : "Sin cargar"}
+            onPress={() => router.push("/address")}
+          />
+          <Item icon="map" label="Ciudad" detail={city?.name ?? "Sin elegir"} onPress={() => router.push("/city")} />
+          <View style={styles.item}>
+            <Icon name="sound" size={22} color={t.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.itemLabel, { color: t.text }]}>Sonidos y vibración</Text>
+              <Text style={{ color: t.muted, fontSize: 13 }}>Al confirmar un pedido</Text>
+            </View>
+            <Switch
+              value={sounds}
+              onValueChange={setSoundsEnabled}
+              accessibilityLabel="Sonidos y vibración"
+              trackColor={{ true: t.accent, false: t.border }}
+            />
+          </View>
+        </Group>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function AccountProfile() {
   const t = useTheme();
   const router = useRouter();
   const { user, signOut } = useAuth();
