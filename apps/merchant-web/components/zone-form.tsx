@@ -3,6 +3,7 @@
 import type { DeliveryZone } from "@pedilo/api-client";
 import { formKey, type FormState, initialFormState, minorToPesosInput } from "@pedilo/web-utils";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useActionState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
@@ -23,7 +24,17 @@ export function ZoneForm({
   /** Si el local tiene ubicación: sin ella el radio no se puede medir. */
   hasLocation: boolean;
 }) {
-  const [state, formAction] = useActionState(action, initialFormState);
+  const [state, formAction] = useActionState(async (prev: FormState, formData: FormData) => {
+    const result = await action(prev, formData);
+    if (result.saved) {
+      posthog.capture("delivery_zone_saved", {
+        operation: zone ? "updated" : "created",
+        has_radius: Boolean(formData.get("radiusKm")),
+        active: zone ? formData.has("active") : true,
+      });
+    }
+    return result;
+  }, initialFormState);
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;

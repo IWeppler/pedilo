@@ -270,6 +270,13 @@ describe("G2: aceptación atómica, estados y reconexión", () => {
     expect((await courierStatus(c1, o.deliveryId, "DELIVERY_FAILED")).statusCode).toBe(400);
     await courierStatus(c1, o.deliveryId, "DELIVERY_FAILED", undefined, "No atendía nadie");
     expect(await orderStatus(o.orderId)).toMatchObject({ status: "DELIVERY_FAILED", statusReason: "No atendía nadie" });
+    // Incidencia (ADR 0067): el comercio recibe el aviso aunque no tenga el tablero abierto.
+    const incident = (await ctx.db.select().from(notificationOutbox))
+      .filter((n) => n.kind === "DELIVERY_INCIDENT" && n.orderId === o.orderId);
+    expect(incident).toHaveLength(1);
+    expect(incident[0]).toMatchObject({ audience: "MERCHANT", merchantId, status: "PENDING" });
+    expect(incident[0]!.payload.title).toContain("No se pudo entregar");
+    expect(incident[0]!.payload.body).toContain("No atendía nadie");
   });
 });
 
@@ -292,9 +299,25 @@ describe("vencimiento, cancelaciones y reasignación", () => {
     expect(res.json()).toMatchObject({ status: "COURIER_CANCELLED", courier: null });
     expect((await req("GET", "/v1/courier/deliveries", { token: c2 })).json().map((d: { id: string }) => d.id)).not.toContain(deliveryId);
     expect((await orderStatus(orderId)).dispatch?.status).toBe("COURIER_CANCELLED");
+    const incident = (await ctx.db.select().from(notificationOutbox))
+      .filter((n) => n.kind === "DELIVERY_INCIDENT" && n.orderId === orderId);
+    expect(incident).toHaveLength(1);
+    expect(incident[0]).toMatchObject({ audience: "MERCHANT", merchantId, courierId: null });
+    expect(incident[0]!.payload.title).toContain("dejó el envío");
+    expect(incident[0]!.payload.body).toContain("Se me pinchó la rueda");
 
     await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/reoffer`, { token: owner, payload: { feeMinor: 160000 } });
     expect((await accept(c1, deliveryId)).json()).toMatchObject({ status: "ASSIGNED", courier: { name: "Juan" } });
+  });
+
+  it("el comercio no recibe incidencias por lo que hace él mismo", async () => {
+    const { orderId, deliveryId } = await offeredOrder();
+    await accept(c1, deliveryId);
+    const cancel = await req("POST", `/v1/merchants/${merchantId}/deliveries/${deliveryId}/cancel`, { token: owner, payload: { reason: "Lo llevo yo" } });
+    expect(cancel.json().status).toBe("CANCELLED");
+    const incident = (await ctx.db.select().from(notificationOutbox))
+      .filter((n) => n.kind === "DELIVERY_INCIDENT" && n.orderId === orderId);
+    expect(incident).toHaveLength(0);
   });
 
   it("cancelar el pedido cancela el reparto; con el paquete retirado el comercio no lo cancela", async () => {

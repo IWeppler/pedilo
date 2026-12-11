@@ -4,6 +4,7 @@ import type { Category, City, MerchantDetail } from "@pedilo/api-client";
 import { formatCuit } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useActionState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
@@ -32,7 +33,16 @@ export function MerchantForm({
   cities?: City[];
   cancelHref: string;
 }) {
-  const [state, formAction] = useActionState(action, initialFormState);
+  const [state, formAction] = useActionState(async (prev: FormState, formData: FormData) => {
+    const result = await action(prev, formData);
+    if (result.saved) {
+      posthog.capture("merchant_profile_saved", {
+        operation: merchant ? "updated" : "created",
+        includes_location: Boolean(cities),
+      });
+    }
+    return result;
+  }, initialFormState);
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;

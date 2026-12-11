@@ -35,7 +35,7 @@ Así el comercio paga un monto fijo y predecible, y no tiene incentivo para cobr
 ### Cuota mensual: $25.000 por comercio
 
 - Cada comercio aprobado o suspendido puede tener una cuota mensual. El valor inicial es $25.000 y el admin lo cambia por comercio desde Admin → Suscripciones; el cambio rige desde el mes siguiente (`subscription_terms.from_month`) y los meses anteriores no cambian.
-- Un comercio sin cuota queda **no adherido** (para emprendedores o eventos benéficos que no pagan).
+- Un comercio sin cuota queda **no adherido** (por ejemplo, eventos benéficos que no pagan). No hay planes con porcentaje por pedido.
 - El admin registra los pagos de cada mes, con monto y referencia. Estado del mes: pendiente, pago parcial, pagado o vencido (mes anterior sin saldar).
 - El comercio ve su cuota y lo pendiente del mes en «Suscripción y liquidaciones».
 
@@ -43,5 +43,5 @@ Así el comercio paga un monto fijo y predecible, y no tiene incentivo para cobr
 
 - El cliente paga $300 más por pedido y lo ve como «Tarifa de servicio». El comercio paga un monto fijo y no ve más comisiones en sus pedidos nuevos.
 - Migración `0059_suscripciones_comercios.sql`: tablas `subscription_terms` y `subscription_payments`.
-- El comercio paga la cuota y las liquidaciones con un link de Mercado Pago desde su panel, con mora escalonada ([ADR 0068](0068-pago-del-comercio-y-mora.md)). El admin puede seguir registrando pagos a mano.
-- Pendiente: el mínimo de $10.000 para liquidar tarifas y el límite de $20.000 son constantes en el código. Según la regla de configuración de negocio, tienen que pasar a la base y editarse desde el admin.
+- Pendiente: que el comercio pague la cuota y la tarifa con un link de Mercado Pago desde su panel, y la mora escalonada (`MODELO-DE-NEGOCIO.md`, requiere validación legal). Hoy el admin registra los pagos a mano.
+- El mínimo de $10.000 para liquidar tarifas y el límite de $20.000 quedan fijos en el código por decisión del 2026-12-10; no se editan desde el admin.

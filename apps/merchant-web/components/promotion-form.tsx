@@ -2,6 +2,7 @@
 
 import { formKey, type FormState, initialFormState, minorToPesosInput } from "@pedilo/web-utils";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useActionState, useState } from "react";
 
 import { FormField, fieldA11y } from "@/components/form-field";
@@ -45,7 +46,19 @@ export function PromotionForm({
   products: Array<{ id: string; name: string }>;
   cancelHref: string;
 }) {
-  const [state, formAction] = useActionState(action, initialFormState);
+  const [state, formAction] = useActionState(async (prev: FormState, formData: FormData) => {
+    const result = await action(prev, formData);
+    if (result.saved) {
+      posthog.capture("promotion_saved", {
+        operation: promotion ? "updated" : "created",
+        promotion_kind: kind.toLowerCase(),
+        discount_type: String(formData.get("discountType")).toLowerCase(),
+        scope: String(formData.get("scope")).toLowerCase(),
+        active: formData.has("active"),
+      });
+    }
+    return result;
+  }, initialFormState);
   const v = state.values;
   const err = state.fieldErrors ?? {};
   const value = (key: string, fallback: string) => v?.[key] ?? fallback;

@@ -70,6 +70,8 @@ export const NotificationKind = {
   ORDER_UNSEEN: "ORDER_UNSEEN",
   /** Al comercio: se pausó por mora y no aparece en la app hasta que pague (ADR 0068). */
   BILLING_PAUSED: "BILLING_PAUSED",
+  /** Al comercio: el repartidor dejó un envío o no pudo entregarlo (ADR 0067). */
+  DELIVERY_INCIDENT: "DELIVERY_INCIDENT",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 

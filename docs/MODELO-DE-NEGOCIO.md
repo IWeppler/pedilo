@@ -6,21 +6,20 @@
 
 ## Resumen
 
-Los comercios pagan una cuota fija de $25.000 por mes, y el cliente paga una tarifa de servicio de $300 por pedido. Los emprendedores sin local pagan solo cuando venden, y los eventos benéficos no pagan.
+Los comercios pagan una cuota fija de $25.000 por mes, y el cliente paga una tarifa de servicio de $300 por pedido. No hay comisión por pedido ni plan por porcentaje. Los eventos benéficos no pagan.
 
-El piloto arranca sin cobrar nada. La tarifa al cliente se empieza a cobrar en el mes 3, y la cuota de los comercios en el mes 4. La meta es ganar al menos $700.000 por mes. Con unos 20 comercios, se alcanza con alrededor de 40 pedidos por día.
+El piloto arranca sin cobrar nada. La tarifa al cliente se empieza a cobrar en el mes 3, y la cuota de los comercios en el mes 4. La meta es ganar al menos $700.000 por mes. Con 15 comercios, se alcanza con unos 48 pedidos por día.
 
 ## Planes para comercios
 
-| | Plan Local | Plan Emprendedor | Eventos benéficos |
-|---|---|---|---|
-| Para quién | Locales que atienden todos los días | Emprendedoras sin local, venta por temporada | Rifas, ollas populares, eventos a beneficio |
-| Qué pagan | $25.000 por mes | $0 fijo + 5% por pedido, con un tope de $30.000 por mes | Nada |
-| Por qué | Monto fijo, fácil de explicar | Paga solo cuando vende, y nunca más que un local | Imagen de marca; lo activa el admin |
+| | Cuota mensual | Eventos benéficos |
+|---|---|---|
+| Para quién | Todos los comercios | Rifas, ollas populares, eventos a beneficio |
+| Qué pagan | $25.000 por mes | Nada |
+| Por qué | Monto fijo, fácil de explicar | Imagen de marca; lo activa el admin |
 
-- Como máximo dos planes pagos, para que sea simple de explicar.
+- Un solo plan pago, sin porcentaje por pedido, para que sea simple de explicar.
 - Todos los montos se editan desde el admin, nunca por variables de entorno. Con la inflación, los montos fijos en pesos hay que actualizarlos seguido.
-- Al Plan Emprendedor se le cobra por pedido porque, si un mes no vende, no tiene que pagar.
 
 ## Tarifa de servicio al cliente
 
@@ -62,7 +61,7 @@ Descontar el plan de las ventas con tarjeta también es posible, pero complica m
 ## Números
 
 **Supuestos:**
-- 15 comercios en el Plan Local y 5 emprendedores.
+- 15 comercios con cuota.
 - Ticket promedio de $12.000.
 - Dólar a $1.500 (ajustar al del día).
 
@@ -80,14 +79,13 @@ Descontar el plan de las ventas con tarjeta también es posible, pero complica m
 
 **Escenarios por mes:**
 
-| Pedidos por día | Tarifa de servicio | Planes Local (15 × $30.000) | Infraestructura | Queda |
+| Pedidos por día | Tarifa de servicio | Cuotas (15 × $25.000) | Infraestructura | Queda |
 |---|---|---|---|---|
-| 30 | $270.000 | $450.000 | −$105.000 | ~$615.000 |
-| 40 | $360.000 | $450.000 | −$105.000 | ~$705.000 |
-| 60 | $540.000 | $450.000 | −$105.000 | ~$885.000 |
+| 30 | $270.000 | $375.000 | −$105.000 | ~$540.000 |
+| 48 | $432.000 | $375.000 | −$105.000 | ~$702.000 |
+| 60 | $540.000 | $375.000 | −$105.000 | ~$810.000 |
 
-- La meta de $700.000 se alcanza con unos **40 pedidos por día**, unos 2 por comercio.
-- Los emprendedores suman algo más, que no está contado.
+- La meta de $700.000 se alcanza con unos **48 pedidos por día**, unos 3 por comercio.
 - Falta restar la cuota del monotributo y las comisiones de Mercado Pago sobre los pagos que recibe Pedilo.
 - El monotributo tiene un tope de facturación anual: confirmar la categoría con un contador.
 - **Estacionalidad:** si el piloto arranca en verano, las heladerías inflan los números. Al medir, conviene separarlas del resto.
@@ -137,8 +135,8 @@ Por etapas, de lo más barato a lo más caro.
 
 ## Qué hay que construir
 
-1. Planes asignables por comercio desde el admin (Local, Emprendedor o Gratis), con montos editables.
-2. La tarifa de servicio en el checkout. Con tarjeta la retiene Mercado Pago; en efectivo y por transferencia queda como deuda del comercio.
+1. ✅ Cuota por comercio desde el admin, con monto editable o sin cuota (ADR 0066).
+2. ✅ La tarifa de servicio en el checkout. Con tarjeta la retiene Mercado Pago; en efectivo y por transferencia queda como deuda del comercio.
 3. ✅ El pago mensual desde el panel del comercio, con link de Mercado Pago y la mora escalonada (ADR 0068).
 4. La fecha de fin del piloto, editable desde el admin.
 
@@ -146,8 +144,7 @@ Por etapas, de lo más barato a lo más caro.
 
 ## Pendientes
 
-- Hablar con 3 o 4 comercios antes de lanzar, y confirmar que aceptan $30.000 por mes.
+- Hablar con 3 o 4 comercios antes de lanzar, y confirmar que aceptan $25.000 por mes.
 - Confirmar con un contador la categoría de monotributo y si los precios incluyen IVA.
-- Definir el porcentaje exacto del Plan Emprendedor (propuesta: 5%).
 - Elegir el proveedor de packaging para el convenio.
 - Sumar ciudades vecinas a Tostado: decidir si los precios van a ser los mismos o distintos por ciudad.

@@ -11,8 +11,13 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.2",
+    "@opentelemetry/sdk-logs": "^3.1.2",
     "@pedilo/api-client": "*",
     "@pedilo/domain": "*",
+    "@pedilo/ui": "*",
     "@pedilo/web-utils": "*",
     "@sentry/nextjs": "^11.23.0",
     "@supabase/ssr": "^0.12.7",

@@ -122,7 +122,7 @@ async function Sidebar({ params }: { params: Params }) {
         <MerchantNav merchantId={merchant.id} enabled={enabled} />
       </div>
       <div className="border-t p-2">
-        <UserMenu email={me.email ?? me.phone ?? ""} logout={logout} />
+        <UserMenu userId={me.id} email={me.email} phone={me.phone} logout={logout} />
       </div>
     </>
   );
