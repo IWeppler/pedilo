@@ -10,7 +10,8 @@ Los errores de la API y de los paneles solo quedaban en los logs de Fly, y nadie
 **Proyectos** en la organización `voyya` de Sentry, uno por app:
 - `pedilo-api`: la API de Fastify.
 - `pedilo-merchant-web`: el panel de comercios.
-- El panel del admin y las apps móviles quedan para más adelante.
+- `pedilo-admin-web`: el panel del admin (sumado el 2026-12-10).
+- `pedilo-customer-mobile` y `pedilo-courier-mobile`: las apps de Expo.
 
 **API** (`@sentry/node`):
 - `src/instrument.ts` se carga con `--import` antes que la API, en `dev`, en `start` y en el Dockerfile.
@@ -22,6 +23,8 @@ Los errores de la API y de los paneles solo quedaban en los logs de Fly, y nadie
 - Errores del navegador, de Server Components y de los route handlers, más trazas con las mismas tasas que la API.
 - Session Replay del 10% de las sesiones y de todas las que tienen un error.
 - Con `SENTRY_AUTH_TOKEN` en el build se suben los source maps.
+
+**Panel del admin** (`@sentry/nextjs`): igual que el de comercios, pero el replay se graba solo en las sesiones con un error. Lo usan pocas personas y así no gasta el cupo de replays.
 
 **Datos personales (Ley 25.326):**
 - Los pedidos traen nombre, teléfono y dirección del cliente.
@@ -36,4 +39,4 @@ Los errores de la API y de los paneles solo quedaban en los logs de Fly, y nadie
 
 ## Consecuencias
 - El plan gratis de Sentry tiene cupos de eventos, trazas y replays. Si se pasan, hay que bajar las tasas.
-- Sumar el panel del admin y las apps de Expo es repetir esto con un proyecto nuevo cada uno.
+- Cada app nueva repite esto con su propio proyecto de Sentry.
