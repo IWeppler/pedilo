@@ -71,7 +71,8 @@ Falta:
 - ✅ PostHog en clientes, repartidores, comercios y API: eventos tipados, preferencias de uso, tiempos operativos y salud técnica; admin excluido ([ADR 0062](adr/0062-analitica-de-producto.md)). Tres tableros sincronizados y 19 gráficos verificados, incluido el embudo por ciudad y su evolución semanal. [Cláusula de analítica](privacidad-analitica.md) redactada y lista para revisión legal. Pendientes: validar el recorrido con eventos reales, aprobar legalmente el texto e incorporarlo a la política pública.
 - ✅ Pedidos en vivo y alertas del admin: pedidos que el comercio no vio en 3 minutos (aviso en el navbar con sonido y Web Push con la pestaña cerrada), reembolsos bloqueados y webhooks de Mercado Pago con error ([ADR 0060](adr/0060-pedidos-en-vivo-y-alertas-del-admin.md)).
 - ✅ Sin comisión por pedido: tarifa de servicio de $300 que paga el cliente y cuota de $25.000 por mes de cada comercio, con pagos registrados por el admin, límite de deuda por cobros en efectivo o transferencia y reporte de diferencias de cobro ([ADR 0066](adr/0066-tarifa-de-servicio-y-cuota-mensual.md), reemplaza al 0033).
-- ⬜ Pago de la cuota y las tarifas desde el panel con link de Mercado Pago, mora escalonada (SPEC §8.4, requiere validación legal) y anulación de pagos.
+- ✅ Pago de la cuota y las liquidaciones desde el panel con link de Mercado Pago, y mora escalonada: aviso el día 1, advertencia el día 5 y pausa automática el día 10, que se levanta al pagar ([ADR 0068](adr/0068-pago-del-comercio-y-mora.md)).
+- ⬜ Anulación de pagos (devolución o contracargo), devolver lo que quedó sin imputar y revisión legal de la pausa automática.
 
 ## Fase 3 — Reparto (E6)
 

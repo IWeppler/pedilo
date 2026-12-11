@@ -80,6 +80,8 @@ const envSchema = z
     /** 32 bytes en base64 (`openssl rand -base64 32`): cifra los tokens de los comercios. */
     MP_TOKEN_ENCRYPTION_KEY: z.string().min(40).optional(),
     MP_WEBHOOK_SECRET: z.string().min(8).optional(),
+    /** Access token de la cuenta de Pedilo (la dueña de la app): cobra la cuota y los cargos a los comercios (ADR 0068). */
+    MP_PLATFORM_ACCESS_TOKEN: z.string().min(8).optional(),
     /** Tokens de prueba del comercio conectado (cuentas de prueba). Apagarlo solo en producción. */
     MP_TEST_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     /** URL pública de la API (https) para el webhook. Sin esto, el estado se confirma consultando. */
@@ -150,6 +152,8 @@ export interface Config {
     testMode: boolean;
     notificationUrl: string | null;
     panelUrl: string;
+    /** Sin él no hay link de pago para los comercios: el admin registra los pagos a mano. */
+    platformAccessToken: string | null;
   } | null;
   media: { driver: "local"; dir: string } | { driver: "supabase"; url: string; secretKey: string; bucket: string };
   /** Administración de Supabase Auth (borrar usuarios): con SUPABASE_URL y SUPABASE_SECRET_KEY. */
@@ -222,6 +226,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             // Mercado Pago exige https para notification_url.
             notificationUrl: env.API_PUBLIC_URL?.startsWith("https://") ? `${env.API_PUBLIC_URL.replace(/\/+$/, "")}/v1/webhooks/mercadopago` : null,
             panelUrl: env.MERCHANT_PANEL_URL.replace(/\/+$/, ""),
+            platformAccessToken: env.MP_PLATFORM_ACCESS_TOKEN ?? null,
           }
         : null,
     expoPush: { enabled: env.EXPO_PUSH_ENABLED, ...(env.EXPO_ACCESS_TOKEN && { accessToken: env.EXPO_ACCESS_TOKEN }) },

@@ -8,6 +8,7 @@ import { badRequest, conflict, isUniqueViolation } from "../../lib/errors";
 import type { SecretBox } from "../../lib/secret-box";
 import { type Actor, recordAudit } from "../audit/service";
 import { getMerchantAccess, setAcceptsMercadoPago } from "../merchants/service";
+import { handlePlatformPayment } from "../billing/merchant-debt";
 import { getOrderClaimSummary, getOrderClaimSummaryForCustomer, markOrderPaid, setOrderPaymentStatus } from "../orders/service";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "./gateway";
 import {
@@ -39,6 +40,10 @@ export interface PaymentsContext {
   /** URL pública del webhook (null en local sin túnel: se confirma por consulta). */
   notificationUrl: string | null;
   acceptTimeoutMs?: number;
+  /** Cuenta de Pedilo para cobrarles a los comercios (ADR 0068). Null = sin link de pago. */
+  platformAccessToken?: string | null;
+  /** Panel del comercio, para volver después de pagar. */
+  panelUrl?: string;
 }
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
@@ -474,13 +479,23 @@ export async function handleWebhook(
         } catch (err) {
           error = err instanceof Error ? err.message.slice(0, 300) : "No se pudo consultar el pago";
         }
-      } else error = "Cuenta de Mercado Pago desconocida";
-    } else error = "Pago desconocido";
+      } else error = await platformPayment(db, ctx, n.dataId);
+    } else error = await platformPayment(db, ctx, n.dataId);
   }
   await db
     .update(mpWebhookEvents)
     .set({ processedAt: new Date(), error })
     .where(eq(mpWebhookEvents.requestId, n.requestId));
+}
+
+/** Un pago que no es de un comercio puede ser un comercio pagándole a Pedilo (ADR 0068). */
+async function platformPayment(db: Db, ctx: PaymentsContext, paymentId: string): Promise<string | null> {
+  if (!ctx.platformAccessToken) return "Pago desconocido";
+  try {
+    return await handlePlatformPayment(db, ctx, paymentId);
+  } catch (err) {
+    return err instanceof Error ? err.message.slice(0, 300) : "No se pudo consultar el pago";
+  }
 }
 
 // ---------------------------------------------------------------------------

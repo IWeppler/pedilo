@@ -15022,6 +15022,617 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/merchants/{merchantId}/debt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lo pendiente de pago y la mora */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Confirmar antes con Mercado Pago los pagos sin confirmar */
+                    sync?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Todo lo pendiente: cuotas y liquidaciones, vencidas o no */
+                            totalMinor: number;
+                            items: {
+                                /** @enum {string} */
+                                kind: "SUBSCRIPTION" | "SETTLEMENT";
+                                /** @description Mes de la cuota */
+                                month: string | null;
+                                settlementId: string | null;
+                                /** @description Desde cuándo cuenta la mora: el día 1 del mes, o el vencimiento de la liquidación */
+                                startsAt: string;
+                                outstandingMinor: number;
+                            }[];
+                            /**
+                             * @description Mora: día 1 aviso, día 5 advertencia, día 10 pausa (ADR 0068)
+                             * @enum {string}
+                             */
+                            stage: "CURRENT" | "NOTICE" | "WARNING" | "PAUSED";
+                            /** @description Día de mora; 0 sin mora */
+                            day: number;
+                            /** @description Cuándo se pausa, o se pausó, si sigue sin pagar */
+                            pauseAt: string | null;
+                            /** @description Pausado por mora desde: no aparece en la app */
+                            pausedAt: string | null;
+                            /** @description El admin lo eximió de la pausa */
+                            exempt: boolean;
+                            /** @description Hay link de pago de Mercado Pago */
+                            checkoutAvailable: boolean;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/debt/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link de Mercado Pago por todo lo pendiente
+         * @description Reutiliza el link de la última hora si el monto no cambió. 409 NOTHING_DUE; 503 CHECKOUT_UNAVAILABLE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            url: string;
+                            amountMinor: number;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/merchants/{merchantId}/debt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Todo lo pendiente: cuotas y liquidaciones, vencidas o no */
+                            totalMinor: number;
+                            items: {
+                                /** @enum {string} */
+                                kind: "SUBSCRIPTION" | "SETTLEMENT";
+                                /** @description Mes de la cuota */
+                                month: string | null;
+                                settlementId: string | null;
+                                /** @description Desde cuándo cuenta la mora: el día 1 del mes, o el vencimiento de la liquidación */
+                                startsAt: string;
+                                outstandingMinor: number;
+                            }[];
+                            /**
+                             * @description Mora: día 1 aviso, día 5 advertencia, día 10 pausa (ADR 0068)
+                             * @enum {string}
+                             */
+                            stage: "CURRENT" | "NOTICE" | "WARNING" | "PAUSED";
+                            /** @description Día de mora; 0 sin mora */
+                            day: number;
+                            /** @description Cuándo se pausa, o se pausó, si sigue sin pagar */
+                            pauseAt: string | null;
+                            /** @description Pausado por mora desde: no aparece en la app */
+                            pausedAt: string | null;
+                            /** @description El admin lo eximió de la pausa */
+                            exempt: boolean;
+                            /** @description Hay link de pago de Mercado Pago */
+                            checkoutAvailable: boolean;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/merchants/{merchantId}/billing-pause-exempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Eximir de la pausa por mora */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        exempt: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Todo lo pendiente: cuotas y liquidaciones, vencidas o no */
+                            totalMinor: number;
+                            items: {
+                                /** @enum {string} */
+                                kind: "SUBSCRIPTION" | "SETTLEMENT";
+                                /** @description Mes de la cuota */
+                                month: string | null;
+                                settlementId: string | null;
+                                /** @description Desde cuándo cuenta la mora: el día 1 del mes, o el vencimiento de la liquidación */
+                                startsAt: string;
+                                outstandingMinor: number;
+                            }[];
+                            /**
+                             * @description Mora: día 1 aviso, día 5 advertencia, día 10 pausa (ADR 0068)
+                             * @enum {string}
+                             */
+                            stage: "CURRENT" | "NOTICE" | "WARNING" | "PAUSED";
+                            /** @description Día de mora; 0 sin mora */
+                            day: number;
+                            /** @description Cuándo se pausa, o se pausó, si sigue sin pagar */
+                            pauseAt: string | null;
+                            /** @description Pausado por mora desde: no aparece en la app */
+                            pausedAt: string | null;
+                            /** @description El admin lo eximió de la pausa */
+                            exempt: boolean;
+                            /** @description Hay link de pago de Mercado Pago */
+                            checkoutAvailable: boolean;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/subscriptions": {
         parameters: {
             query?: never;
@@ -15641,8 +16252,11 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 amountMinor: number;
-                                /** @enum {string} */
-                                method: "TRANSFER" | "CASH" | "OTHER";
+                                /**
+                                 * @description MERCADO_PAGO: lo pagó el comercio desde su panel (ADR 0068)
+                                 * @enum {string}
+                                 */
+                                method: "TRANSFER" | "CASH" | "OTHER" | "MERCADO_PAGO";
                                 reference: string | null;
                                 paidAt: string;
                                 createdAt: string;
@@ -16216,8 +16830,11 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 amountMinor: number;
-                                /** @enum {string} */
-                                method: "TRANSFER" | "CASH" | "OTHER";
+                                /**
+                                 * @description MERCADO_PAGO: lo pagó el comercio desde su panel (ADR 0068)
+                                 * @enum {string}
+                                 */
+                                method: "TRANSFER" | "CASH" | "OTHER" | "MERCADO_PAGO";
                                 reference: string | null;
                                 paidAt: string;
                                 createdAt: string;
@@ -16402,8 +17019,11 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 amountMinor: number;
-                                /** @enum {string} */
-                                method: "TRANSFER" | "CASH" | "OTHER";
+                                /**
+                                 * @description MERCADO_PAGO: lo pagó el comercio desde su panel (ADR 0068)
+                                 * @enum {string}
+                                 */
+                                method: "TRANSFER" | "CASH" | "OTHER" | "MERCADO_PAGO";
                                 reference: string | null;
                                 paidAt: string;
                                 createdAt: string;

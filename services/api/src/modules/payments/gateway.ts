@@ -46,6 +46,17 @@ export interface CreateWalletPreferenceInput {
   returnUrl: string | null;
 }
 
+/** Link de pago con la cuenta de Pedilo: el comercio paga su cuota y sus cargos (ADR 0068). */
+export interface CreateCheckoutPreferenceInput {
+  transactionAmount: number;
+  externalReference: string;
+  description: string;
+  notificationUrl: string | null;
+  returnUrl: string;
+  /** El link deja de aceptar pagos a esta hora. */
+  expiresAt: Date;
+}
+
 export interface ProviderRefund {
   id: string;
   status: string;
@@ -69,6 +80,9 @@ export interface PaymentGateway {
   createPayment(sellerToken: string, input: CreatePaymentInput, idempotencyKey: string): Promise<ProviderPayment>;
   createWalletPreference(sellerToken: string, input: CreateWalletPreferenceInput, idempotencyKey: string): Promise<{ id: string }>;
   getPayment(sellerToken: string, paymentId: string): Promise<ProviderPayment>;
+  createCheckoutPreference(token: string, input: CreateCheckoutPreferenceInput, idempotencyKey: string): Promise<{ id: string; url: string }>;
+  /** Pagos con esta referencia externa, el más nuevo primero. */
+  searchPayments(token: string, externalReference: string): Promise<ProviderPayment[]>;
   /** `amount` null = total. */
   refund(sellerToken: string, paymentId: string, amount: number | null, idempotencyKey: string): Promise<ProviderRefund>;
 }
@@ -188,6 +202,40 @@ export function createMercadoPagoGateway(settings: MercadoPagoSettings): Payment
         });
         if (!response.id) throw new Error("Mercado Pago no devolvió el ID de la preferencia");
         return { id: String(response.id) };
+      } catch (err) {
+        throw wrapError(err);
+      }
+    },
+
+    async createCheckoutPreference(token, input, idempotencyKey) {
+      try {
+        const response = await new Preference(sdk(token)).create({
+          body: {
+            items: [{ id: input.externalReference, title: input.description, quantity: 1, currency_id: "ARS", unit_price: input.transactionAmount }],
+            external_reference: input.externalReference,
+            ...(input.notificationUrl && { notification_url: input.notificationUrl }),
+            back_urls: { success: input.returnUrl, pending: input.returnUrl, failure: input.returnUrl },
+            auto_return: "approved",
+            expires: true,
+            expiration_date_to: input.expiresAt.toISOString(),
+            payment_methods: { installments: 1 },
+          },
+          requestOptions: { idempotencyKey },
+        });
+        const url = settings.testMode ? (response.sandbox_init_point ?? response.init_point) : response.init_point;
+        if (!response.id || !url) throw new Error("Mercado Pago no devolvió el link de pago");
+        return { id: String(response.id), url };
+      } catch (err) {
+        throw wrapError(err);
+      }
+    },
+
+    async searchPayments(token, externalReference) {
+      try {
+        const res = await new Payment(sdk(token)).search({
+          options: { external_reference: externalReference, sort: "date_created", criteria: "desc" },
+        });
+        return (res.results ?? []).map(toPayment);
       } catch (err) {
         throw wrapError(err);
       }

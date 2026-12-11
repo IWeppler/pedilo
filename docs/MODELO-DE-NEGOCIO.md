@@ -1,6 +1,6 @@
 # Modelo de negocio y piloto en Tostado
 
-- **Estado:** Implementado en parte el 2026-12-10 ([ADR 0066](adr/0066-tarifa-de-servicio-y-cuota-mensual.md)): tarifa de servicio de $300 al cliente y cuota de $25.000 por comercio, sin comisión por pedido. Falta el pago mensual con link de Mercado Pago y la mora.
+- **Estado:** Implementado en parte el 2026-12-10 ([ADR 0066](adr/0066-tarifa-de-servicio-y-cuota-mensual.md)): tarifa de servicio de $300 al cliente y cuota de $25.000 por comercio, sin comisión por pedido. El pago con link de Mercado Pago y la mora, el mismo día ([ADR 0068](adr/0068-pago-del-comercio-y-mora.md)).
 - **Fecha:** 2026-12-02
 - **Reemplaza:** la comisión plana del 3% del ADR 0033
 
@@ -137,7 +137,7 @@ Por etapas, de lo más barato a lo más caro.
 
 1. ✅ Cuota por comercio desde el admin, con monto editable o sin cuota (ADR 0066).
 2. ✅ La tarifa de servicio en el checkout. Con tarjeta la retiene Mercado Pago; en efectivo y por transferencia queda como deuda del comercio.
-3. El pago mensual desde el panel del comercio, con link de Mercado Pago y la mora escalonada.
+3. ✅ El pago mensual desde el panel del comercio, con link de Mercado Pago y la mora escalonada (ADR 0068).
 4. La fecha de fin del piloto, editable desde el admin.
 
 **Orden:** primero la tarifa de servicio, que se cobra desde el mes 3. Los planes y el pago mensual, para el mes 4.

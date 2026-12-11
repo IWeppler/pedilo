@@ -6,6 +6,19 @@ import { revalidatePath } from "next/cache";
 
 import { adminCall } from "@/lib/api";
 
+/** Eximir (o no) al comercio de la pausa por mora (ADR 0068). */
+export async function setPauseExempt(merchantId: string, exempt: boolean): Promise<FormState> {
+  try {
+    await adminCall((api) =>
+      api.PUT("/v1/admin/merchants/{merchantId}/billing-pause-exempt", { params: { path: { merchantId } }, body: { exempt } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(`/merchants/${merchantId}`);
+  return { saved: true };
+}
+
 /** Cambiar el plan del comercio desde ahora (ADR 0012). */
 export async function changePlan(merchantId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
