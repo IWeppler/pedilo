@@ -4,6 +4,7 @@ import type { OrderStatus } from "@pedilo/api-client";
 import type { MerchantOrderAction } from "@pedilo/domain";
 import { type FormState, initialFormState } from "@pedilo/web-utils";
 import { Ellipsis, LoaderCircle } from "lucide-react";
+import posthog from "posthog-js";
 import { type ReactNode, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,12 @@ function ActionForm({
 }) {
   const [state, formAction, pending] = useActionState(async (prev: FormState, formData: FormData) => {
     const result = await transitionOrder(merchantId, orderId, action.to as OrderStatus, prev, formData);
+    if (result.saved) {
+      posthog.capture("order_status_updated", {
+        target_status: action.to.toLowerCase(),
+        requires_reason: action.needsReason,
+      });
+    }
     // Se imprime acá y no en un efecto: al aceptar, la tarjeta cambia de columna y se vuelve a montar.
     const { auto } = readPrintSettings();
     if (autoPrint && result.saved && auto !== "none") {

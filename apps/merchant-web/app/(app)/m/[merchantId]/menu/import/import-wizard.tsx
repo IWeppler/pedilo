@@ -14,6 +14,7 @@ import {
 } from "@pedilo/web-utils";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useMemo, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";
@@ -130,6 +131,13 @@ export function ImportWizard({ merchantId }: { merchantId: string }) {
       else {
         setDone(res.result);
         setPreview(null);
+        posthog.capture("catalog_imported", {
+          created_count: res.result.summary.create,
+          updated_count: res.result.summary.update,
+          unchanged_count: res.result.summary.unchanged,
+          skipped_error_count: res.result.summary.error,
+          new_section_count: res.result.summary.newSections.length,
+        });
       }
     });
 
