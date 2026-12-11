@@ -19,6 +19,7 @@ import {
   createBranchClosure,
   deleteBranchClosure,
   createZone,
+  getListingSettings,
   getMerchantForAdmin,
   getMerchantForMember,
   listApprovedMerchantsInCity,
@@ -27,7 +28,9 @@ import {
   listMyMerchants,
   registerMerchant,
   rejectMerchant,
+  setCardPaymentExempt,
   setMerchantSuspended,
+  updateListingSettings,
   addCancellationStrike,
   replaceBranchHours,
   submitMerchant,
@@ -77,6 +80,8 @@ const merchantSchema = z.object({
   payment: z.object({
     acceptsCash: z.boolean(),
     acceptsTransfer: z.boolean(),
+    acceptsCard: z.boolean().describe("Tiene Mercado Pago conectado (ADR 0021)"),
+    cardExempt: z.boolean().describe("Puede aparecer en la app sin Mercado Pago (ADR 0071)"),
     transfer: z.object({ alias: z.string().nullable(), cbu: z.string().nullable(), holder: z.string().nullable() }).nullable(),
   }),
   status: statusSchema,
@@ -724,6 +729,54 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => getMerchantForAdmin(db, request.params.id),
+  );
+
+  const listingSettingsSchema = z.object({
+    requireCardPayment: z.boolean().describe("Sin Mercado Pago conectado (ni excepción) no aparece en la app"),
+    updatedAt: z.string().nullable(),
+  });
+
+  app.get(
+    "/merchant-listing-settings",
+    {
+      schema: {
+        tags: ["merchants"],
+        summary: "Qué hace falta para aparecer en la app (ADR 0071)",
+        response: { 200: listingSettingsSchema, ...errorResponses },
+      },
+    },
+    () => getListingSettings(db),
+  );
+
+  app.put(
+    "/admin/merchant-listing-settings",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Exigir (o no) Mercado Pago para aparecer en la app",
+        security,
+        body: z.object({ requireCardPayment: z.boolean() }),
+        response: { 200: listingSettingsSchema, ...errorResponses },
+      },
+    },
+    (request) => updateListingSettings(db, request.body, actorOf(request)),
+  );
+
+  app.put(
+    "/admin/merchants/:id/card-payment-exempt",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["admin"],
+        summary: "Dejar que el comercio aparezca en la app sin Mercado Pago",
+        security,
+        params: idParamsSchema,
+        body: z.object({ exempt: z.boolean() }),
+        response: { 200: merchantDetailSchema.extend({ owner: ownerSchema }), ...errorResponses },
+      },
+    },
+    (request) => setCardPaymentExempt(db, request.params.id, request.body.exempt, actorOf(request)),
   );
 
   app.post(

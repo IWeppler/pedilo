@@ -85,3 +85,26 @@ export async function cancelMerchantOrder(merchantId: string, _prev: FormState, 
   revalidatePath("/cancellations");
   return { saved: true };
 }
+
+/** Exigir (o no) Mercado Pago para aparecer en la app (ADR 0071). */
+export async function setRequireCardPayment(requireCardPayment: boolean): Promise<FormState> {
+  try {
+    await adminCall((api) => api.PUT("/v1/admin/merchant-listing-settings", { body: { requireCardPayment } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath("/merchants");
+  return { saved: true };
+}
+
+/** Dejar (o no) que un comercio aparezca en la app sin Mercado Pago (ADR 0071). */
+export async function setCardPaymentExempt(id: string, exempt: boolean): Promise<FormState> {
+  try {
+    await adminCall((api) => api.PUT("/v1/admin/merchants/{id}/card-payment-exempt", { params: { path: { id } }, body: { exempt } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(`/merchants/${id}`);
+  revalidatePath("/merchants");
+  return { saved: true };
+}

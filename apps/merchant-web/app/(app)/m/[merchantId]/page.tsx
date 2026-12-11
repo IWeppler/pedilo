@@ -12,10 +12,11 @@ import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getMyMerchant, getReferenceData } from "@/lib/api";
+import { getMyMerchant, getReferenceData, merchantCall } from "@/lib/api";
 import { mainLocation } from "@/lib/location";
 
 import { AlertPreferences } from "./order-alerts";
+import { PrintSettingsForm } from "./orders/print";
 import { SubmitForReview } from "./submit-button";
 
 type Params = PageProps<"/m/[merchantId]">["params"];
@@ -30,7 +31,14 @@ export default function MerchantHomePage({ params }: PageProps<"/m/[merchantId]"
 
 async function MerchantHome({ params }: { params: Params }) {
   const { merchantId } = await params;
-  const [merchant, { rubros, cities }] = await Promise.all([getMyMerchant(merchantId), getReferenceData()]);
+  const [merchant, { rubros, cities }, listing] = await Promise.all([
+    getMyMerchant(merchantId),
+    getReferenceData(),
+    // Con una API anterior a la regla (ADR 0071), se toma como no exigida: la página no se rompe.
+    merchantCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
+  ]);
+  // Sin Mercado Pago, cuando la plataforma lo exige, no aparece en la app (ADR 0071).
+  const needsCard = listing.requireCardPayment && !merchant.payment.acceptsCard && !merchant.payment.cardExempt;
   const rubro = rubros.find((r) => r.id === merchant.categoryId);
   const cityName = new Map(cities.map((c) => [c.id, c.name]));
   const editable = merchant.status !== "PENDING_REVIEW" && merchant.status !== "SUSPENDED";
@@ -50,7 +58,7 @@ async function MerchantHome({ params }: { params: Params }) {
         ) : undefined}
       />
 
-      <StatusMessage merchant={merchant} />
+      <StatusMessage merchant={merchant} needsCard={needsCard} />
 
       {canSubmit && (
         <Card>
@@ -76,6 +84,20 @@ async function MerchantHome({ params }: { params: Params }) {
           </CardHeader>
           <CardContent>
             <AlertPreferences merchantId={merchant.id} />
+          </CardContent>
+        </Card>
+      )}
+
+      {merchant.status === "APPROVED" && (
+        <Card id="impresora" className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle>Impresora</CardTitle>
+            <CardDescription>
+              Para la comanda y el ticket. Vale para esta computadora: se configura en la que tiene la térmica enchufada.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PrintSettingsForm />
           </CardContent>
         </Card>
       )}
@@ -123,7 +145,7 @@ async function MerchantHome({ params }: { params: Params }) {
   );
 }
 
-function StatusMessage({ merchant }: { merchant: MerchantDetail }) {
+function StatusMessage({ merchant, needsCard }: { merchant: MerchantDetail; needsCard: boolean }) {
   switch (merchant.status) {
     case "DRAFT":
       return null;
@@ -146,6 +168,18 @@ function StatusMessage({ merchant }: { merchant: MerchantDetail }) {
         </Alert>
       );
     case "APPROVED":
+      if (needsCard) {
+        return (
+          <Alert variant="destructive">
+            <AlertTitle>Conectá Mercado Pago para aparecer en la app</AlertTitle>
+            <AlertDescription>
+              Tu comercio está aprobado, pero los clientes todavía no lo ven: para estar en la app hace falta que puedan pagarte con
+              tarjeta. Conectá tu cuenta en <Link href={`/m/${merchant.id}/profile`} className="font-medium underline">Perfil</Link>; vas a
+              seguir pudiendo cobrar en efectivo o por transferencia.
+            </AlertDescription>
+          </Alert>
+        );
+      }
       return (
         <Alert>
           <AlertTitle>Tu comercio está aprobado</AlertTitle>

@@ -3330,6 +3330,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -3568,6 +3572,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -3669,6 +3677,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -3924,6 +3936,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -4332,6 +4348,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -4578,6 +4598,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -4807,6 +4831,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -5051,6 +5079,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -6951,6 +6983,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -7069,6 +7105,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -7273,6 +7313,530 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/merchant-listing-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qué hace falta para aparecer en la app (ADR 0071) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Sin Mercado Pago conectado (ni excepción) no aparece en la app */
+                            requireCardPayment: boolean;
+                            updatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/merchant-listing-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Exigir (o no) Mercado Pago para aparecer en la app */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        requireCardPayment: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Sin Mercado Pago conectado (ni excepción) no aparece en la app */
+                            requireCardPayment: boolean;
+                            updatedAt: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/merchants/{id}/card-payment-exempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Dejar que el comercio aparezca en la app sin Mercado Pago */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        exempt: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                            legalName: string;
+                            taxId: string;
+                            slug: string;
+                            /** Format: uuid */
+                            categoryId: string;
+                            contactPhone: string;
+                            contactEmail: string | null;
+                            /** @description Relativa a la API (`/media/...`) en modo local */
+                            logoUrl: string | null;
+                            coverUrl: string | null;
+                            /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
+                            prepMinutes: number | null;
+                            payment: {
+                                acceptsCash: boolean;
+                                acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
+                                transfer: {
+                                    alias: string | null;
+                                    cbu: string | null;
+                                    holder: string | null;
+                                } | null;
+                            };
+                            /** @enum {string} */
+                            status: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
+                            rejectionReason: string | null;
+                            submittedAt: string | null;
+                            reviewedAt: string | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
+                            branches: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                /** Format: uuid */
+                                cityId: string;
+                                addressLine: string;
+                                addressNotes: string | null;
+                                lat: number | null;
+                                lng: number | null;
+                                phone: string | null;
+                                timezone: string;
+                                acceptsPickup: boolean;
+                                acceptsDelivery: boolean;
+                                active: boolean;
+                                scheduling: {
+                                    /** @description Acepta pedidos programados */
+                                    enabled: boolean;
+                                    /** @description No acepta pedidos inmediatos; el cliente debe elegir una franja */
+                                    scheduledOnly: boolean;
+                                    /** @description Anticipación mínima en minutos */
+                                    leadMinutes: number;
+                                    /** @description Hasta cuántos días adelante */
+                                    maxDays: number;
+                                    /** @description Pedidos por franja de 30 min; null = sin límite */
+                                    slotCapacity: number | null;
+                                };
+                                hours: {
+                                    /** @description 0 = domingo … 6 = sábado */
+                                    weekday: number;
+                                    opensAt: string;
+                                    /** @description Si es menor o igual que opensAt, el rango cruza la medianoche */
+                                    closesAt: string;
+                                }[];
+                                zones: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    description: string | null;
+                                    /** @description Tarifa de envío en centavos */
+                                    feeMinor: number;
+                                    /** @description Pedido mínimo en centavos */
+                                    minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
+                                    active: boolean;
+                                }[];
+                                /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
+                                closures: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    startsOn: string;
+                                    endsOn: string;
+                                    reason: string;
+                                }[];
+                            }[];
+                            onboarding: {
+                                ready: boolean;
+                                problems: {
+                                    /** @enum {string} */
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    /** Format: uuid */
+                                    branchId?: string;
+                                }[];
+                            };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
+                            owner: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string | null;
+                                phone: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/merchants/{id}/approve": {
         parameters: {
             query?: never;
@@ -7319,6 +7883,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -7716,6 +8284,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -7964,6 +8536,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;
@@ -8218,6 +8794,10 @@ export interface paths {
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
                                 transfer: {
                                     alias: string | null;
                                     cbu: string | null;

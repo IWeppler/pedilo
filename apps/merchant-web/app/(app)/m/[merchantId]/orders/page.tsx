@@ -24,7 +24,7 @@ import { DispatchPanel, SearchingDot } from "./dispatch";
 import { Elapsed } from "./elapsed";
 import { OrderActions } from "./order-actions";
 import { PaymentConfirm, PaymentDifference } from "./payment-confirm";
-import { PrintButton, PrintSettingsButton } from "./print";
+import { PrintButton } from "./print";
 
 type Props = PageProps<"/m/[merchantId]/orders">;
 
@@ -158,7 +158,7 @@ async function Orders({
 
   return (
     <>
-      <PageHeader title="Pedidos" actions={<PrintSettingsButton />} />
+      <PageHeader title="Pedidos" />
       <div data-wide className="flex flex-wrap items-center gap-2">
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"

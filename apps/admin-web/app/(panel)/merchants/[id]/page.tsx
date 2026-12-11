@@ -15,6 +15,7 @@ import { adminCall } from "@/lib/api";
 import { commissionLabel } from "@/lib/categories";
 
 import { BillingCard } from "./billing-card";
+import { CardPaymentCard } from "./card-payment-card";
 import { DebtCard } from "./debt-card";
 import { ReviewActions } from "./review-actions";
 import { CancelOrderCard, StrikesCard } from "./leak-actions";
@@ -36,11 +37,12 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
       throw err;
     },
   );
-  const [rubros, cities, billing, debt] = await Promise.all([
+  const [rubros, cities, billing, debt, listing] = await Promise.all([
     adminCall((api) => api.GET("/v1/admin/categories", { params: { query: { kind: "MERCHANT" } } })),
     adminCall((api) => api.GET("/v1/admin/cities")),
     adminCall((api) => api.GET("/v1/admin/merchants/{merchantId}/billing", { params: { path: { merchantId: id } } })),
     adminCall((api) => api.GET("/v1/admin/merchants/{merchantId}/debt", { params: { path: { merchantId: id } } })),
+    adminCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
   ]);
   const rubro = rubros.find((r) => r.id === merchant.categoryId);
   const cityName = new Map(cities.map((c) => [c.id, `${c.name}, ${c.province}`]));
@@ -164,6 +166,12 @@ async function MerchantReview({ params }: { params: PageProps<"/merchants/[id]">
         </Card>
       ))}
 
+      <CardPaymentCard
+        merchantId={merchant.id}
+        connected={merchant.payment.acceptsCard}
+        exempt={merchant.payment.cardExempt}
+        required={listing.requireCardPayment}
+      />
       <BillingCard merchantId={merchant.id} billing={billing} />
       {(merchant.status === "APPROVED" || merchant.status === "SUSPENDED") && <DebtCard merchantId={merchant.id} debt={debt} />}
 

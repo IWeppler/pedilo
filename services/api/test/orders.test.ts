@@ -768,6 +768,8 @@ describe("pago por transferencia y confirmación de cobro (ADR 0011)", () => {
     expect(ok.json().payment).toEqual({
       acceptsCash: true,
       acceptsTransfer: true,
+      acceptsCard: false,
+      cardExempt: false,
       transfer: { alias: "don.pepe.mp", cbu: "0000003100012345678901", holder: "José Pérez" },
     });
   });
