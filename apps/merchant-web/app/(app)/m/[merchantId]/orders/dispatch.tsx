@@ -70,7 +70,7 @@ export function DispatchPanel({
     if (!REQUESTABLE.includes(order.status)) return null;
     return <RequestButton merchantId={merchantId} orderId={order.id} feeMinor={order.deliveryFeeMinor} early={early} />;
   }
-  return <DispatchStatus merchantId={merchantId} d={d} />;
+  return <DispatchStatus merchantId={merchantId} d={d} departOrderId={order.status === "READY" ? order.id : null} />;
 }
 
 /**
@@ -144,16 +144,19 @@ function ReofferButton({ merchantId, deliveryId, feeMinor, label }: { merchantId
 
 /**
  * «Lo llevo yo»: cancela la búsqueda. Pide confirmar con un segundo toque (no se puede volver a
- * pedir repartidor para ese pedido), pero no un motivo: el motivo es obvio.
+ * pedir repartidor para ese pedido), pero no un motivo: el motivo es obvio. Con el pedido listo
+ * (`departOrderId`), en el mismo paso lo marca como salido y pasa a «En camino».
  */
 function OwnDeliveryButton({
   merchantId,
   deliveryId,
+  departOrderId,
   confirming,
   onConfirming,
 }: {
   merchantId: string;
   deliveryId: string;
+  departOrderId: string | null;
   confirming: boolean;
   onConfirming: (v: boolean) => void;
 }) {
@@ -168,7 +171,12 @@ function OwnDeliveryButton({
   return (
     <form action={formAction} className="col-span-full grid grid-cols-1 gap-1.5" aria-busy={pending}>
       <input type="hidden" name="reason" value={OWN_DELIVERY_REASON} />
-      <p className="text-xs">Se cancela la búsqueda y el envío lo hacés vos. ¿Seguís?</p>
+      {departOrderId && <input type="hidden" name="departOrderId" value={departOrderId} />}
+      <p className="text-xs">
+        {departOrderId
+          ? "Se cancela la búsqueda y el pedido pasa a «En camino»: lo llevás vos. ¿Seguís?"
+          : "Se cancela la búsqueda y el envío lo hacés vos. ¿Seguís?"}
+      </p>
       <div className="grid grid-cols-2 gap-2">
         <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-8 whitespace-normal py-1.5">
           {pending && <LoaderCircle className="animate-spin" aria-hidden />}
@@ -183,7 +191,7 @@ function OwnDeliveryButton({
   );
 }
 
-function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) {
+function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; d: Dispatch; departOrderId: string | null }) {
   const status = d.status as DeliveryStatus;
   const searching = status === "OFFERED";
   const minutes = useMinutesLeft(searching ? d.offerExpiresAt : null);
@@ -264,7 +272,7 @@ function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) 
           )}
           {canLeave && (
             <div className={cn(confirming && "col-span-2")}>
-              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} confirming={confirming} onConfirming={setConfirming} />
+              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} departOrderId={departOrderId} confirming={confirming} onConfirming={setConfirming} />
             </div>
           )}
         </div>
@@ -313,7 +321,7 @@ function DispatchStatus({ merchantId, d }: { merchantId: string; d: Dispatch }) 
           {d.statusReason && !QUIET_REASON.includes(status) && <p className="text-muted-foreground">Motivo: {d.statusReason}</p>}
           {canLeave && !needsYou && (
             <div className="grid grid-cols-2 gap-2">
-              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} confirming={confirming} onConfirming={setConfirming} />
+              <OwnDeliveryButton merchantId={merchantId} deliveryId={d.id} departOrderId={departOrderId} confirming={confirming} onConfirming={setConfirming} />
             </div>
           )}
         </div>
