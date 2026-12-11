@@ -60,7 +60,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0066](0066-tarifa-de-servicio-y-cuota-mensual.md) | Tarifa de servicio al cliente y cuota mensual del comercio | Aceptada |
 | [0067](0067-avisos-de-incidencias-del-reparto.md) | Avisos de incidencias del reparto al comercio | Aceptada |
 | [0068](0068-pago-del-comercio-y-mora.md) | Pago del comercio con link de Mercado Pago y mora escalonada | Aceptada |
-| [0069](0069-autocompletado-de-direcciones.md) | Autocompletado de direcciones con Google Places | Aceptada |
+| [0069](0069-autocompletado-de-direcciones.md) | Autocompletado de direcciones (OpenStreetMap; Google comentado) | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

@@ -83,12 +83,13 @@ export function AddressFields({
                 onChange({ ...value, line: s.main, pin: null });
                 return;
               }
-              // Con altura, el punto ya sirve: el cliente lo confirma en el mapa si quiere.
+              // Con el punto exacto (la altura está en el mapa) queda marcado; si no, el cliente lo
+              // ubica en el mapa, que arranca en la dirección escrita.
               setNeedsNumber(!place.hasStreetNumber);
               onChange({
                 ...value,
                 line: place.hasStreetNumber ? place.line : `${place.line} `,
-                pin: place.hasStreetNumber ? { lat: place.lat, lng: place.lng, forLine: place.line } : null,
+                pin: place.hasStreetNumber && place.precise ? { lat: place.lat, lng: place.lng, forLine: place.line } : null,
               });
             }}
           />
@@ -136,7 +137,7 @@ export function AddressFields({
   );
 }
 
-/** Lista de sugerencias debajo del campo. Google pide mostrar de dónde salen. */
+/** Lista de sugerencias debajo del campo. La licencia de OpenStreetMap pide mostrar de dónde salen. */
 function Suggestions({
   items,
   background,
@@ -171,7 +172,7 @@ function Suggestions({
         </Pressable>
       ))}
       <Text style={{ fontSize: 11, color: t.muted, textAlign: "right", paddingHorizontal: space.md, paddingBottom: space.xs }}>
-        Sugerencias de Google Maps
+        Datos © OpenStreetMap
       </Text>
     </View>
   );

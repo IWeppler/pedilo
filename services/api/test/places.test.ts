@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { branches } from "../src/db/schema";
-import { createGooglePlaces, PlacesError, type PlacesProvider } from "../src/modules/places/client";
+import { PlacesError, type PlacesProvider } from "../src/modules/places/client";
+import { createPhotonPlaces, decodePlaceId } from "../src/modules/places/photon";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 const calls = { autocomplete: [] as Array<{ input: string; center: unknown }>, details: 0 };
@@ -18,8 +19,8 @@ const fake: PlacesProvider = {
   },
   async details(placeId) {
     calls.details++;
-    if (placeId === "p-calle") return { line: "San Martín", hasStreetNumber: false, lat: -29.23, lng: -61.76 };
-    return placeId === "p-1" ? { line: "San Martín 123", hasStreetNumber: true, lat: -29.232, lng: -61.769 } : null;
+    if (placeId === "p-calle") return { line: "San Martín", hasStreetNumber: false, precise: false, lat: -29.23, lng: -61.76 };
+    return placeId === "p-1" ? { line: "San Martín 123", hasStreetNumber: true, precise: true, lat: -29.232, lng: -61.769 } : null;
   },
 };
 
@@ -72,6 +73,7 @@ describe("autocompletado de direcciones", () => {
     expect((await get(`/v1/places/details?placeId=p-1&session=${session}`)).json()).toEqual({
       line: "San Martín 123",
       hasStreetNumber: true,
+      precise: true,
       lat: -29.232,
       lng: -61.769,
     });
@@ -101,49 +103,121 @@ describe("sin proveedor configurado", () => {
   });
 });
 
-describe("cliente de Google Places", () => {
+describe("cliente de OpenStreetMap (Photon)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("pide sugerencias en Argentina, cerca de la ciudad, y lee calle y número del detalle", async () => {
-    const requests: Array<{ url: string; init: RequestInit }> = [];
-    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-      requests.push({ url, init });
-      const body = url.includes(":autocomplete")
-        ? {
-            suggestions: [
-              { placePrediction: { placeId: "abc", structuredFormat: { mainText: { text: "Av. San Martín 450" }, secondaryText: { text: "Tostado, Santa Fe" } } } },
-              { queryPrediction: { text: { text: "san martín" } } },
-            ],
-          }
-        : {
-            location: { latitude: -29.23, longitude: -61.77 },
-            formattedAddress: "Av. San Martín 450, Tostado, Santa Fe, Argentina",
-            addressComponents: [
-              { longText: "450", types: ["street_number"] },
-              { longText: "Avenida San Martín", types: ["route"] },
-            ],
-          };
-      return new Response(JSON.stringify(body), { status: 200 });
-    });
-    const google = createGooglePlaces("clave-de-prueba");
-    expect(await google.autocomplete("san martin 450", { session, center: { lat: -29.2, lng: -61.8 } })).toEqual([
-      { placeId: "abc", main: "Av. San Martín 450", secondary: "Tostado, Santa Fe" },
-    ]);
-    const sent = JSON.parse(String(requests[0]!.init.body));
-    expect(sent).toMatchObject({
-      input: "san martin 450",
-      sessionToken: session,
-      includedRegionCodes: ["ar"],
-      locationRestriction: { circle: { center: { latitude: -29.2, longitude: -61.8 } } },
-    });
-    expect((requests[0]!.init.headers as Record<string, string>)["x-goog-api-key"]).toBe("clave-de-prueba");
-
-    expect(await google.details("abc", session)).toEqual({ line: "Avenida San Martín 450", hasStreetNumber: true, lat: -29.23, lng: -61.77 });
-    expect(requests[1]!.url).toContain(`sessionToken=${session}`);
+  const feature = (props: Record<string, unknown>, lat: number, lng: number) => ({
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [lng, lat] },
+    properties: { countrycode: "AR", city: "Tostado", state: "Santa Fe", ...props },
   });
 
-  it("un error de Google es un PlacesError", async () => {
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { message: "API key not valid" } }), { status: 400 }));
-    await expect(createGooglePlaces("mala").autocomplete("san martin", { session, center: null })).rejects.toThrow(PlacesError);
+  it("con número: primero la casa de esa calle, después la calle con el número escrito; cerca de la ciudad y sin repetir", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      const withHouses = url.includes("layer=house");
+      const features = withHouses
+        ? [
+            feature({ type: "house", street: "25 de Mayo", housenumber: "2424", name: "Escuela San Martín" }, -29.233, -61.77), // otra calle
+            feature({ type: "house", street: "San Martín", housenumber: "450" }, -29.2318, -61.7707),
+            feature({ type: "house", street: "San Martín", housenumber: "450", city: "Hersilia" }, -29.999, -61.841), // a 85 km
+            feature({ type: "house", street: "San Martín", housenumber: "10", countrycode: "PY" }, -29.23, -61.77),
+          ]
+        : [
+            feature({ type: "street", name: "San Martín" }, -29.235, -61.77),
+            feature({ type: "street", name: "San Martin" }, -29.236, -61.771), // otro tramo, sin acento
+            feature({ type: "street", name: "Beto Martín" }, -29.24, -61.777),
+          ];
+      return new Response(JSON.stringify({ features }), { status: 200 });
+    });
+    const photon = createPhotonPlaces("https://photon.test");
+    const suggestions = await photon.autocomplete("san martin 450", { session, center: { lat: -29.2, lng: -61.8 } });
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("https://photon.test/api/?q=san+martin+450");
+    expect(urls[0]).toContain("bbox=");
+    expect(urls[1]).toContain("q=san+martin&");
+    expect(suggestions.map((s) => [s.main, s.secondary])).toEqual([
+      ["San Martín 450", "Tostado, Santa Fe"],
+      ["Beto Martín 450", "Tostado, Santa Fe"],
+    ]);
+    // La primera es la casa (punto exacto); la calle con el número escrito se deduplica con ella.
+    expect(await photon.details(suggestions[0]!.placeId, session)).toEqual({
+      line: "San Martín 450",
+      hasStreetNumber: true,
+      precise: true,
+      lat: -29.2318,
+      lng: -61.7707,
+    });
+    expect(await photon.details(suggestions[1]!.placeId, session)).toMatchObject({ hasStreetNumber: true, precise: false });
+  });
+
+  it("sin número escrito, la calle sola pide la altura", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ features: [feature({ type: "street", name: "Belgrano" }, -29.23, -61.77)] })));
+    const [s] = await createPhotonPlaces("https://photon.test").autocomplete("belgrano", { session, center: null });
+    expect(decodePlaceId(s!.placeId)).toMatchObject({ line: "Belgrano", hasStreetNumber: false, precise: false });
+  });
+
+  it("un placeId inventado o roto no es una dirección", () => {
+    expect(decodePlaceId("otro")).toBeNull();
+    expect(decodePlaceId("osm.no-es-json")).toBeNull();
+    expect(decodePlaceId(`osm.${Buffer.from(JSON.stringify(["X", true, true, 200, 0])).toString("base64url")}`)).toBeNull();
+  });
+
+  it("si Photon falla es un PlacesError", async () => {
+    vi.stubGlobal("fetch", async () => new Response("caído", { status: 502 }));
+    await expect(createPhotonPlaces("https://photon.test").autocomplete("san martin", { session, center: null })).rejects.toThrow(PlacesError);
   });
 });
+
+/*
+ * Google Places: comentado junto con modules/places/google.ts hasta probarlo. Al activarlo,
+ * importar createGooglePlaces de "../src/modules/places/google" y descomentar.
+ *
+ * describe("cliente de Google Places", () => {
+ *   afterEach(() => vi.unstubAllGlobals());
+ *
+ *   it("pide sugerencias en Argentina, cerca de la ciudad, y lee calle y número del detalle", async () => {
+ *     const requests: Array<{ url: string; init: RequestInit }> = [];
+ *     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+ *       requests.push({ url, init });
+ *       const body = url.includes(":autocomplete")
+ *         ? {
+ *             suggestions: [
+ *               { placePrediction: { placeId: "abc", structuredFormat: { mainText: { text: "Av. San Martín 450" }, secondaryText: { text: "Tostado, Santa Fe" } } } },
+ *               { queryPrediction: { text: { text: "san martín" } } },
+ *             ],
+ *           }
+ *         : {
+ *             location: { latitude: -29.23, longitude: -61.77 },
+ *             formattedAddress: "Av. San Martín 450, Tostado, Santa Fe, Argentina",
+ *             addressComponents: [
+ *               { longText: "450", types: ["street_number"] },
+ *               { longText: "Avenida San Martín", types: ["route"] },
+ *             ],
+ *           };
+ *       return new Response(JSON.stringify(body), { status: 200 });
+ *     });
+ *     const google = createGooglePlaces("clave-de-prueba");
+ *     expect(await google.autocomplete("san martin 450", { session, center: { lat: -29.2, lng: -61.8 } })).toEqual([
+ *       { placeId: "abc", main: "Av. San Martín 450", secondary: "Tostado, Santa Fe" },
+ *     ]);
+ *     const sent = JSON.parse(String(requests[0]!.init.body));
+ *     expect(sent).toMatchObject({
+ *       input: "san martin 450",
+ *       sessionToken: session,
+ *       includedRegionCodes: ["ar"],
+ *       locationRestriction: { circle: { center: { latitude: -29.2, longitude: -61.8 } } },
+ *     });
+ *     expect((requests[0]!.init.headers as Record<string, string>)["x-goog-api-key"]).toBe("clave-de-prueba");
+ *
+ *     expect(await google.details("abc", session)).toEqual({ line: "Avenida San Martín 450", hasStreetNumber: true, lat: -29.23, lng: -61.77 });
+ *     expect(requests[1]!.url).toContain(`sessionToken=${session}`);
+ *   });
+ *
+ *   it("un error de Google es un PlacesError", async () => {
+ *     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: { message: "API key not valid" } }), { status: 400 }));
+ *     await expect(createGooglePlaces("mala").autocomplete("san martin", { session, center: null })).rejects.toThrow(PlacesError);
+ *   });
+ * });
+ */

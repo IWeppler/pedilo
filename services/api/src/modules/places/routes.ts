@@ -95,9 +95,15 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
         summary: "Calle, número y ubicación de una sugerencia",
         description: "Con la misma `session` que la búsqueda. Sin altura, `hasStreetNumber` es false y el cliente la completa.",
         security,
-        querystring: z.object({ placeId: z.string().min(1).max(300), session: sessionSchema }),
+        querystring: z.object({ placeId: z.string().min(1).max(400), session: sessionSchema }),
         response: {
-          200: z.object({ line: z.string(), hasStreetNumber: z.boolean(), lat: z.number(), lng: z.number() }),
+          200: z.object({
+            line: z.string(),
+            hasStreetNumber: z.boolean(),
+            precise: z.boolean().describe("El punto es la puerta. Si es false, la app no lo marca y el cliente lo ubica en el mapa"),
+            lat: z.number(),
+            lng: z.number(),
+          }),
           ...responses,
         },
       },

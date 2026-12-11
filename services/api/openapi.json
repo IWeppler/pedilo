@@ -30305,7 +30305,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 300
+              "maxLength": 400
             },
             "in": "query",
             "name": "placeId",
@@ -30340,6 +30340,10 @@
                     "hasStreetNumber": {
                       "type": "boolean"
                     },
+                    "precise": {
+                      "type": "boolean",
+                      "description": "El punto es la puerta. Si es false, la app no lo marca y el cliente lo ubica en el mapa"
+                    },
                     "lat": {
                       "type": "number"
                     },
@@ -30350,6 +30354,7 @@
                   "required": [
                     "line",
                     "hasStreetNumber",
+                    "precise",
                     "lat",
                     "lng"
                   ],
