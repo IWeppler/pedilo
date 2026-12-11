@@ -18,6 +18,9 @@ pkg.workspaces = keep;
 all[""].workspaces = keep;
 // Sin devDependencies: la imagen no las instala, y así npm ci no las busca en el lockfile.
 for (const entry of [pkg, all[""]]) delete entry.devDependencies;
+// Sin los scripts de la raíz: apuntan a workspaces que no están (el postinstall compila las
+// ilustraciones de las apps) y la imagen arranca con node directo.
+delete pkg.scripts;
 for (const ws of keep) {
   const file = `${ws}/package.json`;
   const wsPkg = JSON.parse(readFileSync(file, "utf8"));
