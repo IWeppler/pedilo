@@ -31,7 +31,8 @@ async function MerchantsSection() {
   const [merchants, rubros, listing] = await Promise.all([
     adminCall((api) => api.GET("/v1/admin/merchants")),
     adminCall((api) => api.GET("/v1/admin/categories", { params: { query: { kind: "MERCHANT" } } })),
-    adminCall((api) => api.GET("/v1/merchant-listing-settings")),
+    // Con una API anterior a la regla (ADR 0071), se toma como no exigida.
+    adminCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
   ]);
   // Sin Mercado Pago ni excepción: con el requisito activo no aparecen en la app (ADR 0071).
   const withoutCard = (m: (typeof merchants)[number]) => !m.payment.acceptsCard && !m.payment.cardExempt;

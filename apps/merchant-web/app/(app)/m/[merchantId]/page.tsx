@@ -16,6 +16,7 @@ import { getMyMerchant, getReferenceData, merchantCall } from "@/lib/api";
 import { mainLocation } from "@/lib/location";
 
 import { AlertPreferences } from "./order-alerts";
+import { PrintSettingsForm } from "./orders/print";
 import { SubmitForReview } from "./submit-button";
 
 type Params = PageProps<"/m/[merchantId]">["params"];
@@ -33,7 +34,8 @@ async function MerchantHome({ params }: { params: Params }) {
   const [merchant, { rubros, cities }, listing] = await Promise.all([
     getMyMerchant(merchantId),
     getReferenceData(),
-    merchantCall((api) => api.GET("/v1/merchant-listing-settings")),
+    // Con una API anterior a la regla (ADR 0071), se toma como no exigida: la página no se rompe.
+    merchantCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
   ]);
   // Sin Mercado Pago, cuando la plataforma lo exige, no aparece en la app (ADR 0071).
   const needsCard = listing.requireCardPayment && !merchant.payment.acceptsCard && !merchant.payment.cardExempt;
@@ -82,6 +84,20 @@ async function MerchantHome({ params }: { params: Params }) {
           </CardHeader>
           <CardContent>
             <AlertPreferences merchantId={merchant.id} />
+          </CardContent>
+        </Card>
+      )}
+
+      {merchant.status === "APPROVED" && (
+        <Card id="impresora" className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle>Impresora</CardTitle>
+            <CardDescription>
+              Para la comanda y el ticket. Vale para esta computadora: se configura en la que tiene la térmica enchufada.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PrintSettingsForm />
           </CardContent>
         </Card>
       )}
