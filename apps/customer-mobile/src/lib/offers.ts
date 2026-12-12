@@ -24,8 +24,8 @@ export function offerTitleAddsInfo(title: string, label: string): boolean {
 }
 
 /** «En todo el menú», «En Muzzarella», «En Muzzarella y Napolitana», «En Muzzarella y 3 productos más». */
-export function offerScope(productNames: string[] | null): string {
-  if (productNames === null) return "En todo el menú";
+export function offerScope(productNames: string[] | null | undefined): string {
+  if (productNames == null) return "En todo el menú";
   const [first, second] = productNames;
   if (!first) return "En productos elegidos";
   if (productNames.length === 1) return `En ${first}`;

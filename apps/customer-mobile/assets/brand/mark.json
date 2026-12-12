@@ -1,0 +1,45 @@
+{
+  "_doc": "Geometría de la marca Voyya (lienzo 1024), redibujada de assets/brand/voyya-icon-source.png: una flecha de navegación inclinada cuya muesca forma la V («voy ya»). La usan scripts/brand-assets.mjs y src/components/brand-splash.tsx.",
+  "canvas": 1024,
+  "colors": {
+    "bgLight": "#075F65",
+    "bg": "#02434B",
+    "bgDeep": "#00272D",
+    "litA": "#6BEFD2",
+    "litB": "#2AC4A7",
+    "shadeA": "#13B095",
+    "shadeB": "#017A6C",
+    "rim": "#9AFFE9",
+    "aqua": "#2AD4B4",
+    "petroleo": "#003C3B"
+  },
+  "arrow": {
+    "left": [
+      233,
+      306
+    ],
+    "notch": [
+      543,
+      377
+    ],
+    "right": [
+      739,
+      241
+    ],
+    "tip": [
+      608,
+      780
+    ],
+    "round": 104
+  },
+  "motion": {
+    "dx": 0.217,
+    "dy": 0.976
+  },
+  "splashViewBox": [
+    112,
+    112,
+    800,
+    800
+  ]
+}

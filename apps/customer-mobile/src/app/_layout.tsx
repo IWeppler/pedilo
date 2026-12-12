@@ -5,8 +5,10 @@ import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+
+import { BrandSplash } from "@/components/brand-splash";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 import { fontAssets } from "@/components/text";
@@ -200,6 +202,9 @@ function RootLayout() {
     void loadAppearance().finally(() => setAppearanceReady(true));
   }, []);
   const ready = fontsReady && appearanceReady;
+  // Entrada animada sobre el catálogo (ADR 0074): se monta junto con la app y se va sola.
+  const [introDone, setIntroDone] = useState(false);
+  const finishIntro = useCallback(() => setIntroDone(true), []);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -218,6 +223,7 @@ function RootLayout() {
             <DeliveryAddressProvider>
               <StatusBar style="auto" />
               <Routes />
+              {!introDone && <BrandSplash onDone={finishIntro} />}
             </DeliveryAddressProvider>
           </MyOrdersProvider>
         </CartProvider>

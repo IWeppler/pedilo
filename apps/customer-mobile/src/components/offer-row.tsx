@@ -78,7 +78,7 @@ export function OfferRow({ offers, onOpen }: { offers: RowOffer[]; onOpen: (slug
  * Oferta de un comercio en el banner del inicio: el descuento grande una sola vez, a qué aplica y
  * dónde (ADR 0073). El título del comercio va solo si agrega algo. Con foto, la
  * foto cubre la tarjeta entera con un oscurecido parejo para que el texto blanco se lea; sin foto,
- * fondo tomate. Al tocarla se achica apenas (no se transparenta: dejaría ver el fondo).
+ * fondo coral. Al tocarla se achica apenas (no se transparenta: dejaría ver el fondo).
  */
 function OfferCard({
   width,

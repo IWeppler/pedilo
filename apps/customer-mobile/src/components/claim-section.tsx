@@ -23,14 +23,14 @@ import { font, radius, space, type Theme, useTheme } from "@/lib/theme";
 const REASONS: ClaimReason[] = ["MISSING_ITEM", "WRONG_ITEM", "QUALITY", "DELAY", "NOT_DELIVERED", "WRONG_CHARGE"];
 const CLAIMABLE = ["DELIVERED", "PICKED_UP", "DELIVERY_FAILED"];
 
-const ACTOR_LABELS: Record<string, string> = { CUSTOMER: "Vos", MERCHANT: "Comercio", ADMIN: "Pedilo", SYSTEM: "Pedilo" };
+const ACTOR_LABELS: Record<string, string> = { CUSTOMER: "Vos", MERCHANT: "Comercio", ADMIN: "Voyya", SYSTEM: "Voyya" };
 const KIND_LABELS: Record<string, string> = {
   OPENED: "Abriste el reclamo",
   EVIDENCE: "Agregaste una foto",
   PROPOSAL: "Propuesta",
   ACCEPTED: "Aceptaste la propuesta",
   REJECTED: "No aceptaste la propuesta",
-  ESCALATED: "Lo pasó a Pedilo",
+  ESCALATED: "Lo pasó a Voyya",
   REFUNDED: "Devolución hecha",
   RESOLVED: "Resuelto",
   CLOSED: "Cerrado",
@@ -239,7 +239,7 @@ function ClaimStatusCard({ orderId, token, claim: c }: { orderId: string; token:
               <Button label={photo.isPending ? "Subiendo…" : "Agregar foto"} variant="outline" onPress={() => photo.mutate()} disabled={photo.isPending} style={{ flex: 1 }} />
             )}
             {escalating ? (
-              <Button label="Pedir ayuda a Pedilo" onPress={() => escalate.mutate()} disabled={message.trim().length < 5 || escalate.isPending} style={{ flex: 1 }} />
+              <Button label="Pedir ayuda a Voyya" onPress={() => escalate.mutate()} disabled={message.trim().length < 5 || escalate.isPending} style={{ flex: 1 }} />
             ) : (
               <Button label="Enviar" onPress={() => send.mutate()} disabled={message.trim().length === 0 || send.isPending} style={{ flex: 1 }} />
             )}

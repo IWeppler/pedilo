@@ -8,9 +8,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
-import { categoryIcon, foodTypeEmoji, foodTypeIllustration, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
+import { foodTypeEmoji, foodTypeIllustration, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
 import { MerchantShelf } from "@/components/merchant-shelf";
 import { OfferRow } from "@/components/offer-row";
+import { illustrations } from "@pedilo/illustrations";
+import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
 import { Button, ErrorState, Loading } from "@/components/ui";
@@ -344,7 +346,7 @@ export default function HomeScreen() {
           <>
             <SectionHeader title="¿Qué tenés ganas de pedir?" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-              <FoodTypePill label="Todo" emoji="🍽️" selected={pick === null} onPress={() => setPick(null)} />
+              <FoodTypePill label="Todo" emoji="🍽️" illustration={illustrations.todo} selected={pick === null} onPress={() => setPick(null)} />
               {choices.map((c) => (
                 <FoodTypePill
                   key={`${c.kind}-${c.id}`}
@@ -462,7 +464,7 @@ export default function HomeScreen() {
 
         {browsing && (
           <MerchantShelf
-            title="Nuevos en Pedilo"
+            title="Nuevos en Voyya"
             lede="Se sumaron este mes."
             merchants={newcomers}
             icon="store"
@@ -834,7 +836,7 @@ function MerchantRow({
         <Photo
           url={m.logoUrl}
           style={[StyleSheet.absoluteFill, { opacity: m.openNow ? 1 : 0.5 }]}
-          fallback={<Icon name={categoryIcon(categorySlug)} size={26} color={m.openNow ? t.text : t.muted} />}
+          fallback={<RubroArt slug={categorySlug} size={44} dim={!m.openNow} />}
         />
       </View>
       <View style={styles.merchantBody}>
@@ -853,13 +855,13 @@ function MerchantRow({
             </View>
           )}
           {m.isNew && (
-            <View style={[styles.newTag, { backgroundColor: t.accentSoft }]}>
-              <Text style={[styles.newTagText, { color: t.accent }]}>Nuevo</Text>
+            <View style={[styles.newTag, { backgroundColor: t.brandSoft }]}>
+              <Text style={[styles.newTagText, { color: t.brandInk }]}>Nuevo</Text>
             </View>
           )}
           {m.homemade && (
-            <View style={[styles.newTag, { backgroundColor: t.surface }]}>
-              <Text style={[styles.newTagText, { color: t.text }]}>Hecho en casa</Text>
+            <View style={[styles.newTag, { backgroundColor: t.brandSoft }]}>
+              <Text style={[styles.newTagText, { color: t.brandInk }]}>Hecho en casa</Text>
             </View>
           )}
           {m.scheduledOnly && (

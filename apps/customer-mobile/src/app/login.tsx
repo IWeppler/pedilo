@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, type TextInput as RNTextInput, StyleSheet, View } from "react-native";
@@ -35,7 +36,7 @@ const TITLES: Record<AccountReason | "default", { title: string; lede: string }>
   order: { title: "Ingresá para confirmar tu pedido", lede: "Tu carrito queda como está." },
   favorite: { title: "Ingresá para guardar tus favoritos", lede: "Los vas a ver también desde otros celulares." },
   orders: { title: "Ingresá para ver tus pedidos", lede: "Con tu cuenta ves todos, también los de otros celulares." },
-  default: { title: "Ingresá a Pedilo", lede: "Con tu cuenta pedís sin volver a cargar tus datos." },
+  default: { title: "Ingresá a Voyya", lede: "Con tu cuenta pedís sin volver a cargar tus datos." },
 };
 
 const CODE_PATTERN = /^\d{6,10}$/;
@@ -285,9 +286,8 @@ export default function LoginScreen() {
   return (
     <AuthScreen>
       {closeButton}
-      <Text style={[styles.wordmark, { color: t.accent }]} accessibilityLabel="Pedilo">
-        pedilo
-      </Text>
+      {/* El ícono de la app (ADR 0074) en lugar del nombre escrito. */}
+      <Image source={require("../../assets/images/icon.png")} style={styles.brandIcon} accessibilityLabel="Voyya" />
       <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
         {copy.title}
       </Text>
@@ -358,7 +358,7 @@ function ProviderButton({
 
 const styles = StyleSheet.create({
   close: { alignSelf: "flex-end", width: 38, height: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  wordmark: { fontFamily: font.display, fontWeight: "800", fontSize: 40, lineHeight: 44, letterSpacing: -1.5 },
+  brandIcon: { width: 64, height: 64, borderRadius: 16 },
   title: { fontFamily: font.display, fontWeight: "800", fontSize: 26, lineHeight: 31, letterSpacing: -0.4 },
   lede: { fontSize: 16, lineHeight: 23, marginTop: -space.sm, marginBottom: space.sm },
   stack: { gap: space.md },
