@@ -11,6 +11,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { foodTypeEmoji, foodTypeIllustration, Icon, type IconName, rubroEmoji, rubroIllustration } from "@/components/icon";
 import { MerchantShelf } from "@/components/merchant-shelf";
 import { OfferRow } from "@/components/offer-row";
+import { illustrations } from "@pedilo/illustrations";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
@@ -345,7 +346,7 @@ export default function HomeScreen() {
           <>
             <SectionHeader title="¿Qué tenés ganas de pedir?" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-              <FoodTypePill label="Todo" emoji="🍽️" selected={pick === null} onPress={() => setPick(null)} />
+              <FoodTypePill label="Todo" emoji="🍽️" illustration={illustrations.todo} selected={pick === null} onPress={() => setPick(null)} />
               {choices.map((c) => (
                 <FoodTypePill
                   key={`${c.kind}-${c.id}`}

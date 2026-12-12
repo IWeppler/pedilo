@@ -5,7 +5,7 @@
     {
       "name": "almacen",
       "file": "dist/almacen.webp",
-      "ink": 0.593
+      "ink": 0.609
     },
     {
       "name": "bebidas",
@@ -25,22 +25,22 @@
     {
       "name": "emprendedores",
       "file": "dist/emprendedores.webp",
-      "ink": 0.593
+      "ink": 0.609
     },
     {
       "name": "farmacia",
       "file": "dist/farmacia.webp",
-      "ink": 0.593
+      "ink": 0.609
     },
     {
       "name": "heladeria",
       "file": "dist/heladeria.webp",
-      "ink": 0.593
+      "ink": 0.609
     },
     {
       "name": "kiosco",
       "file": "dist/kiosco.webp",
-      "ink": 0.593
+      "ink": 0.609
     },
     {
       "name": "panaderia",
@@ -51,6 +51,11 @@
       "name": "pasteleria",
       "file": "dist/pasteleria.webp",
       "ink": 0.593
+    },
+    {
+      "name": "todo",
+      "file": "dist/todo.webp",
+      "ink": 0.609
     }
   ]
 }

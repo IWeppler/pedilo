@@ -11,6 +11,7 @@ export const illustrations = {
   kiosco: require("./dist/kiosco.webp") as number,
   panaderia: require("./dist/panaderia.webp") as number,
   pasteleria: require("./dist/pasteleria.webp") as number,
+  todo: require("./dist/todo.webp") as number,
 } as const;
 
 export type IllustrationName = keyof typeof illustrations;
