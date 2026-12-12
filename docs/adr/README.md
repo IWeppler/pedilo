@@ -65,6 +65,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0071](0071-mercado-pago-para-aparecer-y-pago-en-la-app.md) | Mercado Pago para aparecer en la app y pago sin salir de ella | Aceptada |
 | [0072](0072-navegar-sin-cuenta.md) | Navegar sin cuenta; la cuenta se pide al confirmar el pedido | Aceptada |
 | [0073](0073-inicio-categorias-y-destacados.md) | Inicio: tipos de local, «Hecho en casa», modo oscuro y destacados | Aceptada |
+| [0074](0074-marca-icono-y-entrada.md) | Marca: paleta, ícono y entrada animada | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

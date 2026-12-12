@@ -216,7 +216,7 @@ export default function OrderScreen() {
                 <Text style={[styles.meta, { color: t.muted }]}>
                   {[
                     courier.rating ? `★ ${courier.rating.average.toLocaleString("es-AR", { minimumFractionDigits: 1 })}` : null,
-                    courier.deliveries > 0 ? `${courier.deliveries} ${courier.deliveries === 1 ? "entrega" : "entregas"}` : "Nuevo en Pedilo",
+                    courier.deliveries > 0 ? `${courier.deliveries} ${courier.deliveries === 1 ? "entrega" : "entregas"}` : "Nuevo en Voyya",
                     VEHICLE_LABELS[courier.vehicle as Vehicle],
                   ]
                     .filter(Boolean)
@@ -667,7 +667,7 @@ function ChatLink({ t, label, unread, onPress }: { t: Theme; label: string; unre
       </Text>
       {unread > 0 && (
         <View style={[styles.unread, { backgroundColor: t.accent }]}>
-          <Text style={styles.unreadText}>{unread > 9 ? "9+" : unread}</Text>
+          <Text style={[styles.unreadText, { color: t.accentText }]}>{unread > 9 ? "9+" : unread}</Text>
         </View>
       )}
       <Icon name="chevronRight" size={18} color={t.muted} />
@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
   progressFill: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 2 },
   chatLink: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   unread: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
-  unreadText: { color: "#ffffff" /* sobre el tomate, en claro y en oscuro */, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  unreadText: { /* color: accentText, legible sobre el coral en claro y en oscuro */ fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   detailToggle: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.lg, padding: space.md },
   backButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   topTitle: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },

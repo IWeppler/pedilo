@@ -40,7 +40,7 @@ function GuestProfile() {
         <SignInPrompt
           icon="person"
           reason="orders"
-          title="Ingresá a Pedilo"
+          title="Ingresá a Voyya"
           lede="Con tu cuenta pedís sin volver a cargar tus datos, guardás tus favoritos y seguís tus pedidos."
         />
         <Group>

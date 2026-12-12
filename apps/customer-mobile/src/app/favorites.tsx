@@ -42,8 +42,8 @@ export default function FavoritesScreen() {
           <View style={[styles.emptyIcon, { backgroundColor: t.accentSoft }]}><Icon name="map" size={28} color={t.accent} /></View>
           <Text style={[styles.emptyTitle, { color: t.text }]}>Elegí una ciudad</Text>
           <Text style={{ color: t.muted, textAlign: "center", lineHeight: 21 }}>Así podemos mostrarte cuáles de tus comercios favoritos están disponibles.</Text>
-          <Pressable onPress={() => router.push("/city")} accessibilityRole="button" style={[styles.cta, { backgroundColor: t.accent }]}>
-            <Text style={{ color: t.accentText, fontWeight: "700" }}>Elegir ciudad</Text>
+          <Pressable onPress={() => router.push("/city")} accessibilityRole="button" style={[styles.cta, { backgroundColor: t.primary }]}>
+            <Text style={{ color: t.primaryText, fontWeight: "700" }}>Elegir ciudad</Text>
           </Pressable>
         </View>
       ) : favorites.isPending || merchants.isPending ? (
@@ -69,8 +69,8 @@ export default function FavoritesScreen() {
               <Icon name="map" size={18} color={t.text} /><Text style={{ color: t.text, fontWeight: "700" }}>Cambiar ciudad</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={() => router.back()} accessibilityRole="button" style={[styles.cta, { backgroundColor: t.accent }]}>
-              <Text style={{ color: t.accentText, fontWeight: "700" }}>Explorar comercios</Text>
+            <Pressable onPress={() => router.back()} accessibilityRole="button" style={[styles.cta, { backgroundColor: t.primary }]}>
+              <Text style={{ color: t.primaryText, fontWeight: "700" }}>Explorar comercios</Text>
             </Pressable>
           )}
         </View>

@@ -1,7 +1,8 @@
 import type { CityMerchant } from "@pedilo/api-client";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { categoryIcon, Icon, type IconName } from "@/components/icon";
+import { Icon, type IconName } from "@/components/icon";
+import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { Text } from "@/components/text";
 import { closedLabel, etaLabel } from "@/lib/merchant-labels";
@@ -50,7 +51,7 @@ export function MerchantRow({
           <Photo
             url={m.logoUrl}
             style={[StyleSheet.absoluteFill, { opacity: m.openNow ? 1 : 0.5 }]}
-            fallback={<Icon name={categoryIcon(categorySlug)} size={26} color={m.openNow ? t.text : t.muted} />}
+            fallback={<RubroArt slug={categorySlug} size={44} dim={!m.openNow} />}
           />
         </View>
         <View style={styles.body}>
@@ -58,7 +59,8 @@ export function MerchantRow({
             <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>{m.displayName}</Text>
             {m.openNow && m.delayMinutes != null && <Tag text="Con demora" t={t} accent />}
             {m.offer && <Tag text={m.offer.label} t={t} solid />}
-            {m.isNew && <Tag text="Nuevo" t={t} accent />}
+            {m.isNew && <Tag text="Nuevo" t={t} brand />}
+            {m.homemade && <Tag text="Hecho en casa" t={t} brand />}
             {m.scheduledOnly && <Tag text="Solo programados" t={t} />}
           </View>
           <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
@@ -95,10 +97,11 @@ export function MerchantRow({
   );
 }
 
-function Tag({ text, t, accent, solid }: { text: string; t: Theme; accent?: boolean; solid?: boolean }) {
+/** `brand`: sello en aqua («Nuevo»); `accent`: aviso en coral; `solid`: la oferta. */
+function Tag({ text, t, accent, solid, brand }: { text: string; t: Theme; accent?: boolean; solid?: boolean; brand?: boolean }) {
   return (
-    <View style={[styles.tag, { backgroundColor: solid ? t.accent : t.accentSoft }]}>
-      <Text style={[styles.tagText, { color: solid ? t.accentText : accent ? t.accent : t.text }]} numberOfLines={1}>{text}</Text>
+    <View style={[styles.tag, { backgroundColor: solid ? t.accent : brand ? t.brandSoft : t.accentSoft }]}>
+      <Text style={[styles.tagText, { color: solid ? t.accentText : brand ? t.brandInk : accent ? t.accent : t.text }]} numberOfLines={1}>{text}</Text>
     </View>
   );
 }

@@ -17,6 +17,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
+import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
 import { ProductTile, productPrices } from "@/components/product-tile";
@@ -208,14 +209,14 @@ export default function MerchantScreen() {
         onScrollToIndexFailed={() => {}}
         ListHeaderComponent={
           <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
-            {/* Portada: la foto del comercio o, si no tiene, el ícono del rubro sobre la tinta de marca */}
+            {/* Portada: la foto del comercio o, si no tiene, la ilustración de su tipo de local */}
             <View style={[styles.cover, { backgroundColor: t.primary, paddingTop: insets.top }]}>
               <Photo
                 url={merchant.coverUrl}
                 style={StyleSheet.absoluteFill}
                 fallback={
                   <View style={styles.coverArt}>
-                    <Icon name={icon} size={64} color={t.accent} />
+                    <RubroArt slug={category?.slug} size={120} color={t.accent} />
                   </View>
                 }
               />

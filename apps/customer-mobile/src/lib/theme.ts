@@ -5,14 +5,27 @@ import { Appearance, useColorScheme } from "react-native";
 import { kv } from "@/lib/storage";
 
 /**
- * Paleta de Pedilo. Base blanca para que manden las fotos de comercios y productos.
- * - `primary` es la tinta: botones principales, selección y texto fuerte.
- * - `accent` (rojo tomate) es solo para señales chicas: la marca, el contador del carrito,
- *   lo obligatorio. Nunca para fondos grandes.
+ * Paleta de Voyya (ADR 0074). Base blanca para que manden las fotos de comercios y productos.
+ * - `primary` es la tinta: botones principales, selección y texto fuerte. La marca no va en los
+ *   botones (como Uber Eats con su verde): la interfaz se mantiene sobria.
+ * - `accent` (coral) es solo para señales chicas: ofertas, el contador del carrito, lo
+ *   obligatorio. En claro es un coral más hondo que el de la marca, para que el texto se lea
+ *   (4,8:1 sobre blanco); en oscuro, uno más claro sobre el carbón.
+ * - `brand` (aqua) solo en sellos: «Nuevo», «Hecho en casa». El texto encima nunca es blanco.
  * - Verde y rojo de estado solo para «abierto/listo» y errores.
  * Sin sombras: las superficies se separan por color (`surface`) o por una línea (`border`).
+ * Solo la app de clientes: la del repartidor sigue con la paleta de `@pedilo/ui`.
  */
-export type Theme = ThemeTokens;
+export type Theme = ThemeTokens & { brand: string; brandSoft: string; brandInk: string };
+
+const VOYYA = {
+  light: { accent: "#CC3914", accentText: "#ffffff", accentSoft: "#fff2ec", brand: "#2AD4B4", brandSoft: "#ddf8f2", brandInk: "#00514e" },
+  dark: { accent: "#ff6b42", accentText: "#151515", accentSoft: "#3a1a12", brand: "#2AD4B4", brandSoft: "#10302c", brandInk: "#5fe3c7" },
+} as const;
+const THEMES: Record<"light" | "dark", Theme> = {
+  light: { ...sharedColor.light, ...VOYYA.light },
+  dark: { ...sharedColor.dark, ...VOYYA.dark },
+};
 
 /**
  * Modo oscuro (ADR 0073): por defecto sigue al celular; en «Cuenta» se puede fijar claro u
@@ -63,7 +76,7 @@ export function useColorSchemeName(): "light" | "dark" {
 }
 
 export function useTheme(): Theme {
-  return sharedColor[useColorSchemeName()];
+  return THEMES[useColorSchemeName()];
 }
 
 /**
