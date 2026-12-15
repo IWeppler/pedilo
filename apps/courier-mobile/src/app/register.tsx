@@ -172,6 +172,9 @@ export default function RegisterScreen() {
                 {email ? `No soy yo: salir de ${email}` : "Salir"}
               </Text>
             </Pressable>
+            <Pressable onPress={() => router.push("/delete-account")} accessibilityRole="button" hitSlop={8} style={styles.signOut}>
+              <Text style={[styles.signOutText, { color: t.muted }]}>Eliminar mi cuenta</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

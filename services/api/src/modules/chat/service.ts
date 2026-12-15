@@ -53,7 +53,7 @@ interface Context {
   order: { id: string; code: string; status: OrderStatus; merchantId: string; customerName: string };
   merchantName: string;
   /** El repartidor del envío activo (o el último que entregó). */
-  courier: { id: string; userId: string; name: string; deliveryId: string; deliveryStatus: DeliveryStatus } | null;
+  courier: { id: string; userId: string | null; name: string; deliveryId: string; deliveryStatus: DeliveryStatus } | null;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -399,6 +399,10 @@ async function unreadFor(db: DbOrTx, orderIds: string[], reader: ChatRole): Prom
 }
 
 /** Baja de cuenta (ADR 0036): lo que escribió el cliente se borra con sus pedidos. */
+export async function deleteCourierChats(tx: DbOrTx, courierId: string): Promise<void> {
+  await tx.delete(orderMessages).where(eq(orderMessages.courierId, courierId));
+}
+
 export async function deleteChatsForOrders(tx: DbOrTx, orderIds: string[]): Promise<void> {
   if (orderIds.length === 0) return;
   await tx.delete(orderMessages).where(inArray(orderMessages.orderId, orderIds));

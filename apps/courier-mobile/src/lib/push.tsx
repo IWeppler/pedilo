@@ -92,10 +92,11 @@ export async function registerForOffers(): Promise<PushStatus> {
 }
 
 /** Al cerrar sesión: este celular deja de recibir ofertas de esta cuenta. */
-export async function unregisterForOffers(): Promise<void> {
+export async function unregisterForOffers(accountDeleted = false): Promise<void> {
   const expoToken = registeredToken;
   registeredToken = null;
-  if (!expoToken) return;
+  // Cuenta eliminada: la API ya borró el token, y un pedido más con esta sesión volvería a crear el usuario.
+  if (!expoToken || accountDeleted) return;
   await api.POST("/v1/courier/push-token/remove", { body: { expoToken } }).catch(() => undefined);
 }
 

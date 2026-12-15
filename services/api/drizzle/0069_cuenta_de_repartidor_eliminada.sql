@@ -1,0 +1,1 @@
+ALTER TABLE "courier_profiles" ALTER COLUMN "user_id" DROP NOT NULL;

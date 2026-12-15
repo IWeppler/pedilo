@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { errorResponseSchema, errorResponses, notFound } from "../../lib/errors";
 import { nameSchema } from "../../lib/schemas";
-import { type AccountDeletionConfig, deleteCustomerAccount } from "./account-deletion";
+import { type AccountDeletionConfig, deleteAccount } from "./account-deletion";
 import { authOf, requireAuth } from "./auth-plugin";
 import { getUsagePreference, setUsagePreference } from "./usage-preferences";
 import {
@@ -207,7 +207,7 @@ export const identityRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
     },
     async (request, reply) => {
       const auth = authOf(request);
-      await deleteCustomerAccount(db, auth, { userId: auth.userId, requestId: request.id }, accountDeletion);
+      await deleteAccount(db, auth, { userId: auth.userId, requestId: request.id }, accountDeletion, "customer");
       return reply.code(204).send(null);
     },
   );

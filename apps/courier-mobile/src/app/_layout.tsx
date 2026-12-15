@@ -69,6 +69,7 @@ function Routes() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="register" />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="chat/[deliveryId]" />
       </Stack.Protected>
       {process.env.EXPO_PUBLIC_SENTRY_TEST_MODE === "true" && <Stack.Screen name="sentry-check" />}

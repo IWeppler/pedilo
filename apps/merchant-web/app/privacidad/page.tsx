@@ -113,8 +113,12 @@ export default function PrivacyPage() {
             prueba del reclamo.
           </li>
           <li>
-            Repartidores, comercios o si ya no tenés la app: escribinos a {contact} desde el email de tu cuenta. Puede que
-            debamos conservar los registros de envíos, ventas y cobros.
+            Repartidores: en la app Voyya Repartidor, «Perfil» → «Eliminar mi cuenta». Se borran tu usuario, tus datos, tu
+            ubicación y tus chats con clientes. Los envíos y los pagos registrados quedan sin tu nombre ni tu teléfono.
+          </li>
+          <li>
+            Comercios, o si ya no tenés la app: escribinos a {contact} desde el email de tu cuenta. Puede que debamos
+            conservar los registros de ventas y cobros.
           </li>
         </List>
       </Section>

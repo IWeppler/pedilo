@@ -202,7 +202,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(placesRoutes, { prefix: "/v1", db, places });
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);
-  await app.register(deliveryRoutes, { prefix: "/v1", db });
+  await app.register(deliveryRoutes, { prefix: "/v1", db, accountDeletion: accountDeletion ?? LOCAL_ACCOUNT_DELETION });
   await app.register(billingRoutes, { prefix: "/v1", db, settlement: config.settlement, payments: payments?.ctx ?? null });
   await app.register(orderRoutes, {
     prefix: "/v1",

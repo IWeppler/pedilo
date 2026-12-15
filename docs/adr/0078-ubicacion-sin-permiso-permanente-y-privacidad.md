@@ -8,6 +8,7 @@ Antes de subir las apps a las tiendas se revisaron los requisitos de Google y Ap
 
 1. La app del repartidor pedía la ubicación «todo el tiempo» (`ACCESS_BACKGROUND_LOCATION`). Google lo acepta solo con una declaración y un aviso previo claro, y es un motivo común de rechazo.
 2. No existía una política de privacidad pública. Las dos tiendas la piden en la ficha y dentro de la app.
+3. El repartidor se registraba en la app, pero para borrar su cuenta tenía que escribir a soporte. Apple exige poder hacerlo desde la app (5.1.1(v)).
 
 ## Opciones consideradas
 
@@ -21,7 +22,12 @@ Antes de subir las apps a las tiendas se revisaron los requisitos de Google y Ap
 - **Aviso previo:** la app ya no abre el cartel del sistema sola. «En curso» explica qué se usa, para qué y que sigue en segundo plano. El cartel aparece al tocar «Continuar».
 - **Regla:** `courierLocationStep` en `packages/domain`, con tests.
 - **Política de privacidad:** `/privacidad` en el panel de comercios, pública. El responsable, el email y el domicilio salen de `PRIVACY_CONTROLLER_NAME`, `PRIVACY_CONTACT_EMAIL` y `PRIVACY_CONTROLLER_ADDRESS`. Si falta uno, la página responde 404: no se publica a medias.
-- **Links en las apps:** con `EXPO_PUBLIC_PRIVACY_POLICY_URL`, en el ingreso y en Cuenta (clientes), y en el registro y en Perfil (repartidores). El repartidor también ve «Eliminar mi cuenta», que abre las instrucciones.
+- **Borrar la cuenta del repartidor:** `DELETE /v1/courier/me`, desde Perfil o desde el registro. Reemplaza lo que decía el [ADR 0036](0036-eliminar-cuenta-del-cliente.md) para repartidores.
+  - Se borran el usuario, la ubicación, los avisos, los chats del reparto y los comentarios de sus calificaciones. Si con esa cuenta también compra, se borra igual que en la app de clientes.
+  - El perfil queda como «Repartidor eliminado», sin usuario ni teléfono (`courier_profiles.user_id` pasa a aceptar null, migración 0069). Los envíos y las cuentas con los comercios no cambian.
+  - No se puede con un envío en curso ni si le debe efectivo a un comercio. Si el comercio le debe a él, sí: la app le avisa que cobre antes.
+- **iPhone:** identificador `ar.voyya.courier` para el repartidor, manifiesto de privacidad en las dos apps y `usesNonExemptEncryption: false` (solo usan HTTPS).
+- **Links en las apps:** con `EXPO_PUBLIC_PRIVACY_POLICY_URL`, en el ingreso y en Cuenta (clientes), y en el registro y en Perfil (repartidores).
 - **Android:** sin copia de seguridad automática (`allowBackup: false`) y sin el permiso de dibujar sobre otras apps.
 
 ## Consecuencias

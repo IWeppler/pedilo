@@ -281,6 +281,11 @@ export async function saveCourierPushToken(db: DbOrTx, courierId: string, expoTo
 }
 
 /** Al cerrar sesión: este celular deja de recibir avisos del repartidor. */
+/** El repartidor eliminó su cuenta: ningún celular recibe más avisos suyos. */
+export async function forgetCourierPushTokens(tx: DbOrTx, courierId: string): Promise<void> {
+  await tx.delete(courierPushTokens).where(eq(courierPushTokens.courierId, courierId));
+}
+
 export async function removeCourierPushToken(db: DbOrTx, courierId: string, expoToken: string): Promise<void> {
   await db.delete(courierPushTokens).where(and(eq(courierPushTokens.courierId, courierId), eq(courierPushTokens.expoToken, expoToken)));
 }

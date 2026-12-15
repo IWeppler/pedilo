@@ -484,6 +484,13 @@
       "when": 1797343962363,
       "tag": "0068_rls_en_tablas_pendientes",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797349930301,
+      "tag": "0069_cuenta_de_repartidor_eliminada",
+      "breakpoints": true
     }
   ]
 }
