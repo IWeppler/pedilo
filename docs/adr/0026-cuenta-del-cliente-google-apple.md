@@ -31,3 +31,8 @@ El cliente pedía como invitado (ADR 0007): cualquiera podía crear pedidos con 
 - Los pedidos hechos como invitado antes de este cambio no se asocian solos a ninguna cuenta; sus tokens de seguimiento siguen funcionando.
 - Los límites por teléfono (ADR 0010) siguen mirando el teléfono del pedido; con cuentas se podrían pasar a límites por usuario.
 - El teléfono es declarado, no verificado: la identidad la da el email verificado.
+
+## Actualización 2026-12-15: Apple solo en iPhone
+- El botón de Apple se muestra solo en iPhone, donde el ingreso es nativo. Necesita la membresía de Apple Developer, el App ID `ar.voyya.customer` con «Sign in with Apple» y ese mismo id en Supabase → Apple → «Client IDs».
+- Android sale con Google y email. Sumar Apple ahí pide además un Services ID y una clave que hay que renovar cada 6 meses.
+- **Pendiente para la versión de iPhone:** «Vincular con Apple» en Cuenta, con la sesión iniciada. Quien ya tiene cuenta y entra con Apple ocultando su email crearía otra, sin sus pedidos, direcciones ni favoritos.

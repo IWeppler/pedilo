@@ -24,7 +24,7 @@ import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
 import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
-import { phoneSignInEnabled, privacyPolicyUrl } from "@/lib/config";
+import { appleSignInEnabled, phoneSignInEnabled, privacyPolicyUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Qué muestra la pantalla. */
@@ -54,7 +54,7 @@ const CODE_PATTERN = /^\d{6,10}$/;
  * El celular aparece solo si está activado (`lib/config.ts`).
  * - Celular (ADR 0077), lo primero: le llega un código por WhatsApp (o SMS) y lo escribe acá. El
  *   número queda verificado: no hace falta email.
- * - Google o Apple: un toque.
+ * - Google o Apple (solo en iPhone): un toque.
  * - Email: le llega un código y lo escribe acá, sin abrir links. Sirve para ingresar y para crear
  *   la cuenta.
  * - Contraseña: para las cuentas que ya tienen una.
@@ -428,7 +428,9 @@ export default function LoginScreen() {
           <View style={styles.stack}>
             {!phoneSignInEnabled && error && <ErrorNotice message={error} />}
             <ProviderButton provider="google" label="Continuar con Google" busy={busy === "google"} disabled={busy !== null} onPress={() => void withProvider("google")} />
-            <ProviderButton provider="apple" label="Continuar con Apple" busy={busy === "apple"} disabled={busy !== null} onPress={() => void withProvider("apple")} />
+            {appleSignInEnabled && (
+              <ProviderButton provider="apple" label="Continuar con Apple" busy={busy === "apple"} disabled={busy !== null} onPress={() => void withProvider("apple")} />
+            )}
             {phoneSignInEnabled ? (
               <TextLink label="Con mi email" onPress={() => go({ kind: "email" })} />
             ) : (
