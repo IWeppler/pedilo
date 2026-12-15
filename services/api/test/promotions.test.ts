@@ -33,6 +33,9 @@ const orderBody = (items: Array<[string, number]>, couponCode?: string) => ({
 });
 const placeOrder = (token: string, items: Array<[string, number]>, couponCode?: string) =>
   req("POST", "/v1/public/orders", { token, headers: { "idempotency-key": `promo-${++seq}-${Date.now()}` }, payload: orderBody(items, couponCode) });
+// Cada cliente con su número: las promos con límite cuentan también por teléfono (ADR 0077).
+let phoneSeq = 0;
+const newCustomer = (phone = `3491 ${String(600_000 + ++phoneSeq)}`) => ctx.customerToken({ phone });
 const quote = (token: string, items: Array<[string, number]>, couponCode?: string) =>
   req("POST", "/v1/public/orders/quote", { token, payload: orderBody(items, couponCode) });
 
@@ -102,7 +105,7 @@ describe("promociones del comercio (ADR 0030)", () => {
   });
 
   it("el pedido lleva la oferta y descuenta el importe del total", async () => {
-    const buyer = await ctx.customerToken();
+    const buyer = await newCustomer();
     const res = await placeOrder(buyer, [[pizza, 2], [coca, 1]]);
     expect(res.statusCode).toBe(201);
     // 20% de $18.000 en pizzas = $3.600. Total = 19.500 − 3.600.
@@ -120,7 +123,7 @@ describe("promociones del comercio (ADR 0030)", () => {
   });
 
   it("cotización: cupón mejor, cupón peor que la oferta y cupones que no sirven", async () => {
-    const buyer = await ctx.customerToken();
+    const buyer = await newCustomer();
     // Sin cupón: la oferta.
     expect((await quote(buyer, [[pizza, 1]])).json()).toMatchObject({ discountMinor: 180_000, promotion: { title: "20% en pizzas" }, couponError: null });
     // El cupón del 30% descuenta más.
@@ -152,7 +155,7 @@ describe("promociones del comercio (ADR 0030)", () => {
   });
 
   it("un uso por cliente; si el pedido no sigue, vuelve al cupo", async () => {
-    const buyer = await ctx.customerToken();
+    const buyer = await newCustomer();
     const first = await placeOrder(buyer, [[coca, 2]], "BIENVENIDA30");
     expect(first.json().order).toMatchObject({ discountMinor: 90_000, promotion: { code: "BIENVENIDA30" } });
     expect((await placeOrder(buyer, [[coca, 2]], "BIENVENIDA30")).json().error.details.reason).toBe("COUPON_ALREADY_USED");
@@ -168,8 +171,8 @@ describe("promociones del comercio (ADR 0030)", () => {
   it("cupo total: dos pedidos simultáneos con el último uso, entra uno solo", async () => {
     await promo({ kind: "COUPON", code: "UNICO", title: "Uno solo", discountType: "FIXED", value: 50_000, maxRedemptions: 1, perCustomerLimit: null });
     const [a, b] = await Promise.all([
-      placeOrder(await ctx.customerToken(), [[coca, 1]], "UNICO"),
-      placeOrder(await ctx.customerToken(), [[coca, 1]], "UNICO"),
+      placeOrder(await newCustomer(), [[coca, 1]], "UNICO"),
+      placeOrder(await newCustomer(), [[coca, 1]], "UNICO"),
     ]);
     expect([a.statusCode, b.statusCode].sort()).toEqual([201, 409]);
     const lost = a.statusCode === 409 ? a : b;
@@ -185,7 +188,7 @@ describe("promociones del comercio (ADR 0030)", () => {
     });
     expect(res.json()).toMatchObject({ active: false, live: false });
     expect((await req("GET", "/v1/public/merchants/pizzeria-promo")).json().offers).toEqual([]);
-    const order = await placeOrder(await ctx.customerToken(), [[pizza, 1]]);
+    const order = await placeOrder(await newCustomer(), [[pizza, 1]]);
     expect(order.json().order).toMatchObject({ discountMinor: 0, promotion: null, totalMinor: 900_000 });
     // No se puede cambiar una oferta por un cupón.
     const kind = await req("PUT", `/v1/merchants/${merchantId}/promotions/${offerId}`, {
@@ -211,11 +214,11 @@ describe("N×M: 2x1, 3x2 (ADR 0045)", () => {
     expect(menu.offers[0]).toMatchObject({ label: "2x1", payQuantity: 1 });
 
     // 3 gaseosas y una pizza: un par completo de gaseosas → una gratis ($1.500); la pizza no entra.
-    const res = await placeOrder(await ctx.customerToken(), [[coca, 3], [pizza, 1]]);
+    const res = await placeOrder(await newCustomer(), [[coca, 3], [pizza, 1]]);
     expect(res.statusCode).toBe(201);
     expect(res.json().order).toMatchObject({ discountMinor: 150_000, promotion: { label: "2x1" }, totalMinor: 900_000 + 450_000 - 150_000 });
     // Una sola gaseosa: no aplica.
-    expect((await placeOrder(await ctx.customerToken(), [[coca, 1]])).json().order).toMatchObject({ discountMinor: 0, promotion: null });
+    expect((await placeOrder(await newCustomer(), [[coca, 1]])).json().order).toMatchObject({ discountMinor: 0, promotion: null });
   });
 });
 
@@ -239,7 +242,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
     expect(welcome).toMatchObject({ label: "$ 1.000 off", perCustomerLimit: 1, live: true });
     const offer = (await promo({ kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10 })).json();
 
-    const customer = await ctx.customerToken();
+    const customer = await newCustomer();
     const q = (await quote(customer, [[pizza, 1]])).json();
     expect(q).toMatchObject({
       subtotalMinor: 900_000,
@@ -268,8 +271,24 @@ describe("promos de Pedilo (ADR 0047)", () => {
     });
   });
 
+  it("bienvenida y cupón cuentan por teléfono: otra cuenta con el mismo número no los repite", async () => {
+    const welcome = (await platform({ kind: "WELCOME", title: "Bienvenida 2", benefit: "FIXED", value: 50_000 })).json();
+    const first = await newCustomer("3491 777-888");
+    expect((await placeOrder(first, [[pizza, 1]])).json().order).toMatchObject({ platformDiscountMinor: 50_000 });
+    // Cuenta nueva, mismo número escrito distinto: ni bienvenida…
+    const again = await newCustomer("+54 9 3491 777888");
+    expect((await quote(again, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 0, platformPromotion: null });
+    // …ni un cupón de un uso que ya usó ese número.
+    await platform({ kind: "COUPON", code: "UNAVEZ", title: "Una vez", benefit: "PERCENT", value: 10 });
+    expect((await placeOrder(first, [[pizza, 1]], "UNAVEZ")).statusCode).toBe(201);
+    expect((await quote(again, [[pizza, 1]], "UNAVEZ")).json().couponError).toMatchObject({ reason: "COUPON_ALREADY_USED" });
+    // Otro número sí.
+    expect((await quote(await newCustomer(), [[pizza, 1]], "UNAVEZ")).json().couponError).toBeNull();
+    await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida 2", benefit: "FIXED", value: 50_000 });
+  });
+
   it("cupón de Pedilo: vale con el código, una vez; si el pedido se cancela vuelve el uso", async () => {
-    const customer = await ctx.customerToken();
+    const customer = await newCustomer();
     const q = (await quote(customer, [[pizza, 1]], "PEDILO10")).json();
     expect(q).toMatchObject({ platformDiscountMinor: 90_000, totalMinor: 810_000, platformPromotion: { code: "PEDILO10" }, couponError: null });
     const first = (await placeOrder(customer, [[pizza, 1]], "pedilo10")).json().order;
@@ -282,7 +301,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
   it("descuento automático por ciudad; envío gratis no aplica a un retiro", async () => {
     const other = (await req("POST", "/v1/admin/cities", { token: admin, payload: { name: "Ceres", province: "Santa Fe" } })).json().id;
     const elsewhere = (await platform({ kind: "AUTO", title: "Finde en Ceres", benefit: "PERCENT", value: 20, cityIds: [other] })).json();
-    const customer = await ctx.customerToken();
+    const customer = await newCustomer();
     expect((await quote(customer, [[pizza, 1]])).json().platformDiscountMinor).toBe(0);
     const here = (await platform({ kind: "AUTO", title: "Finde en Tostado", benefit: "PERCENT", value: 20, maxDiscountMinor: 150_000, cityIds: [cityId] })).json();
     expect((await quote(customer, [[pizza, 1]])).json()).toMatchObject({ platformDiscountMinor: 150_000, platformPromotion: { title: "Finde en Tostado" } });
@@ -347,7 +366,7 @@ describe("envío gratis del comercio", () => {
 
   it("descuenta el envío del total y conserva el costo para el repartidor", async () => {
     const res = await req("POST", "/v1/public/orders", {
-      token: await ctx.customerToken(),
+      token: await newCustomer(),
       headers: { "idempotency-key": `envio-${++seq}-${Date.now()}` },
       payload: body("DELIVERY"),
     });
@@ -363,7 +382,7 @@ describe("envío gratis del comercio", () => {
   });
 
   it("no aplica a un retiro ni debajo del mínimo; Pedilo no regala un envío ya regalado", async () => {
-    const customer = await ctx.customerToken();
+    const customer = await newCustomer();
     expect((await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("PICKUP") })).json()).toMatchObject({ discountMinor: 0, promotion: null });
 
     // Un cupón de envío gratis de Pedilo no suma nada encima: el comercio ya lo regaló.

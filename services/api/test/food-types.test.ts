@@ -224,4 +224,18 @@ describe("tipos de comida (ADR 0027)", () => {
       schedulingEnabled: false,
     });
   });
+
+  it("Postres incluye heladerías y comercios con postres disponibles", async () => {
+    const iceCreamShopCategory = await category({ kind: "MERCHANT", name: "Heladerías", commissionCategory: "GASTRONOMY" });
+    const iceCreamShop = await approvedMerchant("Heladería del Centro", cityIdForTests, iceCreamShopCategory);
+    const cakes = await category({ name: "Tortas y postres", slug: "pasteleria" });
+    const individualCakes = await category({ name: "Porciones de torta", parentId: cakes });
+    await product(merchantId, "Porción de chocotorta", individualCakes);
+    await product(merchantId, "Porción de tarta", cakes);
+    await product(otherMerchantId, "Torta pausada", cakes, { available: false });
+
+    const res = await req("GET", "/v1/public/cities/tostado/merchants?collection=postres");
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as Array<{ id: string }>).map((m) => m.id).sort()).toEqual([iceCreamShop, merchantId].sort());
+  });
 });

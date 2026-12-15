@@ -7,18 +7,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { CouriersTab } from "./couriers-tab";
 import { CustomersTab } from "./customers-tab";
 import { MetricsFilters } from "./filters";
 import { OperationsTab } from "./operations-tab";
 import type { TabProps } from "./parts";
 import { SalesTab } from "./sales-tab";
+import { TrustTab } from "./trust-tab";
 
-const TABS = { sales: "Ventas", customers: "Clientes", operations: "Operación" } as const;
+const TABS = { sales: "Ventas", customers: "Clientes", operations: "Operación", couriers: "Repartidores", trust: "Confianza" } as const;
 type Tab = keyof typeof TABS;
 const TAB_CONTENT: Record<Tab, (props: TabProps) => Promise<React.JSX.Element>> = {
   sales: SalesTab,
   customers: CustomersTab,
   operations: OperationsTab,
+  couriers: CouriersTab,
+  trust: TrustTab,
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

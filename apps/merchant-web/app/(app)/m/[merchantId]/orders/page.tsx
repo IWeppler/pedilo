@@ -537,22 +537,25 @@ function OrderCard({
 
         {/* Cliente y destino: la dirección es lo que se mira al despachar. */}
         <div className="grid gap-0.5 text-xs">
+          {/* El teléfono llega solo con un envío en curso sin repartidor de Pedilo (cadete propio, ADR 0077). */}
           <p>
             <span className="font-medium">{o.customer.name}</span>
-            <span className="text-muted-foreground"> · </span>
-            <a
-              href={`tel:${o.customer.phone.replace(/[^\d+]/g, "")}`}
-              className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            >
-              {o.customer.phone}
-            </a>
+            {o.customer.phone && (
+              <>
+                <span className="text-muted-foreground"> · </span>
+                <PhoneLink phone={o.customer.phone} />
+              </>
+            )}
           </p>
           {o.recipient && (
             <p>
-              Recibe <span className="font-medium">{o.recipient.name}</span> ·{" "}
-              <a href={`tel:${o.recipient.phone.replace(/[^\d+]/g, "")}`} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-                {o.recipient.phone}
-              </a>
+              Recibe <span className="font-medium">{o.recipient.name}</span>
+              {o.recipient.phone && (
+                <>
+                  {" · "}
+                  <PhoneLink phone={o.recipient.phone} />
+                </>
+              )}
             </p>
           )}
           {o.delivery && (
@@ -765,5 +768,13 @@ function PaymentDetails({ o }: { o: Order }) {
         )}
       </div>
     </details>
+  );
+}
+
+function PhoneLink({ phone }: { phone: string }) {
+  return (
+    <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+      {phone}
+    </a>
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, type MasterCatalogItem, type ProductBody } from "@pedilo/api-client";
+import { ApiError, type MasterCatalogItem, type MenuPhotoReading, type ProductBody } from "@pedilo/api-client";
 import {
   checkbox,
   describeMenuProblems,
@@ -259,6 +259,34 @@ export async function duplicateProduct(merchantId: string, productId: string): P
   }
   revalidatePath(menuPath(merchantId));
   redirect(`${menuPath(merchantId)}/products/${copyId}`);
+}
+
+// --- Cargar desde la carta (ADR 0075) ---
+
+/** Lee las fotos de la carta (campo `file`, varias). Devuelve las filas para revisar, sin cambiar el menú. */
+export async function readMenuPhotos(merchantId: string, formData: FormData, detail: boolean): Promise<MenuPhotoReading | { error: string }> {
+  const files = formData.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
+  try {
+    return await merchantUpload<MenuPhotoReading>(`/v1/merchants/${merchantId}/menu/photo-import?detail=${detail}`, files, "POST");
+  } catch (err) {
+    if (err instanceof ApiError && !err.isUnauthorized && !err.isForbidden) return { error: err.message };
+    throw err;
+  }
+}
+
+/** Pone la foto del catálogo maestro a los productos recién cargados. Las que fallan se saltean. */
+export async function setCatalogPhotos(merchantId: string, items: Array<{ productId: string; barcode: string }>): Promise<void> {
+  await Promise.allSettled(
+    items.map(({ productId, barcode }) =>
+      merchantCall((api) =>
+        api.PUT("/v1/merchants/{merchantId}/menu/products/{productId}/image/from-catalog", {
+          params: { path: { merchantId, productId } },
+          body: { barcode },
+        }),
+      ),
+    ),
+  );
+  revalidatePath(menuPath(merchantId));
 }
 
 // --- Importar planilla (ADR 0041) ---

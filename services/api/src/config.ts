@@ -99,6 +99,8 @@ const envSchema = z
     // Google Places (comentado hasta probarlo, ver modules/places/google.ts):
     // GOOGLE_PLACES_API_KEY: z.string().min(10).optional(),
     CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
+    /** Lectura de la carta con IA (ADR 0075). Sin la clave, «Cargar desde la carta» no aparece. */
+    OPENAI_API_KEY: z.string().min(10).optional(),
     CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:8082"),
   })
   .superRefine((env, ctx) => {
@@ -168,6 +170,8 @@ export interface Config {
   masterCatalog: { url: string; key: string } | null;
   /** Autocompletado de direcciones (ADR 0069). null = el campo queda libre. */
   places: { photonUrl: string } | null;
+  /** Lectura de la carta (ADR 0075). null = apagada. */
+  openai: { apiKey: string } | null;
 }
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
@@ -178,8 +182,8 @@ export interface OrderLimits {
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
-  // Una variable de Mercado Pago vacía en .env (p. ej. el secreto que falta cargar) cuenta como ausente.
-  const cleaned = Object.fromEntries(Object.entries(source).filter(([k, v]) => !(k.startsWith("MP_") && v?.trim() === "")));
+  // Una variable de Mercado Pago u OpenAI vacía en .env (p. ej. el secreto que falta cargar) cuenta como ausente.
+  const cleaned = Object.fromEntries(Object.entries(source).filter(([k, v]) => !((k.startsWith("MP_") || k === "OPENAI_API_KEY") && v?.trim() === "")));
   const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
@@ -255,6 +259,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
         ? { url: env.CATALOGO_MAESTRO_SUPABASE_URL.replace(/\/+$/, ""), key: env.CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY }
         : null,
     places: env.PHOTON_URL ? { photonUrl: env.PHOTON_URL.replace(/\/+$/, "") } : null,
+    openai: env.OPENAI_API_KEY ? { apiKey: env.OPENAI_API_KEY } : null,
     corsOrigins: env.CORS_ORIGINS.split(",")
       .map((o) => o.trim())
       .filter(Boolean),

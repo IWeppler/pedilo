@@ -130,6 +130,13 @@ const orderSchema = z.object({
 
 /** Lo que ve el comercio: el pedido más la comisión Pedilo. El cliente nunca la ve. */
 const merchantOrderSchema = orderSchema.extend({
+  customer: z.object({
+    name: z.string(),
+    phone: z.string().nullable().describe("Oculto (null), salvo en un envío en curso con cadete propio y sin destinatario aparte (ADR 0077)"),
+  }),
+  recipient: z
+    .object({ name: z.string(), phone: z.string().nullable().describe("Oculto (null), salvo en un envío en curso con cadete propio (ADR 0077)") })
+    .nullable(),
   commission: z
     .object({
       amountMinor: z.number().int(),

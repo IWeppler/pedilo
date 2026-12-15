@@ -1,4 +1,4 @@
-import type { ChatRole, ChatThread } from "@pedilo/domain";
+import type { ChatRole, ChatThread, ContactKind } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
 import { boolean, check, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
@@ -24,6 +24,8 @@ export const orderMessages = pgTable(
     body: text("body").notNull(),
     /** Se ocultó un teléfono, un mail o un link. */
     hidden: boolean("hidden").notNull().default(false),
+    /** Qué tipos de dato se taparon (ADR 0077): PHONE, EMAIL, LINK, HANDLE. Nunca el dato. */
+    hiddenKinds: text("hidden_kinds").array().$type<ContactKind[]>().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

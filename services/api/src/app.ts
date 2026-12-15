@@ -43,6 +43,9 @@ import type { MasterCatalog } from "./modules/master-catalog/client";
 import { masterCatalogRoutes } from "./modules/master-catalog/routes";
 import type { PlacesProvider } from "./modules/places/client";
 import { placesRoutes } from "./modules/places/routes";
+import { aiRoutes } from "./modules/ai/routes";
+import type { MenuReader } from "./modules/menu-photo/reader";
+import { menuPhotoRoutes } from "./modules/menu-photo/routes";
 import { menuRoutes } from "./modules/menu/routes";
 import { merchantRoutes } from "./modules/merchants/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
@@ -73,6 +76,8 @@ export interface AppDeps {
   masterCatalog?: MasterCatalog | null;
   /** Autocompletado de direcciones (ADR 0069). Ausente = sus rutas responden 503. Los tests pasan uno falso. */
   places?: PlacesProvider | null;
+  /** Lector de cartas con IA (ADR 0075). Ausente = la lectura responde 503. Los tests pasan uno falso. */
+  menuReader?: MenuReader | null;
   /** Actualizaciones en vivo (SSE, ADR 0059). Ausente = sus rutas responden 503 y las apps consultan solas. */
   live?: LiveHub | null;
 }
@@ -83,7 +88,7 @@ export const API_VERSION = "0.1.0";
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
-export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, live = null }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, live = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.logLevel === "silent" ? false : { level: config.logLevel },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
@@ -191,6 +196,9 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(merchantRoutes, { prefix: "/v1", db });
   await app.register(menuRoutes, { prefix: "/v1", db });
   await app.register(masterCatalogRoutes, { prefix: "/v1", db, catalog: masterCatalog });
+  const { timeZone } = config.settlement ?? DEFAULT_SETTLEMENT_CONFIG;
+  await app.register(aiRoutes, { prefix: "/v1", db, timeZone });
+  await app.register(menuPhotoRoutes, { prefix: "/v1", db, reader: menuReader, catalog: masterCatalog, timeZone });
   await app.register(placesRoutes, { prefix: "/v1", db, places });
   // Reparto → pedidos: eventos en la misma transacción (SPEC §9.0, ADR 0014).
   onDeliveryStatusChange(applyDeliveryEvent);
@@ -209,7 +217,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(chatRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(liveRoutes, { prefix: "/v1", db, hub: live, orderTokenSecret: config.orderTokenSecret });
-  await app.register(reportRoutes, { prefix: "/v1", db, timeZone: (config.settlement ?? DEFAULT_SETTLEMENT_CONFIG).timeZone });
+  await app.register(reportRoutes, { prefix: "/v1", db, timeZone });
   await app.register(notificationRoutes, { prefix: "/v1", db, vapidPublicKey: config.push?.vapid?.publicKey ?? null });
   // Pedidos → pagos (pedido pagado que no sigue: devolución) y pagos → reclamos (devolución
   // confirmada o rechazada). Listeners para no crear ciclos entre módulos (ADR 0021).

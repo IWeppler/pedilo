@@ -95,6 +95,10 @@ Falta:
 - ✅ Calificaciones de comercios: una por pedido terminado, 14 días de plazo y promedio público desde 5 ([ADR 0031](adr/0031-calificaciones-de-comercios.md)). ✅ Calificar repartidores y el retiro ([ADR 0044](adr/0044-calificar-repartidores-y-retiro.md)).
 - 🟡 Hosting ([ADR 0024](adr/0024-hosting.md)): API en Fly.io São Paulo, en `https://pedilo.fly.dev` desde el 2026-11-27 (deploy a mano con `fly deploy`). Faltan: secretos de Mercado Pago, paneles en Vercel (y `CORS_ORIGINS`), deploy desde CI. Actualizaciones en vivo por SSE ([ADR 0059](adr/0059-actualizaciones-en-vivo-sse.md)): requieren el dominio del panel en `CORS_ORIGINS`.
 - ⬜ Builds de prueba de las apps (APK por EAS, distribución interna) hasta subirlas a Play Store.
+- ✅ Métricas de repartidores y señales de confianza (datos de contacto en el chat, clientes frecuentes que dejaron de pedir, promos desde varias cuentas, contracargos y rechazos repetidos) ([ADR 0076](adr/0076-mediciones-de-repartidores-y-senales-de-confianza.md)).
+- ✅ El comercio ve el teléfono del cliente solo con su cadete; el chat guarda qué tipo de dato se tapó; la bienvenida y los cupones cuentan por teléfono ([ADR 0077](adr/0077-telefono-verificado-y-contacto-del-comercio.md)).
+- ⬜ Entrar con el celular y un código por WhatsApp o SMS: el código está; falta configurar Twilio, el sender de WhatsApp y Supabase ([ADR 0077](adr/0077-telefono-verificado-y-contacto-del-comercio.md)).
+- 🟡 Carga del menú desde una foto de la carta con GPT-6 Luna ([ADR 0075](adr/0075-carga-del-menu-desde-la-carta-con-ia.md)): el código está, apagado sin `OPENAI_API_KEY`. Falta la prueba con 20 cartas reales (`npm run menu:eval`) antes de activarlo.
 - ⬜ Operación: monitoreo, backups probados, soporte → puerta **G4** (5–10 comercios piloto).
 
 ## Próximos pasos sugeridos (en orden)

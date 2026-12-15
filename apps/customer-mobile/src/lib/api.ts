@@ -115,15 +115,19 @@ export function useHomeCategories() {
  * Comercios de la ciudad. Con `foodTypeId`, solo los que venden ese tipo de comida; con `rubroId`,
  * solo los de ese rubro. Se pueden combinar.
  */
-export function useCityMerchants(citySlug: string | null, foodTypeId: string | null, rubroId: string | null = null) {
+export function useCityMerchants(citySlug: string | null, foodTypeId: string | null, rubroId: string | null = null, collection?: "postres") {
   return useQuery({
-    queryKey: ["city-merchants", citySlug, foodTypeId, rubroId],
+    queryKey: ["city-merchants", citySlug, foodTypeId, rubroId, collection],
     queryFn: () =>
       unwrap(
         api.GET("/v1/public/cities/{citySlug}/merchants", {
           params: {
             path: { citySlug: citySlug! },
-            query: { ...(foodTypeId && { productCategoryId: foodTypeId }), ...(rubroId && { categoryId: rubroId }) },
+            query: {
+              ...(foodTypeId && { productCategoryId: foodTypeId }),
+              ...(rubroId && { categoryId: rubroId }),
+              ...(collection && { collection }),
+            },
           },
         }),
       ),

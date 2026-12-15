@@ -54,7 +54,7 @@ export async function OperationsTab({ query, toolbar }: TabProps) {
           />
         </Section>
 
-        <Section title="Tiempos" description="Mediana y el 10% más lento (p90), en pedidos inmediatos. La aceptación incluye los programados.">
+        <Section title="Tiempos" description="Mediana y el 10% más lento (p90), en pedidos inmediatos. La aceptación incluye los programados. La espera del repartidor y el viaje son de los envíos por la app.">
           <SortableTable
             rowKey="label"
             empty="Sin datos."
@@ -68,6 +68,8 @@ export async function OperationsTab({ query, toolbar }: TabProps) {
               { label: "Hasta que lo aceptan", ...r.times.acceptance },
               { label: "Preparación", ...r.times.preparation },
               { label: "Entrega (de listo a entregado)", ...r.times.delivery },
+              { label: "· Espera del repartidor (de listo a retirado)", ...r.times.waitForCourier },
+              { label: "· Viaje (de retirado a entregado)", ...r.times.trip },
               { label: "Total, de pedido a completado", ...r.times.total },
             ].map((t) => ({ label: t.label, median: t.median, p90: t.p90, count: t.count }))}
           />
@@ -108,6 +110,8 @@ export async function OperationsTab({ query, toolbar }: TabProps) {
             { key: "expired", label: "Vencidos", kind: "number", className: "hidden lg:table-cell" },
             { key: "medianAcceptanceMinutes", label: "Aceptación", kind: "minutes", className: "hidden md:table-cell" },
             { key: "medianPreparationMinutes", label: "Preparación", kind: "minutes", className: "hidden md:table-cell" },
+            { key: "medianWaitForCourierMinutes", label: "Espera repartidor", kind: "minutes", className: "hidden xl:table-cell" },
+            { key: "medianTotalMinutes", label: "Total", kind: "minutes", className: "hidden md:table-cell" },
             { key: "claims", label: "Reclamos", kind: "number", className: "hidden lg:table-cell" },
             { key: "averageRating", label: "★", kind: "number" },
           ]}

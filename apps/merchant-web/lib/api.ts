@@ -1,6 +1,6 @@
 import "server-only";
 
-import { type ApiClient, ApiError, createApiClient, type Me, unwrap } from "@pedilo/api-client";
+import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, unwrap } from "@pedilo/api-client";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -42,16 +42,16 @@ export async function merchantCall<T>(call: Call<T>, opts: { notFoundOn404?: boo
 }
 
 /**
- * Subida de una foto (multipart) a la API, con la misma sesión que `merchantCall`. openapi-fetch
+ * Subida de una o más fotos (multipart) a la API, con la misma sesión que `merchantCall`. openapi-fetch
  * no arma multipart, por eso va con fetch directo. Devuelve el JSON de la respuesta.
  */
-export async function merchantUpload<T>(path: string, file: File): Promise<T> {
+export async function merchantUpload<T>(path: string, files: File | File[], method: "PUT" | "POST" = "PUT"): Promise<T> {
   await connection();
   const token = await getToken();
   if (!token) redirect("/login");
   const body = new FormData();
-  body.append("file", file);
-  const res = await fetch(`${API_URL}${path}`, { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body });
+  for (const file of [files].flat()) body.append("file", file);
+  const res = await fetch(`${API_URL}${path}`, { method, headers: { Authorization: `Bearer ${token}` }, body });
   if (res.status === 401) redirect("/login?reason=expired");
   const json = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown } } | null;
   if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "HTTP_ERROR", json?.error?.message ?? `HTTP ${res.status}`, json?.error?.details);
@@ -67,6 +67,16 @@ export function getMyMerchant(merchantId: string) {
   return merchantCall((api) => api.GET("/v1/merchants/{merchantId}", { params: { path: { merchantId } } }), {
     notFoundOn404: true,
   });
+}
+
+/** ¿Se puede cargar el menú desde la carta (ADR 0075)? null si la API todavía no lo tiene. */
+export async function getMenuPhotoStatus(merchantId: string): Promise<MenuPhotoStatus | null> {
+  try {
+    return await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/menu/photo-import", { params: { path: { merchantId } } }));
+  } catch (err) {
+    if (err instanceof ApiError) return null;
+    throw err;
+  }
 }
 
 /** Rubros y ciudades públicas (activas) para los selects de los formularios. */

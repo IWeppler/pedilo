@@ -5,11 +5,13 @@ import type { Db } from "../../db/client";
 import { badRequest, errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getMerchantAccess } from "../merchants/service";
+import { couriersReport } from "./couriers";
 import { customersReport, operationsReport } from "./insights";
 import { adminLiveBoard } from "./live";
 import { merchantMarketingReport, merchantProductsReport, merchantSalesReport } from "./merchant";
 import { addDays, daysBetween, localToday, salesReport } from "./sales";
 import { merchantEarnings } from "./service";
+import { trustReport } from "./trust";
 
 const liveMerchantSchema = z.object({ id: z.uuid(), name: z.string(), phone: z.string().describe("Teléfono de contacto del comercio") });
 
@@ -202,7 +204,14 @@ const operationsReportSchema = z.object({
     deliveryFailed: z.number().int(),
     inProgress: z.number().int(),
   }),
-  times: z.object({ acceptance: durationsSchema, preparation: durationsSchema, delivery: durationsSchema, total: durationsSchema }),
+  times: z.object({
+    acceptance: durationsSchema,
+    preparation: durationsSchema,
+    delivery: durationsSchema.describe("De listo a entregado"),
+    waitForCourier: durationsSchema.describe("De listo a retirado por el repartidor (envíos por la app)"),
+    trip: durationsSchema.describe("De retirado a entregado (envíos por la app)"),
+    total: durationsSchema,
+  }),
   claims: z.object({ orders: z.number().int(), rate }),
   ratings: z.object({ count: z.number().int(), average: z.number().nullable() }),
   bySchedule: z.array(
@@ -224,6 +233,8 @@ const operationsReportSchema = z.object({
       expired: z.number().int(),
       medianAcceptanceMinutes: z.number().nullable(),
       medianPreparationMinutes: z.number().nullable(),
+      medianTotalMinutes: z.number().nullable().describe("De pedido a completado, en inmediatos"),
+      medianWaitForCourierMinutes: z.number().nullable().describe("De listo a retirado por el repartidor, en inmediatos"),
       claims: z.number().int(),
       averageRating: z.number().nullable(),
     }),
@@ -250,6 +261,101 @@ const merchantMarketingSchema = z.object({
         salesMinor: z.number().int(),
         discountMinor: z.number().int(),
       }),
+    ),
+  }),
+});
+
+const couriersReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  totals: z.object({
+    accepted: z.number().int(),
+    delivered: z.number().int(),
+    failed: z.number().int(),
+    cancelled: z.number().int().describe("Aceptados que el repartidor soltó después"),
+    declined: z.number().int().describe("Ofertas rechazadas"),
+    activeCouriers: z.number().int(),
+  }),
+  times: z.object({
+    offerToAccept: durationsSchema.describe("De publicada la oferta a aceptada"),
+    toPickup: durationsSchema.describe("De aceptada a retirada en el comercio"),
+    trip: durationsSchema.describe("De retirada a entregada"),
+  }),
+  rating: z.object({ count: z.number().int(), average: z.number().nullable() }),
+  byCourier: z.array(
+    z.object({
+      courierId: z.uuid(),
+      name: z.string(),
+      accepted: z.number().int(),
+      delivered: z.number().int(),
+      failed: z.number().int(),
+      cancelled: z.number().int(),
+      declined: z.number().int(),
+      cancelRate: rate,
+      medianToPickupMinutes: z.number().nullable(),
+      medianTripMinutes: z.number().nullable(),
+      rating: z.object({ count: z.number().int(), average: z.number().nullable() }),
+    }),
+  ),
+});
+
+const trustCustomerSchema = z.object({ id: z.string().describe("Id del usuario, o `tel:` + teléfono sin cuenta"), name: z.string(), phone: z.string() });
+
+const trustReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  chat: z.object({
+    messages: z.number().int(),
+    hidden: z.number().int().describe("Mensajes en los que se tapó un teléfono, un mail o un link"),
+    senders: z.array(
+      z.object({
+        kind: z.enum(["CUSTOMER", "MERCHANT", "COURIER"]),
+        id: z.string(),
+        name: z.string(),
+        detail: z.string().nullable().describe("Teléfono del cliente"),
+        hidden: z.number().int(),
+        messages: z.number().int(),
+        orders: z.number().int().describe("Pedidos con al menos un mensaje tapado"),
+        contactKinds: z
+          .object({ PHONE: z.number().int(), EMAIL: z.number().int(), LINK: z.number().int(), HANDLE: z.number().int() })
+          .describe("Mensajes por tipo de dato tapado; nunca el dato (ADR 0077)"),
+      }),
+    ),
+  }),
+  quietRegulars: z.array(
+    z.object({
+      customer: trustCustomerSchema,
+      merchant: z.object({ id: z.uuid(), name: z.string() }),
+      previousOrders: z.number().int().describe("Pedidos completados en los 60 días anteriores al período"),
+      lastOrderAt: z.string(),
+      orderedElsewhere: z.boolean().describe("Pidió en otros comercios durante el período"),
+      hiddenMessages: z.number().int().describe("Mensajes tapados entre los dos, en toda la historia"),
+    }),
+  ),
+  sharedPromotions: z.array(
+    z.object({
+      signal: z.enum(["PHONE", "ADDRESS"]),
+      value: z.string(),
+      accounts: z.number().int(),
+      orders: z.number().int(),
+      discountMinor: z.number().int(),
+      promotions: z.array(z.string()),
+    }),
+  ),
+  payments: z.object({
+    chargebacks: z.array(
+      z.object({
+        paymentId: z.uuid(),
+        orderId: z.uuid(),
+        code: z.string(),
+        merchant: z.string(),
+        customer: z.string(),
+        amountMinor: z.number().int(),
+        at: z.string(),
+      }),
+    ),
+    repeatedRejections: z.array(
+      z.object({ customer: trustCustomerSchema, attempts: z.number().int(), orders: z.number().int(), lastAt: z.string() }),
     ),
   }),
 });
@@ -323,6 +429,40 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
       },
     },
     (request) => operationsReport(db, range(request.query)),
+  );
+
+  app.get(
+    "/admin/reports/couriers",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Métricas de los repartidores: envíos, cancelaciones, tiempos y calificaciones",
+        description:
+          "Cada hecho se fecha el día en que pasó (aceptación, cancelación, entrega). Tiempos en minutos, de los envíos entregados en el período. Calificaciones del cliente y del comercio al repartidor.",
+        security: [{ bearerAuth: [] }],
+        querystring: rangeQuery,
+        response: { 200: couriersReportSchema, ...errorResponses },
+      },
+    },
+    (request) => couriersReport(db, range(request.query)),
+  );
+
+  app.get(
+    "/admin/reports/trust",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["reports"],
+        summary: "Señales para revisar: datos de contacto en el chat, clientes que dejaron de pedir, promos con varias cuentas y pagos",
+        description:
+          "No acusan a nadie: ordenan dónde mirar (ADR 0076). Listas de hasta 50 filas, de la señal más fuerte a la más débil.",
+        security: [{ bearerAuth: [] }],
+        querystring: rangeQuery,
+        response: { 200: trustReportSchema, ...errorResponses },
+      },
+    },
+    (request) => trustReport(db, range(request.query)),
   );
 
   app.get(

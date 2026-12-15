@@ -29,7 +29,7 @@ import {
   splitMerchantDiscount,
   FREE_DELIVERY_LABEL,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import type { OrderLimits } from "../../config";
@@ -57,6 +57,7 @@ import {
   orderIdsPickedUpByCourier,
   requestDelivery,
 } from "../deliveries/service";
+import { customerProfiles } from "../identity/schema";
 import { branches, merchants } from "../merchants/schema";
 import {
   activeDelayMinutes,
@@ -75,7 +76,7 @@ import {
   resolvePlatformPromotion,
   reversePlatformPromotion,
 } from "../promotions/platform";
-import { isMerchantOffer, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion } from "../promotions/service";
+import { isMerchantOffer, phoneKey, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion, samePhoneOrders } from "../promotions/service";
 import {
   LeakCheckAnswer,
   type OrderActorType,
@@ -568,6 +569,7 @@ export async function createOrder(
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
     customerUserId: opts.customerUserId ?? null,
+    customerPhone: input.customer.phone,
     lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
     deliveryFeeMinor,
     couponCode: platformCode ? null : input.couponCode,
@@ -582,7 +584,8 @@ export async function createOrder(
     merchantId: merchant.id,
     cityId: branch.cityId,
     customerUserId: opts.customerUserId ?? null,
-    firstOrder: await isFirstOrder(db, opts.customerUserId ?? null),
+    customerPhone: input.customer.phone,
+    firstOrder: await isFirstOrder(db, opts.customerUserId ?? null, input.customer.phone),
     subtotalMinor,
     merchantDiscountMinor: merchantSplit.productsMinor,
     deliveryFeeMinor: deliveryFeeMinor - merchantSplit.deliveryMinor,
@@ -681,8 +684,8 @@ export async function createOrder(
         .returning({ id: orders.id, code: orders.code });
       const id = row!.id;
       // Uso de la promo: cupo atómico, en la misma transacción (si se agotó, no se crea el pedido).
-      if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null);
-      if (platformPromo) await redeemPlatformPromotion(tx, platformPromo, id, opts.customerUserId ?? null);
+      if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null, input.customer.phone);
+      if (platformPromo) await redeemPlatformPromotion(tx, platformPromo, id, opts.customerUserId ?? null, input.customer.phone);
 
       for (const [i, line] of lines.entries()) {
         const { options, ageRestricted: _ageRestricted, ...rest } = line;
@@ -799,9 +802,12 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
   const lines = await priceLines(db, merchant.id, input.items);
   const subtotalMinor = lines.reduce((sum, l) => sum + l.totalMinor, 0);
   const deliveryFeeMinor = zone?.feeMinor ?? 0;
+  const [profile] = await db.select({ phone: customerProfiles.phone }).from(customerProfiles).where(eq(customerProfiles.userId, customerUserId));
+  const customerPhone = profile?.phone ?? null;
   const req = {
     merchantId: merchant.id,
     customerUserId,
+    customerPhone,
     lines: lines.map((l) => ({ productId: l.productId, totalMinor: l.totalMinor, quantity: l.quantity })),
     deliveryFeeMinor,
     now,
@@ -827,7 +833,8 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
     merchantId: merchant.id,
     cityId: branch.cityId,
     customerUserId,
-    firstOrder: await isFirstOrder(db, customerUserId),
+    customerPhone,
+    firstOrder: await isFirstOrder(db, customerUserId, customerPhone),
     subtotalMinor,
     merchantDiscountMinor: merchantSplit.productsMinor,
     deliveryFeeMinor: deliveryFeeMinor - merchantSplit.deliveryMinor,
@@ -860,14 +867,19 @@ export async function quoteOrder(db: Db, input: Omit<CreateOrderInput, "customer
  * Para la promo de bienvenida (ADR 0047): el cliente no tiene ningún pedido que haya seguido
  * (los rechazados, cancelados o vencidos no cuentan). Sin usuario no hay bienvenida.
  */
-async function isFirstOrder(db: DbOrTx, customerUserId: string | null): Promise<boolean> {
+/**
+ * Para la bienvenida: ni la cuenta ni el teléfono tienen pedidos que hayan seguido. Con un mail
+ * nuevo y el mismo número, la bienvenida no se repite (ADR 0077).
+ */
+async function isFirstOrder(db: DbOrTx, customerUserId: string | null, customerPhone?: string | null): Promise<boolean> {
   if (!customerUserId) return false;
+  const key = phoneKey(customerPhone);
   const [row] = await db
     .select({ n: count() })
     .from(orders)
     .where(
       and(
-        eq(orders.customerUserId, customerUserId),
+        or(eq(orders.customerUserId, customerUserId), key ? samePhoneOrders(orders.id, key) : undefined),
         notInArray(orders.status, [OrderStatus.REJECTED, OrderStatus.CANCELLED, OrderStatus.EXPIRED]),
       ),
     );
@@ -1152,6 +1164,41 @@ export async function cancelOrderByCustomer(
   return loadOrder(db, orderId);
 }
 
+/**
+ * Lo que ve el comercio del contacto del cliente (ADR 0077). El teléfono queda oculto, para que el
+ * comercio y el cliente hablen por el chat y el pedido no se arregle por fuera. Solo se muestra el
+ * teléfono de quien recibe mientras un pedido con envío está en curso y no lo tiene un repartidor
+ * de Pedilo: lo necesita el cadete propio del comercio. Con repartidor de Pedilo, el teléfono le
+ * llega a él en su app (ADR 0064).
+ */
+export type MerchantView<T extends OrderDto> = Omit<T, "customer" | "recipient"> & {
+  customer: { name: string; phone: string | null };
+  recipient: { name: string; phone: string | null } | null;
+};
+
+export function merchantContactView<T extends OrderDto>(o: T, dispatch: DeliveryDto | null): MerchantView<T> {
+  // Con un reparto de Pedilo pedido, el que llama al cliente es el repartidor, no el comercio.
+  const ownCourier = o.fulfillmentType === FulfillmentType.DELIVERY && !isOrderFinal(o.status) && !dispatch;
+  return {
+    ...o,
+    customer: { name: o.customer.name, phone: ownCourier && !o.recipient ? o.customer.phone : null },
+    recipient: o.recipient ? { name: o.recipient.name, phone: ownCourier ? o.recipient.phone : null } : null,
+  };
+}
+
+/** El pedido y su reparto como los ve el comercio: el reparto tampoco lleva el teléfono de quien recibe. */
+function withMerchantDispatch<T extends OrderDto>(o: T, dispatch: DeliveryDto | null) {
+  return {
+    ...merchantContactView(o, dispatch),
+    dispatch: dispatch && { ...dispatch, recipient: dispatch.recipient && { name: dispatch.recipient.name, phone: null } },
+  };
+}
+
+/** El pedido como lo ve el comercio, con su reparto para decidir si se muestra el teléfono. */
+async function merchantOrder(db: DbOrTx, o: OrderDto): Promise<MerchantView<OrderDto>> {
+  return merchantContactView(o, (await getDeliveriesForOrders(db, [o.id])).get(o.id) ?? null);
+}
+
 // ---------------------------------------------------------------------------
 // Comercio
 // ---------------------------------------------------------------------------
@@ -1162,7 +1209,7 @@ export async function listMerchantOrders(
   merchantId: string,
   userId: string,
   scope: "active" | "done",
-): Promise<Array<OrderDto & { dispatch: DeliveryDto | null }>> {
+): Promise<Array<MerchantView<OrderDto> & { dispatch: DeliveryDto | null }>> {
   await getMerchantAccess(db, merchantId, userId);
   const finals = Object.values(OrderStatus).filter(isOrderFinal);
   // Pedidos con tarjeta nunca pagados (esperando el pago o vencidos sin pagar): el comercio no los ve.
@@ -1181,7 +1228,10 @@ export async function listMerchantOrders(
           .orderBy(desc(orders.updatedAt))
           .limit(50);
   const [list, byOrder] = await Promise.all([loadOrders(db, rows), getDeliveriesForOrders(db, rows.map((r) => r.id))]);
-  return list.map((o) => ({ ...o, dispatch: byOrder.get(o.id) ?? null }));
+  return list.map((o) => {
+    const dispatch = byOrder.get(o.id) ?? null;
+    return withMerchantDispatch(o, dispatch);
+  });
 }
 
 /**
@@ -1195,7 +1245,7 @@ export async function transitionMerchantOrder(
   to: OrderStatus,
   reason: string | null,
   actorUserId: string,
-): Promise<OrderDto> {
+): Promise<MerchantView<OrderDto>> {
   await getMerchantAccess(db, merchantId, actorUserId);
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -1255,7 +1305,7 @@ export async function transitionMerchantOrder(
       await applyTransition(tx, updated, OrderStatus.READY_FOR_PICKUP, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
     }
   });
-  return loadOrder(db, orderId);
+  return merchantOrder(db, await loadOrder(db, orderId));
 }
 
 /** Cuánto antes del horario de un programado se le recuerda al comercio que lo empiece. */
@@ -1478,7 +1528,7 @@ export async function requestOrderDelivery(
   orderId: string,
   input: { feeMinor?: number | undefined; offerMinutes?: number | undefined; requirePin?: boolean | undefined },
   userId: string,
-): Promise<OrderDto & { dispatch: DeliveryDto | null }> {
+): Promise<MerchantView<OrderDto> & { dispatch: DeliveryDto | null }> {
   await getMerchantAccess(db, merchantId, userId);
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -1528,7 +1578,8 @@ export async function requestOrderDelivery(
     );
   });
   const [dto] = await loadOrders(db, await db.select().from(orders).where(eq(orders.id, orderId)));
-  return { ...dto!, dispatch: (await getDeliveriesForOrders(db, [orderId])).get(orderId) ?? null };
+  const dispatch = (await getDeliveriesForOrders(db, [orderId])).get(orderId) ?? null;
+  return withMerchantDispatch(dto!, dispatch);
 }
 
 const REQUESTABLE: OrderStatus[] = [OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY];
@@ -1582,7 +1633,7 @@ export async function applyDeliveryEvent(tx: Tx, event: DeliveryStatusEvent): Pr
  * El comercio confirma que cobró el efectivo o que le llegó la transferencia (SPEC §8.3). Nunca
  * se marca solo. Idempotente: confirmar dos veces no cambia nada.
  */
-export async function confirmMerchantPayment(db: Db, merchantId: string, orderId: string, actor: Actor): Promise<OrderDto> {
+export async function confirmMerchantPayment(db: Db, merchantId: string, orderId: string, actor: Actor): Promise<MerchantView<OrderDto>> {
   await getMerchantAccess(db, merchantId, actor.userId);
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -1619,7 +1670,7 @@ export async function confirmMerchantPayment(db: Db, merchantId: string, orderId
       after: { paymentStatus: PaymentStatus.APPROVED, paymentMethod: row.paymentMethod, confirmedAt: confirmedAt.toISOString() },
     });
   });
-  return loadOrder(db, orderId);
+  return merchantOrder(db, await loadOrder(db, orderId));
 }
 
 export async function reportMerchantPaymentDifference(

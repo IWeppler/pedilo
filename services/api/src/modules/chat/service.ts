@@ -156,7 +156,7 @@ async function send(
       { reason: "CHAT_CLOSED" },
     );
   }
-  const { text, hidden } = hideContactData(rawBody.trim());
+  const { text, hidden, kinds } = hideContactData(rawBody.trim());
   await db.transaction(async (tx) => {
     const [{ pending } = { pending: 0 }] = await tx
       .select({ pending: count() })
@@ -176,6 +176,7 @@ async function send(
       senderUserId,
       body: text,
       hidden,
+      hiddenKinds: kinds,
       createdAt: now,
     });
     // Un aviso por tanda: si la otra parte todavía no leyó lo anterior, ya tiene uno.

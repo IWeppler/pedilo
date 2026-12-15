@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { fromPriceMinor, MenuLimits, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
 
@@ -221,7 +223,8 @@ function assertCatalogEditable(status: MerchantStatus) {
   }
 }
 
-async function editAccess(tx: Tx, merchantId: string, userId: string) {
+/** Bloquea al comercio y valida que el dueño pueda cambiar el catálogo. */
+export async function lockMenuForEdit(tx: Tx, merchantId: string, userId: string) {
   const access = await getMerchantAccess(tx, merchantId, userId, { owner: true, lock: true });
   assertCatalogEditable(access.status);
   return access;
@@ -323,7 +326,7 @@ export interface SectionInput {
 
 export async function createSection(db: Db, merchantId: string, input: SectionInput, actor: Actor): Promise<SectionDto> {
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const [row] = await tx
       .insert(menuSections)
       .values({
@@ -348,7 +351,7 @@ export async function updateSection(
   actor: Actor,
 ): Promise<SectionDto> {
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const [current] = await tx
       .select()
       .from(menuSections)
@@ -566,7 +569,7 @@ export async function createProduct(db: Db, merchantId: string, input: ProductIn
     throw badRequest("Un producto nuevo no puede traer ids de variantes ni opciones");
   }
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     await assertReferences(tx, merchantId, input);
     const [row] = await tx
       .insert(products)
@@ -603,7 +606,7 @@ export async function replaceProduct(
 ): Promise<ProductDto> {
   validateProductInput(input);
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const before = await loadProduct(tx, merchantId, productId);
     await assertReferences(tx, merchantId, input);
     await tx
@@ -648,7 +651,7 @@ export async function setProductImage(
   let previous: string | null = null;
   try {
     const dto = await db.transaction(async (tx) => {
-      await editAccess(tx, merchantId, actor.userId);
+      await lockMenuForEdit(tx, merchantId, actor.userId);
       const [current] = await tx
         .select({ imagePath: products.imagePath })
         .from(products)
@@ -684,7 +687,7 @@ export async function setProductAvailability(
   actor: Actor,
 ): Promise<ProductDto> {
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const [row] = await tx
       .update(products)
       .set({ available })
@@ -705,8 +708,8 @@ export async function setProductAvailability(
  * Comercios que venden algo de esa categoría de producto (o de su rama): productos activos y no
  * pausados. Lo usa el filtro por tipo de comida del inicio de la app (ADR 0027).
  */
-export async function merchantIdsSellingCategory(db: DbOrTx, categoryId: string): Promise<string[]> {
-  const branch = await categoryBranchIds(db, categoryId);
+export async function merchantIdsSellingCategory(db: DbOrTx, ...categoryIds: string[]): Promise<string[]> {
+  const branch = await categoryBranchIds(db, ...categoryIds);
   if (branch.length === 0) return [];
   const rows = await db
     .selectDistinct({ merchantId: products.merchantId })
@@ -882,7 +885,7 @@ export async function bulkUpdateProducts(
 ): Promise<{ updated: number }> {
   const ids = [...new Set(productIds)];
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const owned = await productIdsOfMerchant(tx, merchantId, ids);
     if (owned.size !== ids.length) throw notFound("Producto");
     if (input.action === "move" && input.sectionId) await assertSectionOfMerchant(tx, merchantId, input.sectionId);
@@ -917,7 +920,7 @@ export async function setProductPrice(
   actor: Actor,
 ): Promise<ProductDto> {
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const before = await loadProduct(tx, merchantId, productId);
     if (before.variants.length > 0) {
       throw badRequest("El producto tiene variantes: el precio se edita en cada variante", { field: "priceMinor" });
@@ -940,7 +943,7 @@ export async function setProductPrice(
  */
 export async function duplicateProduct(db: Db, merchantId: string, productId: string, actor: Actor): Promise<ProductDto> {
   return db.transaction(async (tx) => {
-    await editAccess(tx, merchantId, actor.userId);
+    await lockMenuForEdit(tx, merchantId, actor.userId);
     const source = await loadProduct(tx, merchantId, productId);
     const name = `${source.name} (copia)`.slice(0, 80);
     const [row] = await tx
@@ -1000,7 +1003,7 @@ export type ImportAction = "create" | "update" | "unchanged" | "error";
 export interface ImportRowResult {
   index: number;
   action: ImportAction;
-  /** Producto existente que se actualiza (o que queda igual). */
+  /** Producto existente que se actualiza (o que queda igual). Al importar, también el que se creó. */
   productId: string | null;
   /** Estaba eliminado (archivado) y vuelve a la venta. */
   restores: boolean;
@@ -1050,7 +1053,7 @@ export async function importProducts(
 ): Promise<ImportResult> {
   return db.transaction(async (tx) => {
     if (dryRun) await getMerchantAccess(tx, merchantId, actor.userId, { owner: true });
-    else await editAccess(tx, merchantId, actor.userId);
+    else await lockMenuForEdit(tx, merchantId, actor.userId);
 
     const [existing, sectionRows, variantRows] = await Promise.all([
       tx
@@ -1185,9 +1188,11 @@ export async function importProducts(
     const sid = (key: string | null) => (key ? (sectionId.get(key) ?? null) : undefined);
 
     const creates = plan.filter((p) => p.result.action === "create");
+    for (const { result } of creates) result.productId = randomUUID();
     if (creates.length > 0) {
       await tx.insert(products).values(
-        creates.map(({ values: v }) => ({
+        creates.map(({ result, values: v }) => ({
+          id: result.productId!,
           merchantId,
           name: v.name,
           priceMinor: v.priceMinor,
