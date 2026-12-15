@@ -23,11 +23,3 @@ export const API_URL = resolveApiUrl();
 
 /** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
 export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;
-
-/**
- * Ingresos que necesitan configuración aparte en Supabase: se muestran recién cuando están
- * activados, para no ofrecer un botón que falla. Celular: Twilio (ADR 0077). Apple: cuenta de
- * Apple Developer (ADR 0026).
- */
-export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "true";
-export const appleSignInEnabled = process.env.EXPO_PUBLIC_APPLE_SIGN_IN === "true";
