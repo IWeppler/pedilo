@@ -4,3 +4,4 @@ export * from "./menu";
 export * from "./billing";
 export * from "./spreadsheet";
 export * from "./menu-photo";
+export * from "./privacy";

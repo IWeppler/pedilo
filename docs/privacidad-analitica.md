@@ -35,7 +35,7 @@ La cláusula describe la implementación actual. Antes de incorporarla a la pol�
 - Los plazos efectivos de conservación, eliminación y atención de solicitudes sobre información ya enviada a PostHog.
 - Las condiciones contractuales y de tratamiento del proveedor y las transferencias internacionales correspondientes a la región configurada.
 - La coherencia con el resto de la política: tratamiento operativo de pedidos, pagos y reparto, y monitoreo con Sentry. Las exclusiones de grabación indicadas en esta cláusula corresponden a PostHog; no describen otras herramientas.
-- El destino público de la política y sus enlaces en las aplicaciones. No se encontró una política publicada en este repositorio y este documento no se expone automáticamente a usuarios finales.
+- El destino público de la política y sus enlaces en las aplicaciones. La política está en `/privacidad` del panel de comercios ([ADR 0078](adr/0078-ubicacion-sin-permiso-permanente-y-privacidad.md)) y responde 404 hasta cargar los datos del responsable.
 
 No se fijan plazos, contactos ni condiciones jurídicas que todavía no hayan sido definidos. La revisión legal y la publicación permanecen pendientes; no bloquean la entrega de este texto para revisión.
 

@@ -23,7 +23,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ar.voyya.courier"
+      "package": "ar.voyya.courier",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "output": "single",
@@ -43,10 +47,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Voyya Repartidor usa tu ubicación durante un envío para que el comercio y el cliente sepan por dónde va el pedido.",
-          "locationAlwaysAndWhenInUsePermission": "Voyya Repartidor usa tu ubicación durante un envío, también con la pantalla apagada, para que el cliente siga su pedido. Deja de compartirla al terminar.",
-          "locationAlwaysPermission": "Voyya Repartidor usa tu ubicación durante un envío, también con la pantalla apagada, para que el cliente siga su pedido. Deja de compartirla al terminar.",
-          "isAndroidBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "Voyya Repartidor usa tu ubicación durante un envío, también con la pantalla apagada, para que el comercio y el cliente sepan por dónde va el pedido. Deja de compartirla al terminar.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true
         }
       ],

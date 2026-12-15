@@ -2,6 +2,7 @@ import { addressTitle } from "@pedilo/domain";
 import { unwrap } from "@pedilo/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,6 +16,7 @@ import { analyticsAccountIs, setAnalyticsOptOut } from "@/lib/analytics";
 import { api, useCustomerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCity } from "@/lib/city";
+import { privacyPolicyUrl } from "@/lib/config";
 import { setSoundsEnabled, useSoundsEnabled } from "@/lib/sounds";
 import { type AppearancePreference, font, radius, setAppearance, space, useAppearance, useTheme } from "@/lib/theme";
 
@@ -66,6 +68,11 @@ function GuestProfile() {
           </View>
           <AppearanceRow />
         </Group>
+        {privacyPolicyUrl && (
+          <Group>
+            <PrivacyItem last />
+          </Group>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -159,6 +166,7 @@ function AccountProfile() {
         </Group>
 
         <Group>
+          <PrivacyItem />
           <Item icon="logout" label="Salir" onPress={() => void signOut()} />
           <Item icon="trash" label="Eliminar cuenta" onPress={() => router.push("/delete-account")} last />
         </Group>
@@ -201,6 +209,11 @@ function AppearanceRow() {
       </View>
     </View>
   );
+}
+
+function PrivacyItem({ last }: { last?: boolean }) {
+  if (!privacyPolicyUrl) return null;
+  return <Item icon="shield" label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} last={last ?? false} />;
 }
 
 function Group({ children }: { children: ReactNode }) {

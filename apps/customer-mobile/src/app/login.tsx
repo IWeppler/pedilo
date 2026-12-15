@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, type TextInput as RNTextInput, StyleSheet, View } from "react-native";
 
@@ -23,6 +24,7 @@ import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
 import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
+import { privacyPolicyUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Qué muestra la pantalla. */
@@ -425,6 +427,7 @@ export default function LoginScreen() {
           </View>
         </>
       )}
+      {privacyPolicyUrl && <TextLink label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} />}
     </AuthScreen>
   );
 }

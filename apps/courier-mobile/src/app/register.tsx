@@ -2,6 +2,7 @@ import { ApiError, unwrap } from "@pedilo/api-client";
 import { type Vehicle, VEHICLE_LABELS } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,6 +11,7 @@ import { Text } from "@/components/text";
 import { Chip, ErrorState, Field, Loading } from "@/components/ui";
 import { api, useCities } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { privacyPolicyUrl } from "@/lib/config";
 import { cleanPhoneInput, isValidPhone, toE164 } from "@/lib/phone";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -160,6 +162,11 @@ export default function RegisterScreen() {
               {busy && <ActivityIndicator color={t.primaryText} />}
               <Text style={[styles.buttonText, { color: t.primaryText }]}>{busy ? "Enviando…" : "Enviar para revisión"}</Text>
             </Pressable>
+            {privacyPolicyUrl && (
+              <Pressable onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} accessibilityRole="link" hitSlop={8} style={styles.signOut}>
+                <Text style={[styles.signOutText, { color: t.muted }]}>Política de privacidad</Text>
+              </Pressable>
+            )}
             <Pressable onPress={() => void signOut()} accessibilityRole="button" hitSlop={8} style={styles.signOut}>
               <Text style={[styles.signOutText, { color: t.muted }]}>
                 {email ? `No soy yo: salir de ${email}` : "Salir"}

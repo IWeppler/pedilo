@@ -20,6 +20,10 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "ar.voyya.customer",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"

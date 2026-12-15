@@ -6,6 +6,8 @@
 ## Contexto
 El seguimiento del pedido (ADR 0007) muestra estados, el repartidor y el PIN, pero no dónde viene el envío. La SPEC pone el «GPS continuo» en P2 (§4.3) y pide que la ubicación del repartidor se use solo con consentimiento y retención limitada (§9.2). Este ADR adelanta una versión acotada: la ubicación se comparte solo durante un reparto, no se guarda historial y no se calculan rutas ni tiempos estimados.
 
+> El [ADR 0078](0078-ubicacion-sin-permiso-permanente-y-privacidad.md) reemplaza el permiso «todo el tiempo»: alcanza con «mientras se usa la app».
+
 ## Opciones consideradas
 - **Historial de puntos** (`courier_location_points`) vs **solo el último punto**. Para el mapa del cliente alcanza el último; un historial pide política de retención y crece con cada reparto. Se guarda solo el último.
 - **Ubicación en `deliveries`** vs **tabla propia por repartidor**. En `deliveries` cada punto subiría `updated_at`, lo que dispara el pulso del tablero (ADR 0014) cada 15 s, y además un repartidor puede llevar varios repartos a la vez. Se usa una tabla propia por repartidor.

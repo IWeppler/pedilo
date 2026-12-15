@@ -1,6 +1,7 @@
 import { unwrap } from "@pedilo/api-client";
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,6 +12,7 @@ import { Button, Card, Field, Loading } from "@/components/ui";
 import { api, type Courier, useBalances, useMe, useMyDeliveries } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useUsageSharing } from "@/lib/analytics";
+import { privacyPolicyUrl } from "@/lib/config";
 import { font, space, useTheme } from "@/lib/theme";
 
 const dateFormat = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -195,6 +197,12 @@ export default function ProfileScreen() {
           </View>
           {(usage.save.isError || usage.preference.isError) && <Text style={{ color: t.danger }}>No pudimos guardar o cargar tu preferencia. Revisá tu conexión.</Text>}
         </Card>
+        {privacyPolicyUrl && (
+          <>
+            <Button label="Política de privacidad" variant="outline" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} />
+            <Button label="Eliminar mi cuenta" variant="outline" onPress={() => void WebBrowser.openBrowserAsync(`${privacyPolicyUrl}#eliminar-cuenta`)} />
+          </>
+        )}
         <Button label="Cerrar sesión" variant="outline" onPress={() => void signOut()} />
       </ScrollView>
     </SafeAreaView>
