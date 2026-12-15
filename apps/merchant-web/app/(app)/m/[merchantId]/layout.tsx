@@ -99,7 +99,7 @@ async function Sidebar({ params }: { params: Params }) {
       <div className="flex h-14 items-center gap-3 border-b px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
         <Link
           href="/"
-          title="Pedilo Comercios"
+          title="Voyya Comercios"
           className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background"
         >
           {merchant.displayName.charAt(0).toUpperCase()}
@@ -112,7 +112,7 @@ async function Sidebar({ params }: { params: Params }) {
             )}
           </span>
           {approved ? (
-            <span className="text-xs text-muted-foreground">Pedilo Comercios</span>
+            <span className="text-xs text-muted-foreground">Voyya Comercios</span>
           ) : (
             <MerchantStatusBadge status={merchant.status} />
           )}

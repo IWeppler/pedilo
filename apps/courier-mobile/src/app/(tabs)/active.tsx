@@ -162,7 +162,7 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         point={d.dropoff.location}
       />
       <Text style={{ color: t.muted }}>{d.packageDescription}</Text>
-      {/* Chat con el cliente (ADR 0058): solo en envíos de pedidos de Pedilo. */}
+      {/* Chat con el cliente (ADR 0058): solo en envíos de pedidos de Voyya. */}
       {d.orderId && (
         <Pressable
           accessibilityRole="button"

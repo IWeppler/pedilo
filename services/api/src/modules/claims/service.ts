@@ -27,8 +27,8 @@ import { countCompletedOrders, getOrderClaimSummary, getOrderClaimSummaryForCust
 import { type ClaimActor, claimEvents, type ClaimEventKind, claimEvidence, type ClaimRow, claims } from "./schema";
 
 /**
- * Reclamos (SPEC §11.2, ADR 0019). Pedilo da soporte operativo, no arbitraje: el comercio propone
- * primero, el cliente acepta o no, y Pedilo interviene si se escala o si el comercio no responde.
+ * Reclamos (SPEC §11.2, ADR 0019). Voyya da soporte operativo, no arbitraje: el comercio propone
+ * primero, el cliente acepta o no, y Voyya interviene si se escala o si el comercio no responde.
  * Sin decisiones automáticas irreversibles: lo único automático es escalar.
  */
 
@@ -193,14 +193,14 @@ export async function openClaim(
           reason: input.reason,
           description: input.description.trim(),
           sensitive,
-          // Salud o seguridad: directo a Pedilo (SPEC §11.2: suspender automatismos).
+          // Salud o seguridad: directo a Voyya (SPEC §11.2: suspender automatismos).
           status: sensitive ? ClaimStatus.ESCALATED : ClaimStatus.OPEN,
           merchantDueAt: new Date(now.getTime() + MERCHANT_CLAIM_SLA_HOURS * HOUR),
           ...(sensitive && { escalatedAt: now }),
         })
         .returning({ id: claims.id });
       await event(tx, row!.id, "CUSTOMER", "OPENED", { body: input.description.trim() });
-      if (sensitive) await event(tx, row!.id, "SYSTEM", "ESCALATED", { body: "Problema de salud o seguridad: lo revisa Pedilo" });
+      if (sensitive) await event(tx, row!.id, "SYSTEM", "ESCALATED", { body: "Problema de salud o seguridad: lo revisa Voyya" });
       const [created] = await tx.select().from(claims).where(eq(claims.id, row!.id));
       await notify(
         tx,
@@ -208,7 +208,7 @@ export async function openClaim(
         "MERCHANT",
         `Reclamo nuevo · ${order.code}`,
         sensitive
-          ? `${CLAIM_REASON_LABELS[input.reason]} (salud o seguridad): lo revisa Pedilo.`
+          ? `${CLAIM_REASON_LABELS[input.reason]} (salud o seguridad): lo revisa Voyya.`
           : `${CLAIM_REASON_LABELS[input.reason]}. Tenés ${MERCHANT_CLAIM_SLA_HOURS} h para proponer una solución.`,
         true,
       );
@@ -294,7 +294,7 @@ export async function respondToProposal(
   return claimDto(db, (await db.select().from(claims).where(eq(claims.id, found.id)))[0]!);
 }
 
-/** El cliente pide que intervenga Pedilo (si rechazó la propuesta o el comercio no ayuda). */
+/** El cliente pide que intervenga Voyya (si rechazó la propuesta o el comercio no ayuda). */
 export async function escalateByCustomer(
   db: Db,
   orderId: string,
@@ -309,7 +309,7 @@ export async function escalateByCustomer(
     const row = await lockClaim(tx, eq(claims.id, found.id));
     await move(tx, row, ClaimStatus.ESCALATED, { escalatedAt: now });
     await event(tx, row.id, "CUSTOMER", "ESCALATED", { body: comment.trim() });
-    await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode}`, "El cliente pidió que intervenga Pedilo.");
+    await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode}`, "El cliente pidió que intervenga Voyya.");
   });
   return claimDto(db, (await db.select().from(claims).where(eq(claims.id, found.id)))[0]!);
 }
@@ -366,7 +366,7 @@ export async function proposeResolution(
   if (input.type === ClaimResolutionType.REJECT && !note) throw badRequest("Explicá por qué rechazás el reclamo (lo ve el cliente)", { field: "note" });
   await db.transaction(async (tx) => {
     const row = await merchantClaim(tx, merchantId, claimId);
-    if (row.sensitive) throw conflict("Este reclamo lo gestiona Pedilo directamente", { reason: "SENSITIVE" });
+    if (row.sensitive) throw conflict("Este reclamo lo gestiona Voyya directamente", { reason: "SENSITIVE" });
     const order = await getOrderClaimSummary(tx, row.orderId);
     let amount: number | null = null;
     if (input.type === ClaimResolutionType.REFUND_FULL) amount = order.totalMinor;
@@ -401,7 +401,7 @@ export async function proposeResolution(
 
 /**
  * El comercio registra que devolvió la plata (efectivo o transferencia, SPEC §8.2.7). Se resuelve
- * el reclamo y la comisión de Pedilo se corrige con un asiento compensatorio.
+ * el reclamo y la comisión de Voyya se corrige con un asiento compensatorio.
  */
 export async function markRefunded(
   db: Db,
@@ -449,7 +449,7 @@ export async function markRefunded(
 
 /**
  * Mercado Pago confirmó (o rechazó) la devolución pedida por un reclamo. Confirmada → resuelto.
- * Rechazada (p. ej. sin saldo del comercio) → a Pedilo, sin éxito falso (SPEC §8.2.6).
+ * Rechazada (p. ej. sin saldo del comercio) → a Voyya, sin éxito falso (SPEC §8.2.6).
  */
 export async function applyRefundToClaim(tx: Tx, e: RefundSettledEvent): Promise<void> {
   if (!e.claimId) return;
@@ -464,8 +464,8 @@ export async function applyRefundToClaim(tx: Tx, e: RefundSettledEvent): Promise
   } else {
     await move(tx, row, ClaimStatus.ESCALATED, { escalatedAt: now });
     await event(tx, row.id, "SYSTEM", "ESCALATED", { body: `Mercado Pago no pudo hacer la devolución: ${e.error ?? "error"}` });
-    await notify(tx, row, "CUSTOMER", "Tu reclamo lo revisa Pedilo", "La devolución no se pudo completar; la revisamos nosotros.");
-    await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode}`, "Mercado Pago rechazó la devolución (¿saldo insuficiente?). Lo revisa Pedilo.");
+    await notify(tx, row, "CUSTOMER", "Tu reclamo lo revisa Voyya", "La devolución no se pudo completar; la revisamos nosotros.");
+    await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode}`, "Mercado Pago rechazó la devolución (¿saldo insuficiente?). Lo revisa Voyya.");
   }
 }
 
@@ -481,7 +481,7 @@ export async function merchantMessage(db: Db, merchantId: string, claimId: strin
 }
 
 // ---------------------------------------------------------------------------
-// Pedilo (admin) y vencimientos
+// Voyya (admin) y vencimientos
 // ---------------------------------------------------------------------------
 
 export async function listClaimsForAdmin(db: Db, status?: ClaimStatus): Promise<ClaimDto[]> {
@@ -489,7 +489,7 @@ export async function listClaimsForAdmin(db: Db, status?: ClaimStatus): Promise<
     .select()
     .from(claims)
     .where(status ? eq(claims.status, status) : undefined)
-    // Escalados primero (los resuelve Pedilo), después los abiertos y al final los cerrados.
+    // Escalados primero (los resuelve Voyya), después los abiertos y al final los cerrados.
     // Dentro de cada grupo: salud y seguridad primero; abiertos del más viejo, cerrados del más nuevo.
     .orderBy(
       sql`case ${claims.status} when 'ESCALATED' then 0 when 'RESOLVED' then 2 when 'CLOSED' then 2 else 1 end`,
@@ -510,7 +510,7 @@ export async function getClaimForAdmin(db: Db, claimId: string): Promise<ClaimDt
 }
 
 /**
- * Pedilo resuelve o cierra un reclamo escalado, con nota (lo ve el cliente y el comercio). No
+ * Voyya resuelve o cierra un reclamo escalado, con nota (lo ve el cliente y el comercio). No
  * mueve dinero: si corresponde una devolución, la coordina con el comercio por fuera.
  */
 export async function resolveByAdmin(
@@ -525,7 +525,7 @@ export async function resolveByAdmin(
     await move(tx, row, input.to, { resolutionNote: input.note.trim(), ...(input.to === "RESOLVED" && { resolvedAt: now }) });
     await event(tx, row.id, "ADMIN", input.to === "RESOLVED" ? "RESOLVED" : "CLOSED", { userId: actor.userId, body: input.note.trim() });
     for (const to of ["CUSTOMER", "MERCHANT"] as const) {
-      await notify(tx, row, to, `Reclamo ${row.orderCode}: Pedilo lo ${input.to === "RESOLVED" ? "resolvió" : "cerró"}`, input.note.trim().slice(0, 140));
+      await notify(tx, row, to, `Reclamo ${row.orderCode}: Voyya lo ${input.to === "RESOLVED" ? "resolvió" : "cerró"}`, input.note.trim().slice(0, 140));
     }
     await recordAudit(tx, actor, { action: `claim.${input.to.toLowerCase()}`, entityType: "claim", entityId: row.id, after: { note: input.note } });
   });
@@ -536,12 +536,12 @@ export async function adminMessage(db: Db, claimId: string, body: string, userId
   await db.transaction(async (tx) => {
     const row = await lockClaim(tx, eq(claims.id, claimId));
     await event(tx, row.id, "ADMIN", "MESSAGE", { userId, body: body.trim() });
-    for (const to of ["CUSTOMER", "MERCHANT"] as const) await notify(tx, row, to, `Reclamo ${row.orderCode}: mensaje de Pedilo`, body.trim().slice(0, 140));
+    for (const to of ["CUSTOMER", "MERCHANT"] as const) await notify(tx, row, to, `Reclamo ${row.orderCode}: mensaje de Voyya`, body.trim().slice(0, 140));
   });
   return getClaimForAdmin(db, claimId);
 }
 
-/** El comercio no propuso a tiempo: se escala a Pedilo. Seguro con varias instancias. */
+/** El comercio no propuso a tiempo: se escala a Voyya. Seguro con varias instancias. */
 export async function escalateOverdueClaims(db: Db, now = new Date(), batch = 50): Promise<number> {
   return db.transaction(async (tx) => {
     const due = await tx
@@ -553,8 +553,8 @@ export async function escalateOverdueClaims(db: Db, now = new Date(), batch = 50
     for (const row of due) {
       await move(tx, row, ClaimStatus.ESCALATED, { escalatedAt: now });
       await event(tx, row.id, "SYSTEM", "ESCALATED", { body: `El comercio no respondió en ${MERCHANT_CLAIM_SLA_HOURS} horas` });
-      await notify(tx, row, "CUSTOMER", "Tu reclamo lo revisa Pedilo", "El comercio no respondió a tiempo: ahora lo revisamos nosotros.");
-      await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode} escalado`, `No respondiste en ${MERCHANT_CLAIM_SLA_HOURS} h: ahora lo revisa Pedilo.`);
+      await notify(tx, row, "CUSTOMER", "Tu reclamo lo revisa Voyya", "El comercio no respondió a tiempo: ahora lo revisamos nosotros.");
+      await notify(tx, row, "MERCHANT", `Reclamo ${row.orderCode} escalado`, `No respondiste en ${MERCHANT_CLAIM_SLA_HOURS} h: ahora lo revisa Voyya.`);
     }
     return due.length;
   });
@@ -572,7 +572,7 @@ export interface ClaimMetricsDto {
   /** Reclamos cada 100 pedidos completados (null sin pedidos). */
   claimRatePer100: number | null;
   open: number;
-  /** Pasaron por Pedilo (por pedido del cliente, vencimiento o salud/seguridad). */
+  /** Pasaron por Voyya (por pedido del cliente, vencimiento o salud/seguridad). */
   escalated: number;
   /** Escalados porque el comercio no respondió en 24 h. */
   slaMissed: number;
@@ -592,7 +592,7 @@ const median = (xs: number[]) => {
 
 /**
  * Métricas de reclamos por comercio en los últimos `days` días: cuántos, cada cuántos pedidos,
- * cuántos llegaron a Pedilo, cuánto tarda el comercio en proponer y cuánto se devolvió.
+ * cuántos llegaron a Voyya, cuánto tarda el comercio en proponer y cuánto se devolvió.
  * Comercios con reclamos o pedidos en el período, ordenados por tasa de reclamos.
  */
 export async function claimMetrics(db: DbOrTx, days: number, merchantId?: string, now = new Date()): Promise<ClaimMetricsDto[]> {

@@ -20,7 +20,7 @@ export default function ClaimsPage({ params, searchParams }: Props) {
   );
 }
 
-/** Reclamos de clientes (ADR 0019). Tenés 24 h para proponer una solución; después interviene Pedilo. */
+/** Reclamos de clientes (ADR 0019). Tenés 24 h para proponer una solución; después interviene Voyya. */
 async function Claims({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
   const scope = query.scope === "all" ? "all" : "open";
@@ -36,7 +36,7 @@ async function Claims({ params, searchParams }: Pick<Props, "params" | "searchPa
     <>
       <PageHeader
         title="Reclamos"
-        description="Proponé una solución dentro de las 24 h: si no, el reclamo pasa a Pedilo."
+        description="Proponé una solución dentro de las 24 h: si no, el reclamo pasa a Voyya."
       />
       <Card>
         <CardHeader>
@@ -51,7 +51,7 @@ async function Claims({ params, searchParams }: Pick<Props, "params" | "searchPa
           <CardContent>
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <Stat label="Tiempo hasta tu propuesta" value={formatMinutes(metrics.medianMinutesToProposal)} hint="mediana" />
-              <Stat label="Sin respuesta a tiempo" value={String(metrics.slaMissed)} hint="pasaron a Pedilo" />
+              <Stat label="Sin respuesta a tiempo" value={String(metrics.slaMissed)} hint="pasaron a Voyya" />
               <Stat label="Resueltos" value={`${metrics.resolved} de ${metrics.claims}`} />
               <Stat label="Devuelto" value={formatARS(metrics.refundedMinor)} />
             </dl>

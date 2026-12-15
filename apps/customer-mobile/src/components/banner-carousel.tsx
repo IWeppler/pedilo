@@ -24,7 +24,7 @@ function markSeen(id: string | undefined) {
 
 /**
  * Banners de los comercios (ADR 0048): 2:1, con la etiqueta «Publicidad» para que nunca se
- * confundan con contenido de Pedilo. Cuenta una impresión cuando el banner se ve y un clic al tocarlo;
+ * confundan con contenido de Voyya. Cuenta una impresión cuando el banner se ve y un clic al tocarlo;
  * el toque queda como origen del próximo pedido en ese comercio (ADR 0050).
  */
 export function BannerCarousel({ banners, onOpen }: { banners: CarouselBanner[]; onOpen: (slug: string) => void }) {

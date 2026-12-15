@@ -11,7 +11,7 @@ import { PlatformPromotionForm } from "../promotion-form";
 export default function NewPlatformPromotionPage() {
   return (
     <>
-      <PageHeader title="Nueva promo de Pedilo" />
+      <PageHeader title="Nueva promo de Voyya" />
       <Suspense fallback={<TableSkeleton rows={4} />}>
         <Form />
       </Suspense>

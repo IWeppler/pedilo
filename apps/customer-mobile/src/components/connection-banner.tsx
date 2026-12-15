@@ -13,7 +13,7 @@ export function ConnectionBanner() {
 
   return (
     <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: t.dangerBg }]}>
-      <Text style={[styles.text, { color: t.danger }]}>Sin conexión con Pedilo. Si ya abriste un comercio, podés consultar su carta guardada. No se pueden confirmar pedidos.</Text>
+      <Text style={[styles.text, { color: t.danger }]}>Sin conexión con Voyya. Si ya abriste un comercio, podés consultar su carta guardada. No se pueden confirmar pedidos.</Text>
     </View>
   );
 }

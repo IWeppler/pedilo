@@ -55,7 +55,7 @@ const envSchema = z
     EXPO_ACCESS_TOKEN: z.string().min(10).optional(),
     /**
      * Emails al cliente (ADR 0032) por Resend. Sin RESEND_API_KEY quedan en la outbox como SKIPPED.
-     * EMAIL_FROM tiene que ser de un dominio verificado en Resend, p. ej. `Pedilo <avisos@pedilo.ar>`.
+     * EMAIL_FROM tiene que ser de un dominio verificado en Resend, p. ej. `Voyya <avisos@tu-dominio>`.
      */
     RESEND_API_KEY: z.string().min(10).optional(),
     EMAIL_FROM: z.string().min(3).optional(),
@@ -72,7 +72,7 @@ const envSchema = z
      * Mercado Pago (ADR 0021). Sin MP_CLIENT_ID/MP_CLIENT_SECRET/MP_PUBLIC_KEY/MP_TOKEN_ENCRYPTION_KEY
      * los pagos con tarjeta quedan apagados (el resto funciona igual).
      */
-    /** Client ID de la app de Pedilo (el mismo número que el App ID del panel). */
+    /** Client ID de la app de Voyya (el mismo número que el App ID del panel). */
     MP_CLIENT_ID: z.string().min(3).optional(),
     MP_CLIENT_SECRET: z.string().min(8).optional(),
     MP_PUBLIC_KEY: z.string().min(8).optional(),
@@ -80,7 +80,7 @@ const envSchema = z
     /** 32 bytes en base64 (`openssl rand -base64 32`): cifra los tokens de los comercios. */
     MP_TOKEN_ENCRYPTION_KEY: z.string().min(40).optional(),
     MP_WEBHOOK_SECRET: z.string().min(8).optional(),
-    /** Access token de la cuenta de Pedilo (la dueña de la app): cobra la cuota y los cargos a los comercios (ADR 0068). */
+    /** Access token de la cuenta de Voyya (la dueña de la app): cobra la cuota y los cargos a los comercios (ADR 0068). */
     MP_PLATFORM_ACCESS_TOKEN: z.string().min(8).optional(),
     /** Tokens de prueba del comercio conectado (cuentas de prueba). Apagarlo solo en producción. */
     MP_TEST_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),

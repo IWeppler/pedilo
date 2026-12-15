@@ -251,7 +251,7 @@ describe("teléfono del cliente para el comercio (ADR 0077)", () => {
     throw new Error("El pedido no está en la lista del comercio");
   };
 
-  it("solo con un envío en curso que lleva su cadete: no en retiros, ni con repartidor de Pedilo, ni al terminar", async () => {
+  it("solo con un envío en curso que lleva su cadete: no en retiros, ni con repartidor de Voyya, ni al terminar", async () => {
     const pickup = await placeOrder("PICKUP");
     expect(await asMerchant(pickup)).toBeNull();
 

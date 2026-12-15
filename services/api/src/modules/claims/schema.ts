@@ -9,7 +9,7 @@ import { orders } from "../orders/schema";
 
 /**
  * Reclamos de soporte de primer nivel (SPEC §11.2, ADR 0019). Uno por pedido. Primero propone el
- * comercio; si no responde a tiempo, o el cliente no acepta y lo escala, interviene Pedilo.
+ * comercio; si no responde a tiempo, o el cliente no acepta y lo escala, interviene Voyya.
  */
 export const claims = pgTable(
   "claims",
@@ -25,7 +25,7 @@ export const claims = pgTable(
     orderCode: text("order_code").notNull(),
     reason: text("reason").$type<ClaimReason>().notNull(),
     description: text("description").notNull(),
-    /** Salud o seguridad (lesión, intoxicación…): va directo a Pedilo, sin automatismos. */
+    /** Salud o seguridad (lesión, intoxicación…): va directo a Voyya, sin automatismos. */
     sensitive: boolean("sensitive").notNull().default(false),
     status: text("status").$type<ClaimStatus>().notNull(),
     /** Hasta cuándo el comercio puede proponer; después se escala solo. */

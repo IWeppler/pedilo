@@ -58,7 +58,7 @@ export function PaymentSettingsForm({
         <div className="grid gap-4 rounded-lg border p-4">
           <p className="text-sm text-muted-foreground">
             El cliente ve estos datos recién después de hacer el pedido. Vos confirmás en el panel cuando te llegue la
-            plata: Pedilo nunca lo marca como cobrado solo.
+            plata: Voyya nunca lo marca como cobrado solo.
           </p>
           <FormField id="holder" label="Titular de la cuenta" error={err["transfer.holder"]}>
             <Input

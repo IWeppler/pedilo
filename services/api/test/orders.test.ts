@@ -554,7 +554,7 @@ describe("avisos push (outbox)", () => {
     expect((await req("POST", `/v1/merchants/${merchantId}/push-subscriptions/test`, { token: owner })).statusCode).toBe(202);
     const { sender, sent } = fakeSender(() => ({ ok: true }));
     await processOutbox(ctx.db, sender);
-    expect(sent).toEqual([expect.objectContaining({ title: "Pedilo: aviso de prueba", endpoint: body.endpoint })]);
+    expect(sent).toEqual([expect.objectContaining({ title: "Voyya: aviso de prueba", endpoint: body.endpoint })]);
 
     const remove = await req("POST", `/v1/merchants/${merchantId}/push-subscriptions/remove`, { token: owner, payload: { endpoint: body.endpoint } });
     expect(remove.statusCode).toBe(204);
@@ -964,7 +964,7 @@ describe("eliminar la cuenta del cliente (backlog 1.7)", () => {
     expect(rating).toMatchObject({ stars: 4, comment: null });
   });
 
-  it("las cuentas del equipo de Pedilo, de comercios o de repartidores se dan de baja por soporte", async () => {
+  it("las cuentas del equipo de Voyya, de comercios o de repartidores se dan de baja por soporte", async () => {
     const adminRes = await deleteMe(admin);
     expect(adminRes.statusCode).toBe(409);
     expect(adminRes.json().error.details.reason).toBe("ACCOUNT_HAS_ROLES");
@@ -1097,7 +1097,7 @@ describe("control de fugas: plazo para cancelar, patrones y advertencias (ADR 00
   const transition = (id: string, to: string, reason?: string) =>
     req("POST", `/v1/merchants/${merchantId}/orders/${id}/transition`, { token: owner, payload: { to, ...(reason && { reason }) } });
 
-  it("pasados 5 minutos de aceptado, el comercio no cancela: lo hace Pedilo por código", async () => {
+  it("pasados 5 minutos de aceptado, el comercio no cancela: lo hace Voyya por código", async () => {
     const placed = (await placeOrder(pickupBody())).json();
     const { id, code } = placed.order as { id: string; code: string };
     expect((await transition(id, "ACCEPTED")).statusCode).toBe(200);
@@ -1113,7 +1113,7 @@ describe("control de fugas: plazo para cancelar, patrones y advertencias (ADR 00
     expect((await req("POST", "/v1/admin/orders/cancel", { token: owner, payload: { merchantId, code, reason: "Se rompió el horno" } })).statusCode).toBe(403);
     const cancelled = await req("POST", "/v1/admin/orders/cancel", { token: admin, payload: { merchantId, code, reason: "Se rompió el horno" } });
     expect(cancelled.statusCode).toBe(200);
-    expect(cancelled.json()).toMatchObject({ status: "CANCELLED", statusReason: "Cancelado por Pedilo a pedido del comercio: Se rompió el horno" });
+    expect(cancelled.json()).toMatchObject({ status: "CANCELLED", statusReason: "Cancelado por Voyya a pedido del comercio: Se rompió el horno" });
     // Cuenta como cancelación del comercio: también se le pregunta al cliente.
     const pushes = await ctx.db.select().from(notificationOutbox).where(and(eq(notificationOutbox.orderId, id), eq(notificationOutbox.kind, "LEAK_CHECK")));
     expect(pushes).toHaveLength(1);

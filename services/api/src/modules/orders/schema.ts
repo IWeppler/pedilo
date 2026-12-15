@@ -73,8 +73,8 @@ export const orders = pgTable(
     /** Código del cupón, si se usó uno. */
     couponCode: text("coupon_code"),
     /**
-     * Promo de Pedilo (ADR 0047): se suma a la del comercio y la paga Pedilo (crédito en la
-     * liquidación). 0 sin promo. total = subtotal − descuento − descuento de Pedilo + envío +
+     * Promo de Voyya (ADR 0047): se suma a la del comercio y la paga Voyya (crédito en la
+     * liquidación). 0 sin promo. total = subtotal − descuento − descuento de Voyya + envío +
      * tarifa de servicio.
      */
     platformDiscountMinor: integer("platform_discount_minor").notNull().default(0),
@@ -83,7 +83,7 @@ export const orders = pgTable(
     platformPromotionTitle: text("platform_promotion_title"),
     platformCouponCode: text("platform_coupon_code"),
     /**
-     * Tarifa de servicio que paga el cliente (ADR 0049), congelada al crear el pedido. Es de Pedilo:
+     * Tarifa de servicio que paga el cliente (ADR 0049), congelada al crear el pedido. Es de Voyya:
      * con tarjeta la retiene el split; en efectivo o transferencia queda como deuda del comercio.
      */
     serviceFeeMinor: integer("service_fee_minor").notNull().default(0),
@@ -111,7 +111,7 @@ export const orders = pgTable(
     transferReceiptAt: timestamp("transfer_receipt_at", { withTimezone: true }),
 
     /**
-     * Comisión Pedilo calculada al crear el pedido (SPEC §6.2, ADR 0012) e inmutable: si después
+     * Comisión Voyya calculada al crear el pedido (SPEC §6.2, ADR 0012) e inmutable: si después
      * cambia el plan o el pricing, este pedido no cambia. Se devenga en el ledger al completarse.
      */
     pricingVersionId: text("pricing_version_id"),

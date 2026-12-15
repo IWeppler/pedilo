@@ -8,6 +8,7 @@ import { supabaseEnv } from "@/lib/supabase";
 
 import { DevTokenForm, type LoginMode, SupabaseLoginForm } from "./login-form";
 import loginHero from "./login-hero.webp";
+import logo from "../icon.png";
 
 const REASONS: Record<string, string> = {
   expired: "Tu sesión venció. Entrá de nuevo.",
@@ -20,7 +21,7 @@ type SearchParams = PageProps<"/login">["searchParams"];
 
 /**
  * Ingreso y registro de comercios: a la izquierda el formulario (Google o email y contraseña), a
- * la derecha una ilustración con lo que ofrece Pedilo (solo en pantallas grandes).
+ * la derecha una ilustración con lo que ofrece Voyya (solo en pantallas grandes).
  * `?modo=registro` crea la cuenta y `?modo=recuperar` pide el link para cambiar la contraseña.
  */
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -28,8 +29,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="grid min-h-svh flex-1 lg:grid-cols-2">
       <section className="flex flex-col px-6 py-8 sm:px-10">
         <Link href="/login" className="flex w-fit items-center gap-2 font-semibold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background">P</span>
-          Pedilo Comercios
+          <Image src={logo} alt="" width={32} height={32} />
+          Voyya Comercios
         </Link>
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-sm">

@@ -203,7 +203,7 @@ export default function OrderScreen() {
         />
       )}
 
-      {/* Repartidor de Pedilo y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
+      {/* Repartidor de Voyya y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
       {o.tracking && (o.tracking.pin || courier) && (
         <Card t={t} padded>
           {courier && (
@@ -387,7 +387,7 @@ export default function OrderScreen() {
         {o.platformDiscountMinor > 0 && (
           <View style={styles.rowBetween}>
             <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
-              {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Pedilo)`}
+              {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Voyya)`}
             </Text>
             <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
           </View>
@@ -551,7 +551,7 @@ function TransferRow({ t, label, value }: { t: Theme; label: string; value: stri
 const timeOf = (iso: string) =>
   new Intl.DateTimeFormat("es-AR", { timeZone: ORDER_TIMEZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
-/** Qué está pasando, en palabras del cliente; con repartidor de Pedilo, según su etapa. */
+/** Qué está pasando, en palabras del cliente; con repartidor de Voyya, según su etapa. */
 function headline(o: Order): string {
   const courier = o.tracking?.courier?.name;
   const delivery = o.tracking?.status as DeliveryStatus | undefined;

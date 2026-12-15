@@ -33,7 +33,7 @@ import {
  * Pagos con Mercado Pago, Split 1:1 (SPEC §8.1, ADR 0021).
  *
  * - El comercio conecta su cuenta por OAuth; sus tokens se guardan cifrados y se renuevan.
- * - Se cobra con el token del comercio y la comisión de Pedilo como `application_fee`, todo
+ * - Se cobra con el token del comercio y la comisión de Voyya como `application_fee`, todo
  *   calculado en el servidor desde el pedido (nunca desde el navegador).
  * - El pedido pasa a «esperando confirmación» solo con el pago aprobado por el proveedor.
  * - Los reembolsos se encolan en la transacción del hecho y un worker los manda; hasta que el
@@ -50,7 +50,7 @@ export interface PaymentsContext {
   /** URL pública del webhook (null en local sin túnel: se confirma por consulta). */
   notificationUrl: string | null;
   acceptTimeoutMs?: number;
-  /** Cuenta de Pedilo para cobrarles a los comercios (ADR 0068). Null = sin link de pago. */
+  /** Cuenta de Voyya para cobrarles a los comercios (ADR 0068). Null = sin link de pago. */
   platformAccessToken?: string | null;
   /** Panel del comercio, para volver después de pagar. */
   panelUrl?: string;
@@ -60,7 +60,7 @@ const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 /** Se renueva el token del comercio si vence en menos de esto. */
 const REFRESH_MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Estado del proveedor → estado de pago de Pedilo. */
+/** Estado del proveedor → estado de pago de Voyya. */
 export function mapProviderStatus(status: string): PaymentStatus {
   switch (status) {
     case "approved":
@@ -202,7 +202,7 @@ export async function disconnect(db: Db, merchantId: string, actor: Actor): Prom
 /**
  * Token vigente del comercio. Si vence pronto se renueva y se guardan los DOS tokens nuevos
  * (la renovación puede rotar el refresh token). Si falla, la conexión queda para reautorizar:
- * nunca se usa el token de Pedilo en su lugar.
+ * nunca se usa el token de Voyya en su lugar.
  */
 async function sellerToken(db: Db, ctx: PaymentsContext, merchantId: string, now = new Date()): Promise<{ token: string; account: MerchantMpAccountRow }> {
   const [account] = await db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId));
@@ -293,7 +293,7 @@ export async function createWalletPreference(
         transactionAmount: toPesos(order.totalMinor),
         marketplaceFee: toPesos(fee),
         externalReference: orderId,
-        description: `Pedido ${order.code} en Pedilo`,
+        description: `Pedido ${order.code} en Voyya`,
         notificationUrl: ctx.notificationUrl,
         returnUrl: returnBase ? `${returnBase}/pay/${encodeURIComponent(orderId)}?attempt_id=${encodeURIComponent(row.id)}` : null,
       },
@@ -406,7 +406,7 @@ export async function payOrder(
         issuerId: input.issuerId ?? null,
         installments: 1,
         payer: input.payer,
-        description: `Pedido ${order.code} en Pedilo`,
+        description: `Pedido ${order.code} en Voyya`,
         externalReference: orderId,
         notificationUrl: ctx.notificationUrl,
       },
@@ -647,7 +647,7 @@ async function processPaymentNotice(db: Db, ctx: PaymentsContext, n: { dataId: s
     return null;
   }
   const accounts = n.mpUserId ? await db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.mpUserId, n.mpUserId)) : [];
-  // Un pago que no es de un comercio puede ser un comercio pagándole a Pedilo (ADR 0068).
+  // Un pago que no es de un comercio puede ser un comercio pagándole a Voyya (ADR 0068).
   if (!accounts[0]) return ctx.platformAccessToken ? handlePlatformPayment(db, ctx, n.dataId) : "Pago desconocido";
   const { token } = await sellerToken(db, ctx, accounts[0].merchantId);
   const provider = await ctx.gateway.getPayment(token, n.dataId);

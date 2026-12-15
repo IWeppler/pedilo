@@ -248,7 +248,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     for (const w of unseen) {
       if (notified.current.has(w.id)) continue;
       notified.current.add(w.id);
-      const n = new Notification("Pedido nuevo en Pedilo", {
+      const n = new Notification("Pedido nuevo en Voyya", {
         body: `${w.code}: aceptalo o rechazalo desde el panel.`,
         tag: `order-${w.id}`,
         requireInteraction: true,

@@ -32,7 +32,7 @@ export const pushSubscriptions = pgTable(
 );
 
 /**
- * Navegadores del equipo de Pedilo (admin) que reciben las alertas por Web Push (ADR 0060). Una por
+ * Navegadores del equipo de Voyya (admin) que reciben las alertas por Web Push (ADR 0060). Una por
  * navegador (endpoint único); se borran solas cuando el servicio de push dice que ya no existen.
  */
 export const adminPushSubscriptions = pgTable(

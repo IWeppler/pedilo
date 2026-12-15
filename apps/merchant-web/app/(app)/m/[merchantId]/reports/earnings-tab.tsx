@@ -23,7 +23,7 @@ const PAYMENT_LABELS = {
 } as const;
 
 /**
- * Ganancias del comercio: ventas de pedidos completados (sin la tarifa de servicio) menos cargos de Pedilo y devoluciones,
+ * Ganancias del comercio: ventas de pedidos completados (sin la tarifa de servicio) menos cargos de Voyya y devoluciones,
  * día por día y acumuladas en el período elegido (7, 30 o 90 días, terminando hoy).
  */
 export async function EarningsTab({
@@ -49,7 +49,7 @@ export async function EarningsTab({
         <p className="text-sm text-muted-foreground">
           {formatDay(report.from)} al {formatDay(report.to)}. Ventas de pedidos
           entregados o retirados, sin la tarifa de servicio del cliente, menos los
-          cargos de Pedilo y lo devuelto en reclamos.
+          cargos de Voyya y lo devuelto en reclamos.
         </p>
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"
@@ -95,7 +95,7 @@ export async function EarningsTab({
             hint={`Incluye ${formatARS(totals.deliveryFeesMinor)} de envíos`}
           />
           <Stat
-            label="Cargos de Pedilo"
+            label="Cargos de Voyya"
             value={formatARS(totals.commissionMinor)}
             hint="Banners, ajustes y comisiones de pedidos anteriores"
           />

@@ -142,7 +142,7 @@ const billingSchema = z.object({
       kind: z
         .enum(["ACCRUED", "ADJUSTMENT", "PROMO_CREDIT", "AD_FEE", "SERVICE_FEE"])
         .describe(
-          "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). " +
+          "PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). " +
             "SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)",
         ),
       amountMinor: z.number().int(),

@@ -20,8 +20,8 @@ import {
 import { CouponError, phoneKey, samePhoneOrders } from "./service";
 
 /**
- * Promos de Pedilo (ADR 0047): bienvenida, envío gratis, cupón de campaña y descuento automático
- * por ciudad y fechas. Las paga Pedilo, se suman a la del comercio (que se aplica primero) y al
+ * Promos de Voyya (ADR 0047): bienvenida, envío gratis, cupón de campaña y descuento automático
+ * por ciudad y fechas. Las paga Voyya, se suman a la del comercio (que se aplica primero) y al
  * comercio se le acredita el descuento en la liquidación. Una por pedido: la que más descuenta, o
  * el cupón si el cliente puso uno.
  */
@@ -45,7 +45,7 @@ export interface PlatformPromotionDto {
   maxRedemptions: number | null;
   perCustomerLimit: number | null;
   redemptionsCount: number;
-  /** Lo que lleva pagado Pedilo en pedidos vigentes (centavos). */
+  /** Lo que lleva pagado Voyya en pedidos vigentes (centavos). */
   fundedMinor: number;
   active: boolean;
   live: boolean;
@@ -69,7 +69,7 @@ export interface PlatformPromotionInput {
   active?: boolean | undefined;
 }
 
-/** La promo de Pedilo que lleva un pedido. */
+/** La promo de Voyya que lleva un pedido. */
 export interface OrderPlatformPromotion {
   promotionId: string;
   kind: PlatformPromotionKind;
@@ -181,7 +181,7 @@ async function saveScopes(tx: Tx, id: string, input: PlatformPromotionInput) {
 async function assertCodeFree(tx: Tx, code: string | null, exceptId?: string) {
   if (!code) return;
   const [taken] = await tx.select({ id: platformPromotions.id }).from(platformPromotions).where(eq(platformPromotions.code, code));
-  if (taken && taken.id !== exceptId) throw conflict("Ya hay una promo de Pedilo con ese código", { reason: "CODE_TAKEN", field: "code" });
+  if (taken && taken.id !== exceptId) throw conflict("Ya hay una promo de Voyya con ese código", { reason: "CODE_TAKEN", field: "code" });
 }
 
 export async function createPlatformPromotion(db: Db, input: PlatformPromotionInput, actor: Actor): Promise<PlatformPromotionDto> {
@@ -233,7 +233,7 @@ async function customerUses(db: DbOrTx, promotionId: string, userId: string | nu
   return row?.n ?? 0;
 }
 
-/** ¿El código es un cupón de Pedilo? (los códigos de Pedilo le ganan a los del comercio). */
+/** ¿El código es un cupón de Voyya? (los códigos de Voyya le ganan a los del comercio). */
 export async function isPlatformCouponCode(db: DbOrTx, raw: string | null | undefined): Promise<boolean> {
   const code = raw ? normalizeCouponCode(raw) : "";
   if (!code) return false;
@@ -259,7 +259,7 @@ export interface PlatformOrderContext {
 }
 
 /**
- * La promo de Pedilo del pedido: con cupón de Pedilo, ese (si no sirve, 409 COUPON_*); si no, la
+ * La promo de Voyya del pedido: con cupón de Voyya, ese (si no sirve, 409 COUPON_*); si no, la
  * automática o de bienvenida que más descuenta entre las que alcanzan a la ciudad y al comercio.
  */
 export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderContext): Promise<OrderPlatformPromotion | null> {
@@ -337,7 +337,7 @@ export async function redeemPlatformPromotion(
   if (p.perCustomerLimit !== null && (await customerUses(tx, p.promotionId, customerUserId, customerPhone)) >= p.perCustomerLimit) {
     throw coupon
       ? couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón")
-      : conflict("Ya usaste esta promo de Pedilo. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });
+      : conflict("Ya usaste esta promo de Voyya. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });
   }
   const [taken] = await tx
     .update(platformPromotions)
@@ -352,7 +352,7 @@ export async function redeemPlatformPromotion(
   if (!taken) {
     throw coupon
       ? couponFail(CouponError.COUPON_EXHAUSTED, "Ese cupón ya se agotó")
-      : conflict("La promo de Pedilo se agotó recién. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });
+      : conflict("La promo de Voyya se agotó recién. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });
   }
   await tx.insert(platformPromotionRedemptions).values({ promotionId: p.promotionId, orderId, customerUserId, discountMinor: p.discountMinor });
 }

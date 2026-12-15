@@ -39,7 +39,7 @@ async function Content({ params }: Pick<Props, "params">) {
     <>
       <PageHeader
         title="Publicidad"
-        description="Banners en la pantalla principal de la app, con la etiqueta «Publicidad». Los revisa el equipo de Pedilo antes de publicarlos."
+        description="Banners en la pantalla principal de la app, con la etiqueta «Publicidad». Los revisa el equipo de Voyya antes de publicarlos."
         actions={
           <Link href={`/m/${merchantId}/banners/new`} className={buttonVariants()}>
             Nuevo banner

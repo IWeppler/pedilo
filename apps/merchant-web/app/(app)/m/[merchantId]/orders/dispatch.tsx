@@ -50,7 +50,7 @@ function raisedFee(feeMinor: number): number {
 }
 
 /**
- * Repartidor de Pedilo para un pedido con envío (ADR 0014). La tarifa no se escribe: es la del
+ * Repartidor de Voyya para un pedido con envío (ADR 0014). La tarifa no se escribe: es la del
  * envío del pedido (la de la ciudad). Si nadie acepta, un botón la sube; si no, el comercio lo
  * lleva por su cuenta.
  */

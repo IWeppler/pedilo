@@ -75,7 +75,7 @@ export function renderEmail(input: EmailLayoutInput): Omit<EmailContent, "subjec
     ...(details.length ? [...details.map(([k, v]) => `${k}: ${v}`), ""] : []),
     ...(input.action ? [`${input.action.label}: ${input.action.url}`, ""] : []),
     "—",
-    "Pedilo · Este email es automático; si necesitás algo, escribile al comercio desde la app.",
+    "Voyya · Este email es automático; si necesitás algo, escribile al comercio desde la app.",
   ].join("\n");
 
   const rows = details

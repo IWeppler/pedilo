@@ -30,7 +30,7 @@ async function MyMerchants() {
     return (
       <Card className="mx-auto w-full max-w-lg">
         <CardHeader>
-          <CardTitle>Vendé con Pedilo</CardTitle>
+          <CardTitle>Vendé con Voyya</CardTitle>
           <CardDescription>
             Registrá tu comercio, cargá tu local con horarios y formas de entrega, y lo revisamos para que puedas
             empezar a recibir pedidos.

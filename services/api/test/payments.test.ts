@@ -336,7 +336,7 @@ describe("reembolsos", () => {
     expect(row!.paymentStatus).toBe("PARTIALLY_REFUNDED");
   });
 
-  it("si Mercado Pago rechaza la devolución, no hay éxito falso: el reclamo va a Pedilo", async () => {
+  it("si Mercado Pago rechaza la devolución, no hay éxito falso: el reclamo va a Voyya", async () => {
     const c = await agreedClaim(200_000);
     fake.state.refundError = new GatewayError("insufficient_amount", 400, true);
     await processRefunds(ctx.db, paymentsCtx);

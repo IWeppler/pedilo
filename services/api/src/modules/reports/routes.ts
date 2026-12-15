@@ -54,7 +54,7 @@ const totalsSchema = z.object({
   orders: z.number().int().describe("Pedidos completados (entregados o retirados)"),
   salesMinor: z.number().int().describe("Total cobrado por esos pedidos: productos + envío"),
   deliveryFeesMinor: z.number().int().describe("Parte de las ventas que corresponde a envíos"),
-  commissionMinor: z.number().int().describe("Comisión Pedilo del período (devengos y ajustes del ledger)"),
+  commissionMinor: z.number().int().describe("Comisión Voyya del período (devengos y ajustes del ledger)"),
   refundsMinor: z.number().int().describe("Devuelto a clientes en reclamos"),
   netMinor: z.number().int().describe("Ventas − comisión − devoluciones"),
   averageTicketMinor: z.number().int().nullable(),
@@ -248,7 +248,7 @@ const merchantMarketingSchema = z.object({
   offers: placementSchema,
   promotions: z.object({
     merchantDiscountMinor: z.number().int().describe("Descuentos que pagó el comercio"),
-    platformDiscountMinor: z.number().int().describe("Descuentos que pagó Pedilo (crédito en la liquidación)"),
+    platformDiscountMinor: z.number().int().describe("Descuentos que pagó Voyya (crédito en la liquidación)"),
     couponOrders: z.number().int(),
     couponSalesMinor: z.number().int(),
     items: z.array(
@@ -369,7 +369,7 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db; timeZone: string }> =
         tags: ["reports"],
         summary: "Ganancias del comercio por día y acumuladas",
         description:
-          "Ventas de pedidos completados, comisión Pedilo y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.",
+          "Ventas de pedidos completados, comisión Voyya y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.",
         security: [{ bearerAuth: [] }],
         params: z.object({ merchantId: z.uuid() }),
         querystring: z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }),

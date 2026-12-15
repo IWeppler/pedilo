@@ -24,7 +24,7 @@ export function PaymentConfirm({
   orderId: string;
   method: "CASH" | "TRANSFER";
   totalMinor: number;
-  /** Efectivo que cobró el repartidor de Pedilo: se marca cuando te lo entrega. */
+  /** Efectivo que cobró el repartidor de Voyya: se marca cuando te lo entrega. */
   viaCourier?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(

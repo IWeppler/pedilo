@@ -136,9 +136,9 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
     openapi: {
       openapi: "3.1.0",
       info: {
-        title: "Pedilo API",
+        title: "Voyya API",
         version: API_VERSION,
-        description: "API única de Pedilo. Ver docs/SPEC.md y docs/adr/.",
+        description: "API única de Voyya. Ver docs/SPEC.md y docs/adr/.",
       },
       components: {
         securitySchemes: {

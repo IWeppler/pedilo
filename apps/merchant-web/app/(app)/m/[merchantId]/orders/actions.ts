@@ -56,7 +56,7 @@ export async function reportPaymentDifference(merchantId: string, orderId: strin
   return { saved: true };
 }
 
-// --- Reparto con repartidores de Pedilo (ADR 0014) ---
+// --- Reparto con repartidores de Voyya (ADR 0014) ---
 
 function feeFrom(formData: FormData): number | null {
   const fee = parsePesosToMinor(text(formData, "fee"));

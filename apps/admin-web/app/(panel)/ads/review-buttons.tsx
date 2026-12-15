@@ -9,7 +9,7 @@ import { approveBanner, rejectBanner } from "./actions";
 /** Motivos frecuentes: el rechazo tiene que decir qué corregir (ADR 0048). */
 const REASONS = [
   "La imagen tiene poca resolución o se ve pixelada. Subí una foto más nítida de al menos 1080 × 540 px.",
-  "Tiene teléfonos, WhatsApp o links. Sacalos: los pedidos se hacen por Pedilo.",
+  "Tiene teléfonos, WhatsApp o links. Sacalos: los pedidos se hacen por Voyya.",
   "El texto no se lee bien en un celular. Usá menos texto y más grande.",
   "La foto no es de tu comercio o tus productos, o tiene marcas de agua de otros.",
   "El descuento no dice hasta cuándo vale o el precio no coincide con el de tu menú.",

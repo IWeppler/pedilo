@@ -95,7 +95,7 @@ export function getProductTypes() {
 
 /** ¿Se pueden modificar datos operativos (local, horarios, zonas)? */
 export function operationsLocked(status: string): string | null {
-  if (status === "PENDING_REVIEW") return "Tu comercio está en revisión. Vas a poder editar cuando el equipo de Pedilo responda.";
-  if (status === "SUSPENDED") return "Tu comercio está suspendido. Contactá al equipo de Pedilo.";
+  if (status === "PENDING_REVIEW") return "Tu comercio está en revisión. Vas a poder editar cuando el equipo de Voyya responda.";
+  if (status === "SUSPENDED") return "Tu comercio está suspendido. Contactá al equipo de Voyya.";
   return null;
 }

@@ -1562,7 +1562,7 @@ export async function addMerchantCourier(db: Db, merchantId: string, phone: stri
   if (candidates.length !== 1) {
     throw notFound(
       candidates.length === 0
-        ? "No hay un repartidor aprobado de Pedilo con ese teléfono en tu ciudad. Pedile que se registre en la app de repartidores."
+        ? "No hay un repartidor aprobado de Voyya con ese teléfono en tu ciudad. Pedile que se registre en la app de repartidores."
         : "Hay más de un repartidor con ese teléfono: escribilo completo, con la característica.",
     );
   }

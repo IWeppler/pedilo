@@ -102,7 +102,7 @@ export function useMerchantCategories() {
   });
 }
 
-/** Tipos de comida y rubros del inicio, en un único orden administrado por Pedilo. */
+/** Tipos de comida y rubros del inicio, en un único orden administrado por Voyya. */
 export function useHomeCategories() {
   return useQuery({
     queryKey: ["categories", "home"],

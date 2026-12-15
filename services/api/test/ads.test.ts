@@ -111,7 +111,7 @@ describe("banners (ADR 0048)", () => {
     expect((await upload(`${base()}/${bannerId}/image`, await image(1600, 800))).json().error.details.reason).toBe("BANNER_IN_REVIEW");
     expect((await req("GET", "/v1/admin/banners?status=IN_REVIEW", { token: admin })).json().map((b: { id: string }) => b.id)).toEqual([bannerId]);
 
-    const reason = "Tiene un número de WhatsApp: sacalo, los pedidos van por Pedilo.";
+    const reason = "Tiene un número de WhatsApp: sacalo, los pedidos van por Voyya.";
     expect((await req("POST", `/v1/admin/banners/${bannerId}/reject`, { token: admin, payload: { reason: "mal" } })).statusCode).toBe(400);
     const rejected = await req("POST", `/v1/admin/banners/${bannerId}/reject`, { token: admin, payload: { reason } });
     expect(rejected.json()).toMatchObject({ status: "REJECTED", rejectionReason: reason });

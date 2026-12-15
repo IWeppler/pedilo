@@ -194,7 +194,7 @@ function StatusMessage({ merchant, needsCard }: { merchant: MerchantDetail; need
           <AlertTitle>Tu comercio está suspendido</AlertTitle>
           <AlertDescription>
             {merchant.rejectionReason ? `Motivo: ${merchant.rejectionReason}. ` : ""}No aparece en la app ni recibe pedidos nuevos;
-            podés terminar los que tenías en curso. Contactá al equipo de Pedilo.
+            podés terminar los que tenías en curso. Contactá al equipo de Voyya.
           </AlertDescription>
         </Alert>
       );

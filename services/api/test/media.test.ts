@@ -38,7 +38,7 @@ function upload(url: string, token: string, bytes: Buffer, filename = "foto.jpg"
 const phonePhoto = () =>
   sharp({ create: { width: 2000, height: 1500, channels: 3, background: { r: 230, g: 120, b: 40 } } })
     .jpeg()
-    .withExif({ IFD0: { Make: "Pedilo Phone" }, IFD3: { GPSLatitudeRef: "S", GPSLatitude: "30/1 18/1 0/1" } })
+    .withExif({ IFD0: { Make: "Voyya Phone" }, IFD3: { GPSLatitudeRef: "S", GPSLatitude: "30/1 18/1 0/1" } })
     .toBuffer();
 
 /** El path de la foto dentro de `/media/...` (o falla si no es local). */

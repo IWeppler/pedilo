@@ -102,7 +102,7 @@ export function OrderChat({
             </View>
             {m.hidden && (
               <Text style={[styles.hiddenNote, { color: t.muted }]}>
-                Ocultamos un dato de contacto: hablen por acá, así queda todo dentro de Pedilo.
+                Ocultamos un dato de contacto: hablen por acá, así queda todo dentro de Voyya.
               </Text>
             )}
           </View>

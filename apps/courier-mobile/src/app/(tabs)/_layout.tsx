@@ -39,7 +39,7 @@ function LiveUpdates() {
 
 /**
  * Pestañas: Ofertas, En curso y Perfil. Antes de mostrarlas: sin perfil → registro; perfil sin
- * aprobar → «Recibimos tus datos» (no puede ver ofertas hasta que Pedilo lo habilite).
+ * aprobar → «Recibimos tus datos» (no puede ver ofertas hasta que Voyya lo habilite).
  */
 export default function TabsLayout() {
   const t = useTheme();
@@ -47,7 +47,7 @@ export default function TabsLayout() {
   const active = useMyDeliveries("active", me.data?.status === "APPROVED");
 
   if (me.isPending) return <Loading />;
-  if (me.isError) return <ErrorState message="No pudimos conectar con Pedilo. Revisá tu conexión." onRetry={() => void me.refetch()} />;
+  if (me.isError) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void me.refetch()} />;
   if (me.data === null) return <Redirect href="/register" />;
   if (me.data.status !== "APPROVED") return <NotApproved courier={me.data} />;
 
@@ -85,7 +85,7 @@ export default function TabsLayout() {
 
 /**
  * Perfil sin habilitar. Recién enviado (o en revisión) muestra lo que se mandó y se actualiza
- * solo cada 30 s (`useMe`): cuando Pedilo lo aprueba, aparecen las pestañas.
+ * solo cada 30 s (`useMe`): cuando Voyya lo aprueba, aparecen las pestañas.
  */
 function NotApproved({ courier }: { courier: Courier }) {
   const t = useTheme();
@@ -113,7 +113,7 @@ function NotApproved({ courier }: { courier: Courier }) {
           </Text>
           <Text style={[styles.lede, { color: t.muted }]} accessibilityLiveRegion="polite">
             {pending
-              ? "Pedilo los revisa y te habilita para recibir ofertas. No tenés que hacer nada más: cuando te aprueben, esta pantalla cambia sola."
+              ? "Voyya los revisa y te habilita para recibir ofertas. No tenés que hacer nada más: cuando te aprueben, esta pantalla cambia sola."
               : (courier.statusReason ?? "Escribinos para saber más.")}
           </Text>
         </View>

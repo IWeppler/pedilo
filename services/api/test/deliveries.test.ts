@@ -984,7 +984,7 @@ describe("pedir para otra persona", () => {
     await transition(order.id, "ACCEPTED");
     const dispatch = await requestCourier(order.id);
     expect(dispatch.statusCode).toBe(201);
-    // Con repartidor de Pedilo el comercio no ve teléfonos (ADR 0077): llama el repartidor.
+    // Con repartidor de Voyya el comercio no ve teléfonos (ADR 0077): llama el repartidor.
     expect(dispatch.json()).toMatchObject({ customer: { name: "Ana", phone: null }, recipient: { name: recipient.name, phone: null },
       dispatch: { recipient: { name: recipient.name, phone: null } } });
     const { token } = await ctx.tokenFor();

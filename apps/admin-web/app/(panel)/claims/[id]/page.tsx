@@ -14,7 +14,7 @@ import { adminCall } from "@/lib/api";
 
 import { AdminClaimActions } from "./admin-claim-actions";
 
-const ACTOR: Record<string, string> = { CUSTOMER: "Cliente", MERCHANT: "Comercio", ADMIN: "Pedilo", SYSTEM: "Sistema" };
+const ACTOR: Record<string, string> = { CUSTOMER: "Cliente", MERCHANT: "Comercio", ADMIN: "Voyya", SYSTEM: "Sistema" };
 
 export default function AdminClaimPage({ params }: PageProps<"/claims/[id]">) {
   return (

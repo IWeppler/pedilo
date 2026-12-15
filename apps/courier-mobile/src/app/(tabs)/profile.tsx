@@ -168,7 +168,7 @@ export default function ProfileScreen() {
           <Text style={{ color: t.text }}>
             Entregados: {(done.data ?? []).filter((d) => d.status === "DELIVERED").length} · te pagaron {formatARS(earned)}
           </Text>
-          <Text style={{ color: t.muted, fontSize: 12 }}>Lo cobrás directo del comercio: Pedilo solo lo registra.</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>Lo cobrás directo del comercio: Voyya solo lo registra.</Text>
           {(done.data ?? []).map((d) => (
             <View key={d.id} style={{ gap: 4 }}>
               <View style={styles.row}>

@@ -39,7 +39,7 @@ const timeFormat = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-
 
 /**
  * Reclamo del pedido (ADR 0019): abrirlo con motivo, descripción y fotos; ver la propuesta del
- * comercio y aceptarla o no; pedir que intervenga Pedilo. Usa el token de seguimiento.
+ * comercio y aceptarla o no; pedir que intervenga Voyya. Usa el token de seguimiento.
  */
 export function ClaimSection({ orderId, token, orderStatus }: { orderId: string; token: string; orderStatus: string }) {
   const t = useTheme();
@@ -104,7 +104,7 @@ function OpenClaim({ orderId, token, t }: { orderId: string; token: string; t: T
         style={[styles.input, { backgroundColor: t.surface, color: t.text, minHeight: 80 }]}
       />
       <View style={styles.row}>
-        <Text style={{ color: t.text, flex: 1 }}>Es un problema de salud o seguridad (lo revisa Pedilo directamente)</Text>
+        <Text style={{ color: t.text, flex: 1 }}>Es un problema de salud o seguridad (lo revisa Voyya directamente)</Text>
         <Switch value={sensitive} onValueChange={setSensitive} accessibilityLabel="Problema de salud o seguridad" />
       </View>
       {error && <Text style={{ color: t.danger, fontWeight: "600" }}>{error}</Text>}
@@ -228,7 +228,7 @@ function ClaimStatusCard({ orderId, token, claim: c }: { orderId: string; token:
           <TextInput
             value={message}
             onChangeText={setMessage}
-            placeholder={escalating ? "Contale a Pedilo por qué no estás de acuerdo" : "Escribí un mensaje"}
+            placeholder={escalating ? "Contale a Voyya por qué no estás de acuerdo" : "Escribí un mensaje"}
             placeholderTextColor={t.muted}
             accessibilityLabel="Mensaje"
             multiline
@@ -246,7 +246,7 @@ function ClaimStatusCard({ orderId, token, claim: c }: { orderId: string; token:
           </View>
           {c.status === "DISPUTED" && !escalating && (
             <Pressable onPress={() => setEscalating(true)} accessibilityRole="button" hitSlop={8}>
-              <Text style={{ color: t.text, fontWeight: "700", textAlign: "center", textDecorationLine: "underline" }}>No llegamos a un acuerdo: pedir que intervenga Pedilo</Text>
+              <Text style={{ color: t.text, fontWeight: "700", textAlign: "center", textDecorationLine: "underline" }}>No llegamos a un acuerdo: pedir que intervenga Voyya</Text>
             </Pressable>
           )}
         </>

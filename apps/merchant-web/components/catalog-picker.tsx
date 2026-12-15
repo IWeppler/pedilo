@@ -21,7 +21,7 @@ const isBarcode = (q: string) => /^\d{8,14}$/.test(q.trim());
 const sameCode = (a: string, b: string) => a.replace(/^0+/, "") === b.replace(/^0+/, "");
 
 /**
- * Buscar en el catálogo de Pedilo (ADR 0042) al cargar un producto: por nombre, o por código
+ * Buscar en el catálogo de Voyya (ADR 0042) al cargar un producto: por nombre, o por código
  * (un lector de códigos tipea los dígitos y Enter). Elegir una ficha completa el formulario.
  */
 export function CatalogPicker({
@@ -100,7 +100,7 @@ export function CatalogPicker({
   return (
     <div className="grid gap-2">
       <label htmlFor="catalog-search" className="text-sm font-medium">
-        Buscar en el catálogo de Pedilo
+        Buscar en el catálogo de Voyya
       </label>
       <div className="relative max-w-xl">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

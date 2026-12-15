@@ -16,8 +16,8 @@ export default function PlatformPromotionsPage() {
   return (
     <>
       <PageHeader
-        title="Promos de Pedilo"
-        description="Las paga Pedilo: se suman a la del comercio y al comercio se le acredita el descuento en la liquidación."
+        title="Promos de Voyya"
+        description="Las paga Voyya: se suman a la del comercio y al comercio se le acredita el descuento en la liquidación."
         actions={
           <Link href="/promotions/new" className={buttonVariants()}>
             Nueva promo
@@ -38,7 +38,7 @@ export default function PlatformPromotionsPage() {
 async function PromotionsTable() {
   const promotions = await adminCall((api) => api.GET("/v1/admin/platform-promotions"));
   if (promotions.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">Todavía no hay promos de Pedilo.</p>;
+    return <p className="py-6 text-center text-sm text-muted-foreground">Todavía no hay promos de Voyya.</p>;
   }
   return (
     <Table>
@@ -48,7 +48,7 @@ async function PromotionsTable() {
           <TableHead>Tipo</TableHead>
           <TableHead>Alcance</TableHead>
           <TableHead className="text-right">Usos</TableHead>
-          <TableHead className="text-right">Pagado por Pedilo</TableHead>
+          <TableHead className="text-right">Pagado por Voyya</TableHead>
           <TableHead>Estado</TableHead>
           <TableHead className="w-0">
             <span className="sr-only">Acciones</span>

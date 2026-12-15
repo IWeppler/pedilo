@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 import { rateCourier } from "./actions";
 
 /**
- * Calificar al repartidor de Pedilo que hizo el reparto (ADR 0044): estrellas y un comentario
- * opcional que lee solo Pedilo. Una vez, hasta 14 días después.
+ * Calificar al repartidor de Voyya que hizo el reparto (ADR 0044): estrellas y un comentario
+ * opcional que lee solo Voyya. Una vez, hasta 14 días después.
  */
 export function CourierRating({
   merchantId,
@@ -64,7 +64,7 @@ export function CourierRating({
           <Input
             name="comment"
             maxLength={500}
-            placeholder="Comentario para Pedilo (opcional)"
+            placeholder="Comentario para Voyya (opcional)"
             aria-label="Comentario sobre el repartidor"
             className="min-w-48 flex-1"
           />

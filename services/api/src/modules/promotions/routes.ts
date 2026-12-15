@@ -124,7 +124,7 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
   );
 
   // ---------------------------------------------------------------------------
-  // Promos de Pedilo (ADR 0047): solo admin.
+  // Promos de Voyya (ADR 0047): solo admin.
   // ---------------------------------------------------------------------------
 
   app.get(
@@ -133,8 +133,8 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       onRequest: requireAdmin,
       schema: {
         tags: ["promotions"],
-        summary: "Promos de Pedilo",
-        description: "Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Pedilo.",
+        summary: "Promos de Voyya",
+        description: "Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Voyya.",
         security,
         response: { 200: z.array(platformPromotionSchema), ...errorResponses },
       },
@@ -148,8 +148,8 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       onRequest: requireAdmin,
       schema: {
         tags: ["promotions"],
-        summary: "Crear una promo de Pedilo",
-        description: "La paga Pedilo: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.",
+        summary: "Crear una promo de Voyya",
+        description: "La paga Voyya: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.",
         security,
         body: platformPromotionBody,
         response: { 201: platformPromotionSchema, ...errorResponses },
@@ -164,7 +164,7 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       onRequest: requireAdmin,
       schema: {
         tags: ["promotions"],
-        summary: "Editar una promo de Pedilo (todo menos el tipo)",
+        summary: "Editar una promo de Voyya (todo menos el tipo)",
         security,
         params: z.object({ promotionId: z.uuid() }),
         body: platformPromotionBody,
@@ -215,7 +215,7 @@ const platformPromotionSchema = z.object({
   maxRedemptions: z.number().int().nullable(),
   perCustomerLimit: z.number().int().nullable(),
   redemptionsCount: z.number().int(),
-  fundedMinor: z.number().int().describe("Descuento que lleva pagado Pedilo en pedidos vigentes"),
+  fundedMinor: z.number().int().describe("Descuento que lleva pagado Voyya en pedidos vigentes"),
   active: z.boolean(),
   live: z.boolean(),
   createdAt: z.string(),

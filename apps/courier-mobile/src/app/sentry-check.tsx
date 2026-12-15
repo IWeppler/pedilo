@@ -18,7 +18,7 @@ export default function SentryCheckScreen() {
       <Text style={{ color: t.muted }}>Envía un error de prueba a Sentry. No incluye datos de cuenta ni del pedido.</Text>
       <Button
         label={eventId ? "Enviar otro error" : "Enviar error de prueba"}
-        onPress={() => setEventId(Sentry.captureException(new Error("Pedilo mobile Sentry verification"), { tags: { verification: "mobile-onboarding" } }))}
+        onPress={() => setEventId(Sentry.captureException(new Error("Voyya mobile Sentry verification"), { tags: { verification: "mobile-onboarding" } }))}
       />
       {eventId && <Text style={{ color: t.muted }}>Evento enviado: {eventId}</Text>}
     </View>

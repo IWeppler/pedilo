@@ -47,7 +47,7 @@ export default function OffersScreen() {
       setMessage(
         err instanceof ApiError
           ? `No se pudo cambiar tu disponibilidad: ${err.message}`
-          : "No se pudo cambiar tu disponibilidad: no hay conexión con Pedilo. Probá de nuevo.",
+          : "No se pudo cambiar tu disponibilidad: no hay conexión con Voyya. Probá de nuevo.",
       ),
   });
 

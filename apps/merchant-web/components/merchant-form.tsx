@@ -140,7 +140,7 @@ export function MerchantForm({
 
       {fiscalLocked && (
         <p className="text-sm text-muted-foreground">
-          Rubro, razón social y CUIT ya fueron verificados. Para cambiarlos, escribile al equipo de Pedilo.
+          Rubro, razón social y CUIT ya fueron verificados. Para cambiarlos, escribile al equipo de Voyya.
         </p>
       )}
 

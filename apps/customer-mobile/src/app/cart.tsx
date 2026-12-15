@@ -860,12 +860,12 @@ export default function CartScreen() {
               ))}
             {platformDiscount > 0 && quote.data?.platformPromotion && (
               <SummaryRow
-                label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Pedilo)`}
+                label={quote.data.platformPromotion.code ? `Cupón ${quote.data.platformPromotion.code}` : `${quote.data.platformPromotion.title} (Voyya)`}
                 value={`−${formatARSWhole(platformDiscount)}`}
                 tone="success"
               />
             )}
-            {/* Tarifa de Pedilo (ADR 0049): a la vista, nunca escondida en el total. */}
+            {/* Tarifa de Voyya (ADR 0049): a la vista, nunca escondida en el total. */}
             {(quote.data?.serviceFeeMinor ?? 0) > 0 && (
               <SummaryRow label="Tarifa de servicio" value={formatARSWhole(quote.data!.serviceFeeMinor)} />
             )}

@@ -21,7 +21,7 @@ const DEFAULT_CITY_SLUG = "tostado";
 
 /**
  * Alta del perfil de repartidor. Al enviarlo queda en revisión: la app pasa a la pantalla
- * «Recibimos tus datos» (en `(tabs)/_layout`), que cambia sola cuando Pedilo lo aprueba.
+ * «Recibimos tus datos» (en `(tabs)/_layout`), que cambia sola cuando Voyya lo aprueba.
  */
 export default function RegisterScreen() {
   const t = useTheme();
@@ -39,7 +39,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
 
   if (cities.isPending) return <Loading />;
-  if (cities.isError) return <ErrorState message="No pudimos conectar con Pedilo. Revisá tu conexión." onRetry={() => void cities.refetch()} />;
+  if (cities.isError) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void cities.refetch()} />;
 
   const list = cities.data ?? [];
   const fixedCity = list.find((c) => c.slug === DEFAULT_CITY_SLUG) ?? (list.length === 1 ? list[0] : undefined);
@@ -84,7 +84,7 @@ export default function RegisterScreen() {
               Tus datos de repartidor
             </Text>
             <Text style={[styles.lede, { color: t.muted }]}>
-              {fixedCity ? `Para repartir en ${fixedCity.name}. ` : ""}Pedilo los revisa antes de habilitarte.
+              {fixedCity ? `Para repartir en ${fixedCity.name}. ` : ""}Voyya los revisa antes de habilitarte.
             </Text>
           </View>
 

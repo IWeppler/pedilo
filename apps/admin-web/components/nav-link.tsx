@@ -16,7 +16,7 @@ export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/couriers", label: "Repartidores", icon: Bike },
   { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
   { href: "/cancellations", label: "Cancelaciones", icon: Ban },
-  { href: "/promotions", label: "Promos de Pedilo", icon: BadgePercent },
+  { href: "/promotions", label: "Promos de Voyya", icon: BadgePercent },
   { href: "/ads", label: "Moderación publicitaria", icon: Megaphone },
   { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
   { href: "/ai", label: "Uso de IA", icon: Sparkles },

@@ -278,11 +278,11 @@ async function insertDeliveryRating(
   }
 }
 
-/** El cliente califica al repartidor de su pedido (solo con repartidor de Pedilo). */
+/** El cliente califica al repartidor de su pedido (solo con repartidor de Voyya). */
 export async function rateCourierByCustomer(db: Db, orderId: string, userId: string, input: RatingInput, now = new Date()) {
   await getRatableOrder(db, orderId, userId);
   const d = (await deliveryRatingFacts(db, { orderIds: [orderId] })).find((x) => x.courierId);
-  if (!d) throw conflict("Este pedido no lo llevó un repartidor de Pedilo", { reason: "NO_COURIER" });
+  if (!d) throw conflict("Este pedido no lo llevó un repartidor de Voyya", { reason: "NO_COURIER" });
   return insertDeliveryRating(db, DeliveryRatingKind.COURIER_BY_CUSTOMER, d, userId, input, now);
 }
 

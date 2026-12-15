@@ -37,7 +37,7 @@ const claimSchema = z.object({
   merchant: z.object({ id: z.uuid(), name: z.string() }),
   reason: reasonSchema,
   description: z.string(),
-  sensitive: z.boolean().describe("Salud o seguridad: lo gestiona Pedilo directamente"),
+  sensitive: z.boolean().describe("Salud o seguridad: lo gestiona Voyya directamente"),
   status: statusSchema,
   merchantDueAt: z.string().describe("Hasta cuándo el comercio puede proponer; después se escala solo"),
   proposal: z
@@ -92,7 +92,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
         tags: ["claims"],
         summary: "Abrir un reclamo",
         description:
-          "Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Pedilo. " +
+          "Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Voyya. " +
           "409 NOT_CLAIMABLE, CLAIM_WINDOW_CLOSED o CLAIM_EXISTS.",
         headers: tokenHeaders,
         params: orderParams,
@@ -159,7 +159,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
     {
       schema: {
         tags: ["claims"],
-        summary: "Pedir que intervenga Pedilo",
+        summary: "Pedir que intervenga Voyya",
         headers: tokenHeaders,
         params: orderParams,
         body: z.object({ comment: z.string().trim().min(5).max(500) }),
@@ -255,7 +255,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
       schema: {
         tags: ["claims"],
         summary: "Registrar que se hizo la devolución acordada",
-        description: "Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Pedilo con un asiento compensatorio.",
+        description: "Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Voyya con un asiento compensatorio.",
         security,
         params: merchantClaimParams,
         body: z.object({ note: z.string().trim().max(300).nullable().optional() }).nullish(),
@@ -336,7 +336,7 @@ export const claimRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: stri
     "/admin/claims/:claimId/messages",
     {
       onRequest: requireAdmin,
-      schema: { tags: ["claims"], summary: "Mensaje de Pedilo", security, params: z.object({ claimId: z.uuid() }), body: message, response: { 200: claimSchema, ...errorResponses } },
+      schema: { tags: ["claims"], summary: "Mensaje de Voyya", security, params: z.object({ claimId: z.uuid() }), body: message, response: { 200: claimSchema, ...errorResponses } },
     },
     (request) => adminMessage(db, request.params.claimId, request.body.body, authOf(request).userId),
   );

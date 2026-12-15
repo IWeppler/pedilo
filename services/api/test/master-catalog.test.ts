@@ -112,7 +112,7 @@ describe("catálogo maestro (ADR 0042)", () => {
     const res = await useImage(COCA.barcode);
     expect(res.statusCode).toBe(200);
     const imageUrl: string = res.json().imageUrl;
-    // Nunca el link de la cadena: una foto propia, servida por Pedilo.
+    // Nunca el link de la cadena: una foto propia, servida por Voyya.
     expect(imageUrl).toMatch(new RegExp(`^/media/merchants/${merchantId}/product-${productId}-[0-9a-f]{12}\\.webp$`));
     expect(fake.calls).toContain(`image:${COCA.imageUrl}`);
     const file = await ctx.app.inject({ method: "GET", url: imageUrl });

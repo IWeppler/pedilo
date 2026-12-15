@@ -1,4 +1,4 @@
-# Pedilo
+# Voyya
 
 Marketplace multirrubro para localidades del interior argentino. La especificación vigente está en [`docs/SPEC.md`](docs/SPEC.md).
 

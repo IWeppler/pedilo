@@ -54,13 +54,13 @@ export const CommissionEntryKind = {
   ACCRUED: "ACCRUED",
   /** Corrección manual de un admin (positiva o negativa), con motivo. Nunca se borran asientos. */
   ADJUSTMENT: "ADJUSTMENT",
-  /** Crédito por una promo de Pedilo (ADR 0047): negativo, uno por pedido. */
+  /** Crédito por una promo de Voyya (ADR 0047): negativo, uno por pedido. */
   PROMO_CREDIT: "PROMO_CREDIT",
   /** Cargo por publicidad (banner aprobado, ADR 0048): positivo, sin pedido. */
   AD_FEE: "AD_FEE",
   /**
    * Tarifa de servicio que el cliente pagó en efectivo o por transferencia (ADR 0049): la cobró el
-   * comercio y se la debe a Pedilo. Positivo, uno por pedido. Con tarjeta la retiene el split.
+   * comercio y se la debe a Voyya. Positivo, uno por pedido. Con tarjeta la retiene el split.
    */
   SERVICE_FEE: "SERVICE_FEE",
 } as const;
@@ -79,7 +79,7 @@ export const commissionEntries = pgTable(
       .references(() => merchants.id, { onDelete: "restrict" }),
     orderId: uuid("order_id").references(() => orders.id, { onDelete: "restrict" }),
     kind: text("kind").$type<CommissionEntryKind>().notNull(),
-    /** Positivo = el comercio le debe a Pedilo; negativo = crédito a favor del comercio. */
+    /** Positivo = el comercio le debe a Voyya; negativo = crédito a favor del comercio. */
     amountMinor: integer("amount_minor").notNull(),
     description: text("description").notNull(),
     createdBy: uuid("created_by"),
@@ -88,7 +88,7 @@ export const commissionEntries = pgTable(
   (t) => [
     // Un pedido devenga una sola vez, aunque la transición se reintente.
     uniqueIndex("commission_entries_accrued_unique").on(t.orderId).where(sql`${t.kind} = 'ACCRUED'`),
-    // Crédito por la promo de Pedilo del pedido (ADR 0047): uno por pedido.
+    // Crédito por la promo de Voyya del pedido (ADR 0047): uno por pedido.
     uniqueIndex("commission_entries_promo_credit_unique").on(t.orderId).where(sql`${t.kind} = 'PROMO_CREDIT'`),
     // Tarifa de servicio cobrada por el comercio (ADR 0049): una por pedido.
     uniqueIndex("commission_entries_service_fee_unique").on(t.orderId).where(sql`${t.kind} = 'SERVICE_FEE'`),
@@ -146,7 +146,7 @@ export const settlementAllocations = pgTable(
 export const SettlementPaymentMethod = { TRANSFER: "TRANSFER", CASH: "CASH", OTHER: "OTHER", MERCADO_PAGO: "MERCADO_PAGO" } as const;
 export type SettlementPaymentMethod = (typeof SettlementPaymentMethod)[keyof typeof SettlementPaymentMethod];
 
-/** Pagos del comercio a Pedilo contra una liquidación. Parciales permitidos; nunca más que lo adeudado. */
+/** Pagos del comercio a Voyya contra una liquidación. Parciales permitidos; nunca más que lo adeudado. */
 export const settlementPayments = pgTable(
   "settlement_payments",
   {
@@ -226,7 +226,7 @@ export const BillingCheckoutStatus = { PENDING: "PENDING", APPROVED: "APPROVED" 
 export type BillingCheckoutStatus = (typeof BillingCheckoutStatus)[keyof typeof BillingCheckoutStatus];
 
 /**
- * Pago del comercio a Pedilo con link de Mercado Pago (ADR 0068): cubre todo lo pendiente. Al
+ * Pago del comercio a Voyya con link de Mercado Pago (ADR 0068): cubre todo lo pendiente. Al
  * aprobarse se reparte de lo más viejo a lo más nuevo entre cuotas y liquidaciones. Lo que sobra
  * (si el admin registró otro pago mientras tanto) queda en `unallocated_minor` para devolverlo.
  */

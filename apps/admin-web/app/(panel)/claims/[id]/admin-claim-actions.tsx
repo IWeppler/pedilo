@@ -19,7 +19,7 @@ export function AdminClaimActions({ claimId, canResolve, canClose }: { claimId: 
       {(canResolve || canClose) && (
         <Card>
           <CardHeader>
-            <CardTitle>Decisión de Pedilo</CardTitle>
+            <CardTitle>Decisión de Voyya</CardTitle>
             <CardDescription>
               No mueve dinero: si corresponde una devolución, coordinala con el comercio. Casos de salud, fraude o denuncias: derivar a quien corresponda.
             </CardDescription>
@@ -61,7 +61,7 @@ export function AdminClaimActions({ claimId, canResolve, canClose }: { claimId: 
         </Card>
       )}
       <form key={formKey(msgState.values)} action={message} className="flex flex-wrap items-center gap-2 text-sm">
-        <Input name="body" required maxLength={1000} placeholder="Mensaje de Pedilo (lo ven cliente y comercio)" className="w-96" />
+        <Input name="body" required maxLength={1000} placeholder="Mensaje de Voyya (lo ven cliente y comercio)" className="w-96" />
         <SubmitButton pendingText="Enviando…">Enviar</SubmitButton>
         {msgState.message && <p className="w-full text-xs text-destructive">{msgState.message}</p>}
       </form>

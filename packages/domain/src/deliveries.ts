@@ -8,7 +8,7 @@ import { defineStateMachine } from "./state-machine";
  */
 
 export const DeliverySource = {
-  /** Creado a partir de un pedido de Pedilo (único caso habilitado en el MVP). */
+  /** Creado a partir de un pedido de Voyya (único caso habilitado en el MVP). */
   ORDER: "ORDER",
   /** Solicitado por un comercio para una venta de otro canal (posterior al MVP). */
   MERCHANT_REQUEST: "MERCHANT_REQUEST",

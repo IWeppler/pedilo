@@ -47,7 +47,7 @@ export function Team({ merchantId, couriers }: { merchantId: string; couriers: T
           <SubmitButton pendingText="Sumando…">Sumar</SubmitButton>
         </div>
         <p id="team-phone-hint" className="text-xs text-muted-foreground">
-          Tiene que tener la app de repartidores de Pedilo, aprobada.
+          Tiene que tener la app de repartidores de Voyya, aprobada.
         </p>
         {state.message && <p className="text-xs text-destructive">{state.message}</p>}
       </form>

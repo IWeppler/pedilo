@@ -6679,7 +6679,7 @@ export interface paths {
                             schedulingEnabled: boolean;
                             /** @description Todas las sucursales activas de esta ciudad requieren pedidos programados */
                             scheduledOnly: boolean;
-                            /** @description Aprobado en los últimos 30 días: «Nuevo en Pedilo» */
+                            /** @description Aprobado en los últimos 30 días: «Nuevo en Voyya» */
                             isNew: boolean;
                             /** @description Rubro de comida: entra en «Platos para probar» (ADR 0073) */
                             food: boolean;
@@ -19571,7 +19571,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
+                                 * @description PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
                                 kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
@@ -20190,7 +20190,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
+                                 * @description PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
                                 kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
@@ -20440,7 +20440,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
+                                 * @description PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
                                 kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
@@ -20689,7 +20689,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /**
-                                 * @description PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
+                                 * @description PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)
                                  * @enum {string}
                                  */
                                 kind: "ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE";
@@ -20965,9 +20965,9 @@ export interface paths {
                                 subtotalMinor: number;
                                 /** @description Descuento de una promo del comercio (ADR 0030) */
                                 discountMinor: number;
-                                /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                                /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                                 platformDiscountMinor: number;
-                                /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                                /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                                 platformPromotion: {
                                     title: string;
                                     label: string;
@@ -20983,7 +20983,7 @@ export interface paths {
                                     freeDelivery: boolean;
                                 } | null;
                                 deliveryFeeMinor: number;
-                                /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                                /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                                 serviceFeeMinor: number;
                                 /** @description subtotal − descuentos + envío + tarifa de servicio */
                                 totalMinor: number;
@@ -21298,9 +21298,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -21316,7 +21316,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -21374,7 +21374,7 @@ export interface paths {
                                     open: boolean;
                                     unread: number;
                                 } | null;
-                                /** @description Con el repartidor de Pedilo, desde que lo toma */
+                                /** @description Con el repartidor de Voyya, desde que lo toma */
                                 courier: {
                                     open: boolean;
                                     unread: number;
@@ -21532,10 +21532,10 @@ export interface paths {
                         "application/json": {
                             subtotalMinor: number;
                             discountMinor: number;
-                            /** @description Descuento de la promo de Pedilo (ADR 0047) */
+                            /** @description Descuento de la promo de Voyya (ADR 0047) */
                             platformDiscountMinor: number;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             totalMinor: number;
                             /** @description `freeDelivery`: el descuento del comercio es el envío */
@@ -21696,7 +21696,7 @@ export interface paths {
                             ratableUntil: string | null;
                             /** @description Estrellas que le diste al repartidor (ADR 0044) */
                             courierRating: number | null;
-                            /** @description Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Pedilo */
+                            /** @description Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Voyya */
                             courierRatableUntil: string | null;
                             /** @enum {string} */
                             status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
@@ -21910,9 +21910,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -21928,7 +21928,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -21986,7 +21986,7 @@ export interface paths {
                                     open: boolean;
                                     unread: number;
                                 } | null;
-                                /** @description Con el repartidor de Pedilo, desde que lo toma */
+                                /** @description Con el repartidor de Voyya, desde que lo toma */
                                 courier: {
                                     open: boolean;
                                     unread: number;
@@ -22465,7 +22465,7 @@ export interface paths {
         put?: never;
         /**
          * Cancelar un pedido en curso a pedido del comercio
-         * @description Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). Se busca por comercio y código. Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.
+         * @description Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Voyya (ADR 0038). Se busca por comercio y código. Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.
          */
         post: {
             parameters: {
@@ -22564,9 +22564,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -22582,7 +22582,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -22974,9 +22974,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -22992,7 +22992,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -23239,9 +23239,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -23257,7 +23257,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -23302,7 +23302,7 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
-                            /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
+                            /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
                             commission: {
                                 amountMinor: number;
                                 basisMinor: number;
@@ -23312,7 +23312,7 @@ export interface paths {
                                 capMinor: number | null;
                                 capApplied: boolean;
                             } | null;
-                            /** @description Reparto con repartidor de Pedilo (ADR 0014), si se pidió */
+                            /** @description Reparto con repartidor de Voyya (ADR 0014), si se pidió */
                             dispatch: {
                                 /** Format: uuid */
                                 id: string;
@@ -23601,9 +23601,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -23619,7 +23619,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -23664,7 +23664,7 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
-                            /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
+                            /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
                             commission: {
                                 amountMinor: number;
                                 basisMinor: number;
@@ -24153,9 +24153,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -24171,7 +24171,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -24216,7 +24216,7 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
-                            /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
+                            /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
                             commission: {
                                 amountMinor: number;
                                 basisMinor: number;
@@ -24337,7 +24337,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pedir un repartidor de Pedilo para un pedido con envío
+         * Pedir un repartidor de Voyya para un pedido con envío
          * @description Crea el reparto y publica la oferta a los repartidores de la ciudad. Tarifa sugerida: el costo de envío del pedido. 409 NOT_DELIVERY, INVALID_STATUS (antes de aceptar o ya salió) o DELIVERY_EXISTS.
          */
         post: {
@@ -24443,9 +24443,9 @@ export interface paths {
                             subtotalMinor: number;
                             /** @description Descuento de una promo del comercio (ADR 0030) */
                             discountMinor: number;
-                            /** @description Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio */
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
                             platformDiscountMinor: number;
-                            /** @description Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
                             platformPromotion: {
                                 title: string;
                                 label: string;
@@ -24461,7 +24461,7 @@ export interface paths {
                                 freeDelivery: boolean;
                             } | null;
                             deliveryFeeMinor: number;
-                            /** @description Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra */
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
                             serviceFeeMinor: number;
                             /** @description subtotal − descuentos + envío + tarifa de servicio */
                             totalMinor: number;
@@ -24506,7 +24506,7 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
-                            /** @description Comisión Pedilo congelada al crear el pedido (ADR 0012) */
+                            /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
                             commission: {
                                 amountMinor: number;
                                 basisMinor: number;
@@ -24516,7 +24516,7 @@ export interface paths {
                                 capMinor: number | null;
                                 capApplied: boolean;
                             } | null;
-                            /** @description Reparto con repartidor de Pedilo (ADR 0014), si se pidió */
+                            /** @description Reparto con repartidor de Voyya (ADR 0014), si se pidió */
                             dispatch: {
                                 /** Format: uuid */
                                 id: string;
@@ -25527,8 +25527,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Promos de Pedilo
-         * @description Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Pedilo.
+         * Promos de Voyya
+         * @description Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Voyya.
          */
         get: {
             parameters: {
@@ -25572,7 +25572,7 @@ export interface paths {
                             maxRedemptions: number | null;
                             perCustomerLimit: number | null;
                             redemptionsCount: number;
-                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            /** @description Descuento que lleva pagado Voyya en pedidos vigentes */
                             fundedMinor: number;
                             active: boolean;
                             live: boolean;
@@ -25674,8 +25674,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Crear una promo de Pedilo
-         * @description La paga Pedilo: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.
+         * Crear una promo de Voyya
+         * @description La paga Voyya: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.
          */
         post: {
             parameters: {
@@ -25743,7 +25743,7 @@ export interface paths {
                             maxRedemptions: number | null;
                             perCustomerLimit: number | null;
                             redemptionsCount: number;
-                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            /** @description Descuento que lleva pagado Voyya en pedidos vigentes */
                             fundedMinor: number;
                             active: boolean;
                             live: boolean;
@@ -25857,7 +25857,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Editar una promo de Pedilo (todo menos el tipo) */
+        /** Editar una promo de Voyya (todo menos el tipo) */
         put: {
             parameters: {
                 query?: never;
@@ -25926,7 +25926,7 @@ export interface paths {
                             maxRedemptions: number | null;
                             perCustomerLimit: number | null;
                             redemptionsCount: number;
-                            /** @description Descuento que lleva pagado Pedilo en pedidos vigentes */
+                            /** @description Descuento que lleva pagado Voyya en pedidos vigentes */
                             fundedMinor: number;
                             active: boolean;
                             live: boolean;
@@ -28812,7 +28812,7 @@ export interface paths {
         put?: never;
         /**
          * Calificar el comercio de un pedido
-         * @description Solo quien hizo el pedido, una vez, con el pedido entregado o retirado y dentro de los 14 días (ADR 0031). 409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Pedilo.
+         * @description Solo quien hizo el pedido, una vez, con el pedido entregado o retirado y dentro de los 14 días (ADR 0031). 409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Voyya.
          */
         post: {
             parameters: {
@@ -28955,7 +28955,7 @@ export interface paths {
         put?: never;
         /**
          * Calificar al repartidor de un pedido
-         * @description Solo quien hizo el pedido, con el pedido entregado por un repartidor de Pedilo. 409 ORDER_NOT_COMPLETED o NO_COURIER, además de 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Pedilo.
+         * @description Solo quien hizo el pedido, con el pedido entregado por un repartidor de Voyya. 409 ORDER_NOT_COMPLETED o NO_COURIER, además de 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Voyya.
          */
         post: {
             parameters: {
@@ -29098,7 +29098,7 @@ export interface paths {
         put?: never;
         /**
          * Calificar al repartidor de un reparto del comercio
-         * @description Con el reparto entregado o fallido. 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Pedilo.
+         * @description Con el reparto entregado o fallido. 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Voyya.
          */
         post: {
             parameters: {
@@ -29717,7 +29717,7 @@ export interface paths {
                                 /** @enum {string} */
                                 reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                                 description: string;
-                                /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                                /** @description Salud o seguridad: lo gestiona Voyya directamente */
                                 sensitive: boolean;
                                 /** @enum {string} */
                                 status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -29844,7 +29844,7 @@ export interface paths {
         put?: never;
         /**
          * Abrir un reclamo
-         * @description Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Pedilo. 409 NOT_CLAIMABLE, CLAIM_WINDOW_CLOSED o CLAIM_EXISTS.
+         * @description Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Voyya. 409 NOT_CLAIMABLE, CLAIM_WINDOW_CLOSED o CLAIM_EXISTS.
          */
         post: {
             parameters: {
@@ -29888,7 +29888,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -30062,7 +30062,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -30242,7 +30242,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -30380,7 +30380,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pedir que intervenga Pedilo */
+        /** Pedir que intervenga Voyya */
         post: {
             parameters: {
                 query?: never;
@@ -30420,7 +30420,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -30598,7 +30598,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -30768,7 +30768,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -31089,7 +31089,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -31274,7 +31274,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -31414,7 +31414,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar que se hizo la devolución acordada
-         * @description Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Pedilo con un asiento compensatorio.
+         * @description Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Voyya con un asiento compensatorio.
          */
         post: {
             parameters: {
@@ -31454,7 +31454,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -31631,7 +31631,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -31799,7 +31799,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -32117,7 +32117,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -32300,7 +32300,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -32438,7 +32438,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mensaje de Pedilo */
+        /** Mensaje de Voyya */
         post: {
             parameters: {
                 query?: never;
@@ -32476,7 +32476,7 @@ export interface paths {
                             /** @enum {string} */
                             reason: "MISSING_ITEM" | "WRONG_ITEM" | "QUALITY" | "DELAY" | "NOT_DELIVERED" | "WRONG_CHARGE";
                             description: string;
-                            /** @description Salud o seguridad: lo gestiona Pedilo directamente */
+                            /** @description Salud o seguridad: lo gestiona Voyya directamente */
                             sensitive: boolean;
                             /** @enum {string} */
                             status: "OPEN" | "MERCHANT_REVIEW" | "AGREED_REFUND" | "PAYMENT_REFUND_PENDING" | "RESOLVED" | "DISPUTED" | "ESCALATED" | "CLOSED";
@@ -33813,7 +33813,7 @@ export interface paths {
         };
         /**
          * Ganancias del comercio por día y acumuladas
-         * @description Ventas de pedidos completados, comisión Pedilo y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.
+         * @description Ventas de pedidos completados, comisión Voyya y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.
          */
         get: {
             parameters: {
@@ -33847,7 +33847,7 @@ export interface paths {
                                 salesMinor: number;
                                 /** @description Parte de las ventas que corresponde a envíos */
                                 deliveryFeesMinor: number;
-                                /** @description Comisión Pedilo del período (devengos y ajustes del ledger) */
+                                /** @description Comisión Voyya del período (devengos y ajustes del ledger) */
                                 commissionMinor: number;
                                 /** @description Devuelto a clientes en reclamos */
                                 refundsMinor: number;
@@ -33863,7 +33863,7 @@ export interface paths {
                                 salesMinor: number;
                                 /** @description Parte de las ventas que corresponde a envíos */
                                 deliveryFeesMinor: number;
-                                /** @description Comisión Pedilo del período (devengos y ajustes del ledger) */
+                                /** @description Comisión Voyya del período (devengos y ajustes del ledger) */
                                 commissionMinor: number;
                                 /** @description Devuelto a clientes en reclamos */
                                 refundsMinor: number;
@@ -35834,7 +35834,7 @@ export interface paths {
                             promotions: {
                                 /** @description Descuentos que pagó el comercio */
                                 merchantDiscountMinor: number;
-                                /** @description Descuentos que pagó Pedilo (crédito en la liquidación) */
+                                /** @description Descuentos que pagó Voyya (crédito en la liquidación) */
                                 platformDiscountMinor: number;
                                 couponOrders: number;
                                 couponSalesMinor: number;

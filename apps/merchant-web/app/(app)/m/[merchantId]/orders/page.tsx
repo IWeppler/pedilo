@@ -301,7 +301,7 @@ async function Orders({
 // Card
 // ---------------------------------------------------------------------------
 
-/** Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). */
+/** Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Voyya (ADR 0038). */
 const CANCEL_WINDOW_MS = 5 * 60 * 1000;
 function cancelWindowClosed(o: Order): boolean {
   const accepted = o.events.find((e) => e.toStatus === "ACCEPTED");
@@ -326,7 +326,7 @@ const PAYMENT_LABELS: Record<Order["paymentMethod"], string> = {
 function PaymentChip({ o }: { o: Order }) {
   const paid = o.paymentStatus === "APPROVED";
   const pending = o.paymentStatus === "PENDING";
-  // El efectivo lo cobra el repartidor de Pedilo y te lo trae: se dice acá y en ningún otro lado.
+  // El efectivo lo cobra el repartidor de Voyya y te lo trae: se dice acá y en ningún otro lado.
   const courierCollects = pending && o.paymentMethod === "CASH" && (o.dispatch?.cashToCollectMinor ?? 0) > 0;
   const label: Record<Order["paymentMethod"], [paid: string, pending: string]> =
     {
@@ -419,7 +419,7 @@ function OrderCard({
   const due = scheduleDue(o);
   const kitchen = tone === "accepted" || tone === "preparing";
 
-  // Con repartidor de Pedilo, salida y entrega las marca su app (ADR 0014).
+  // Con repartidor de Voyya, salida y entrega las marca su app (ADR 0014).
   const allActions = merchantOrderActions(o.status, o.fulfillmentType).filter(
     (a) => !o.dispatch || !BY_COURIER.includes(a.to),
   );
@@ -537,7 +537,7 @@ function OrderCard({
 
         {/* Cliente y destino: la dirección es lo que se mira al despachar. */}
         <div className="grid gap-0.5 text-xs">
-          {/* El teléfono llega solo con un envío en curso sin repartidor de Pedilo (cadete propio, ADR 0077). */}
+          {/* El teléfono llega solo con un envío en curso sin repartidor de Voyya (cadete propio, ADR 0077). */}
           <p>
             <span className="font-medium">{o.customer.name}</span>
             {o.customer.phone && (
@@ -641,7 +641,7 @@ function OrderCard({
 
 /**
  * Cuándo el efectivo ya puede estar en la mano del comercio: al retirar el cliente, en el envío
- * propio cuando sale o se entrega, y con un repartidor de Pedilo recién cuando volvió de entregar.
+ * propio cuando sale o se entrega, y con un repartidor de Voyya recién cuando volvió de entregar.
  */
 function cashInHand(o: Order): boolean {
   if (o.dispatch?.courier) return o.status === "DELIVERED";
@@ -694,8 +694,8 @@ function PaymentDetails({ o }: { o: Order }) {
           {o.platformDiscountMinor > 0 && (
             <li className="flex justify-between gap-3">
               <span>
-                {o.platformPromotion?.title ?? "Promo"} de Pedilo (te la
-                acredita Pedilo)
+                {o.platformPromotion?.title ?? "Promo"} de Voyya (te la
+                acredita Voyya)
               </span>
               <span className="tabular-nums">
                 −{formatARS(o.platformDiscountMinor)}
@@ -713,7 +713,7 @@ function PaymentDetails({ o }: { o: Order }) {
           {o.serviceFeeMinor > 0 && (
             <li className="flex justify-between gap-3">
               <span>
-                Tarifa de servicio (es de Pedilo
+                Tarifa de servicio (es de Voyya
                 {o.paymentMethod === "MERCADO_PAGO"
                   ? ", ya la retuvo Mercado Pago"
                   : ": va a tu liquidación"}
@@ -758,7 +758,7 @@ function PaymentDetails({ o }: { o: Order }) {
         )}
         {o.commission && (
           <p>
-            Comisión Pedilo {formatARS(o.commission.amountMinor)}
+            Comisión Voyya {formatARS(o.commission.amountMinor)}
             {o.commission.capApplied && " (tope del rubro)"} · se suma al
             completar el pedido
           </p>

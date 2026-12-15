@@ -5,7 +5,7 @@ import { defineStateMachine } from "./state-machine";
 export const MerchantStatus = {
   /** Recién registrado: el comercio completa datos, sucursal, horarios y zonas. */
   DRAFT: "DRAFT",
-  /** Enviado a revisión: lo revisa el equipo de Pedilo. No se edita mientras tanto. */
+  /** Enviado a revisión: lo revisa el equipo de Voyya. No se edita mientras tanto. */
   PENDING_REVIEW: "PENDING_REVIEW",
   APPROVED: "APPROVED",
   /** Rechazado con motivo: el comercio corrige y vuelve a enviar. */

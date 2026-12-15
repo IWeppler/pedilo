@@ -146,11 +146,11 @@ export interface OrderDto {
   /** Promo aplicada: título, «20% off» y el código si fue un cupón. */
   /** `freeDelivery`: el descuento del comercio es el envío. */
   promotion: { title: string; label: string; code: string | null; freeDelivery: boolean } | null;
-  /** Promo de Pedilo (ADR 0047): se suma a la del comercio; la paga Pedilo. */
+  /** Promo de Voyya (ADR 0047): se suma a la del comercio; la paga Voyya. */
   platformDiscountMinor: number;
   platformPromotion: { title: string; label: string; code: string | null } | null;
   deliveryFeeMinor: number;
-  /** Tarifa de servicio de Pedilo (ADR 0049); 0 en pedidos anteriores o durante el piloto. */
+  /** Tarifa de servicio de Voyya (ADR 0049); 0 en pedidos anteriores o durante el piloto. */
   serviceFeeMinor: number;
   totalMinor: number;
   events: Array<{ fromStatus: OrderStatus | null; toStatus: OrderStatus; actorType: OrderActorType; reason: string | null; createdAt: string }>;
@@ -168,7 +168,7 @@ export interface OrderDto {
   paymentConfirmedAt: string | null;
   /** Comprobante de la transferencia que subió el cliente (opcional, ADR 0043). */
   transferReceipt: { url: string; uploadedAt: string } | null;
-  /** Comisión Pedilo congelada al crear (ADR 0012). Solo la ven el comercio y el admin. */
+  /** Comisión Voyya congelada al crear (ADR 0012). Solo la ven el comercio y el admin. */
   commission: {
     amountMinor: number;
     basisMinor: number;
@@ -564,7 +564,7 @@ export async function createOrder(
   }
 
   // Promo del comercio (ADR 0030): la mejor oferta o el cupón. Un cupón inválido corta acá. Si el
-  // código es de Pedilo, el comercio aplica solo su oferta y el cupón va a la promo de Pedilo.
+  // código es de Voyya, el comercio aplica solo su oferta y el cupón va a la promo de Voyya.
   const platformCode = await isPlatformCouponCode(db, input.couponCode);
   const { applied: promo } = await resolveOrderPromotion(db, {
     merchantId: merchant.id,
@@ -577,9 +577,9 @@ export async function createOrder(
   });
   const discountMinor = promo?.discountMinor ?? 0;
   // Envío gratis del comercio: cubre el envío, no los productos (no toca la comisión ni la base de
-  // la promo de Pedilo, y Pedilo no regala un envío que ya regaló el comercio).
+  // la promo de Voyya, y Voyya no regala un envío que ya regaló el comercio).
   const merchantSplit = splitMerchantDiscount(promo?.discountType, discountMinor);
-  // Promo de Pedilo (ADR 0047), encima de la del comercio.
+  // Promo de Voyya (ADR 0047), encima de la del comercio.
   const platformPromo = await resolvePlatformPromotion(db, {
     merchantId: merchant.id,
     cityId: branch.cityId,
@@ -593,7 +593,7 @@ export async function createOrder(
     now,
   });
   const platformDiscountMinor = platformPromo?.discountMinor ?? 0;
-  // Tarifa de servicio (ADR 0049): la paga el cliente y es de Pedilo. No entra en la comisión.
+  // Tarifa de servicio (ADR 0049): la paga el cliente y es de Voyya. No entra en la comisión.
   const serviceFeeMinor = await currentServiceFee(db, now);
   const totalMinor = subtotalMinor - discountMinor - platformDiscountMinor + deliveryFeeMinor + serviceFeeMinor;
   if (paymentMethod === PaymentMethod.CASH && input.cashPaysWithMinor != null && input.cashPaysWithMinor < totalMinor) {
@@ -778,7 +778,7 @@ export interface OrderQuote {
   totalMinor: number;
   /** `freeDelivery`: el descuento es el envío (el cliente lo ve tachado). */
   promotion: { title: string; label: string; code: string | null; freeDelivery: boolean } | null;
-  /** Promo de Pedilo (ADR 0047), encima de la del comercio. */
+  /** Promo de Voyya (ADR 0047), encima de la del comercio. */
   platformPromotion: { title: string; label: string; code: string | null } | null;
   /** Ingresó un cupón válido, pero la oferta vigente descuenta más: se aplica la oferta. */
   couponOutdone: boolean;
@@ -960,7 +960,7 @@ export interface OrderClaimSummary {
   paymentMethod: PaymentMethod;
   subtotalMinor: number;
   totalMinor: number;
-  /** Tarifa de servicio de Pedilo (ADR 0049): con tarjeta va en el split. */
+  /** Tarifa de servicio de Voyya (ADR 0049): con tarjeta va en el split. */
   serviceFeeMinor: number;
   /** Cuándo llegó a su estado final (null si sigue en curso). */
   finishedAt: Date | null;
@@ -1168,7 +1168,7 @@ export async function cancelOrderByCustomer(
  * Lo que ve el comercio del contacto del cliente (ADR 0077). El teléfono queda oculto, para que el
  * comercio y el cliente hablen por el chat y el pedido no se arregle por fuera. Solo se muestra el
  * teléfono de quien recibe mientras un pedido con envío está en curso y no lo tiene un repartidor
- * de Pedilo: lo necesita el cadete propio del comercio. Con repartidor de Pedilo, el teléfono le
+ * de Voyya: lo necesita el cadete propio del comercio. Con repartidor de Voyya, el teléfono le
  * llega a él en su app (ADR 0064).
  */
 export type MerchantView<T extends OrderDto> = Omit<T, "customer" | "recipient"> & {
@@ -1177,7 +1177,7 @@ export type MerchantView<T extends OrderDto> = Omit<T, "customer" | "recipient">
 };
 
 export function merchantContactView<T extends OrderDto>(o: T, dispatch: DeliveryDto | null): MerchantView<T> {
-  // Con un reparto de Pedilo pedido, el que llama al cliente es el repartidor, no el comercio.
+  // Con un reparto de Voyya pedido, el que llama al cliente es el repartidor, no el comercio.
   const ownCourier = o.fulfillmentType === FulfillmentType.DELIVERY && !isOrderFinal(o.status) && !dispatch;
   return {
     ...o,
@@ -1261,7 +1261,7 @@ export async function transitionMerchantOrder(
     }
     if (action.needsReason && !reason?.trim()) throw badRequest("Indicá el motivo (lo ve el cliente)", { field: "reason" });
     if (to === OrderStatus.CANCELLED) {
-      // Control de fugas (ADR 0038): pasados unos minutos de aceptado, solo cancela Pedilo.
+      // Control de fugas (ADR 0038): pasados unos minutos de aceptado, solo cancela Voyya.
       const [accepted] = await tx
         .select({ createdAt: orderEvents.createdAt })
         .from(orderEvents)
@@ -1391,7 +1391,7 @@ async function applyTransition(
   // El pedido no siguió: el uso de la promo vuelve al cupo (ADR 0030).
   if (RELEASES_SLOT.includes(to) && row.promotionId) await reverseOrderPromotion(tx, row.id);
   if (RELEASES_SLOT.includes(to) && row.platformPromotionId) await reversePlatformPromotion(tx, row.id);
-  // Promo de Pedilo (ADR 0047): el descuento se le acredita al comercio, pague como pague el cliente.
+  // Promo de Voyya (ADR 0047): el descuento se le acredita al comercio, pague como pague el cliente.
   if (to === OrderStatus.PICKED_UP || to === OrderStatus.DELIVERED) await creditPlatformPromotion(tx, updated!);
   if (refundDigital) {
     for (const listener of paidCancelListeners) await listener(tx, { orderId: row.id, reason: actor.reason ?? `Pedido ${to.toLowerCase()}` });
@@ -1511,7 +1511,7 @@ async function enqueueStatusPush(
   });
 }
 
-/** Estados del pedido que, con un repartidor de Pedilo, los mueve el reparto y no el comercio. */
+/** Estados del pedido que, con un repartidor de Voyya, los mueve el reparto y no el comercio. */
 const BY_COURIER: OrderStatus[] = [OrderStatus.PICKED_UP_BY_COURIER, OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED];
 
 // ---------------------------------------------------------------------------
@@ -2267,7 +2267,7 @@ export async function cancellationReport(
 export const MERCHANT_CANCEL_WINDOW_MINUTES = 5;
 
 /**
- * Pedilo cancela un pedido en curso a pedido del comercio, pasado el plazo (ADR 0038). Se busca por
+ * Voyya cancela un pedido en curso a pedido del comercio, pasado el plazo (ADR 0038). Se busca por
  * comercio y código; cuenta como cancelación del comercio (tasa y pregunta al cliente).
  */
 export async function cancelOrderByAdmin(
@@ -2286,7 +2286,7 @@ export async function cancelOrderByAdmin(
     if (open.length === 0) throw notFound("Pedido en curso con ese código");
     if (open.length > 1) throw conflict("Hay más de un pedido en curso con ese código", { reason: "AMBIGUOUS_CODE" });
     const row = open[0]!;
-    const reason = `Cancelado por Pedilo a pedido del comercio: ${input.reason.trim()}`;
+    const reason = `Cancelado por Voyya a pedido del comercio: ${input.reason.trim()}`;
     await cancelDeliveriesForOrder(tx, row.id, reason);
     await applyTransition(tx, row, OrderStatus.CANCELLED, { actorType: "MERCHANT", actorUserId, reason });
     return row.id;

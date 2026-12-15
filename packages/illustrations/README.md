@@ -1,4 +1,4 @@
-# Ilustraciones de Pedilo
+# Ilustraciones de Voyya
 
 Sistema propio de ilustraciones de la marca: estilo plano, pastel, sin contornos, con volumen
 por planos de color. Este paquete guarda las fuentes, los masters y los archivos de producción,

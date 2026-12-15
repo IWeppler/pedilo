@@ -8,7 +8,7 @@ import { merchants } from "../merchants/schema";
 
 /**
  * Calificación de un comercio por quien hizo el pedido (SPEC §11.3, ADR 0031). Una por pedido. El
- * comentario lo ven el comercio y Pedilo, no los demás clientes. `order_id` es un dato (el pedido es
+ * comentario lo ven el comercio y Voyya, no los demás clientes. `order_id` es un dato (el pedido es
  * de otro módulo); `order_code` se copia para mostrarlo en el panel.
  */
 export const merchantRatings = pgTable(

@@ -2,7 +2,7 @@
  * Catálogo maestro (ADR 0042): fichas de productos de súper (código, nombre, marca, presentación,
  * categoría y foto sugerida) que viven en un proyecto de Supabase aparte, en el esquema
  * `catalogo_maestro`. No tiene tablas expuestas: se lee solo por funciones (RPC) con la clave
- * publishable. Pedilo no lo copia: consulta al cargar un producto.
+ * publishable. Voyya no lo copia: consulta al cargar un producto.
  */
 
 export interface MasterCategory {

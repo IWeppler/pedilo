@@ -29,7 +29,7 @@ export function ClaimActions({ merchantId, claim: c }: { merchantId: string; cla
         <Card>
           <CardHeader>
             <CardTitle>{c.status === "DISPUTED" ? "El cliente no aceptó: proponé otra solución" : "Proponé una solución"}</CardTitle>
-            <CardDescription>El cliente la acepta o no. Si no llegan a un acuerdo, puede pedir que intervenga Pedilo.</CardDescription>
+            <CardDescription>El cliente la acepta o no. Si no llegan a un acuerdo, puede pedir que intervenga Voyya.</CardDescription>
           </CardHeader>
           <CardContent>
             <form key={formKey(proposeState.values)} action={propose} className="grid max-w-xl gap-3 text-sm">
@@ -70,7 +70,7 @@ export function ClaimActions({ merchantId, claim: c }: { merchantId: string; cla
         <Card>
           <CardHeader>
             <CardTitle>Devolución acordada: {formatARS(c.proposal?.amountMinor ?? 0)}</CardTitle>
-            <CardDescription>Devolvele la plata al cliente (efectivo o transferencia) y registralo acá. La comisión de Pedilo se ajusta sola.</CardDescription>
+            <CardDescription>Devolvele la plata al cliente (efectivo o transferencia) y registralo acá. La comisión de Voyya se ajusta sola.</CardDescription>
           </CardHeader>
           <CardContent>
             <form action={refund} className="flex flex-wrap items-center gap-2 text-sm">

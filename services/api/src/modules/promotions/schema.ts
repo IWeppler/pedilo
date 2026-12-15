@@ -122,7 +122,7 @@ export const promotionRedemptions = pgTable(
 );
 
 /**
- * Promos de Pedilo (ADR 0047): las paga Pedilo y se suman a la del comercio. Al comercio se le
+ * Promos de Voyya (ADR 0047): las paga Voyya y se suman a la del comercio. Al comercio se le
  * acredita el descuento en la liquidación semanal. Una por pedido.
  */
 export const platformPromotions = pgTable(
@@ -130,7 +130,7 @@ export const platformPromotions = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     kind: text("kind").$type<PlatformPromotionKind>().notNull(),
-    /** Solo cupones: código único en todo Pedilo (mayúsculas, sin espacios). */
+    /** Solo cupones: código único en todo Voyya (mayúsculas, sin espacios). */
     code: text("code"),
     title: text("title").notNull(),
     benefit: text("benefit").$type<PlatformBenefit>().notNull(),
@@ -194,7 +194,7 @@ export const platformPromotionMerchants = pgTable(
   (t) => [primaryKey({ columns: [t.promotionId, t.merchantId] })],
 );
 
-/** Usos de las promos de Pedilo; igual que los del comercio (vuelven al cupo si el pedido no sigue). */
+/** Usos de las promos de Voyya; igual que los del comercio (vuelven al cupo si el pedido no sigue). */
 export const platformPromotionRedemptions = pgTable(
   "platform_promotion_redemptions",
   {

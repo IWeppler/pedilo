@@ -23,7 +23,7 @@ export function createPhotonPlaces(baseUrl: string): PlacesProvider {
       params.set("bbox", [center.lng - dLng, center.lat - dLat, center.lng + dLng, center.lat + dLat].map((v) => v.toFixed(5)).join(","));
     }
     const res = await fetch(`${baseUrl}/api/?${params}`, {
-        headers: { "user-agent": "Pedilo/1.0" },
+        headers: { "user-agent": "Voyya/1.0" },
         signal: AbortSignal.timeout(5_000),
       }).catch((err: unknown) => {
         throw new PlacesError(err instanceof Error ? err.message : "Sin respuesta de OpenStreetMap");

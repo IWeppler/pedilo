@@ -1,4 +1,4 @@
-# Pedilo Repartidor
+# Voyya Repartidor
 
 App Android (Expo) para repartidores independientes: registro, disponibilidad, ofertas, aceptación y estados de retiro y entrega. Decisiones en `docs/adr/0014` (reparto) y `docs/adr/0015` (app).
 

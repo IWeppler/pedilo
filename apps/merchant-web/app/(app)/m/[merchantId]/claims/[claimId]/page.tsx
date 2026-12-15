@@ -14,14 +14,14 @@ import { ClaimActions } from "./claim-actions";
 
 type Props = PageProps<"/m/[merchantId]/claims/[claimId]">;
 
-const ACTOR: Record<string, string> = { CUSTOMER: "Cliente", MERCHANT: "Vos", ADMIN: "Pedilo", SYSTEM: "Pedilo" };
+const ACTOR: Record<string, string> = { CUSTOMER: "Cliente", MERCHANT: "Vos", ADMIN: "Voyya", SYSTEM: "Voyya" };
 const KIND: Record<string, string> = {
   OPENED: "abrió el reclamo",
   EVIDENCE: "agregó una foto",
   PROPOSAL: "propuso una solución",
   ACCEPTED: "aceptó la propuesta",
   REJECTED: "no aceptó la propuesta",
-  ESCALATED: "lo pasó a Pedilo",
+  ESCALATED: "lo pasó a Voyya",
   REFUNDED: "registró la devolución",
   RESOLVED: "lo resolvió",
   CLOSED: "lo cerró",
@@ -49,7 +49,7 @@ async function ClaimDetail({ params }: { params: Props["params"] }) {
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <Badge variant="outline">{CLAIM_STATUS_LABELS[c.status]}</Badge>
-            {c.sensitive && <Badge variant="destructive">Salud o seguridad: lo gestiona Pedilo</Badge>}
+            {c.sensitive && <Badge variant="destructive">Salud o seguridad: lo gestiona Voyya</Badge>}
             <span>{CLAIM_REASON_LABELS[c.reason]}</span>
           </span>
         }

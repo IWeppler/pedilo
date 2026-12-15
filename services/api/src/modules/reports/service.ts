@@ -12,7 +12,7 @@ import { orderEvents, orders } from "../orders/schema";
  * existen; no hay tablas propias:
  * - **Ventas**: total (productos + envío) de los pedidos completados (entregados o retirados),
  *   fechados el día en que se completaron.
- * - **Comisión Pedilo**: asientos del ledger (devengos y ajustes, incluidos los de reclamos),
+ * - **Comisión Voyya**: asientos del ledger (devengos y ajustes, incluidos los de reclamos),
  *   fechados el día del asiento.
  * - **Devoluciones**: lo devuelto en reclamos, el día de la devolución.
  * - **Ganancia neta** = ventas − comisión − devoluciones. No descuenta costos propios ni lo que

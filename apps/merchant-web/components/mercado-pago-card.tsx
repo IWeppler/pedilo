@@ -55,7 +55,7 @@ export function MercadoPagoCard({
           </Alert>
         )}
         {!connection.available ? (
-          <p className="text-sm text-muted-foreground">El pago con tarjeta todavía no está habilitado en Pedilo.</p>
+          <p className="text-sm text-muted-foreground">El pago con tarjeta todavía no está habilitado en Voyya.</p>
         ) : connection.connected ? (
           <form action={disconnect}>
             <SubmitButton variant="outline">Desconectar Mercado Pago</SubmitButton>

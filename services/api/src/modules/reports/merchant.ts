@@ -257,11 +257,11 @@ export interface MerchantMarketingReport {
   promotions: {
     /** Descuentos que pagó el comercio (sus promos y cupones). */
     merchantDiscountMinor: number;
-    /** Descuentos que pagó Pedilo (se acreditan en la liquidación, ADR 0047). */
+    /** Descuentos que pagó Voyya (se acreditan en la liquidación, ADR 0047). */
     platformDiscountMinor: number;
     couponOrders: number;
     couponSalesMinor: number;
-    /** Uso de cada promo propia y de cada promo de Pedilo, en pedidos completados. */
+    /** Uso de cada promo propia y de cada promo de Voyya, en pedidos completados. */
     items: {
       id: string;
       title: string;
@@ -293,7 +293,7 @@ export async function merchantMarketingReport(db: DbOrTx, range: Range): Promise
   };
   for (const r of rows) {
     if (r.promotionId) add(r.promotionId, r.promotionTitle ?? "Promo", "MERCHANT", r.couponCode, r, r.discountMinor);
-    if (r.platformPromotionId) add(r.platformPromotionId, r.platformPromotionTitle ?? "Promo de Pedilo", "PEDILO", null, r, r.platformDiscountMinor);
+    if (r.platformPromotionId) add(r.platformPromotionId, r.platformPromotionTitle ?? "Promo de Voyya", "PEDILO", null, r, r.platformDiscountMinor);
   }
   const withCoupon = rows.filter((r) => r.couponCode);
 
