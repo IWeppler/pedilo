@@ -177,13 +177,18 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
         return reply.code(401).send();
       }
       const topic = String(request.query.type ?? body.type ?? "");
-      await handleWebhook(db, ctx, {
-        requestId,
-        topic,
-        dataId,
-        mpUserId: body.user_id !== undefined ? String(body.user_id) : null,
-      }).catch((err: unknown) => request.log.error({ err, requestId }, "falló el procesamiento del webhook"));
-      // Siempre 200 una vez validado: el estado se vuelve a consultar (y los reintentos se deduplican).
+      try {
+        await handleWebhook(db, ctx, {
+          requestId,
+          topic,
+          dataId,
+          mpUserId: body.user_id !== undefined ? String(body.user_id) : null,
+        });
+      } catch (err) {
+        // Con un 500 Mercado Pago reenvía el aviso más tarde; los ya procesados se deduplican.
+        request.log.error({ err, requestId }, "falló el procesamiento del webhook");
+        return reply.code(500).send();
+      }
       return reply.code(200).send();
     },
   );
