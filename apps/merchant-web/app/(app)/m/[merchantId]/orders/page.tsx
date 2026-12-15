@@ -16,7 +16,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getMyMerchant, merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { BoardTabs } from "./board-tabs";
+import { SoundPrompt } from "../order-alerts";
+import { OrderBoard, OrderMovesProvider } from "./board";
+import { TONE, toneOf } from "./columns";
 import { CourierRating } from "./courier-rating";
 import { Deadline } from "./deadline";
 import { OrderChatButton } from "./chat";
@@ -35,83 +37,6 @@ export default function OrdersPage({ params, searchParams }: Props) {
     </Suspense>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Colores por estado: el borde izquierdo de la card y su etiqueta. Se leen de un vistazo.
-// ---------------------------------------------------------------------------
-
-type Tone =
-  "new" | "accepted" | "preparing" | "ready" | "out" | "done" | "failed";
-
-const TONE: Record<Tone, { border: string; badge: string; dot: string }> = {
-  new: {
-    border: "border-l-red-500",
-    badge: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
-    dot: "bg-red-500",
-  },
-  accepted: {
-    border: "border-l-sky-500",
-    badge: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
-    dot: "bg-sky-500",
-  },
-  preparing: {
-    border: "border-l-amber-500",
-    badge: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-    dot: "bg-amber-500",
-  },
-  ready: {
-    border: "border-l-emerald-500",
-    badge:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-    dot: "bg-emerald-500",
-  },
-  out: {
-    border: "border-l-violet-500",
-    badge:
-      "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
-    dot: "bg-violet-500",
-  },
-  done: {
-    border: "border-l-border",
-    badge: "bg-muted text-muted-foreground",
-    dot: "bg-muted-foreground",
-  },
-  failed: {
-    border: "border-l-destructive/60",
-    badge: "bg-destructive/10 text-destructive",
-    dot: "bg-destructive",
-  },
-};
-
-function toneOf(status: Order["status"]): Tone {
-  switch (status) {
-    case "PLACED":
-      return "new";
-    case "ACCEPTED":
-      return "accepted";
-    case "PREPARING":
-      return "preparing";
-    case "READY":
-    case "READY_FOR_PICKUP":
-      return "ready";
-    case "PICKED_UP_BY_COURIER":
-      return "out";
-    case "REJECTED":
-    case "CANCELLED":
-    case "DELIVERY_FAILED":
-      return "failed";
-    default:
-      return isOrderFinal(status) ? "done" : "accepted";
-  }
-}
-
-/** Columnas del tablero, en el orden en que avanza un pedido. */
-const COLUMNS: Array<{ key: string; title: string; tones: Tone[] }> = [
-  { key: "new", title: "Nuevos", tones: ["new"] },
-  { key: "kitchen", title: "En cocina", tones: ["accepted", "preparing"] },
-  { key: "ready", title: "Listos", tones: ["ready"] },
-  { key: "out", title: "En camino", tones: ["out"] },
-];
 
 /** Programado aceptado que todavía no se empezó: espera arriba del tablero, no en la cocina. */
 const waitingSchedule = (o: Order) => o.status === "ACCEPTED" && o.scheduledFor !== null;
@@ -157,8 +82,9 @@ async function Orders({
   const unpaid = orders.filter(awaitingMoney).length;
 
   return (
-    <>
+    <OrderMovesProvider>
       <PageHeader title="Pedidos" />
+      {scope === "active" && <SoundPrompt />}
       <div data-wide className="flex flex-wrap items-center gap-2">
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"
@@ -218,62 +144,25 @@ async function Orders({
         </p>
       )}
 
-      {scope === "active" && scheduled.length > 0 && (
-        <section aria-label="Programados" className="@container grid gap-2.5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            Programados
-            <span className="font-normal text-muted-foreground tabular-nums">{scheduled.length}</span>
-            <span className="font-normal text-muted-foreground">· te avisamos una hora antes de cada uno</span>
-          </h2>
-          <div className="grid items-start gap-2.5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
-            {scheduled.map((o) => (
-              <OrderCard key={o.id} order={o} merchantId={merchantId} prep={prep} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {scope === "active" && orders.length > 0 ? (
-        (() => {
-          const lists = COLUMNS.map((col) =>
-            oldestFirst.filter((o) => !waitingSchedule(o) && col.tones.includes(toneOf(o.status))),
-          );
-          return (
-            <BoardTabs
-              columns={COLUMNS.map((col, i) => ({
-                key: col.key,
-                title: col.title,
-                dot: TONE[col.tones.at(-1)!].dot,
-                count: lists[i]!.length,
-              }))}
-              panels={COLUMNS.map((col, i) => (
-                <section key={col.key} aria-label={col.title} className="grid grid-cols-1 gap-2.5">
-                  {/* Fijo al scrollear: en una columna larga se sigue sabiendo dónde estás. En una
-                      sola columna lo reemplazan las pestañas. */}
-                  <h2 className="sticky top-14 z-10 hidden items-center gap-2 bg-background/95 py-1.5 text-sm font-semibold backdrop-blur @3xl:flex">
-                    <span className={cn("size-2.5 rounded-full", TONE[col.tones.at(-1)!].dot)} aria-hidden />
-                    {col.title}
-                    <span className="font-normal text-muted-foreground tabular-nums">{lists[i]!.length}</span>
-                  </h2>
-                  {lists[i]!.length === 0 && (
-                    <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
-                      Ninguno
-                    </p>
-                  )}
-                  {lists[i]!.map((o) => (
-                    <OrderCard
-                      key={o.id}
-                      order={o}
-                      merchantId={merchantId}
-                      prep={prep}
-                      showStatus={col.tones.length > 1}
-                    />
-                  ))}
-                </section>
-              ))}
-            />
-          );
-        })()
+      {scope === "active" ? (
+        orders.length > 0 && (
+          <OrderBoard
+            // Los programados que esperan, por horario; el resto, del más viejo al más nuevo.
+            orders={[...scheduled, ...oldestFirst.filter((o) => !waitingSchedule(o))].map((o) => ({
+              id: o.id,
+              status: o.status,
+              scheduled: o.scheduledFor !== null,
+              card: (
+                <OrderCard
+                  order={o}
+                  merchantId={merchantId}
+                  prep={prep}
+                  showStatus={!waitingSchedule(o) && ["accepted", "preparing"].includes(toneOf(o.status))}
+                />
+              ),
+            }))}
+          />
+        )
       ) : (
         <div className="@container">
           <div className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
@@ -293,7 +182,7 @@ async function Orders({
           </div>
         </div>
       )}
-    </>
+    </OrderMovesProvider>
   );
 }
 
@@ -428,7 +317,14 @@ function OrderCard({
   const courierFirst = o.status === "READY" && o.fulfillmentType === "DELIVERY" && !o.dispatch;
 
   return (
-    <Card className={cn("gap-0 border-l-4 py-0", TONE[tone].border)}>
+    <Card
+      className={cn(
+        "gap-0 border-l-4 py-0",
+        TONE[tone].border,
+        // Recién movida y guardando: ya toma el color de la columna nueva (ver `OrderBoard`).
+        "group-data-[moving=kitchen]/order:border-l-amber-500 group-data-[moving=out]/order:border-l-violet-500 group-data-[moving=ready]/order:border-l-emerald-500",
+      )}
+    >
       {/* Una columna minmax(0,1fr): nada de adentro puede ensanchar la tarjeta y quedar cortado. */}
       <CardContent className="grid grid-cols-1 gap-3 p-3 text-sm break-words">
         {/* Lo principal: código, importe y cuánto lleva en esta etapa. */}
@@ -441,7 +337,7 @@ function OrderCard({
               {showStatus && (
                 <span
                   className={cn(
-                    "rounded px-1.5 py-0.5 text-xs font-medium",
+                    "rounded px-1.5 py-0.5 text-xs font-medium group-data-[moving]/order:hidden",
                     TONE[tone].badge,
                   )}
                 >
@@ -449,7 +345,7 @@ function OrderCard({
                 </span>
               )}
               {isNew && !o.acknowledgedAt && (
-                <span className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                <span className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white group-data-[moving]/order:hidden">
                   Sin ver
                 </span>
               )}
@@ -480,7 +376,7 @@ function OrderCard({
             </p>
           )}
           {isNew && (
-            <p className="text-xs font-medium text-red-700 dark:text-red-300">
+            <p className="text-xs font-medium text-red-700 group-data-[moving]/order:hidden dark:text-red-300">
               <Deadline at={o.acceptDeadlineAt} />
             </p>
           )}
@@ -609,6 +505,9 @@ function OrderCard({
         <OrderActions
           merchantId={merchantId}
           orderId={o.id}
+          status={o.status}
+          fulfillment={o.fulfillmentType}
+          scheduled={o.scheduledFor !== null}
           actions={allActions.filter((a) => a.to !== "CANCELLED" || !cancelLocked)}
           demotePrimary={courierFirst ? "Ya salió (lo llevo yo)" : undefined}
           cancelLockedHint={cancelLocked ? "Ya no lo podés cancelar vos: escribinos con el código del pedido." : undefined}

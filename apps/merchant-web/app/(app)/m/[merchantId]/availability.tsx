@@ -1,6 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
+import { withConnection } from "@pedilo/web-utils";
 import { LoaderCircle } from "lucide-react";
 import { useState, useSyncExternalStore, useTransition } from "react";
 
@@ -41,7 +42,7 @@ export function AvailabilityControl({ merchantId, availability }: { merchantId: 
   const choose = (choice: AvailabilityChoice) =>
     start(async () => {
       setError(null);
-      const message = await setAvailability(merchantId, choice);
+      const { message } = await withConnection(async () => ({ message: await setAvailability(merchantId, choice) }));
       if (message) setError(message);
       else setOpen(false);
     });

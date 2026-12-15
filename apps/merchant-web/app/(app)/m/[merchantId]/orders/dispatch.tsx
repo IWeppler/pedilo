@@ -8,9 +8,9 @@ import {
   VEHICLE_LABELS,
   type Vehicle,
 } from "@pedilo/domain";
-import { initialFormState, minorToPesosInput } from "@pedilo/web-utils";
+import { minorToPesosInput } from "@pedilo/web-utils";
 import { Bike, ChevronDown, LoaderCircle } from "lucide-react";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import {
   requestDispatch,
   resetDispatchPin,
 } from "./actions";
-import { useMinutesLeft } from "../order-alerts";
+import { useBoardAction, useMinutesLeft } from "../order-alerts";
 
 type Dispatch = NonNullable<MerchantOrder["dispatch"]>;
 
@@ -88,7 +88,7 @@ function RequestButton({
   feeMinor: number;
   early: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(requestDispatch.bind(null, merchantId, orderId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(requestDispatch.bind(null, merchantId, orderId));
   if (feeMinor === 0) {
     return (
       <form action={formAction} className="grid grid-cols-1 gap-1.5" aria-busy={pending}>
@@ -129,7 +129,7 @@ function RequestButton({
 
 /** Volver a publicar la oferta con una tarifa (más alta si nadie la quiso). */
 function ReofferButton({ merchantId, deliveryId, feeMinor, label }: { merchantId: string; deliveryId: string; feeMinor: number; label: string }) {
-  const [state, formAction, pending] = useActionState(reofferDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(reofferDispatch.bind(null, merchantId, deliveryId));
   return (
     <form action={formAction} className="grid grid-cols-1 gap-1" aria-busy={pending}>
       <input type="hidden" name="fee" value={minorToPesosInput(feeMinor)} />
@@ -160,7 +160,7 @@ function OwnDeliveryButton({
   confirming: boolean;
   onConfirming: (v: boolean) => void;
 }) {
-  const [state, formAction, pending] = useActionState(cancelDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(cancelDispatch.bind(null, merchantId, deliveryId));
   if (!confirming) {
     return (
       <Button type="button" size="sm" variant="outline" className="h-auto min-h-8 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
@@ -198,7 +198,7 @@ function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; 
   const teamFirst = useUntil(searching ? d.priorityUntil : null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [pinState, pinAction, pinPending] = useActionState(resetDispatchPin.bind(null, merchantId, d.id), initialFormState);
+  const [pinState, pinAction, pinPending] = useBoardAction(resetDispatchPin.bind(null, merchantId, d.id));
 
   // Hay que hacer algo: nadie aceptó, el repartidor canceló o falta uno. Los botones quedan a la vista.
   const needsYou = status === "OFFER_EXPIRED" || status === "COURIER_CANCELLED" || status === "DELIVERY_NEEDED";

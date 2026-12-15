@@ -2,10 +2,10 @@
 
 import type { Category, MenuProduct, MenuSection } from "@pedilo/api-client";
 import { formatARS } from "@pedilo/domain";
-import { minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
+import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
 import { Copy, ImageOff, Pencil, Search, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,10 @@ import { type BulkAction, bulkProducts, duplicateProduct, setProductPrice, toggl
 
 type Status = "all" | "active" | "paused" | "archived";
 const NO_SECTION = "none";
+
+type TableAction = () => Promise<{ error: string } | null>;
+/** Cambio de una fila que se ve al instante y se guarda de fondo. */
+type QuickChange = { id: string } & Partial<Pick<MenuProduct, "available" | "priceMinor">>;
 
 const STATUS_TABS: Array<{ id: Status; label: string }> = [
   { id: "all", label: "Todos" },
@@ -43,7 +47,7 @@ const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 export function CatalogTable({
   merchantId,
   sections,
-  products,
+  products: savedProducts,
   productTypes,
   editable,
 }: {
@@ -59,6 +63,10 @@ export function CatalogTable({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [, startQuick] = useTransition();
+  const [products, applyQuick] = useOptimistic(savedProducts, (list, { id, ...change }: QuickChange) =>
+    list.map((p) => (p.id === id ? { ...p, ...change } : p)),
+  );
 
   const typeName = useMemo(() => new Map(productTypes.map((t) => [t.id, t.name])), [productTypes]);
   const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
@@ -106,12 +114,23 @@ export function CatalogTable({
     });
   const toggleAll = () => setSelected(allChosen ? new Set() : new Set(visible.map((p) => p.id)));
 
-  const run = (fn: () => Promise<{ error: string } | null>, after?: () => void) => {
+  const save = async (fn: TableAction): Promise<boolean> => {
+    const { message } = await withConnection(async () => ({ message: (await fn())?.error }));
+    if (message) setError(message);
+    return !message;
+  };
+  const run = (fn: TableAction, after?: () => void) => {
     setError(null);
     startTransition(async () => {
-      const result = await fn();
-      if (result) setError(result.error);
-      else after?.();
+      if (await save(fn)) after?.();
+    });
+  };
+  /** Pausar y cambiar el precio: se ve ya, sin trabar las otras filas; si falla, vuelve atrás. */
+  const quick = (change: QuickChange, fn: TableAction) => {
+    setError(null);
+    startQuick(async () => {
+      applyQuick(change);
+      await save(fn);
     });
   };
   const bulk = (action: BulkAction, sectionId?: string | null) =>
@@ -292,6 +311,7 @@ export function CatalogTable({
                     sectionHidden={p.sectionId ? sectionById.get(p.sectionId)?.active === false : false}
                     typeName={p.categoryId ? typeName.get(p.categoryId) : undefined}
                     run={run}
+                    quick={quick}
                     busy={pending}
                   />
                 ))}
@@ -314,6 +334,7 @@ function ProductRow({
   sectionHidden,
   typeName,
   run,
+  quick,
   busy,
 }: {
   product: MenuProduct;
@@ -324,7 +345,8 @@ function ProductRow({
   sectionName: string | undefined;
   sectionHidden: boolean;
   typeName: string | undefined;
-  run: (fn: () => Promise<{ error: string } | null>, after?: () => void) => void;
+  run: (fn: TableAction, after?: () => void) => void;
+  quick: (change: QuickChange, fn: TableAction) => void;
   busy: boolean;
 }) {
   const editHref = `/m/${merchantId}/menu/products/${p.id}`;
@@ -381,7 +403,7 @@ function ProductRow({
             key={p.priceMinor}
             name={p.name}
             priceMinor={p.priceMinor}
-            onSave={(minor) => run(() => setProductPrice(merchantId, p.id, minor))}
+            onSave={(minor) => quick({ id: p.id, priceMinor: minor }, () => setProductPrice(merchantId, p.id, minor))}
           />
         )}
       </td>
@@ -392,7 +414,7 @@ function ProductRow({
               checked={p.available}
               disabled={busy}
               label={p.available ? `Pausar ${p.name}` : `Reanudar ${p.name}`}
-              onChange={() => run(() => toggleAvailability(merchantId, p.id, !p.available))}
+              onChange={() => quick({ id: p.id, available: !p.available }, () => toggleAvailability(merchantId, p.id, !p.available))}
             />
           )}
         </td>

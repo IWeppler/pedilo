@@ -1,12 +1,12 @@
 "use client";
 
-import { initialFormState } from "@pedilo/web-utils";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+import { useBoardAction } from "../order-alerts";
 import { rateCourier } from "./actions";
 
 /**
@@ -25,7 +25,7 @@ export function CourierRating({
   /** Las que ya dio; null = todavía puede calificar. */
   stars: number | null;
 }) {
-  const [state, formAction, pending] = useActionState(rateCourier.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(rateCourier.bind(null, merchantId, deliveryId));
   const [stars, setStars] = useState(0);
 
   if (given !== null) {

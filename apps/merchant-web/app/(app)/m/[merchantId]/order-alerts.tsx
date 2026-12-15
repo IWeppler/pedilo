@@ -2,13 +2,15 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
-import { Bell, BellRing } from "lucide-react";
+import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
+import { Bell, BellRing, CloudOff, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   createContext,
   type ReactNode,
   Suspense,
+  useActionState,
   useCallback,
   useContext,
   useEffect,
@@ -34,6 +36,8 @@ import { MUTED_KEY, usePushDevice } from "./orders/push-setup";
  *   parpadea, sonido repetido (si el comercio lo activó) y una notificación del sistema por
  *   pedido (si dio permiso).
  * - «Visto» (o aceptar/rechazar) apaga la alarma para esos pedidos.
+ * - Si se corta internet o vence la sesión, lo dice: un panel que no recibe pedidos no puede
+ *   verse igual que uno que sí (ADR 0079).
  *
  * El estado vive en `OrderAlertsProvider` (en el layout del comercio) y lo muestran tres piezas:
  * `AlertBanner` arriba del contenido, `NotificationBell` en el navbar y `AlertPreferences`
@@ -65,12 +69,26 @@ interface AlertsState {
   audioBlocked: boolean;
   notifications: NotificationPermission | "unsupported";
   acking: boolean;
+  connection: Connection;
+  soundChosen: boolean;
+  runAction: RunAction;
   acknowledge: () => void;
   enableSound: () => void;
   disableSound: () => void;
 }
 
+/** Cómo está el pulso: anda, no llega al servidor, o la sesión venció. */
+type Connection = "ok" | "lost" | "expired";
+
+/**
+ * Corre una Server Action que cambia el tablero. Con la versión que devuelve, el aviso en vivo de
+ * ese mismo cambio no vuelve a pedir todo; un corte de red vuelve como mensaje.
+ */
+type RunAction = <T extends { version?: string }>(action: () => Promise<T>) => Promise<T | { message: string }>;
+
 const PULSE_MS = 5_000;
+/** Sin respuesta en este tiempo, la consulta cuenta como fallida (wifi conectado pero sin internet). */
+const PULSE_TIMEOUT_MS = 10_000;
 /** Con el canal en vivo abierto, el pulso queda de respaldo. */
 const PULSE_LIVE_MS = 60_000;
 const BEEP_EVERY_MS = 4_000;
@@ -100,10 +118,12 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pulse, setPulse] = useState<Pulse | null>(null);
   const soundOn = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) === "on", () => false);
+  const soundChosen = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) !== null, () => true);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [connection, setConnection] = useState<Connection>("ok");
   const notifications = useSyncExternalStore(subscribePrefs, notificationPermission, () => "unsupported" as const);
   const [acking, startAck] = useTransition();
-  const lastVersion = useRef<string | null>(null);
+  const gate = useRef(createRefreshGate());
   const live = useRef(false);
   const notified = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
@@ -116,24 +136,38 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     if (!merchantId) return;
     let stopped = false;
     let timer: number | undefined;
+    let failures = 0;
+    gate.current = createRefreshGate();
 
+    const failed = () => {
+      failures++;
+      // Un fallo suelto no es un corte; dos seguidos, o el navegador sin red, sí.
+      if (!stopped && (failures > 1 || !navigator.onLine)) setConnection("lost");
+    };
     const check = async () => {
       window.clearTimeout(timer);
       try {
-        const res = await fetch(`/api/m/${merchantId}/orders/pulse`, { cache: "no-store" });
-        if (res.status === 401 || res.redirected) return; // sesión vencida: la próxima navegación lleva al login
-        if (res.ok) {
+        const res = await fetch(`/api/m/${merchantId}/orders/pulse`, { cache: "no-store", signal: AbortSignal.timeout(PULSE_TIMEOUT_MS) });
+        if (stopped) return;
+        if (res.status === 401 || res.redirected) {
+          // Se sigue probando: puede volver a entrar desde otra pestaña.
+          failures = 0;
+          setConnection("expired");
+        } else if (res.ok) {
           const next = (await res.json()) as Pulse;
           if (stopped) return;
-          if (lastVersion.current !== null && lastVersion.current !== next.version) router.refresh();
-          lastVersion.current = next.version;
+          failures = 0;
+          setConnection("ok");
+          if (gate.current.seen(next.version)) router.refresh();
           setPulse(next);
-        }
+        } else failed();
       } catch {
-        // Sin conexión: se reintenta en el próximo ciclo.
+        failed();
       }
-      // Con el canal en vivo abierto, el pulso es solo un respaldo.
-      if (!stopped) timer = window.setTimeout(check, live.current ? PULSE_LIVE_MS : PULSE_MS);
+      // Con el canal en vivo abierto, el pulso es solo un respaldo; si está fallando, se insiste.
+      if (stopped) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, live.current && failures === 0 ? PULSE_LIVE_MS : PULSE_MS);
     };
 
     // Canal en vivo (SSE, ADR 0059): un aviso dispara el pulso ya, con su sonido y su refresco.
@@ -176,8 +210,11 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === "visible") void check();
     };
 
+    const onOffline = () => setConnection("lost");
+
     void check();
     void connect();
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     return () => {
@@ -189,14 +226,46 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       live.current = false;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
+      window.removeEventListener("offline", onOffline);
     };
   }, [merchantId, router]);
 
+  // Sin red, abrir otra sección dejaría la página de error del navegador en lugar del tablero.
+  useEffect(() => {
+    if (connection !== "lost") return;
+    const stay = (e: MouseEvent) => {
+      if (navigator.onLine || !(e.target instanceof Element)) return;
+      const link = e.target.closest<HTMLAnchorElement>("a[href]");
+      if (link && link.origin === window.location.origin && link.target !== "_blank") e.preventDefault();
+    };
+    document.addEventListener("click", stay, true);
+    return () => document.removeEventListener("click", stay, true);
+  }, [connection]);
+
+  const runAction = useCallback<RunAction>(
+    async (action) => {
+      const current = gate.current;
+      let version: string | undefined;
+      current.begin();
+      try {
+        const result = await withConnection(action);
+        if ("version" in result) version = result.version;
+        return result;
+      } finally {
+        if (current.end(version)) router.refresh();
+      }
+    },
+    [router],
+  );
+
   // Sonido: el navegador solo permite audio después de un toque del usuario.
   const ensureAudio = useCallback(() => {
-    audio.current ??= new AudioContext();
+    if (!audio.current) {
+      const ctx = new AudioContext();
+      ctx.onstatechange = () => setAudioBlocked(ctx.state !== "running");
+      audio.current = ctx;
+    }
     if (audio.current.state === "suspended") void audio.current.resume();
-    setAudioBlocked(audio.current.state !== "running");
   }, []);
 
   useEffect(() => {
@@ -204,7 +273,13 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     const unlock = () => ensureAudio();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
+    // Al abrir el panel se prueba si puede sonar: si no, se avisa ahora y no cuando ya entró un pedido.
+    const probe = window.setTimeout(() => {
+      ensureAudio();
+      setAudioBlocked(audio.current?.state !== "running");
+    }, 500);
     return () => {
+      window.clearTimeout(probe);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
@@ -212,6 +287,10 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
 
   // Alarma mientras haya pedidos sin ver.
   useEffect(() => {
+    if (connection !== "ok") {
+      document.title = connection === "expired" ? "⚠ Volvé a ingresar" : "⚠ Sin conexión";
+      return;
+    }
     if (!unseenKey) {
       document.title = pulse && pulse.activeCount > 0 ? `(${pulse.activeCount}) ${BASE_TITLE}` : BASE_TITLE;
       return;
@@ -238,7 +317,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       window.clearInterval(beepTimer);
       document.title = BASE_TITLE;
     };
-  }, [unseenKey, soundOn, pulse]);
+  }, [unseenKey, soundOn, pulse, connection]);
 
   // Una notificación del sistema por pedido nuevo.
   useEffect(() => {
@@ -271,10 +350,9 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const acknowledge = () => {
     const ids = unseen.map((w) => w.id);
     startAck(async () => {
-      const { ok } = await acknowledgeOrders(merchantId, ids);
-      if (ok) {
+      const result = await runAction(() => acknowledgeOrders(merchantId, ids));
+      if ("ok" in result && result.ok) {
         setPulse((p) => (p ? { ...p, waiting: p.waiting.map((w) => (ids.includes(w.id) ? { ...w, acknowledged: true } : w)) } : p));
-        router.refresh();
       }
     });
   };
@@ -289,6 +367,9 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
         audioBlocked,
         notifications,
         acking,
+        connection,
+        soundChosen,
+        runAction,
         acknowledge,
         enableSound,
         disableSound,
@@ -299,6 +380,75 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       </Suspense>
       {children}
     </AlertsContext.Provider>
+  );
+}
+
+/** Para los formularios del tablero: como `useActionState`, pasando por `runAction`. */
+export function useBoardAction(action: (prev: FormState, formData: FormData) => Promise<FormState & { version?: string }>) {
+  const { runAction } = useAlerts();
+  return useActionState<FormState, FormData>((prev, formData) => runAction(() => action(prev, formData)), initialFormState);
+}
+
+export const useRunAction = () => useAlerts().runAction;
+
+/** Arriba de todo y fijo: el panel no está recibiendo pedidos, por la conexión o por la sesión. */
+export function ConnectionNotice() {
+  const { connection } = useAlerts();
+  if (connection === "ok") return null;
+  return (
+    <div
+      role="alert"
+      className="sticky top-16 z-40 flex flex-wrap items-center gap-3 rounded-lg bg-destructive px-4 py-3 text-white"
+    >
+      <CloudOff className="size-5 shrink-0" aria-hidden />
+      {connection === "lost" ? (
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-semibold">Sin conexión</p>
+          <p className="text-sm">No están entrando pedidos a esta pantalla. Cuando vuelva internet, se actualiza sola.</p>
+        </div>
+      ) : (
+        <>
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="font-semibold">Se venció tu sesión</p>
+            <p className="text-sm">No te estamos avisando de los pedidos nuevos.</p>
+          </div>
+          <Link href="/login?reason=expired" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-destructive">
+            Volver a ingresar
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** En Pedidos, hasta que el comercio elija: la alarma viene apagada y tiene que saberlo. */
+export function SoundPrompt() {
+  const { soundChosen, soundOn, audioBlocked, unseen, enableSound, disableSound } = useAlerts();
+  // Con pedidos sin ver, esto mismo lo dice `AlertBanner`.
+  if (soundOn && audioBlocked && unseen.length === 0) {
+    return (
+      <p role="status" className="text-sm font-medium text-destructive">
+        Tocá cualquier parte de la página para que pueda sonar la alarma.
+      </p>
+    );
+  }
+  if (soundChosen) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+      <Volume2 className="size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-semibold">La alarma está apagada en este dispositivo</p>
+        <p className="text-sm text-muted-foreground">Activala para que suene cada vez que entra un pedido.</p>
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" onClick={enableSound}>
+          Activar alarma
+        </Button>
+        <Button type="button" variant="ghost" onClick={disableSound}>
+          Dejar apagada
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -1,5 +1,7 @@
 import { ApiError, fieldErrors } from "@pedilo/api-client";
 
+import { CONNECTION_LOST_MESSAGE, isConnectionError } from "./live-board";
+
 /** Estado que devuelven las Server Actions de formularios (useActionState). */
 export interface FormState {
   message?: string;
@@ -62,6 +64,7 @@ export function errorToFormState(err: unknown, values: Record<string, string>): 
       values,
     };
   }
+  if (isConnectionError(err)) return { message: CONNECTION_LOST_MESSAGE, values };
   throw err;
 }
 

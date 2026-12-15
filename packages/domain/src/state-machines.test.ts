@@ -11,6 +11,7 @@ import {
   FulfillmentType,
   nextOrderStatuses,
   orderStateMachine,
+  orderStatusAfterAction,
   OrderStatus,
   orderStatusForDeliveryStatus,
 } from "./orders";
@@ -165,5 +166,23 @@ describe("acciones del comercio sobre pedidos", () => {
 
   it("todos los estados tienen texto", () => {
     for (const status of all) expect(ORDER_STATUS_LABELS[status]).toBeTruthy();
+  });
+});
+
+describe("orderStatusAfterAction", () => {
+  const { PICKUP, DELIVERY } = FulfillmentType;
+
+  it("aceptar lo manda directo a la cocina, salvo que sea programado", () => {
+    expect(orderStatusAfterAction(OrderStatus.ACCEPTED, DELIVERY, false)).toBe(OrderStatus.PREPARING);
+    expect(orderStatusAfterAction(OrderStatus.ACCEPTED, DELIVERY, true)).toBe(OrderStatus.ACCEPTED);
+  });
+
+  it("«listo» en un retiro queda listo para retirar", () => {
+    expect(orderStatusAfterAction(OrderStatus.READY, PICKUP, false)).toBe(OrderStatus.READY_FOR_PICKUP);
+    expect(orderStatusAfterAction(OrderStatus.READY, DELIVERY, false)).toBe(OrderStatus.READY);
+  });
+
+  it("el resto queda en el estado pedido", () => {
+    expect(orderStatusAfterAction(OrderStatus.DELIVERED, DELIVERY, false)).toBe(OrderStatus.DELIVERED);
   });
 });

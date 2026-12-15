@@ -1,6 +1,7 @@
 import "server-only";
 
 import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, unwrap } from "@pedilo/api-client";
+import { fetchRetryingReads } from "@pedilo/web-utils";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -13,7 +14,7 @@ import { getToken } from "./session";
 export const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
 export function apiClient(token?: string | null): ApiClient {
-  return createApiClient({ baseUrl: API_URL, getToken: async () => token ?? (await getToken()) });
+  return createApiClient({ baseUrl: API_URL, getToken: async () => token ?? (await getToken()), fetch: fetchRetryingReads() });
 }
 
 type Call<T> = (api: ApiClient) => Promise<{ data?: T; error?: unknown; response: Response }>;
