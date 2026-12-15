@@ -23,3 +23,6 @@ export const API_URL = resolveApiUrl();
 
 /** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
 export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;
+
+/** Ingreso con el celular (ADR 0077): dado de baja por ahora. Para volver a ofrecerlo hace falta Twilio. */
+export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "true";

@@ -24,7 +24,7 @@ import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
 import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
-import { privacyPolicyUrl } from "@/lib/config";
+import { phoneSignInEnabled, privacyPolicyUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Qué muestra la pantalla. */
@@ -51,6 +51,7 @@ const CODE_PATTERN = /^\d{6,10}$/;
 /**
  * Ingreso (ADR 0026, ADR 0072). La app se navega sin cuenta: esta hoja se abre al confirmar un
  * pedido, al guardar un favorito o desde «Cuenta», y al entrar se cierra y vuelve a donde estaba.
+ * El celular aparece solo si está activado (`lib/config.ts`).
  * - Celular (ADR 0077), lo primero: le llega un código por WhatsApp (o SMS) y lo escribe acá. El
  *   número queda verificado: no hace falta email.
  * - Google o Apple: un toque.
@@ -386,7 +387,7 @@ export default function LoginScreen() {
     );
   }
 
-  // --- Ingresar o crear la cuenta: el celular primero (ADR 0077) ---
+  // --- Ingresar o crear la cuenta: el celular primero, si está activado (ADR 0077) ---
   return (
     <AuthScreen>
       {closeButton}
@@ -401,29 +402,38 @@ export default function LoginScreen() {
         <ErrorNotice message="El ingreso no está configurado en esta versión de la app." />
       ) : (
         <>
-          <View style={styles.stack}>
-            <Field label="Tu celular" hint="Con característica, sin 0 ni 15. Te llega un código por WhatsApp. Si no tenés cuenta, se crea sola.">
-              <PhoneInput value={phone} onChangeText={setPhone} returnKeyType="send" onSubmitEditing={() => void requestPhoneCode(mobile, "whatsapp")} />
-            </Field>
-            {error && <ErrorNotice message={error} />}
-            <PrimaryButton
-              label="Mandarme el código"
-              busy={busy === "phone"}
-              disabled={!mobile || busy !== null}
-              onPress={() => void requestPhoneCode(mobile, "whatsapp")}
-            />
-          </View>
+          {phoneSignInEnabled && (
+            <>
+              <View style={styles.stack}>
+                <Field label="Tu celular" hint="Con característica, sin 0 ni 15. Te llega un código por WhatsApp. Si no tenés cuenta, se crea sola.">
+                  <PhoneInput value={phone} onChangeText={setPhone} returnKeyType="send" onSubmitEditing={() => void requestPhoneCode(mobile, "whatsapp")} />
+                </Field>
+                {error && <ErrorNotice message={error} />}
+                <PrimaryButton
+                  label="Mandarme el código"
+                  busy={busy === "phone"}
+                  disabled={!mobile || busy !== null}
+                  onPress={() => void requestPhoneCode(mobile, "whatsapp")}
+                />
+              </View>
 
-          <View style={styles.divider} accessible accessibilityLabel="O con otra cuenta">
-            <View style={[styles.rule, { backgroundColor: t.border }]} />
-            <Text style={[styles.dividerText, { color: t.muted }]}>o con otra cuenta</Text>
-            <View style={[styles.rule, { backgroundColor: t.border }]} />
-          </View>
+              <View style={styles.divider} accessible accessibilityLabel="O con otra cuenta">
+                <View style={[styles.rule, { backgroundColor: t.border }]} />
+                <Text style={[styles.dividerText, { color: t.muted }]}>o con otra cuenta</Text>
+                <View style={[styles.rule, { backgroundColor: t.border }]} />
+              </View>
+            </>
+          )}
 
           <View style={styles.stack}>
+            {!phoneSignInEnabled && error && <ErrorNotice message={error} />}
             <ProviderButton provider="google" label="Continuar con Google" busy={busy === "google"} disabled={busy !== null} onPress={() => void withProvider("google")} />
             <ProviderButton provider="apple" label="Continuar con Apple" busy={busy === "apple"} disabled={busy !== null} onPress={() => void withProvider("apple")} />
-            <TextLink label="Con mi email" onPress={() => go({ kind: "email" })} />
+            {phoneSignInEnabled ? (
+              <TextLink label="Con mi email" onPress={() => go({ kind: "email" })} />
+            ) : (
+              <PrimaryButton label="Continuar con mi email" disabled={busy !== null} onPress={() => go({ kind: "email" })} />
+            )}
           </View>
         </>
       )}

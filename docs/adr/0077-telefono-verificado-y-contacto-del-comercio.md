@@ -51,6 +51,8 @@ La forma principal de entrar a la app es con el celular. El cliente escribe su n
 - **Exigir el celular verificado para las promos de Pedilo** a quien entró con Google, Apple o email. No se activa hasta que el ingreso por celular funcione en producción. Si no, nadie podría usar la bienvenida.
 - **Repartidor propio con la app** (memoria del proyecto): cuando el cadete del comercio use la app, el teléfono le llega a él y el comercio deja de verlo también en esos envíos.
 
+> **Actualización 2026-12-15:** el ingreso con el celular queda dado de baja por ahora. El código sigue y vuelve con `EXPO_PUBLIC_PHONE_SIGN_IN=true` en el build, después de esta configuración. El teléfono se sigue pidiendo en el registro, sin verificar.
+
 ## Configuración paso a paso
 
 Estos pasos los hace Ignacio, porque necesitan cuentas, verificación de Meta y secretos. Hasta que estén hechos, «Mandarme el código» responde con un error y se puede entrar con Google, Apple o el email.
