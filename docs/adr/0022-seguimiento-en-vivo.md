@@ -6,6 +6,8 @@
 ## Contexto
 El seguimiento del pedido (ADR 0007) muestra estados, el repartidor y el PIN, pero no dónde viene el envío. La SPEC pone el «GPS continuo» en P2 (§4.3) y pide que la ubicación del repartidor se use solo con consentimiento y retención limitada (§9.2). Este ADR adelanta una versión acotada: la ubicación se comparte solo durante un reparto, no se guarda historial y no se calculan rutas ni tiempos estimados.
 
+> El [ADR 0078](0078-ubicacion-sin-permiso-permanente-y-privacidad.md) reemplaza el permiso «todo el tiempo»: alcanza con «mientras se usa la app».
+
 ## Opciones consideradas
 - **Historial de puntos** (`courier_location_points`) vs **solo el último punto**. Para el mapa del cliente alcanza el último; un historial pide política de retención y crece con cada reparto. Se guarda solo el último.
 - **Ubicación en `deliveries`** vs **tabla propia por repartidor**. En `deliveries` cada punto subiría `updated_at`, lo que dispara el pulso del tablero (ADR 0014) cada 15 s, y además un repartidor puede llevar varios repartos a la vez. Se usa una tabla propia por repartidor.
@@ -34,7 +36,7 @@ El seguimiento del pedido (ADR 0007) muestra estados, el repartidor y el PIN, pe
 
 ## Consecuencias
 - El cliente y el comercio ven por dónde viene el envío sin que Pedilo acumule recorridos.
-- **Configuración:** `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android, restringida al paquete `ar.pedilo.customer` y al SHA-1 de EAS) como variable de entorno de EAS. `app.config.js` la pasa al plugin de `react-native-maps`. En Expo Go no hace falta; sin ella, el mapa de un build propio se ve gris.
+- **Configuración:** `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android, restringida al paquete `ar.voyya.customer` y al SHA-1 de EAS) como variable de entorno de EAS. `app.config.js` la pasa al plugin de `react-native-maps`. En Expo Go no hace falta; sin ella, el mapa de un build propio se ve gris.
 - **Play Store:** el permiso de ubicación en segundo plano de la app del repartidor exige completar la declaración de permisos de ubicación con un video del uso. Sin aprobación, se puede publicar sin ese permiso y queda el modo de primer plano.
 - **Falta probar en dispositivos reales**, dentro de la puerta G2 (SPEC §9.3): pantalla apagada, ahorro de batería, GPS deshabilitado, permisos revocados y app terminada por Android.
 - **Pendiente:** tiempo estimado de llegada, punto exacto de entrega (hoy el pedido no guarda coordenadas del destino), realtime en lugar de consulta periódica, y avisar al cliente con push cuando el repartidor está cerca.

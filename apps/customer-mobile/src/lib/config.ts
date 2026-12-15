@@ -1,5 +1,8 @@
 import Constants from "expo-constants";
 
+/** API publicada (ADR 0024): un build sin `EXPO_PUBLIC_API_URL` nunca queda apuntando al propio teléfono. */
+const PRODUCTION_API_URL = "https://pedilo.fly.dev";
+
 /**
  * URL de la API.
  * - `EXPO_PUBLIC_API_URL` si está definida (staging/producción o una IP fija).
@@ -9,8 +12,14 @@ import Constants from "expo-constants";
 function resolveApiUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv) return fromEnv.replace(/\/+$/, "");
-  const host = Constants.expoConfig?.hostUri?.split(":")[0];
-  return `http://${host || "localhost"}:4000`;
+  if (__DEV__) {
+    const host = Constants.expoConfig?.hostUri?.split(":")[0];
+    return `http://${host || "localhost"}:4000`;
+  }
+  return PRODUCTION_API_URL;
 }
 
 export const API_URL = resolveApiUrl();
+
+/** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
+export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;

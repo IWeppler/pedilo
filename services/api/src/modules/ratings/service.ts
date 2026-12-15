@@ -209,6 +209,11 @@ export async function clearCustomerComments(tx: DbOrTx, userId: string): Promise
   await tx.update(deliveryRatings).set({ comment: null }).where(eq(deliveryRatings.raterUserId, userId));
 }
 
+/** Cuenta del repartidor eliminada: quedan las estrellas, sin lo que escribieron sobre esa persona. */
+export async function clearCourierComments(tx: DbOrTx, courierId: string): Promise<void> {
+  await tx.update(deliveryRatings).set({ comment: null }).where(eq(deliveryRatings.courierId, courierId));
+}
+
 // ---------------------------------------------------------------------------
 // Calificaciones del reparto (ADR 0044)
 // ---------------------------------------------------------------------------

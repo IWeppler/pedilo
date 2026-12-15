@@ -77,22 +77,23 @@ export default function ActiveScreen() {
 /** Si el cliente puede seguir el envío y, si no, qué hacer para que pueda (ADR 0022). */
 function LocationNotice() {
   const t = useTheme();
-  const { state, canUpgrade, requestBackground, openSettings, retry } = useLocationSharing();
+  const { state, requestPermission, openSettings, retry } = useLocationSharing();
   if (state === "off") return null;
 
-  const ok = state === "background" || state === "foreground";
+  const ok = state === "background" || state === "foreground" || state === "ask";
   const text = {
     background: "Compartís tu ubicación con el comercio y el cliente hasta que termines el envío.",
     foreground: backgroundSupported
-      ? "Compartís tu ubicación solo con la app abierta. Con la pantalla apagada el cliente deja de verte."
+      ? "Compartís tu ubicación solo con la app abierta. Volvé a abrirla para seguir con la pantalla apagada."
       : "Compartís tu ubicación solo con la app abierta (en Expo Go no hay segundo plano).",
+    ask: "Voyya Repartidor usa tu ubicación mientras tenés un envío, también con la pantalla apagada o la app en segundo plano, para que el comercio y el cliente sigan el pedido. Deja de usarla cuando terminás.",
     denied: "Sin permiso de ubicación el cliente no puede seguir el envío.",
     gpsOff: "Prendé la ubicación del teléfono para que el cliente pueda seguir el envío.",
     unsupported: "Desde la web no se comparte la ubicación: usá la app.",
   }[state];
   const action =
-    state === "foreground" && canUpgrade
-      ? { label: "Permitir siempre", onPress: () => void requestBackground() }
+    state === "ask"
+      ? { label: "Continuar", onPress: () => void requestPermission() }
       : state === "denied"
         ? { label: "Abrir ajustes", onPress: openSettings }
         : state === "gpsOff"

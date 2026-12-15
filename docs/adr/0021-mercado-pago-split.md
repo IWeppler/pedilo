@@ -11,6 +11,8 @@ SPEC §8: el cliente paga con tarjeta, el dinero va al comercio y Pedilo cobra s
 - **Tokens** del comercio cifrados (AES-256-GCM, `MP_TOKEN_ENCRYPTION_KEY`), renovados antes de vencer; si la renovación falla, `NEEDS_REAUTH` y deja de ofrecerse tarjeta. `state` del OAuth aleatorio, de un uso y con vencimiento.
 - **Pedido con tarjeta** nace `PENDING_PAYMENT`, invisible al comercio; con el pago aprobado pasa a `PLACED` y corre el plazo de aceptación. Sin pagar a los 30 min, vence.
 - **Confirmación**: respuesta del cobro, consulta del estado (los pagos de prueba no mandan webhooks) y webhook firmado (`x-signature`, deduplicado por `x-request-id`, siempre se vuelve a consultar el pago).
+- **Un solo cobro por pedido**: los intentos se abren con el pedido bloqueado. Si Mercado Pago no contesta, el intento queda en revisión y se busca por referencia; recién a los 5 minutos sin rastro se puede volver a pagar. Un pago aprobado que llega con el pedido ya pagado o cerrado se registra y se devuelve solo.
+- **Webhook con falla pasajera**: responde 500 para que Mercado Pago lo reenvíe, y el reenvío se vuelve a procesar. Los errores definitivos responden 200 y quedan en «En vivo» del admin, igual que las devoluciones rechazadas.
 - **Reembolsos** encolados en la transacción del hecho (`refunds`) y enviados por un worker con idempotencia y reintentos. Error permanente → `FAILED`, pago `REFUND_BLOCKED` y el reclamo escala a Pedilo.
 - Con tarjeta la comisión **no** se devenga como deuda del comercio (ya la retuvo el split).
 - Módulos sin ciclos: pedidos emite «pedido pagado que no sigue» y pagos emite «reembolso resuelto»; `app.ts` conecta los listeners.

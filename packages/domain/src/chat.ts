@@ -23,21 +23,29 @@ const PHONE = /\+?\d(?:[\s\-.()]{0,2}\d){6,}/g;
 // Usuarios de redes: @pedilo.ar (no un mail, que ya se tapó antes).
 const HANDLE = /(^|[\s(])@[\p{L}\p{N}._]{3,}/gu;
 
-/** Oculta teléfonos, mails, links y usuarios de redes. `hidden` = se tapó algo. */
-export function hideContactData(text: string): { text: string; hidden: boolean } {
-  let hidden = false;
-  const tap = (re: RegExp, keepPrefix = false) => {
+/** Qué tipo de dato se tapó (ADR 0077): se guarda esto, nunca el dato. */
+export const ContactKind = { PHONE: "PHONE", EMAIL: "EMAIL", LINK: "LINK", HANDLE: "HANDLE" } as const;
+export type ContactKind = (typeof ContactKind)[keyof typeof ContactKind];
+
+/**
+ * Oculta teléfonos, mails, links y usuarios de redes. `hidden` = se tapó algo; `kinds` = qué tipos
+ * de dato, sin repetir, en un orden fijo.
+ */
+export function hideContactData(text: string): { text: string; hidden: boolean; kinds: ContactKind[] } {
+  const found = new Set<ContactKind>();
+  const tap = (re: RegExp, kind: ContactKind, keepPrefix = false) => {
     text = text.replace(re, (...m: string[]) => {
-      hidden = true;
+      found.add(kind);
       return keepPrefix ? `${m[1]}${CHAT_HIDDEN}` : CHAT_HIDDEN;
     });
   };
-  tap(EMAIL);
-  tap(URL);
-  tap(DOMAIN);
-  tap(PHONE);
-  tap(HANDLE, true);
-  return { text, hidden };
+  tap(EMAIL, ContactKind.EMAIL);
+  tap(URL, ContactKind.LINK);
+  tap(DOMAIN, ContactKind.LINK);
+  tap(PHONE, ContactKind.PHONE);
+  tap(HANDLE, ContactKind.HANDLE, true);
+  const kinds = Object.values(ContactKind).filter((k) => found.has(k));
+  return { text, hidden: kinds.length > 0, kinds };
 }
 
 /** Respuestas de un toque según quién escribe y a quién. */

@@ -25,6 +25,10 @@ primary_region = "gru"
   auto_start_machines = true
   min_machines_running = 1
 
+  # Leer una carta con IA puede tardar casi 2 minutos sin mandar nada (ADR 0075); por defecto Fly corta antes.
+  [http_service.http_options]
+    idle_timeout = 180
+
   [[http_service.checks]]
     method = "GET"
     path = "/health"

@@ -6,6 +6,8 @@
 ## Contexto
 Apple y Google exigen que una app con cuentas permita eliminarlas desde la app (backlog 1.7). La cuenta del cliente (ADR 0026) tiene perfil, direcciones (ADR 0034), pedidos, calificaciones (ADR 0031), avisos y emails pendientes, y vive también en Supabase Auth. Los pedidos son parte de la contabilidad del comercio y de la comisión de Pedilo (ADR 0013, 0033), así que no pueden desaparecer.
 
+> Los repartidores también pueden borrar su cuenta desde su app: [ADR 0078](0078-ubicacion-sin-permiso-permanente-y-privacidad.md).
+
 ## Opciones consideradas
 - **Borrar los pedidos** vs **anonimizarlos**. Anonimizarlos: el comercio y la liquidación los necesitan; sin nombre, teléfono, dirección, notas ni vínculo con el usuario dejan de ser datos personales.
 - **Borrar las calificaciones** vs **dejar las estrellas sin comentario**. Dejar las estrellas: el promedio no cambia de golpe y el comentario, que puede tener datos, se va.

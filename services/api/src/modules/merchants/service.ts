@@ -1049,6 +1049,12 @@ export async function getMerchantNames(db: DbOrTx, ids: string[]): Promise<Map<s
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
+/** Categoría de comisión del rubro del comercio, o null si no tiene. */
+export async function getMerchantCommissionCategory(db: DbOrTx, merchantId: string): Promise<MerchantCategory | null> {
+  const [row] = await db.select({ categoryId: merchants.categoryId }).from(merchants).where(eq(merchants.id, merchantId));
+  return row?.categoryId ? (await getCategory(db, row.categoryId)).commissionCategory : null;
+}
+
 /** Ciudades donde el comercio tiene sucursales (para los banners, ADR 0048). */
 export async function merchantCityIds(db: DbOrTx, merchantId: string): Promise<string[]> {
   const rows = await db.selectDistinct({ cityId: branches.cityId }).from(branches).where(eq(branches.merchantId, merchantId));
@@ -1347,12 +1353,18 @@ export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchant
 export async function listApprovedMerchantsInCity(
   db: Db,
   citySlug: string,
-  opts: { categoryId?: string | undefined; merchantIds?: string[] | undefined; now?: Date } = {},
+  opts: {
+    categoryId?: string | undefined;
+    merchantIds?: string[] | undefined;
+    dessertSellers?: { heladeriaId?: string | undefined; merchantIds: string[] } | undefined;
+    now?: Date;
+  } = {},
 ): Promise<CityMerchantDto[] | null> {
   const city = await findActiveCityBySlug(db, citySlug);
   if (!city) return null;
   const now = opts.now ?? new Date();
   if (opts.merchantIds && opts.merchantIds.length === 0) return [];
+  const desserts = opts.dessertSellers;
 
   const rows = await db
     .selectDistinct({ merchant: merchants })
@@ -1363,6 +1375,10 @@ export async function listApprovedMerchantsInCity(
         await merchantListedCondition(db),
         opts.categoryId ? eq(merchants.categoryId, opts.categoryId) : undefined,
         opts.merchantIds ? inArray(merchants.id, opts.merchantIds) : undefined,
+        desserts ? or(
+          desserts.heladeriaId ? eq(merchants.categoryId, desserts.heladeriaId) : undefined,
+          inArray(merchants.id, desserts.merchantIds),
+        ) : undefined,
       ),
     );
 

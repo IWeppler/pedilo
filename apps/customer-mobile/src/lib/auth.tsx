@@ -65,6 +65,7 @@ export async function currentAccessToken(): Promise<string | null> {
 }
 
 export type SignInProvider = "google" | "apple";
+export type PhoneChannel = "whatsapp" | "sms";
 type Status = "loading" | "signedOut" | "signedIn";
 
 /** Resultado de intentar entrar: `null` = listo; `"cancelled"` = el usuario cerró; otro texto = error. */
@@ -83,6 +84,13 @@ interface AuthValue {
   sendEmailCode: (email: string) => Promise<string | null>;
   /** Canjea el código del email por la sesión (`null` = listo; si no, el error). */
   verifyEmailCode: (email: string, code: string) => Promise<string | null>;
+  /**
+   * Manda un código al celular (ADR 0077), por WhatsApp o por SMS. `phone` en formato
+   * internacional (+549…). Sirve para ingresar y para crear la cuenta. `null` = enviado.
+   */
+  sendPhoneCode: (phone: string, channel: PhoneChannel) => Promise<string | null>;
+  /** Canjea el código del celular por la sesión: el número queda verificado. */
+  verifyPhoneCode: (phone: string, code: string) => Promise<string | null>;
   /** Ingresar con email y contraseña (`null` = listo; si no, qué pasó). */
   signInWithPassword: (email: string, password: string) => Promise<PasswordResult>;
   /** Crear la cuenta: queda pendiente hasta que confirme el link del email. */
@@ -236,6 +244,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Código al celular (ADR 0077): WhatsApp primero; si no le llega, SMS.
+  const sendPhoneCode = useCallback(async (phone: string, channel: PhoneChannel) => {
+    if (!supabase) return "El ingreso no está configurado en esta versión.";
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ phone, options: { channel, shouldCreateUser: true } });
+      if (!error) return null;
+      if (error.status === 429) return "Ya te mandamos un código hace poco. Esperá un minuto.";
+      return channel === "whatsapp"
+        ? "No pudimos mandarlo por WhatsApp. Probá por SMS."
+        : "No pudimos mandar el código. Revisá el número y probá de nuevo.";
+    } catch {
+      return "No hay conexión. Revisala y probá de nuevo.";
+    }
+  }, []);
+
+  const verifyPhoneCode = useCallback(async (phone: string, code: string) => {
+    if (!supabase) return "El ingreso no está configurado en esta versión.";
+    try {
+      const { error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+      if (!error) return null;
+      if (error.code === "otp_expired") return "El código venció o no es correcto. Pedí uno nuevo.";
+      if (error.status === 429) return "Hubo muchos intentos seguidos. Esperá un minuto y probá de nuevo.";
+      return "No pudimos verificar el código. Revisalo y probá de nuevo.";
+    } catch {
+      return "No hay conexión. Revisala y probá de nuevo.";
+    }
+  }, []);
+
   // El email se verifica con el link de confirmación: no hace falta verificar el teléfono por SMS.
   const signInWithPassword = useCallback(async (email: string, password: string): Promise<PasswordResult> => {
     if (!supabase) return { kind: "error", message: "El ingreso no está configurado en esta versión." };
@@ -324,6 +360,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       sendEmailCode,
       verifyEmailCode,
+      sendPhoneCode,
+      verifyPhoneCode,
       signInWithPassword,
       signUpWithPassword,
       resendConfirmation,
@@ -332,7 +370,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatePassword,
       signOut,
     }),
-    [status, user, suggestedName, signIn, sendEmailCode, verifyEmailCode, signInWithPassword, signUpWithPassword, resendConfirmation, sendPasswordReset, recovering, updatePassword, signOut],
+    [status, user, suggestedName, signIn, sendEmailCode, verifyEmailCode, sendPhoneCode, verifyPhoneCode, signInWithPassword, signUpWithPassword, resendConfirmation, sendPasswordReset, recovering, updatePassword, signOut],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

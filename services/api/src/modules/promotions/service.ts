@@ -9,7 +9,7 @@ import {
   PromotionKind,
   type PromotionRule,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, type AnyColumn, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
@@ -379,12 +379,32 @@ export interface ResolvedPromotion {
   couponOutdone: boolean;
 }
 
-async function customerUses(db: DbOrTx, promotionId: string, userId: string | null): Promise<number> {
-  if (!userId) return 0;
+/** Los últimos 10 dígitos: «3491 555-123», «+54 9 3491 555123» y «(3491) 555123» son el mismo número. */
+export const phoneKey = (phone: string | null | undefined) => {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return digits.length >= 6 ? digits.slice(-10) : null;
+};
+
+/**
+ * Pedidos hechos con ese teléfono, desde cualquier cuenta (ADR 0077): con un mail nuevo y el
+ * mismo número no se repite una promo con límite por cliente ni la bienvenida.
+ */
+export const samePhoneOrders = (orderId: AnyColumn, phone: string) =>
+  sql`${orderId} in (select o.id from orders o where right(regexp_replace(o.customer_phone, '[^0-9]', '', 'g'), 10) = ${phone})`;
+
+async function customerUses(db: DbOrTx, promotionId: string, userId: string | null, phone?: string | null): Promise<number> {
+  const key = phoneKey(phone);
+  if (!userId && !key) return 0;
   const [row] = await db
     .select({ n: count() })
     .from(promotionRedemptions)
-    .where(and(eq(promotionRedemptions.promotionId, promotionId), eq(promotionRedemptions.customerUserId, userId), eq(promotionRedemptions.status, "APPLIED")));
+    .where(
+      and(
+        eq(promotionRedemptions.promotionId, promotionId),
+        eq(promotionRedemptions.status, "APPLIED"),
+        or(userId ? eq(promotionRedemptions.customerUserId, userId) : undefined, key ? samePhoneOrders(promotionRedemptions.orderId, key) : undefined),
+      ),
+    );
   return row?.n ?? 0;
 }
 
@@ -399,6 +419,8 @@ export async function resolveOrderPromotion(
   req: {
     merchantId: string;
     customerUserId: string | null;
+    /** Teléfono del cliente: el límite por cliente cuenta también los pedidos con ese número. */
+    customerPhone?: string | null | undefined;
     lines: DiscountLine[];
     /** Costo de envío del pedido: lo necesita el envío gratis. */
     deliveryFeeMinor: number;
@@ -411,7 +433,7 @@ export async function resolveOrderPromotion(
   // Ofertas con límite por cliente que ya agotó: no cuentan.
   const usable: Array<{ row: PromotionRow; productIds: string[] | null }> = [];
   for (const o of offers) {
-    if (o.row.perCustomerLimit === null || (await customerUses(db, o.row.id, req.customerUserId)) < o.row.perCustomerLimit) usable.push(o);
+    if (o.row.perCustomerLimit === null || (await customerUses(db, o.row.id, req.customerUserId, req.customerPhone)) < o.row.perCustomerLimit) usable.push(o);
   }
   const best = bestPromotion(
     usable.map((o) => ({ ...toRule(o.row, o.productIds), source: o.row })),
@@ -442,7 +464,7 @@ export async function resolveOrderPromotion(
   if (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions) {
     throw couponFail(CouponError.COUPON_EXHAUSTED, "Ese cupón ya se agotó");
   }
-  if (coupon.perCustomerLimit !== null && (await customerUses(db, coupon.id, req.customerUserId)) >= coupon.perCustomerLimit) {
+  if (coupon.perCustomerLimit !== null && (await customerUses(db, coupon.id, req.customerUserId, req.customerPhone)) >= coupon.perCustomerLimit) {
     throw couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón");
   }
   const productIds = coupon.allProducts ? null : ((await productsOf(db, [coupon.id])).get(coupon.id) ?? []);
@@ -462,9 +484,15 @@ export async function resolveOrderPromotion(
  * Registra el uso en la transacción del pedido. El cupo se controla con un UPDATE condicional: dos
  * pedidos simultáneos no pueden pasarse. El límite por cliente se revisa con la promo bloqueada.
  */
-export async function redeemPromotion(tx: Tx, p: OrderPromotion, orderId: string, customerUserId: string | null): Promise<void> {
+export async function redeemPromotion(
+  tx: Tx,
+  p: OrderPromotion,
+  orderId: string,
+  customerUserId: string | null,
+  customerPhone?: string | null,
+): Promise<void> {
   await tx.select({ id: promotions.id }).from(promotions).where(eq(promotions.id, p.promotionId)).for("update");
-  if (p.perCustomerLimit !== null && (await customerUses(tx, p.promotionId, customerUserId)) >= p.perCustomerLimit) {
+  if (p.perCustomerLimit !== null && (await customerUses(tx, p.promotionId, customerUserId, customerPhone)) >= p.perCustomerLimit) {
     throw p.kind === PromotionKind.COUPON
       ? couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón")
       : conflict("Ya usaste esta oferta. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });

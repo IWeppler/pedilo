@@ -55,6 +55,16 @@ const TOGGLES: { id: Toggle; label: string; test: (m: CityMerchant) => boolean }
 
 const COMPLETED = new Set(["DELIVERED", "PICKED_UP"]);
 
+const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number }>> = {
+  gastronomia: { label: "Comida", illustration: illustrations["comida-hamburguesa"] },
+  heladerias: { label: "Postres", illustration: illustrations.postres },
+  panaderias: { label: "Panadería" },
+  kioscos: { label: "Kiosco" },
+  bebidas: { label: "Bebidas", illustration: illustrations["bebidas-vaso"] },
+  supermercados: { label: "Súper", illustration: illustrations.super },
+  farmacias: { label: "Farmacia" },
+};
+
 /**
  * Inicio: dirección y avisos, búsqueda, «¿Qué tenés ganas de pedir?», «Volver a pedir», «Platos para
  * probar» (lo que abre el apetito, con fotos) y una sola lista de comercios con orden y filtros.
@@ -72,7 +82,9 @@ export default function HomeScreen() {
   const [selectedPick, setPick] = useState<{ kind: "food" | "rubro"; id: string } | null>(null);
   const pick = selectedPick && (!homeCategories.data || homeCategories.data.some((category) => category.id === selectedPick.id)) ? selectedPick : null;
   const foodTypeId = pick?.kind === "food" ? pick.id : null;
-  const rubroId = pick?.kind === "rubro" ? pick.id : null;
+  const selectedRubro = pick?.kind === "rubro" ? homeCategories.data?.find((c) => c.id === pick.id) : undefined;
+  const postres = selectedRubro?.slug === "heladerias";
+  const rubroId = pick?.kind === "rubro" && !postres ? pick.id : null;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("suggested");
   const [localType, setLocalType] = useState<string | null>(null);
@@ -81,7 +93,7 @@ export default function HomeScreen() {
   const [sheet, setSheet] = useState<"sort" | "localType" | "price" | null>(null);
 
   const categories = useMerchantCategories();
-  const merchants = useCityMerchants(city?.slug ?? null, foodTypeId, rubroId);
+  const merchants = useCityMerchants(city?.slug ?? null, foodTypeId, rubroId, postres ? "postres" : undefined);
   const dishes = useCityDishes(city?.slug ?? null);
   const popularProducts = useCityPopularProducts(city?.slug ?? null);
   const exploreDishes = useMemo(() => {
@@ -252,16 +264,16 @@ export default function HomeScreen() {
   const freeDelivery = openMerchants.filter((m) => m.acceptsDelivery && (m.freeDelivery || m.minDeliveryFeeMinor === 0));
   const homemade = openMerchants.filter((m) => m.homemade);
   const newcomers = openMerchants.filter((m) => m.isNew);
-  const foodTypeName = foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
-  const rubroName = rubroId ? homeCategories.data?.find((c) => c.id === rubroId)?.name : undefined;
+  const foodTypeName = postres ? "Postres" : foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
+  const rubroName = selectedRubro ? HOME_RUBROS[selectedRubro.slug]?.label ?? selectedRubro.name : undefined;
   const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
     ? { kind: "food" as const, id: c.id, label: c.name, emoji: foodTypeEmoji(c.slug), illustration: foodTypeIllustration(c.slug) }
     : {
       kind: "rubro" as const,
       id: c.id,
-      label: c.name,
+      label: HOME_RUBROS[c.slug]?.label ?? c.name,
       emoji: rubroEmoji(c.slug),
-      illustration: rubroIllustration(c.slug),
+      illustration: HOME_RUBROS[c.slug]?.illustration ?? rubroIllustration(c.slug),
     });
   const togglePick = (kind: "food" | "rubro", id: string) => setPick((cur) => (cur?.kind === kind && cur.id === id ? null : { kind, id }));
   const toggle = (id: Toggle) =>
@@ -598,7 +610,7 @@ function SectionHeader({ title }: { title: string }) {
  */
 const PILL_BG = { light: "#FFF1E2", dark: "#3A3129" } as const;
 
-/** Tipo de comida o rubro: su ilustración (o el emoji si no tiene) en un círculo y el nombre en una sola línea. */
+/** Categoría del inicio con su ilustración y el nombre debajo. */
 function FoodTypePill({
   label,
   emoji,
@@ -631,7 +643,7 @@ function FoodTypePill({
           </Text>
         )}
       </View>
-      <Text style={[styles.pillText, { color: selected ? t.text : t.muted, fontWeight: selected ? "700" : "500" }]} numberOfLines={1}>
+      <Text style={[styles.pillText, { color: selected ? t.text : t.muted, fontWeight: selected ? "700" : "500" }]} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
@@ -958,11 +970,11 @@ const styles = StyleSheet.create({
   },
   row: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: 4 },
 
-  pill: { alignItems: "center", gap: 6, minWidth: 68 },
+  pill: { alignItems: "center", gap: 6, width: 68 },
   pillIcon: { width: 60, height: 60, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   pillEmoji: { fontSize: 28, lineHeight: 34 },
   pillIllustration: { width: 48, height: 48 },
-  pillText: { fontSize: 13, lineHeight: 16, textAlign: "center" },
+  pillText: { alignSelf: "stretch", fontSize: 13, lineHeight: 16, textAlign: "center" },
 
   rateNudge: { marginHorizontal: space.lg, marginTop: space.lg, borderRadius: radius.md, padding: space.md, gap: 4 },
   rateNudgeTitle: { fontSize: 15, fontWeight: "700" },

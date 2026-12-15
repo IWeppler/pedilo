@@ -66,6 +66,10 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0072](0072-navegar-sin-cuenta.md) | Navegar sin cuenta; la cuenta se pide al confirmar el pedido | Aceptada |
 | [0073](0073-inicio-categorias-y-destacados.md) | Inicio: tipos de local, «Hecho en casa», modo oscuro y destacados | Aceptada |
 | [0074](0074-marca-icono-y-entrada.md) | Marca: paleta, ícono y entrada animada | Aceptada |
+| [0075](0075-carga-del-menu-desde-la-carta-con-ia.md) | Carga del menú desde una foto de la carta, con IA | Aceptada |
+| [0076](0076-mediciones-de-repartidores-y-senales-de-confianza.md) | Mediciones de repartidores y señales de confianza | Aceptada |
+| [0077](0077-telefono-verificado-y-contacto-del-comercio.md) | Entrar con el celular y teléfono del cliente para el comercio | Aceptada |
+| [0078](0078-ubicacion-sin-permiso-permanente-y-privacidad.md) | Ubicación del repartidor sin «todo el tiempo» y política de privacidad pública | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

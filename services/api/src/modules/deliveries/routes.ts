@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { courierUnreadByDelivery } from "../chat/service";
-import { errorResponses } from "../../lib/errors";
+import { errorResponseSchema, errorResponses } from "../../lib/errors";
+import { type AccountDeletionConfig, deleteAccount } from "../identity/account-deletion";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { courierRatingsForAdmin, deliveryRatingStates } from "../ratings/service";
 import {
@@ -146,7 +147,7 @@ const deliveryParams = z.object({ deliveryId: z.uuid() });
 const merchantDeliveryParams = z.object({ merchantId: z.uuid(), deliveryId: z.uuid() });
 const security = [{ bearerAuth: [] }];
 
-export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: AccountDeletionConfig }> = async (app, { db, accountDeletion }) => {
   // --- Repartidor ---
 
   app.post(
@@ -199,6 +200,26 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => updateMyCourier(db, authOf(request).userId, request.body),
+  );
+
+  app.delete(
+    "/courier/me",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["couriers"],
+        summary: "Eliminar mi cuenta de repartidor",
+        description:
+          "Borra el usuario y el acceso en Supabase Auth. Los envíos y las cuentas con los comercios quedan sin su nombre ni teléfono. 409 con `reason` ACTIVE_DELIVERIES (envío en curso), OWES_MERCHANT (le debe efectivo a un comercio), ACTIVE_ORDERS (pedido en curso como cliente) o ACCOUNT_HAS_ROLES (cuenta de comercio o admin). 503 como en `/customer/me`.",
+        security,
+        response: { 204: z.null(), ...errorResponses, 503: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const auth = authOf(request);
+      await deleteAccount(db, auth, { userId: auth.userId, requestId: request.id }, accountDeletion, "courier");
+      return reply.code(204).send(null);
+    },
   );
 
   const expoTokenBody = z.object({ expoToken: z.string().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, "Token de Expo inválido") });

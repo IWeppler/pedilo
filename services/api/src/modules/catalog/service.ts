@@ -93,18 +93,21 @@ export async function listAllCategories(db: Db, kind?: CategoryKind): Promise<Ca
  * La categoría y todas las de su rama (p. ej. «Bebidas» incluye «Cervezas» si cuelga de ella), para
  * filtrar por un tipo de comida sin que el comercio tenga que elegir el padre.
  */
-export async function categoryBranchIds(db: DbOrTx, id: string): Promise<string[]> {
+export async function categoryBranchIds(db: DbOrTx, ...ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
   const rows = await db.select({ id: categories.id, parentId: categories.parentId }).from(categories);
   const children = new Map<string, string[]>();
   for (const r of rows) if (r.parentId) children.set(r.parentId, [...(children.get(r.parentId) ?? []), r.id]);
-  const out: string[] = [];
-  const queue = rows.some((r) => r.id === id) ? [id] : [];
-  while (queue.length && out.length < 1000) {
+  const out = new Set<string>();
+  const roots = new Set(ids);
+  const queue = rows.filter((r) => roots.has(r.id)).map((r) => r.id);
+  while (queue.length && out.size < 1000) {
     const next = queue.shift()!;
-    out.push(next);
+    if (out.has(next)) continue;
+    out.add(next);
     queue.push(...(children.get(next) ?? []));
   }
-  return out;
+  return [...out];
 }
 
 export async function getCategory(db: DbOrTx, id: string): Promise<CategoryDto> {

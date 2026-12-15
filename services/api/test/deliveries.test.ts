@@ -177,7 +177,8 @@ describe("pedir repartidor y ofertas", () => {
       cashToCollectMinor: order.totalMinor, // efectivo sin cobrar: lo cobra el repartidor
       pickup: { name: "Pizzería Centro", address: "San Martín 123", phone: "3491 111222" },
       dropoff: { area: "Barrio Norte", address: DROPOFF },
-      recipient: { name: "Ana", phone: "3491 555-123" },
+      // El comercio no ve el teléfono de quien recibe: lo ve el repartidor (ADR 0077).
+      recipient: { name: "Ana", phone: null },
       packageDescription: "2 × Muzzarella",
     });
     expect((await requestCourier(order.id)).json().error.details.reason).toBe("DELIVERY_EXISTS");
@@ -983,8 +984,9 @@ describe("pedir para otra persona", () => {
     await transition(order.id, "ACCEPTED");
     const dispatch = await requestCourier(order.id);
     expect(dispatch.statusCode).toBe(201);
-    expect(dispatch.json()).toMatchObject({ customer: { name: "Ana", phone: "3491 555-123" }, recipient,
-      dispatch: { recipient } });
+    // Con repartidor de Pedilo el comercio no ve teléfonos (ADR 0077): llama el repartidor.
+    expect(dispatch.json()).toMatchObject({ customer: { name: "Ana", phone: null }, recipient: { name: recipient.name, phone: null },
+      dispatch: { recipient: { name: recipient.name, phone: null } } });
     const { token } = await ctx.tokenFor();
     const registered = await registerCourier(token);
     expect(registered.statusCode).toBe(201);

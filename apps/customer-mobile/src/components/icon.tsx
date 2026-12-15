@@ -54,6 +54,7 @@ const ICONS = {
   heart: { ios: "heart", android: "favorite_border" },
   heartFilled: { ios: "heart.fill", android: "favorite" },
   logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
+  shield: { ios: "hand.raised.fill", android: "privacy_tip" },
   chart: { ios: "chart.bar.fill", android: "bar_chart" },
 } as const satisfies Record<string, ComponentProps<typeof SymbolView>["name"]>;
 

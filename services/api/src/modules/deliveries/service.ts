@@ -806,6 +806,9 @@ export async function acceptOffer(db: Db, userId: string, deliveryId: string, no
   const courier = await myCourier(db, userId);
   assertApproved(courier);
   await db.transaction(async (tx) => {
+    // Frena una aceptación que llega justo cuando elimina la cuenta o lo suspenden.
+    const [current] = await tx.select().from(courierProfiles).where(eq(courierProfiles.id, courier.id)).for("share");
+    assertApproved(current!);
     const [won] = await tx
       .update(deliveries)
       .set({
@@ -1349,14 +1352,14 @@ export async function listCouriersForAdmin(db: Db, status?: CourierStatus): Prom
   const rows = await db
     .select()
     .from(courierProfiles)
-    .where(status ? eq(courierProfiles.status, status) : undefined)
+    .where(and(isNotNull(courierProfiles.userId), status ? eq(courierProfiles.status, status) : undefined))
     // En revisión primero, el más antiguo arriba (cola). El resto: lo más reciente primero.
     .orderBy(
       sql`case when ${courierProfiles.status} = 'PENDING_REVIEW' then 0 else 1 end`,
       sql`case when ${courierProfiles.status} = 'PENDING_REVIEW' then ${courierProfiles.createdAt} end asc`,
       desc(courierProfiles.createdAt),
     );
-  return rows.map((c) => ({ ...toCourierDto(c), userId: c.userId, lastSeenAt: c.lastSeenAt?.toISOString() ?? null }));
+  return rows.map((c) => ({ ...toCourierDto(c), userId: c.userId!, lastSeenAt: c.lastSeenAt?.toISOString() ?? null }));
 }
 
 /** Aprobar, rechazar o suspender (con motivo). Suspender lo saca de disponible. */
@@ -1370,7 +1373,7 @@ export async function reviewCourier(
   if (to !== "APPROVED" && !reason?.trim()) throw badRequest("Indicá el motivo", { field: "reason" });
   await db.transaction(async (tx) => {
     const [current] = await tx.select().from(courierProfiles).where(eq(courierProfiles.id, courierId)).for("update");
-    if (!current) throw notFound("Repartidor");
+    if (!current?.userId) throw notFound("Repartidor");
     await tx
       .update(courierProfiles)
       .set({ status: to, statusReason: to === "APPROVED" ? null : reason!.trim(), ...(to !== "APPROVED" && { available: false }) })
@@ -1384,7 +1387,7 @@ export async function reviewCourier(
     });
   });
   const [row] = await db.select().from(courierProfiles).where(eq(courierProfiles.id, courierId));
-  return { ...toCourierDto(row!), userId: row!.userId, lastSeenAt: row!.lastSeenAt?.toISOString() ?? null };
+  return { ...toCourierDto(row!), userId: row!.userId!, lastSeenAt: row!.lastSeenAt?.toISOString() ?? null };
 }
 
 /** Cuenta del cliente borrada: los repartos de sus pedidos pierden nombre, teléfono y dirección. */
@@ -1401,6 +1404,32 @@ export async function anonymizeDeliveriesForOrders(tx: DbOrTx, orderIds: string[
       dropoffLng: null,
     })
     .where(inArray(deliveries.orderId, orderIds));
+}
+
+/**
+ * El repartidor elimina su cuenta (ADR 0078). El perfil queda sin datos ni usuario, para que los
+ * envíos y las cuentas de los comercios sigan cerrando. Devuelve su id, o null si no tenía perfil.
+ */
+export async function anonymizeCourier(tx: Tx, userId: string): Promise<string | null> {
+  const [courier] = await tx.select().from(courierProfiles).where(eq(courierProfiles.userId, userId)).for("update");
+  if (!courier) return null;
+  const [active] = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(and(eq(deliveries.courierId, courier.id), inArray(deliveries.status, [...ACTIVE_COURIER_STATUSES])))
+    .limit(1);
+  if (active) throw conflict("Tenés un envío en curso. Cuando termine, vas a poder eliminar tu cuenta.", { reason: "ACTIVE_DELIVERIES" });
+  const balances = await pairBalances(tx, eq(courierMerchantEntries.courierId, courier.id));
+  if (balances.some((b) => b.balance < 0)) {
+    throw conflict("Le debés efectivo a un comercio. Cuando registre tu pago, vas a poder eliminar tu cuenta.", { reason: "OWES_MERCHANT" });
+  }
+  await tx
+    .update(courierProfiles)
+    .set({ userId: null, displayName: "Repartidor eliminado", phone: "", available: false, status: CourierStatus.SUSPENDED, statusReason: "Cuenta eliminada" })
+    .where(eq(courierProfiles.id, courier.id));
+  await tx.delete(courierLocations).where(eq(courierLocations.courierId, courier.id));
+  await tx.delete(merchantCouriers).where(eq(merchantCouriers.courierId, courier.id));
+  return courier.id;
 }
 
 /** Si el usuario es repartidor (tiene perfil, aprobado o no). */

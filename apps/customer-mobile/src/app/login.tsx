@@ -1,7 +1,10 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, type TextInput as RNTextInput, StyleSheet, View } from "react-native";
+
+import { localArgentinePhone, toArgentineMobile } from "@pedilo/domain";
 
 import {
   AuthHeading,
@@ -12,6 +15,7 @@ import {
   ErrorNotice,
   Field,
   PasswordInput,
+  PhoneInput,
   PrimaryButton,
   TextLink,
 } from "@/components/auth-ui";
@@ -19,12 +23,15 @@ import { AppleLogo, GoogleLogo } from "@/components/brand-logos";
 import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
 import type { AccountReason } from "@/lib/account";
-import { authConfigured, type SignInProvider, useAuth } from "@/lib/auth";
+import { authConfigured, type PhoneChannel, type SignInProvider, useAuth } from "@/lib/auth";
+import { privacyPolicyUrl } from "@/lib/config";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /** Qué muestra la pantalla. */
 type View_ =
   | { kind: "form" }
+  | { kind: "email" }
+  | { kind: "phoneCode"; phone: string; channel: PhoneChannel }
   | { kind: "code"; email: string }
   | { kind: "password" }
   | { kind: "confirmSent"; email: string }
@@ -44,6 +51,8 @@ const CODE_PATTERN = /^\d{6,10}$/;
 /**
  * Ingreso (ADR 0026, ADR 0072). La app se navega sin cuenta: esta hoja se abre al confirmar un
  * pedido, al guardar un favorito o desde «Cuenta», y al entrar se cierra y vuelve a donde estaba.
+ * - Celular (ADR 0077), lo primero: le llega un código por WhatsApp (o SMS) y lo escribe acá. El
+ *   número queda verificado: no hace falta email.
  * - Google o Apple: un toque.
  * - Email: le llega un código y lo escribe acá, sin abrir links. Sirve para ingresar y para crear
  *   la cuenta.
@@ -53,11 +62,13 @@ export default function LoginScreen() {
   const t = useTheme();
   const router = useRouter();
   const { reason } = useLocalSearchParams<{ reason?: AccountReason }>();
-  const { status, signIn, sendEmailCode, verifyEmailCode, signInWithPassword, resendConfirmation, sendPasswordReset } = useAuth();
+  const { status, signIn, sendEmailCode, verifyEmailCode, sendPhoneCode, verifyPhoneCode, signInWithPassword, resendConfirmation, sendPasswordReset } =
+    useAuth();
   const [view, setView] = useState<View_>({ kind: "form" });
-  const [busy, setBusy] = useState<SignInProvider | "email" | null>(null);
+  const [busy, setBusy] = useState<SignInProvider | "email" | "phone" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [resent, setResent] = useState(false);
@@ -72,6 +83,7 @@ export default function LoginScreen() {
   }, [status]);
 
   const cleanEmail = email.trim().toLowerCase();
+  const mobile = toArgentineMobile(phone);
   const emailOk = EMAIL_PATTERN.test(cleanEmail);
   const copy = TITLES[reason ?? "default"] ?? TITLES.default;
 
@@ -108,6 +120,29 @@ export default function LoginScreen() {
     setError(null);
     setBusy("email");
     const failed = await verifyEmailCode(sentTo, clean);
+    setBusy(null);
+    if (failed) setError(failed);
+  };
+
+  const requestPhoneCode = async (to: string | null, channel: PhoneChannel) => {
+    if (!to || busy) return;
+    setError(null);
+    setBusy("phone");
+    const failed = await sendPhoneCode(to, channel);
+    setBusy(null);
+    if (failed) setError(failed);
+    else {
+      setCode("");
+      go({ kind: "phoneCode", phone: to, channel });
+    }
+  };
+
+  const submitPhoneCode = async (sentTo: string, value = code) => {
+    const clean = value.replace(/\D/g, "");
+    if (!CODE_PATTERN.test(clean) || busy) return;
+    setError(null);
+    setBusy("phone");
+    const failed = await verifyPhoneCode(sentTo, clean);
     setBusy(null);
     if (failed) setError(failed);
   };
@@ -191,7 +226,57 @@ export default function LoginScreen() {
             disabled={resent}
             onPress={() => void resend(() => sendEmailCode(sentTo))}
           />
-          <TextLink label="Usar otro email" onPress={() => go({ kind: "form" })} />
+          <TextLink label="Usar otro email" onPress={() => go({ kind: "email" })} />
+        </View>
+      </AuthScreen>
+    );
+  }
+
+  // --- Escribe el código que le llegó al celular ---
+  if (view.kind === "phoneCode") {
+    const { phone: sentTo, channel } = view;
+    return (
+      <AuthScreen>
+        {closeButton}
+        <AuthHeading
+          icon="note"
+          title={channel === "whatsapp" ? "Revisá tu WhatsApp" : "Revisá tus mensajes"}
+          lede={
+            <>
+              Te mandamos un código al <Text style={{ color: t.text, fontWeight: "700" }}>{localArgentinePhone(sentTo)}</Text>
+              {channel === "whatsapp" ? " por WhatsApp" : " por SMS"}. Escribilo acá.
+            </>
+          }
+        />
+        <View style={styles.stack}>
+          <CodeInput
+            value={code}
+            onChangeText={(v) => {
+              const clean = v.replace(/\D/g, "");
+              setCode(clean);
+              if (clean.length === 6) void submitPhoneCode(sentTo, clean);
+            }}
+            autoFocus
+            returnKeyType="go"
+            onSubmitEditing={() => void submitPhoneCode(sentTo)}
+          />
+          {error && <ErrorNotice message={error} />}
+          <PrimaryButton
+            label="Ingresar"
+            busy={busy === "phone"}
+            disabled={!CODE_PATTERN.test(code) || busy !== null}
+            onPress={() => void submitPhoneCode(sentTo)}
+          />
+          {channel === "whatsapp" ? (
+            <TextLink label="No me llegó: mandarlo por SMS" onPress={() => void requestPhoneCode(sentTo, "sms")} />
+          ) : (
+            <TextLink
+              label={resent ? "Te mandamos otro código" : "Mandar otro código"}
+              disabled={resent}
+              onPress={() => void resend(() => sendPhoneCode(sentTo, "sms"))}
+            />
+          )}
+          <TextLink label="Usar otro número" onPress={() => go({ kind: "form" })} />
         </View>
       </AuthScreen>
     );
@@ -222,7 +307,7 @@ export default function LoginScreen() {
           }
         />
         <View style={styles.stack}>
-          <PrimaryButton label="Volver a ingresar" onPress={() => go({ kind: reset ? "password" : "form" })} />
+          <PrimaryButton label="Volver a ingresar" onPress={() => go({ kind: reset ? "password" : "email" })} />
           <TextLink
             label={resent ? "Te mandamos otro email" : "Mandar el email de nuevo"}
             disabled={resent}
@@ -276,13 +361,32 @@ export default function LoginScreen() {
           <TextLink label="¿Olvidaste tu contraseña?" align="end" onPress={() => go({ kind: "forgot" })} />
           {error && <ErrorNotice message={error} />}
           <PrimaryButton label="Ingresar" busy={busy === "email"} disabled={!emailOk || !password || busy !== null} onPress={() => void submitPassword()} />
-          <TextLink label="Mejor con un código por email" onPress={() => go({ kind: "form" })} />
+          <TextLink label="Mejor con un código por email" onPress={() => go({ kind: "email" })} />
         </View>
       </AuthScreen>
     );
   }
 
-  // --- Ingresar o crear la cuenta ---
+  // --- Con email: código o contraseña ---
+  if (view.kind === "email") {
+    return (
+      <AuthScreen>
+        {closeButton}
+        <AuthHeading title="Ingresá con tu email" />
+        <View style={styles.stack}>
+          <Field label="Email" hint="Te mandamos un código para entrar. Si no tenés cuenta, se crea sola.">
+            <EmailInput value={email} onChangeText={setEmail} returnKeyType="send" onSubmitEditing={() => void requestCode()} autoFocus />
+          </Field>
+          {error && <ErrorNotice message={error} />}
+          <PrimaryButton label="Mandarme un código" busy={busy === "email"} disabled={!emailOk || busy !== null} onPress={() => void requestCode()} />
+          <TextLink label="Tengo contraseña" onPress={() => go({ kind: "password" })} />
+          <TextLink label="Mejor con mi celular" onPress={() => go({ kind: "form" })} />
+        </View>
+      </AuthScreen>
+    );
+  }
+
+  // --- Ingresar o crear la cuenta: el celular primero (ADR 0077) ---
   return (
     <AuthScreen>
       {closeButton}
@@ -298,26 +402,32 @@ export default function LoginScreen() {
       ) : (
         <>
           <View style={styles.stack}>
-            <ProviderButton provider="google" label="Continuar con Google" busy={busy === "google"} disabled={busy !== null} onPress={() => void withProvider("google")} />
-            <ProviderButton provider="apple" label="Continuar con Apple" busy={busy === "apple"} disabled={busy !== null} onPress={() => void withProvider("apple")} />
+            <Field label="Tu celular" hint="Con característica, sin 0 ni 15. Te llega un código por WhatsApp. Si no tenés cuenta, se crea sola.">
+              <PhoneInput value={phone} onChangeText={setPhone} returnKeyType="send" onSubmitEditing={() => void requestPhoneCode(mobile, "whatsapp")} />
+            </Field>
+            {error && <ErrorNotice message={error} />}
+            <PrimaryButton
+              label="Mandarme el código"
+              busy={busy === "phone"}
+              disabled={!mobile || busy !== null}
+              onPress={() => void requestPhoneCode(mobile, "whatsapp")}
+            />
           </View>
 
-          <View style={styles.divider} accessible accessibilityLabel="O con tu email">
+          <View style={styles.divider} accessible accessibilityLabel="O con otra cuenta">
             <View style={[styles.rule, { backgroundColor: t.border }]} />
-            <Text style={[styles.dividerText, { color: t.muted }]}>o con tu email</Text>
+            <Text style={[styles.dividerText, { color: t.muted }]}>o con otra cuenta</Text>
             <View style={[styles.rule, { backgroundColor: t.border }]} />
           </View>
 
           <View style={styles.stack}>
-            <Field label="Email" hint="Te mandamos un código para entrar. Si no tenés cuenta, se crea sola.">
-              <EmailInput value={email} onChangeText={setEmail} returnKeyType="send" onSubmitEditing={() => void requestCode()} />
-            </Field>
-            {error && <ErrorNotice message={error} />}
-            <PrimaryButton label="Mandarme un código" busy={busy === "email"} disabled={!emailOk || busy !== null} onPress={() => void requestCode()} />
-            <TextLink label="Tengo contraseña" onPress={() => go({ kind: "password" })} />
+            <ProviderButton provider="google" label="Continuar con Google" busy={busy === "google"} disabled={busy !== null} onPress={() => void withProvider("google")} />
+            <ProviderButton provider="apple" label="Continuar con Apple" busy={busy === "apple"} disabled={busy !== null} onPress={() => void withProvider("apple")} />
+            <TextLink label="Con mi email" onPress={() => go({ kind: "email" })} />
           </View>
         </>
       )}
+      {privacyPolicyUrl && <TextLink label="Política de privacidad" onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl!)} />}
     </AuthScreen>
   );
 }

@@ -51,7 +51,8 @@ interface AuthValue {
   email: string | null;
   sendCode: (email: string) => Promise<string | null>;
   verifyCode: (email: string, code: string) => Promise<string | null>;
-  signOut: () => Promise<void>;
+  /** `accountDeleted`: recién eliminó la cuenta, así que no se le avisa nada más a la API. */
+  signOut: (opts?: { accountDeleted?: boolean }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -110,10 +111,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? "Ese código no es correcto o ya venció. Revisá el último email o pedí otro." : null;
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: { accountDeleted?: boolean }) => {
     stopAnalytics();
     // Antes de perder la sesión: este celular deja de recibir ofertas de esta cuenta.
-    await unregisterForOffers();
+    await unregisterForOffers(opts?.accountDeleted);
     await supabase?.auth.signOut();
     setStatus("signedOut");
   }, []);

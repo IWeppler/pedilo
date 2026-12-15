@@ -6,7 +6,7 @@ import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getMyMerchant, getProductTypes, merchantCall } from "@/lib/api";
+import { getMenuPhotoStatus, getMyMerchant, getProductTypes, merchantCall } from "@/lib/api";
 
 import { CatalogTable } from "./catalog-table";
 import { NewSectionForm } from "./new-section-form";
@@ -23,7 +23,7 @@ export default function MenuPage({ params }: Props) {
 
 async function Menu({ params }: { params: Props["params"] }) {
   const { merchantId } = await params;
-  const [merchant, menu, productTypes] = await Promise.all([
+  const [merchant, menu, productTypes, photoStatus] = await Promise.all([
     getMyMerchant(merchantId),
     merchantCall((api) =>
       api.GET("/v1/merchants/{merchantId}/menu", {
@@ -31,6 +31,7 @@ async function Menu({ params }: { params: Props["params"] }) {
       }),
     ),
     getProductTypes(),
+    getMenuPhotoStatus(merchantId),
   ]);
   const base = `/m/${merchantId}/menu`;
   const suspended = merchant.status === "SUSPENDED";
@@ -47,6 +48,11 @@ async function Menu({ params }: { params: Props["params"] }) {
         actions={
           !suspended && (
             <>
+              {photoStatus?.available && (
+                <Link href={`${base}/photo-import`} className={buttonVariants({ variant: "outline" })}>
+                  Cargar desde la carta
+                </Link>
+              )}
               <Link href={`${base}/import`} className={buttonVariants({ variant: "outline" })}>
                 Importar planilla
               </Link>

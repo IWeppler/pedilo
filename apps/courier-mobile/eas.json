@@ -9,6 +9,9 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://pedilo-merchant.vercel.app/privacidad"
       }
     },
     "production": {
@@ -16,6 +19,9 @@
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_PRIVACY_POLICY_URL": "https://pedilo-merchant.vercel.app/privacidad"
       }
     }
   },

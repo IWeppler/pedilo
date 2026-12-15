@@ -17,7 +17,7 @@ import {
   platformPromotionRedemptions,
   platformPromotions,
 } from "./schema";
-import { CouponError } from "./service";
+import { CouponError, phoneKey, samePhoneOrders } from "./service";
 
 /**
  * Promos de Pedilo (ADR 0047): bienvenida, envío gratis, cupón de campaña y descuento automático
@@ -214,16 +214,20 @@ export async function updatePlatformPromotion(db: Db, id: string, input: Platfor
 // Pedidos
 // ---------------------------------------------------------------------------
 
-async function customerUses(db: DbOrTx, promotionId: string, userId: string | null): Promise<number> {
-  if (!userId) return 0;
+async function customerUses(db: DbOrTx, promotionId: string, userId: string | null, phone?: string | null): Promise<number> {
+  const key = phoneKey(phone);
+  if (!userId && !key) return 0;
   const [row] = await db
     .select({ n: count() })
     .from(platformPromotionRedemptions)
     .where(
       and(
         eq(platformPromotionRedemptions.promotionId, promotionId),
-        eq(platformPromotionRedemptions.customerUserId, userId),
         eq(platformPromotionRedemptions.status, "APPLIED"),
+        or(
+          userId ? eq(platformPromotionRedemptions.customerUserId, userId) : undefined,
+          key ? samePhoneOrders(platformPromotionRedemptions.orderId, key) : undefined,
+        ),
       ),
     );
   return row?.n ?? 0;
@@ -243,6 +247,8 @@ export interface PlatformOrderContext {
   merchantId: string;
   cityId: string;
   customerUserId: string | null;
+  /** Teléfono del cliente: el límite por cliente cuenta también los pedidos con ese número (ADR 0077). */
+  customerPhone?: string | null | undefined;
   /** El cliente no tiene pedidos que hayan seguido (para la bienvenida). */
   firstOrder: boolean;
   subtotalMinor: number;
@@ -294,7 +300,7 @@ export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderCon
     if (coupon.endsAt && coupon.endsAt <= now) throw couponFail(CouponError.COUPON_EXPIRED, "Ese cupón ya venció");
     if (!reaches(coupon)) throw couponFail(CouponError.COUPON_NOT_APPLICABLE, "Este cupón no vale en este comercio");
     if (coupon.maxRedemptions !== null && coupon.redemptionsCount >= coupon.maxRedemptions) throw couponFail(CouponError.COUPON_EXHAUSTED, "Ese cupón ya se agotó");
-    if (coupon.perCustomerLimit !== null && (await customerUses(db, coupon.id, ctx.customerUserId)) >= coupon.perCustomerLimit) {
+    if (coupon.perCustomerLimit !== null && (await customerUses(db, coupon.id, ctx.customerUserId, ctx.customerPhone)) >= coupon.perCustomerLimit) {
       throw couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón");
     }
     const result = evaluatePlatformPromotion(coupon, order);
@@ -312,17 +318,23 @@ export async function resolvePlatformPromotion(db: DbOrTx, ctx: PlatformOrderCon
     if (p.kind === PlatformPromotionKind.WELCOME && !ctx.customerUserId) continue;
     const result = evaluatePlatformPromotion(p, order);
     if (!result.ok || (best && best.discountMinor >= result.discountMinor)) continue;
-    if (p.perCustomerLimit !== null && (await customerUses(db, p.id, ctx.customerUserId)) >= p.perCustomerLimit) continue;
+    if (p.perCustomerLimit !== null && (await customerUses(db, p.id, ctx.customerUserId, ctx.customerPhone)) >= p.perCustomerLimit) continue;
     best = toOrder(p, result.discountMinor);
   }
   return best;
 }
 
 /** Uso en la transacción del pedido, con cupo atómico (igual que las del comercio). */
-export async function redeemPlatformPromotion(tx: Tx, p: OrderPlatformPromotion, orderId: string, customerUserId: string | null): Promise<void> {
+export async function redeemPlatformPromotion(
+  tx: Tx,
+  p: OrderPlatformPromotion,
+  orderId: string,
+  customerUserId: string | null,
+  customerPhone?: string | null,
+): Promise<void> {
   const coupon = p.kind === PlatformPromotionKind.COUPON;
   await tx.select({ id: platformPromotions.id }).from(platformPromotions).where(eq(platformPromotions.id, p.promotionId)).for("update");
-  if (p.perCustomerLimit !== null && (await customerUses(tx, p.promotionId, customerUserId)) >= p.perCustomerLimit) {
+  if (p.perCustomerLimit !== null && (await customerUses(tx, p.promotionId, customerUserId, customerPhone)) >= p.perCustomerLimit) {
     throw coupon
       ? couponFail(CouponError.COUPON_ALREADY_USED, "Ya usaste este cupón")
       : conflict("Ya usaste esta promo de Pedilo. Revisá el total y confirmá de nuevo.", { reason: "PROMOTION_UNAVAILABLE" });

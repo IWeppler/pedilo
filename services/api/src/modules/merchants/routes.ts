@@ -6,6 +6,7 @@ import type { Db } from "../../db/client";
 import { errorResponses, notFound } from "../../lib/errors";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
+import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
 import { popularCityProductCounts } from "../orders/service";
@@ -553,6 +554,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         params: z.object({ citySlug: z.string().min(1).max(100) }),
         querystring: z.object({
           categoryId: z.uuid().optional().describe("Filtrar por rubro"),
+          collection: z.literal("postres").optional().describe("Postres: heladerías y comercios que venden helados, tortas u otros postres"),
           productCategoryId: z
             .uuid()
             .optional()
@@ -606,12 +608,24 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     async (request) => {
-      const merchantIds = request.query.productCategoryId
-        ? await merchantIdsSellingCategory(db, request.query.productCategoryId)
+      const { categoryId, collection, productCategoryId } = request.query;
+      const merchantIds = productCategoryId
+        ? await merchantIdsSellingCategory(db, productCategoryId)
         : undefined;
+      let dessertSellers;
+      if (collection === "postres") {
+        const categories = await listPublicCategories(db);
+        const dessertSlugs = new Set(["helados", "pasteleria", "postres", "alfajores-y-budines", "box-dulces"]);
+        const dessertIds = categories.filter((c) => c.kind === "PRODUCT" && dessertSlugs.has(c.slug)).map((c) => c.id);
+        dessertSellers = {
+          heladeriaId: categories.find((c) => c.kind === "MERCHANT" && c.slug === "heladerias")?.id,
+          merchantIds: await merchantIdsSellingCategory(db, ...dessertIds),
+        };
+      }
       const list = await listApprovedMerchantsInCity(db, request.params.citySlug, {
-        categoryId: request.query.categoryId,
+        categoryId,
         merchantIds,
+        dessertSellers,
       });
       if (!list) throw notFound("Ciudad");
       const ids = list.map((m) => m.id);

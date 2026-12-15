@@ -1,5 +1,5 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import { COURIER_LOCATION_DISTANCE_M, COURIER_LOCATION_INTERVAL_MS } from "@pedilo/domain";
+import { COURIER_LOCATION_DISTANCE_M, COURIER_LOCATION_INTERVAL_MS, courierLocationStep } from "@pedilo/domain";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
@@ -15,9 +15,12 @@ import "./auth";
  * su ubicación a Pedilo cada ~15 s (o cada 10 m). La API guarda solo el último punto y lo borra al
  * terminar; cuando responde `sharing: false` (ya no hay repartos activos) se deja de mandar.
  *
- * - **Segundo plano** (build propio con permiso «todo el tiempo»): una tarea de `expo-location`
- *   con servicio en primer plano de Android (notificación fija), así sigue con la pantalla apagada.
- * - **Primer plano** (Expo Go o sin ese permiso): solo con la app abierta.
+ * - **Pantalla apagada** (build propio): una tarea de `expo-location` con un servicio visible en
+ *   Android (notificación fija) y el indicador de ubicación en iOS. Arranca con la app abierta, así
+ *   que alcanza el permiso «mientras se usa la app»: no se pide «todo el tiempo» (ADR 0078).
+ * - **Solo con la app abierta**: en Expo Go, o si el servicio no pudo arrancar.
+ *
+ * Antes del cartel del sistema, la app explica para qué es (`ask`).
  *
  * Es «en vivo»: un punto que no se pudo mandar no se reintenta (el siguiente lo reemplaza).
  */
@@ -29,6 +32,8 @@ export type SharingState =
   | "background"
   /** Comparte solo con la app abierta. */
   | "foreground"
+  /** Falta explicar para qué es y pedir el permiso. */
+  | "ask"
   /** Sin permiso de ubicación. */
   | "denied"
   /** GPS / ubicación del teléfono apagada. */
@@ -101,10 +106,8 @@ async function startBackground(): Promise<void> {
 
 interface LocationSharingValue {
   state: SharingState;
-  /** Ya se puede pedir el permiso «todo el tiempo» (build propio, todavía sin otorgar). */
-  canUpgrade: boolean;
-  /** Pide el permiso de segundo plano (en Android 11+ abre los ajustes). */
-  requestBackground: () => Promise<void>;
+  /** El repartidor leyó para qué es y acepta: abre el cartel del sistema. */
+  requestPermission: () => Promise<void>;
   /** Para «denegado» sin poder volver a preguntar: abre los ajustes de la app. */
   openSettings: () => void;
   retry: () => void;
@@ -115,11 +118,9 @@ const LocationSharingContext = createContext<LocationSharingValue | null>(null);
 /** `active`: el repartidor tiene al menos un reparto asignado y sin terminar. */
 export function LocationSharingProvider({ active, children }: { active: boolean; children: ReactNode }) {
   const [current, setState] = useState<SharingState>("foreground");
-  const [upgradable, setCanUpgrade] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const lastSent = useRef(0);
   const state: SharingState = !active ? "off" : Platform.OS === "web" ? "unsupported" : current;
-  const canUpgrade = state === "foreground" && upgradable;
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -136,24 +137,21 @@ export function LocationSharingProvider({ active, children }: { active: boolean;
     let cancelled = false;
     let watcher: Location.LocationSubscription | null = null;
     void (async () => {
-      let fg = await Location.getForegroundPermissionsAsync();
-      if (!fg.granted && fg.canAskAgain) fg = await Location.requestForegroundPermissionsAsync();
+      const permission = await Location.getForegroundPermissionsAsync();
+      const step = courierLocationStep({
+        granted: permission.granted,
+        canAskAgain: permission.canAskAgain,
+        servicesEnabled: await Location.hasServicesEnabledAsync(),
+        backgroundSupported,
+      });
       if (cancelled) return;
-      if (!fg.granted) return setState("denied");
-      if (!(await Location.hasServicesEnabledAsync())) return setState("gpsOff");
-
-      if (backgroundSupported) {
-        const bg = await Location.getBackgroundPermissionsAsync();
+      if (step === "ask" || step === "denied" || step === "gpsOff") return setState(step);
+      if (step === "background") {
+        // Android solo deja arrancar el servicio con la app a la vista. Si no pudo (p. ej. el envío
+        // se asignó con la app en segundo plano), sigue abajo y se reintenta al volver a abrirla.
+        const started = await startBackground().then(() => true, () => false);
         if (cancelled) return;
-        if (bg.granted) {
-          await startBackground();
-          if (!cancelled) {
-            setCanUpgrade(false);
-            setState("background");
-          }
-          return;
-        }
-        setCanUpgrade(bg.canAskAgain);
+        if (started) return setState("background");
       }
 
       // Solo con la app abierta.
@@ -187,14 +185,14 @@ export function LocationSharingProvider({ active, children }: { active: boolean;
   // Al cerrar sesión (se desmontan las pestañas) se deja de compartir.
   useEffect(() => () => void stopBackground(), []);
 
-  const requestBackground = useCallback(async () => {
-    await Location.requestBackgroundPermissionsAsync().catch(() => null);
+  const requestPermission = useCallback(async () => {
+    await Location.requestForegroundPermissionsAsync().catch(() => null);
     retry();
   }, [retry]);
 
   const value = useMemo(
-    () => ({ state, canUpgrade, requestBackground, openSettings: () => void Linking.openSettings(), retry }),
-    [state, canUpgrade, requestBackground, retry],
+    () => ({ state, requestPermission, openSettings: () => void Linking.openSettings(), retry }),
+    [state, requestPermission, retry],
   );
   return <LocationSharingContext.Provider value={value}>{children}</LocationSharingContext.Provider>;
 }

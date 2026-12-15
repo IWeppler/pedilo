@@ -4,6 +4,7 @@ import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { DbOrTx } from "../../db/client";
 import { categories } from "../catalog/schema";
 import { claims } from "../claims/schema";
+import { deliveries } from "../deliveries/schema";
 import { branches, merchants } from "../merchants/schema";
 import { orderEvents, orders } from "../orders/schema";
 import { merchantRatings } from "../ratings/schema";
@@ -219,7 +220,11 @@ export interface OperationsReport {
   to: string;
   outcomes: OutcomeCounts;
   /** Tiempos de los pedidos inmediatos (los programados se preparan para la franja, no enseguida). */
-  times: { acceptance: Durations; preparation: Durations; delivery: Durations; total: Durations };
+  /**
+   * `delivery` va de listo a entregado y se parte en dos para los envíos con repartidor:
+   * `waitForCourier` (listo → el repartidor lo retira) y `trip` (retirado → entregado).
+   */
+  times: { acceptance: Durations; preparation: Durations; delivery: Durations; waitForCourier: Durations; trip: Durations; total: Durations };
   claims: { orders: number; rate: number | null };
   ratings: { count: number; average: number | null };
   /** Inmediatos contra programados. */
@@ -234,6 +239,10 @@ export interface OperationsReport {
     expired: number;
     medianAcceptanceMinutes: number | null;
     medianPreparationMinutes: number | null;
+    /** De pedido a completado, en inmediatos. */
+    medianTotalMinutes: number | null;
+    /** De listo a retirado por el repartidor, en inmediatos con envío por la app. */
+    medianWaitForCourierMinutes: number | null;
     claims: number;
     averageRating: number | null;
   }[];
@@ -244,6 +253,10 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
     sql`(select min(${orderEvents.createdAt}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${inArray(orderEvents.toStatus, statuses)})`;
   const placedAt = first([OrderStatus.PLACED]);
   const minutes = (a: SQL, b: SQL) => sql<number | null>`extract(epoch from (${b} - ${a})) / 60`.mapWith(nullableNumber);
+  // El envío con repartidor del pedido: a lo sumo uno que no esté cancelado (índice único).
+  const courierDelivery = (column: SQL) =>
+    sql`(select ${column} from ${deliveries} where ${deliveries.orderId} = ${orders.id} and ${deliveries.status} <> 'CANCELLED' limit 1)`;
+  const pickedUpAt = courierDelivery(sql`picked_up_at`);
 
   const filters: (SQL | undefined)[] = [
     sql`(${placedAt} at time zone ${timeZone})::date between ${from}::date and ${to}::date`,
@@ -263,6 +276,8 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
       acceptance: minutes(placedAt, first([OrderStatus.ACCEPTED])),
       preparation: minutes(first([OrderStatus.ACCEPTED]), first(READY)),
       delivery_: minutes(first(READY), first([OrderStatus.DELIVERED])),
+      waitForCourier: minutes(first(READY), pickedUpAt),
+      trip: minutes(pickedUpAt, courierDelivery(sql`delivered_at`)),
       total: minutes(placedAt, first(COMPLETED)),
       hasClaim: sql<boolean>`exists (select 1 from ${claims} where ${claims.orderId} = ${orders.id})`,
       stars: merchantRatings.stars,
@@ -306,6 +321,10 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
         expired: o.expired,
         medianAcceptanceMinutes: median(list.flatMap((r) => (r.acceptance === null ? [] : [r.acceptance]))),
         medianPreparationMinutes: median(list.filter((r) => !r.scheduled).flatMap((r) => (r.preparation === null ? [] : [r.preparation]))),
+        medianTotalMinutes: median(list.filter((r) => !r.scheduled).flatMap((r) => (r.total === null ? [] : [r.total]))),
+        medianWaitForCourierMinutes: median(
+          list.filter((r) => !r.scheduled).flatMap((r) => (r.waitForCourier === null || r.waitForCourier < 0 ? [] : [r.waitForCourier])),
+        ),
         claims: list.filter((r) => r.hasClaim).length,
         averageRating: s.length > 0 ? s.reduce((a, b) => a + b, 0) / s.length : null,
       };
@@ -320,6 +339,8 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
       acceptance: durations(rows.map((r) => r.acceptance)),
       preparation: durations(immediate.map((r) => r.preparation)),
       delivery: durations(immediate.filter((r) => r.delivery).map((r) => r.delivery_)),
+      waitForCourier: durations(immediate.map((r) => r.waitForCourier)),
+      trip: durations(immediate.map((r) => r.trip)),
       total: durations(immediate.map((r) => r.total)),
     },
     claims: { orders: claimCount, rate: ratio(claimCount, completed.length) },
@@ -350,12 +371,12 @@ function countOutcomes(rows: { status: OrderStatus; accepted: boolean }[]): Outc
 
 // ---------------------------------------------------------------- utilidades
 
-function durations(values: (number | null)[]): Durations {
+export function durations(values: (number | null)[]): Durations {
   const list = values.filter((v): v is number => v !== null && v >= 0);
   return { median: percentile(list, 0.5), p90: percentile(list, 0.9), count: list.length };
 }
 
-const median = (values: number[]) => percentile(values, 0.5);
+export const median = (values: number[]) => percentile(values, 0.5);
 
 /** Percentil con interpolación lineal (como `percentile_cont`), redondeado a un decimal. */
 function percentile(values: number[], p: number): number | null {
@@ -368,9 +389,9 @@ function percentile(values: number[], p: number): number | null {
   return Math.round(v * 10) / 10;
 }
 
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null);
+export const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null);
 
-const nullableNumber = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+export const nullableNumber = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 /** Meses `YYYY-MM` que toca el período, en orden. */
 function monthsBetween(from: string, to: string): string[] {

@@ -14,9 +14,8 @@ export const courierProfiles = pgTable(
   "courier_profiles",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "restrict" }),
+    /** Null = eliminó su cuenta (ADR 0078): el perfil queda sin datos para los envíos y las cuentas. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "restrict" }),
     displayName: text("display_name").notNull(),
     phone: text("phone").notNull(),
     vehicle: text("vehicle").$type<Vehicle>().notNull(),

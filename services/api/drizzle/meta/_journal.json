@@ -463,6 +463,34 @@
       "when": 1797027285549,
       "tag": "0065_destacados",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797283347345,
+      "tag": "0066_tipos_de_dato_oculto",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797342328026,
+      "tag": "0067_uso_de_ia",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797343962363,
+      "tag": "0068_rls_en_tablas_pendientes",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797349930301,
+      "tag": "0069_cuenta_de_repartidor_eliminada",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { addressTitle } from "@pedilo/domain";
+import { addressTitle, localArgentinePhone } from "@pedilo/domain";
 
 import { Icon } from "@/components/icon";
 import { Text, TextInput } from "@/components/text";
@@ -33,7 +33,8 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
   const { addresses: guestAddresses, guest, selected, select, setGuestAddresses } = useDeliveryAddress();
   const editing = initial !== null;
   const [name, setName] = useState(initial?.displayName ?? suggestedName);
-  const [phone, setPhone] = useState(initial?.phone ?? "");
+  // Si entró con el celular, ese número ya está verificado (ADR 0077): viene cargado.
+  const [phone, setPhone] = useState(initial?.phone ?? localArgentinePhone(user?.phone));
   const [error, setError] = useState<string | null>(null);
   // Las del celular, solo mientras no hay cuenta registrada.
   const toMove = !editing && guest ? guestAddresses : [];

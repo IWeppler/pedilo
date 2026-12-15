@@ -81,14 +81,32 @@ export function EmailInput(props: Omit<ComponentProps<typeof TextInput>, "style"
   );
 }
 
-/** El código de un solo uso que llega por email (ADR 0072): números grandes y espaciados. */
+/** Celular con característica, sin 0 ni 15 (ADR 0077): ahí llega el código por WhatsApp o SMS. */
+export function PhoneInput(props: Omit<ComponentProps<typeof TextInput>, "style">) {
+  const t = useTheme();
+  return (
+    <TextInput
+      placeholder="3491 555123"
+      placeholderTextColor={t.muted}
+      accessibilityLabel="Celular"
+      keyboardType="phone-pad"
+      autoComplete="tel"
+      textContentType="telephoneNumber"
+      maxLength={20}
+      {...props}
+      style={[styles.input, { backgroundColor: t.surface, color: t.text }]}
+    />
+  );
+}
+
+/** El código de un solo uso que llega por email o al celular (ADR 0072, 0077): números grandes y espaciados. */
 export function CodeInput(props: Omit<ComponentProps<typeof TextInput>, "style">) {
   const t = useTheme();
   return (
     <TextInput
       placeholder="000000"
       placeholderTextColor={t.border}
-      accessibilityLabel="Código del email"
+      accessibilityLabel="Código"
       keyboardType="number-pad"
       autoComplete="one-time-code"
       textContentType="oneTimeCode"
