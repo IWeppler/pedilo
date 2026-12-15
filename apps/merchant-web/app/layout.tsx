@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pedilo — Comercios",
-  description: "Panel de gestión de pedidos para comercios de Pedilo.",
+  title: "Voyya Comercios",
+  description: "Panel de gestión de pedidos para comercios de Voyya.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

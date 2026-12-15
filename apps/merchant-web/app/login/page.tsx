@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -6,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabaseEnv } from "@/lib/supabase";
 
 import { DevTokenForm, type LoginMode, SupabaseLoginForm } from "./login-form";
+import loginHero from "./login-hero.webp";
 
 const REASONS: Record<string, string> = {
   expired: "Tu sesión venció. Entrá de nuevo.",
@@ -14,14 +16,11 @@ const REASONS: Record<string, string> = {
   oauth: "No se pudo completar el ingreso con Google. Probá de nuevo o entrá con tu email.",
 };
 
-/** Foto del panel derecho: va en `public/` con este nombre. Sin el archivo queda el fondo de color. */
-const HERO_IMAGE = "/login-hero.jpg";
-
 type SearchParams = PageProps<"/login">["searchParams"];
 
 /**
  * Ingreso y registro de comercios: a la izquierda el formulario (Google o email y contraseña), a
- * la derecha una foto con lo que ofrece Pedilo (solo en pantallas grandes).
+ * la derecha una ilustración con lo que ofrece Pedilo (solo en pantallas grandes).
  * `?modo=registro` crea la cuenta y `?modo=recuperar` pide el link para cambiar la contraseña.
  */
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -41,17 +40,14 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
       </section>
 
-      <aside
-        className="relative hidden overflow-hidden bg-zinc-800 bg-cover bg-center lg:block"
-        style={{ backgroundImage: `url(${HERO_IMAGE})` }}
-        aria-hidden
-      >
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-        <div className="absolute inset-x-8 bottom-8 rounded-2xl border border-white/25 bg-white/15 p-7 text-white backdrop-blur-md">
-          <p className="text-2xl leading-snug font-medium text-balance">
+      <aside className="relative hidden overflow-hidden bg-[#FDECD7] lg:block" aria-hidden>
+        {/* Sin `preload`: en el celular el panel no se muestra y así la imagen no se baja. */}
+        <Image src={loginHero} alt="" fill sizes="50vw" placeholder="blur" className="object-cover object-[50%_40%]" />
+        <div className="absolute inset-x-6 bottom-6 rounded-2xl bg-[#FEFDFC] p-5 xl:right-auto xl:max-w-[27rem] text-zinc-900 shadow-lg shadow-black/15">
+          <p className="text-lg leading-snug font-semibold text-balance">
             Recibí pedidos de tu ciudad, con repartidores de la zona o para retirar en el local.
           </p>
-          <ul className="mt-5 grid gap-1.5 text-sm text-white/85">
+          <ul className="mt-2.5 grid gap-0.5 text-sm text-zinc-600">
             <li>Una cuota fija por mes, sin comisión por pedido.</li>
             <li>Liquidación semanal con el detalle de cada pedido.</li>
             <li>Tu catálogo, tus horarios y tus zonas de envío.</li>

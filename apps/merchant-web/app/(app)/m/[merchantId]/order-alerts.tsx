@@ -75,7 +75,7 @@ const PULSE_MS = 5_000;
 const PULSE_LIVE_MS = 60_000;
 const BEEP_EVERY_MS = 4_000;
 const SOUND_KEY = "pedilo.alerts.sound";
-const BASE_TITLE = "Pedilo Comercios";
+const BASE_TITLE = "Voyya Comercios";
 
 const AlertsContext = createContext<AlertsState | null>(null);
 
