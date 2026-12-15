@@ -3,11 +3,11 @@ import { createHmac, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { merchantMpAccounts, orders, payments, refunds } from "../src/db/schema";
+import { merchantMpAccounts, mpWebhookEvents, orders, payments, refunds } from "../src/db/schema";
 import { createSecretBox } from "../src/lib/secret-box";
 import { expireUnpaidOrders, UNPAID_ORDER_TTL_MS } from "../src/modules/orders/service";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "../src/modules/payments/gateway";
-import { type PaymentsContext, processRefunds } from "../src/modules/payments/service";
+import { type PaymentsContext, processRefunds, requestRefund } from "../src/modules/payments/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Mercado Pago falso: registra las llamadas y responde lo que diga cada test. */
@@ -20,6 +20,7 @@ function fakeGateway() {
   const state = {
     nextStatus: "approved",
     refundError: null as GatewayError | null,
+    searchError: null as GatewayError | null,
     payments: new Map<string, ProviderPayment>(),
     seq: 1000,
   };
@@ -48,7 +49,10 @@ function fakeGateway() {
     createWalletPreference: async (_token, _input, key) => ({ id: `pref-${key}` }),
     getPayment: async (_token, id) => ({ ...state.payments.get(id)! }),
     createCheckoutPreference: async (_token, _input, key) => ({ id: `pref-${key}`, url: `https://mp.example/checkout/${key}` }),
-    searchPayments: async () => [],
+    searchPayments: async (_token, reference) => {
+      if (state.searchError) throw state.searchError;
+      return [...state.payments.values()].filter((p) => p.externalReference === reference).reverse().map((p) => ({ ...p }));
+    },
     refund: async (_token, id, amount) => {
       if (state.refundError) throw state.refundError;
       calls.refund.push({ id, amount });
@@ -356,6 +360,209 @@ describe("reembolsos", () => {
     await processRefunds(ctx.db, paymentsCtx, new Date(now.getTime() + 10 * 60_000));
     const [done] = await ctx.db.select().from(refunds).where(eq(refunds.orderId, o.orderId));
     expect(done).toMatchObject({ status: "APPROVED" });
+  });
+});
+
+describe("cobros dobles y pagos tardíos", () => {
+  const sign = (dataId: string, requestId: string, ts = Math.floor(Date.now() / 1000)) =>
+    `ts=${ts},v1=${createHmac("sha256", HOOK_KEY).update(`id:${dataId};request-id:${requestId};ts:${ts};`).digest("hex")}`;
+  const hook = (dataId: string, requestId = `late-${++seq}`) =>
+    req("POST", `/v1/webhooks/mercadopago?data.id=${dataId}&type=payment`, {
+      payload: { type: "payment", data: { id: dataId }, user_id: 777 },
+      headers: { "x-request-id": requestId, "x-signature": sign(dataId, requestId) },
+    });
+  const newOrder = async () => {
+    const res = await cardOrder();
+    expect(res.statusCode).toBe(201);
+    return res.json() as { order: { id: string; totalMinor: number }; trackingToken: string };
+  };
+  const wallet = async (orderId: string, token: string) =>
+    expect((await req("POST", `/v1/public/orders/${orderId}/wallet-preference`, { headers: { "x-order-token": token, "idempotency-key": `pref-${++seq}-${Date.now()}` } })).statusCode).toBe(200);
+  /** Pago hecho en Mercado Pago sin pasar por nuestra API (checkout de Wallet). */
+  const walletPaid = (order: { id: string; totalMinor: number }, status = "approved") => {
+    const id = String(++fake.state.seq);
+    fake.state.payments.set(id, { id, status, statusDetail: null, externalReference: order.id, transactionAmount: order.totalMinor / 100 });
+    return id;
+  };
+  const orderRow = async (id: string) => (await ctx.db.select().from(orders).where(eq(orders.id, id)))[0]!;
+  const paymentRows = (id: string) => ctx.db.select().from(payments).where(eq(payments.orderId, id));
+  const refundRows = (id: string) => ctx.db.select().from(refunds).where(eq(refunds.orderId, id));
+  const chargedAtProvider = (id: string) => [...fake.state.payments.values()].filter((p) => p.externalReference === id && p.status === "approved").length;
+  /** Mercado Pago no contesta. `charged`: igual llegó a cobrar. */
+  const payWithTimeout = async (orderId: string, token: string, charged: boolean) => {
+    const original = fake.gateway.createPayment;
+    fake.state.nextStatus = "approved";
+    let providerId = "";
+    fake.gateway.createPayment = async (...args) => {
+      if (charged) providerId = (await original(...args)).id;
+      throw new GatewayError("timeout", null, false);
+    };
+    try {
+      return { res: await pay(orderId, token), providerId };
+    } finally {
+      fake.gateway.createPayment = original;
+    }
+  };
+  const withoutSearch = async <T>(run: () => Promise<T>) => {
+    fake.state.searchError = new GatewayError("timeout", null, false);
+    try {
+      return await run();
+    } finally {
+      fake.state.searchError = null;
+    }
+  };
+
+  it("sin respuesta de Mercado Pago, el pago queda en revisión y el aviso lo confirma", async () => {
+    const { order, trackingToken } = await newOrder();
+    const { res, providerId } = await withoutSearch(() => payWithTimeout(order.id, trackingToken, true));
+    expect(res.json()).toMatchObject({ status: "PENDING", orderStatus: "PENDING_PAYMENT" });
+    expect((await hook(providerId)).statusCode).toBe(200);
+    expect(await orderRow(order.id)).toMatchObject({ status: "PLACED", paymentStatus: "APPROVED" });
+    expect(await paymentRows(order.id)).toHaveLength(1);
+  });
+
+  it("sin respuesta pero cobrado: reintentar no cobra de nuevo", async () => {
+    const { order, trackingToken } = await newOrder();
+    await withoutSearch(() => payWithTimeout(order.id, trackingToken, true));
+    // Mientras no se sabe qué pasó, no se cobra otra vez.
+    const blind = await withoutSearch(() => pay(order.id, trackingToken));
+    expect(blind.json().error.details.reason).toBe("PAYMENT_IN_PROGRESS");
+    expect((await pay(order.id, trackingToken)).json()).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
+    expect(chargedAtProvider(order.id)).toBe(1);
+  });
+
+  it("sin respuesta y sin cobro: a los minutos deja pagar de nuevo", async () => {
+    const { order, trackingToken } = await newOrder();
+    await payWithTimeout(order.id, trackingToken, false);
+    expect((await pay(order.id, trackingToken)).json().error.details.reason).toBe("PAYMENT_IN_PROGRESS");
+    await ctx.db.update(payments).set({ createdAt: new Date(Date.now() - 6 * 60_000) }).where(eq(payments.orderId, order.id));
+    expect((await pay(order.id, trackingToken)).json()).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
+    expect(chargedAtProvider(order.id)).toBe(1);
+  });
+
+  it("dos intentos a la vez cobran una sola vez", async () => {
+    const { order, trackingToken } = await newOrder();
+    fake.state.nextStatus = "approved";
+    // Los dos pasan los controles previos antes de que alguno guarde su intento.
+    await ctx.db.update(merchantMpAccounts).set({ expiresAt: new Date(Date.now() + 1000) });
+    const original = fake.gateway.refresh;
+    let waiting = 0;
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    fake.gateway.refresh = async () => {
+      if (++waiting === 2) open();
+      await gate;
+      return { accessToken: "seller-token-ok", refreshToken: `refresh-${waiting}`, userId: "777", expiresInSeconds: 180 * 86_400, liveMode: false, scope: null };
+    };
+    const results = await Promise.all([pay(order.id, trackingToken), pay(order.id, trackingToken)]);
+    fake.gateway.refresh = original;
+    expect(waiting).toBe(2);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(chargedAtProvider(order.id)).toBe(1);
+  });
+
+  it("paga con tarjeta y después con saldo: devuelve solo el segundo y el pedido sigue pagado", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    fake.state.nextStatus = "approved";
+    expect((await pay(order.id, trackingToken)).json().status).toBe("APPROVED");
+    const second = walletPaid(order);
+    await hook(second);
+    await hook(second);
+    expect(await refundRows(order.id)).toHaveLength(1);
+    await processRefunds(ctx.db, paymentsCtx);
+    expect(fake.calls.refund.filter((r) => r.id === second)).toHaveLength(1);
+    expect(await orderRow(order.id)).toMatchObject({ status: "PLACED", paymentStatus: "APPROVED" });
+    const shown = await req("GET", `/v1/public/orders/${order.id}/payment`, { headers: { "x-order-token": trackingToken } });
+    expect(shown.json().payment.status).toBe("APPROVED");
+  });
+
+  it("con un duplicado sin devolver todavía, rechazar el pedido devuelve cada pago una vez", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    fake.state.nextStatus = "approved";
+    await pay(order.id, trackingToken);
+    const first = (await paymentRows(order.id)).find((p) => p.status === "APPROVED")!.providerPaymentId!;
+    const second = walletPaid(order);
+    await hook(second);
+    await transition(order.id, "REJECTED", { reason: "Sin stock" });
+    await processRefunds(ctx.db, paymentsCtx);
+    expect(fake.calls.refund.filter((r) => r.id === first || r.id === second).map((r) => r.id).sort()).toEqual([first, second].sort());
+    expect((await orderRow(order.id)).paymentStatus).toBe("REFUNDED");
+  });
+
+  it("se aprueba con el pedido ya vencido: se devuelve", async () => {
+    const { order, trackingToken } = await newOrder();
+    fake.state.nextStatus = "in_process";
+    await pay(order.id, trackingToken);
+    const providerId = (await paymentRows(order.id))[0]!.providerPaymentId!;
+    await expireUnpaidOrders(ctx.db, new Date(Date.now() + UNPAID_ORDER_TTL_MS + 1000));
+    fake.state.payments.get(providerId)!.status = "approved";
+    await hook(providerId);
+    expect(await orderRow(order.id)).toMatchObject({ status: "EXPIRED", paymentStatus: "REFUND_PENDING" });
+    await processRefunds(ctx.db, paymentsCtx);
+    expect(fake.calls.refund.filter((r) => r.id === providerId)).toHaveLength(1);
+    expect((await orderRow(order.id)).paymentStatus).toBe("REFUNDED");
+  });
+
+  it("si falla la consulta, el aviso responde 500 y el reenvío confirma el pedido", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    const providerId = walletPaid(order);
+    const original = fake.gateway.getPayment;
+    fake.gateway.getPayment = async () => {
+      throw new GatewayError("503", 503, false);
+    };
+    const failed = await hook(providerId, "aviso-reenviado");
+    fake.gateway.getPayment = original;
+    expect(failed.statusCode).toBe(500);
+    expect((await hook(providerId, "aviso-reenviado")).statusCode).toBe(200);
+    expect((await orderRow(order.id)).status).toBe("PLACED");
+    const [event] = await ctx.db.select().from(mpWebhookEvents).where(eq(mpWebhookEvents.requestId, "aviso-reenviado"));
+    expect(event).toMatchObject({ error: null, processedAt: expect.any(Date) });
+  });
+
+  it("un aviso que nunca se va a poder aplicar no pide reenvíos", async () => {
+    const providerId = walletPaid({ id: "11111111-1111-4111-8111-111111111111", totalMinor: 1_000_000 });
+    expect((await hook(providerId, "aviso-sin-pedido")).statusCode).toBe(200);
+    const [event] = await ctx.db.select().from(mpWebhookEvents).where(eq(mpWebhookEvents.requestId, "aviso-sin-pedido"));
+    expect(event).toMatchObject({ error: expect.any(String), processedAt: expect.any(Date) });
+  });
+
+  it("con saldo: un rechazo y después un pago aprobado en el mismo checkout confirman el pedido", async () => {
+    const { order, trackingToken } = await newOrder();
+    await wallet(order.id, trackingToken);
+    await hook(walletPaid(order, "rejected"));
+    expect((await orderRow(order.id)).status).toBe("PENDING_PAYMENT");
+    await hook(walletPaid(order));
+    expect((await orderRow(order.id)).status).toBe("PLACED");
+    expect(await refundRows(order.id)).toHaveLength(0);
+  });
+
+  it("después de una devolución parcial, un aviso nuevo no cambia el pago ni devuelve el resto", async () => {
+    const o = await paidOrder();
+    await ctx.db.transaction((tx) => requestRefund(tx, { orderId: o.orderId, amountMinor: 100_000, reason: "Faltó un producto" }));
+    await processRefunds(ctx.db, paymentsCtx);
+    const [before] = await paymentRows(o.orderId);
+    expect(before!.status).toBe("PARTIALLY_REFUNDED");
+    await hook(before!.providerPaymentId!);
+    expect((await paymentRows(o.orderId))[0]).toMatchObject({ status: "PARTIALLY_REFUNDED", refundedMinor: 100_000 });
+    expect(await refundRows(o.orderId)).toHaveLength(1);
+  });
+
+  it("una devolución que Mercado Pago rechaza aparece en «En vivo» del admin", async () => {
+    const o = await paidOrder();
+    await transition(o.orderId, "REJECTED", { reason: "Sin stock" });
+    fake.state.refundError = new GatewayError("saldo insuficiente", 400, true);
+    await processRefunds(ctx.db, paymentsCtx);
+    fake.state.refundError = null;
+    const blocked = async () =>
+      ((await req("GET", "/v1/admin/live", { token: admin })).json().blockedRefunds as Array<{ orderId: string }>).find((b) => b.orderId === o.orderId);
+    expect(await blocked()).toMatchObject({ status: "REFUND_BLOCKED", lastError: "saldo insuficiente" });
+    // Se vuelve a intentar y sale bien: deja de ser alerta.
+    await ctx.db.transaction((tx) => requestRefund(tx, { orderId: o.orderId, amountMinor: null, reason: "Reintento" }));
+    await processRefunds(ctx.db, paymentsCtx);
+    expect(await blocked()).toBeUndefined();
   });
 });
 

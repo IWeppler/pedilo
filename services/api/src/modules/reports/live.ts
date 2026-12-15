@@ -1,5 +1,5 @@
 import { isOrderFinal, OrderStatus, PaymentStatus } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
 import { merchants } from "../merchants/schema";
@@ -68,7 +68,10 @@ export interface AdminLiveBoard {
   webhookErrors: LiveWebhookErrorDto[];
 }
 
-const BLOCKED_PAYMENT_STATUSES = [PaymentStatus.REFUND_BLOCKED, PaymentStatus.MANUAL_REVIEW];
+const BLOCKED_PAYMENT_STATUSES: PaymentStatus[] = [PaymentStatus.REFUND_BLOCKED, PaymentStatus.MANUAL_REVIEW];
+
+/** La última devolución del pago falló. El pago sigue aprobado: lo bloqueado es la devolución. */
+const lastRefundFailed = sql`(select ${refunds.status} from ${refunds} where ${refunds.paymentId} = ${payments.id} order by ${refunds.createdAt} desc limit 1) = 'FAILED'`;
 
 export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<AdminLiveBoard> {
   const finals = Object.values(OrderStatus).filter(isOrderFinal);
@@ -110,7 +113,7 @@ export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<Admi
       .from(payments)
       .innerJoin(orders, eq(orders.id, payments.orderId))
       .innerJoin(merchants, eq(merchants.id, payments.merchantId))
-      .where(inArray(payments.status, BLOCKED_PAYMENT_STATUSES))
+      .where(or(inArray(payments.status, BLOCKED_PAYMENT_STATUSES), lastRefundFailed))
       .orderBy(desc(payments.updatedAt))
       .limit(MAX_ROWS),
     db
@@ -189,7 +192,7 @@ export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<Admi
       orderId: b.orderId,
       code: b.code,
       merchant: b.merchant,
-      status: b.status,
+      status: BLOCKED_PAYMENT_STATUSES.includes(b.status) ? b.status : PaymentStatus.REFUND_BLOCKED,
       amountMinor: b.amountMinor,
       refundedMinor: b.refundedMinor,
       lastError: lastRefundError.get(b.paymentId) ?? null,

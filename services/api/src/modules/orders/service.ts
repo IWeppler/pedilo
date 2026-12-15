@@ -1838,6 +1838,11 @@ export async function markOrderPaid(tx: Tx, orderId: string, opts: { acceptTimeo
   return true;
 }
 
+/** Bloquea el pedido: los cobros y las devoluciones del mismo pedido se procesan de a uno. */
+export async function lockOrder(tx: Tx, orderId: string): Promise<void> {
+  await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId)).for("update");
+}
+
 /** El proveedor confirmó (o rechazó) un reembolso: se refleja en el pago del pedido. */
 export async function setOrderPaymentStatus(tx: Tx, orderId: string, status: PaymentStatus): Promise<void> {
   await tx.update(orders).set({ paymentStatus: status }).where(eq(orders.id, orderId));
