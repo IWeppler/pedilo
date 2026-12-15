@@ -39,3 +39,9 @@ El cliente se entera del estado del pedido y de los reclamos por push (ADR 0020)
   - emails al comercio (pedido nuevo como respaldo del Web Push, liquidación semanal)
   - baja de emails no esenciales
   - registrar rebotes y quejas (webhook de Resend) para dejar de mandar a direcciones que no existen
+
+## Actualización 2026-12-15: diseño de Voyya
+- **Un solo diseño** (`notifications/email-layout.ts`) para los emails de pedidos y reclamos y para los de la cuenta: franja petróleo con la flecha, resumen del pedido con un producto por renglón y pie con la política de privacidad. Reemplaza la plantilla anterior.
+- **Los emails de la cuenta** (código de ingreso, confirmar el email y cambiar la contraseña) los sigue mandando Supabase. Sus plantillas se generan con `npm run emails:auth -w @pedilo/api` en [`docs/emails-supabase`](../emails-supabase/README.md) y se pegan a mano en el panel. Un test avisa si quedaron viejas.
+- **El logo** se sirve desde el panel de comercios (`/email/voyya.png`), porque los clientes de correo no muestran SVG. Al cambiar de dominio hay que actualizar `SITE_URL`.
+- **Pedido vencido y pagado con tarjeta:** el email decía a la vez que no se cobraba nada y que se devolvía el total. Ahora solo avisa la devolución.

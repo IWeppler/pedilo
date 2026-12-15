@@ -17,6 +17,7 @@
     "dev:token": "tsx --env-file-if-exists=.env src/scripts/dev-token.ts",
     "menu:eval": "tsx --env-file-if-exists=.env src/scripts/eval-menu-reader.ts",
     "openapi": "tsx src/scripts/openapi.ts",
+    "emails:auth": "tsx src/scripts/auth-emails.ts",
     "analytics:dashboards": "tsx --env-file-if-exists=.env src/scripts/posthog-dashboards.ts",
     "analytics:check": "tsx --env-file-if-exists=.env src/scripts/check-posthog.ts",
     "push:keys": "tsx src/scripts/push-keys.ts",

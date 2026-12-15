@@ -1,8 +1,12 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { emailOutbox, type OrderEmailData, users } from "../src/db/schema";
-import { type EmailMessage, type EmailResult, type EmailSender, processEmailOutbox, renderEmail } from "../src/modules/notifications/email";
+import { AUTH_EMAILS, authEmailFile } from "../src/modules/notifications/auth-emails";
+import { type EmailMessage, type EmailResult, type EmailSender, orderEmail, processEmailOutbox, renderEmail } from "../src/modules/notifications/email";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Emails al cliente (ADR 0032): se encolan con el pedido y los manda el worker. */
@@ -181,5 +185,61 @@ describe("renderEmail", () => {
     expect(out.html).toContain('href="https://x.test/?a=1&amp;b=2"');
     expect(out.text).toContain("Total: $ 100");
     expect(out.text).toContain("Ver: https://x.test/?a=1&b=2");
+  });
+
+  it("lleva la marca Voyya: logo con texto alternativo y link a la privacidad, y nada de la marca anterior", () => {
+    const out = renderEmail({ preheader: "Hola", title: "Hola", paragraphs: ["Texto"] });
+    expect(out.html).toMatch(/<img src="https:\/\/[^"]+\.png"[^>]* alt="Voyya"/);
+    expect(out.html).toContain("/privacidad");
+    expect(`${out.html}${out.text}`).not.toMatch(/pedilo(?!-merchant\.vercel\.app)/i);
+  });
+
+  it("muestra el código grande y también en la versión en texto", () => {
+    const out = renderEmail({ preheader: "Tu código", title: "Tu código", paragraphs: [], code: "123456" });
+    expect(out.html).toContain(">123456<");
+    expect(out.text).toContain("123456");
+  });
+
+  it("un producto por renglón", () => {
+    const out = renderEmail({ preheader: "x", title: "x", paragraphs: [], items: ["2 × Pizza", "1 × Coca <1,5 L>"] });
+    expect(out.html).toContain(">2 × Pizza<");
+    expect(out.html).toContain(">1 × Coca &lt;1,5 L&gt;<");
+    expect(out.text).toContain("2 × Pizza\n1 × Coca <1,5 L>");
+  });
+});
+
+describe("orderEmail", () => {
+  const data: OrderEmailData = {
+    code: "A-123", merchantName: "Panchos", customerName: "Ana", fulfillmentType: "PICKUP", totalMinor: 100_000,
+    items: [{ name: "Pancho", quantity: 1 }], reason: null, refund: false,
+  };
+
+  it("vencido y pagado con tarjeta: avisa la devolución y no dice que no se cobró", () => {
+    const out = orderEmail("ORDER_EXPIRED", { ...data, refund: true }, null);
+    expect(out.text).toContain("te devolvemos el total");
+    expect(out.text).not.toContain("No se te cobra nada");
+  });
+
+  it("vencido sin pago con tarjeta: no se cobra nada", () => {
+    expect(orderEmail("ORDER_EXPIRED", data, null).text).toContain("No se te cobra nada");
+  });
+});
+
+describe("emails de la cuenta (plantillas para Supabase)", () => {
+  it("el ingreso lleva solo el código; confirmar, el código y el link; la contraseña, solo el link", () => {
+    const html = Object.fromEntries(AUTH_EMAILS.map((e) => [e.file, authEmailFile(e)]));
+    expect(html["codigo-de-ingreso.html"]).toContain("{{ .Token }}");
+    expect(html["codigo-de-ingreso.html"]).not.toContain("{{ .ConfirmationURL }}");
+    expect(html["confirmar-email.html"]).toContain("{{ .Token }}");
+    expect(html["confirmar-email.html"]).toContain('href="{{ .ConfirmationURL }}"');
+    expect(html["cambiar-contrasena.html"]).toContain('href="{{ .ConfirmationURL }}"');
+    expect(html["cambiar-contrasena.html"]).not.toContain("{{ .Token }}");
+  });
+
+  it("los archivos para pegar en Supabase están al día (npm run emails:auth -w @pedilo/api)", async () => {
+    for (const e of AUTH_EMAILS) {
+      const saved = await readFile(join(import.meta.dirname, "../../../docs/emails-supabase", e.file), "utf8");
+      expect(saved.replace(/\r\n/g, "\n")).toBe(authEmailFile(e));
+    }
   });
 });

@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { getUserSummaries } from "../identity/service";
+import { type EmailContent, renderEmail } from "./email-layout";
 import {
   type ClaimEmailData,
   EmailKind,
@@ -11,6 +12,8 @@ import {
   type OrderEmailData,
   OutboxStatus,
 } from "./schema";
+
+export { renderEmail } from "./email-layout";
 
 /**
  * Emails al cliente (ADR 0032): pedido aceptado, rechazado, cancelado o vencido, y novedades del
@@ -41,69 +44,6 @@ export interface EmailSender {
 // ---------------------------------------------------------------------------
 // Plantillas
 // ---------------------------------------------------------------------------
-
-export interface EmailContent {
-  subject: string;
-  text: string;
-  html: string;
-}
-
-export interface EmailLayoutInput {
-  /** Texto corto que los clientes de correo muestran junto al asunto. */
-  preheader: string;
-  title: string;
-  paragraphs: string[];
-  /** Filas «etiqueta: valor» (detalle del pedido). */
-  details?: Array<[string, string]>;
-  /** Botón al pedido, si hay una URL pública de la app. */
-  action?: { label: string; url: string } | null;
-}
-
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-/**
- * Arma el email en texto y HTML. HTML simple con tablas y estilos en línea (lo que soportan todos
- * los clientes de correo), con la paleta de la app: tinta, blanco y el rojo de marca solo en el logo.
- */
-export function renderEmail(input: EmailLayoutInput): Omit<EmailContent, "subject"> {
-  const details = input.details ?? [];
-  const text = [
-    input.title,
-    "",
-    ...input.paragraphs.flatMap((p) => [p, ""]),
-    ...(details.length ? [...details.map(([k, v]) => `${k}: ${v}`), ""] : []),
-    ...(input.action ? [`${input.action.label}: ${input.action.url}`, ""] : []),
-    "—",
-    "Voyya · Este email es automático; si necesitás algo, escribile al comercio desde la app.",
-  ].join("\n");
-
-  const rows = details
-    .map(
-      ([k, v]) =>
-        `<tr><td style="padding:6px 0;color:#6e6a64;font-size:14px">${escapeHtml(k)}</td>` +
-        `<td style="padding:6px 0;color:#151515;font-size:14px;text-align:right">${escapeHtml(v)}</td></tr>`,
-    )
-    .join("");
-  const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(input.title)}</title></head>
-<body style="margin:0;padding:0;background:#f3f2ef;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(input.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2ef"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
-<tr><td style="padding:28px 28px 0;font-size:22px;font-weight:800;color:#e5432b;letter-spacing:-0.5px">pedilo</td></tr>
-<tr><td style="padding:16px 28px 0;font-size:22px;font-weight:700;color:#151515;line-height:1.3">${escapeHtml(input.title)}</td></tr>
-${input.paragraphs.map((p) => `<tr><td style="padding:12px 28px 0;font-size:16px;color:#151515;line-height:1.5">${escapeHtml(p)}</td></tr>`).join("\n")}
-${rows ? `<tr><td style="padding:20px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e6e4e0">${rows}</table></td></tr>` : ""}
-${
-  input.action
-    ? `<tr><td style="padding:24px 28px 0"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;background:#151515;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 22px;border-radius:12px">${escapeHtml(input.action.label)}</a></td></tr>`
-    : ""
-}
-<tr><td style="padding:28px;font-size:12px;color:#6e6a64;line-height:1.5">Este email es automático. Si necesitás algo, escribile al comercio desde la app.</td></tr>
-</table></td></tr></table></body></html>`;
-  return { text, html };
-}
 
 export type OrderEmailKind = Exclude<EmailKind, "CLAIM_UPDATE">;
 
@@ -136,21 +76,20 @@ export function orderEmail(kind: OrderEmailKind, o: OrderEmailData, orderUrl: st
     ORDER_EXPIRED: {
       subject: `Tu pedido ${o.code} no se confirmó`,
       title: "Tu pedido no se confirmó",
-      lines: [hi, `${o.merchantName} no respondió a tiempo, así que el pedido no sigue. No se te cobra nada.`],
+      lines: [hi, `${o.merchantName} no respondió a tiempo, así que el pedido no sigue.${o.refund ? "" : " No se te cobra nada."}`],
     },
   };
   const t = byKind[kind];
   const lines = [...t.lines, ...(refundLine ? [refundLine] : [])];
-  const items = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
   const content = renderEmail({
     preheader: lines[1] ?? t.title,
     title: t.title,
     paragraphs: lines,
+    items: o.items.map((i) => `${i.quantity} × ${i.name}`),
     details: [
       ["Pedido", o.code],
       ["Comercio", o.merchantName],
       ["Entrega", o.fulfillmentType === "PICKUP" ? "Retiro en el local" : "Envío a domicilio"],
-      ...(items ? ([["Productos", items]] as Array<[string, string]>) : []),
       ["Total", formatARSWhole(o.totalMinor)],
     ],
     action: orderUrl ? { label: "Ver mi pedido", url: orderUrl } : null,
