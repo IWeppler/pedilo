@@ -26,7 +26,7 @@ El cliente pedía como invitado (ADR 0007): cualquiera podía crear pedidos con 
 - **Montos sin decimales en la app del cliente**: `formatARSWhole` (redondeo half-up, SPEC §6.2), solo para mostrar; los cálculos siguen en centavos. También en los avisos de reclamos al cliente. Los paneles siguen con centavos.
 
 ## Consecuencias
-- **Pendiente para que funcione**: en Supabase, activar los proveedores Google (cliente OAuth web de Google Cloud) y Apple (Services ID + clave; en «Client IDs», el Services ID primero y el bundle `ar.pedilo.customer`), y sumar las Redirect URLs `pedilo://auth/callback` y la de Expo Go (`exp://…/--/auth/callback`). Cargar `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` en la app (y en EAS). Apple nativo necesita un build de iOS.
+- **Pendiente para que funcione**: en Supabase, activar los proveedores Google (cliente OAuth web de Google Cloud) y Apple (Services ID + clave; en «Client IDs», el Services ID primero y el bundle `ar.voyya.customer`), y sumar las Redirect URLs `pedilo://auth/callback` y la de Expo Go (`exp://…/--/auth/callback`). Cargar `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` en la app (y en EAS). Apple nativo necesita un build de iOS.
 - Al salir de la cuenta, los pedidos ya traídos quedan en el celular (como los de invitado).
 - Los pedidos hechos como invitado antes de este cambio no se asocian solos a ninguna cuenta; sus tokens de seguimiento siguen funcionando.
 - Los límites por teléfono (ADR 0010) siguen mirando el teléfono del pedido; con cuentas se podrían pasar a límites por usuario.

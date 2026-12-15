@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "usesAppleSignIn": true,
-      "bundleIdentifier": "ar.pedilo.customer",
+      "bundleIdentifier": "ar.voyya.customer",
       "config": {
         "usesNonExemptEncryption": false
       },

@@ -26,8 +26,8 @@ Antes de subir las apps a las tiendas se revisaron los requisitos de Google y Ap
   - Se borran el usuario, la ubicación, los avisos, los chats del reparto y los comentarios de sus calificaciones. Si con esa cuenta también compra, se borra igual que en la app de clientes.
   - El perfil queda como «Repartidor eliminado», sin usuario ni teléfono (`courier_profiles.user_id` pasa a aceptar null, migración 0069). Los envíos y las cuentas con los comercios no cambian.
   - No se puede con un envío en curso ni si le debe efectivo a un comercio. Si el comercio le debe a él, sí: la app le avisa que cobre antes.
-- **iPhone:** identificador `ar.voyya.courier` para el repartidor, manifiesto de privacidad en las dos apps y `usesNonExemptEncryption: false` (solo usan HTTPS).
-- **Links en las apps:** con `EXPO_PUBLIC_PRIVACY_POLICY_URL`, en el ingreso y en Cuenta (clientes), y en el registro y en Perfil (repartidores).
+- **iPhone:** identificadores `ar.voyya.customer` (antes `ar.pedilo.customer`) y `ar.voyya.courier`, iguales a los de Android, manifiesto de privacidad en las dos apps y `usesNonExemptEncryption: false` (solo usan HTTPS).
+- **Links en las apps:** con `EXPO_PUBLIC_PRIVACY_POLICY_URL` (en `eas.json`; cuando haya dominio propio se cambia ahí y la URL vieja tiene que redirigir), en el ingreso y en Cuenta (clientes), y en el registro y en Perfil (repartidores).
 - **Android:** sin copia de seguridad automática (`allowBackup: false`) y sin el permiso de dibujar sobre otras apps.
 
 ## Consecuencias

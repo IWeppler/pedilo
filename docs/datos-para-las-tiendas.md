@@ -8,7 +8,7 @@ Respuestas generales, para las dos apps:
 - **¿Se cifran en tránsito?** Sí, en producción todo va por HTTPS.
 - **¿Se usan para publicidad o para seguir a la persona en otras apps?** No.
 - **¿Se puede pedir el borrado?** Sí, en las dos apps. Dirección web: `/privacidad#eliminar-cuenta`.
-- **Política de privacidad:** `/privacidad` del panel de comercios.
+- **Política de privacidad:** https://pedilo-merchant.vercel.app/privacidad
 
 ## Voyya (clientes)
 
@@ -47,9 +47,8 @@ La tarjeta la carga la persona en Mercado Pago. Voyya no guarda el número ni el
 
 - [ ] Cargar el responsable, el email y el domicilio, y volver a desplegar el panel.
 - [ ] Revisión legal de la política, incluidos los plazos de conservación y la [analítica](privacidad-analitica.md).
-- [ ] Cargar `EXPO_PUBLIC_PRIVACY_POLICY_URL` en EAS para las dos apps y hacer builds nuevos.
+- [ ] En Supabase → Apple → «Client IDs», poner `ar.voyya.customer` en lugar de `ar.pedilo.customer`.
+- [ ] Hacer builds nuevos de las dos apps (el link a la política ya está en `eas.json`).
 - [ ] Probar el seguimiento con la pantalla apagada en Android y iPhone.
-- [ ] Reemplazar el ícono y la pantalla de inicio de Voyya Repartidor: hoy son los de muestra de Expo.
-- [ ] Definir el identificador de iPhone de clientes antes del primer envío a Apple: hoy es `ar.pedilo.customer` y en Android es `ar.voyya.customer`. Después no se puede cambiar.
 - [ ] Preparar una cuenta de prueba para los revisores.
 - [ ] Si la cuenta de Google Play es personal y nueva, cumplir la prueba cerrada con 12 personas durante 14 días.

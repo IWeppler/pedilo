@@ -36,7 +36,7 @@ El seguimiento del pedido (ADR 0007) muestra estados, el repartidor y el PIN, pe
 
 ## Consecuencias
 - El cliente y el comercio ven por dónde viene el envío sin que Pedilo acumule recorridos.
-- **Configuración:** `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android, restringida al paquete `ar.pedilo.customer` y al SHA-1 de EAS) como variable de entorno de EAS. `app.config.js` la pasa al plugin de `react-native-maps`. En Expo Go no hace falta; sin ella, el mapa de un build propio se ve gris.
+- **Configuración:** `GOOGLE_MAPS_ANDROID_API_KEY` (Maps SDK for Android, restringida al paquete `ar.voyya.customer` y al SHA-1 de EAS) como variable de entorno de EAS. `app.config.js` la pasa al plugin de `react-native-maps`. En Expo Go no hace falta; sin ella, el mapa de un build propio se ve gris.
 - **Play Store:** el permiso de ubicación en segundo plano de la app del repartidor exige completar la declaración de permisos de ubicación con un video del uso. Sin aprobación, se puede publicar sin ese permiso y queda el modo de primer plano.
 - **Falta probar en dispositivos reales**, dentro de la puerta G2 (SPEC §9.3): pantalla apagada, ahorro de batería, GPS deshabilitado, permisos revocados y app terminada por Android.
 - **Pendiente:** tiempo estimado de llegada, punto exacto de entrega (hoy el pedido no guarda coordenadas del destino), realtime en lugar de consulta periódica, y avisar al cliente con push cuando el repartidor está cerca.
