@@ -13,13 +13,10 @@ import {
 } from "@pedilo/domain";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
-import { LAUNCH_CITY, PRIVACY_URL } from "@/lib/config";
+import { PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, sendSurvey, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
-
-type Contact = NonNullable<SurveyBody["contact"]>;
-const EMPTY_CONTACT = { name: "", contact: "", city: "", otherCity: "", promoOptIn: false };
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
 const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-${audience}`;
@@ -58,11 +55,11 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [contact, setContact] = useState(EMPTY_CONTACT);
+  const [contact, setContact] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ name: string | null; here: boolean } | null>(null);
+  const [sent, setSent] = useState<{ name: string; contact: boolean } | null>(null);
 
   const { answers, numbers } = draft;
   const screens = surveyScreens(audience, answers);
@@ -70,8 +67,7 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
   const screen = screens[step]!;
   const last = step === screens.length - 1;
   const loss = lostPerMonthMinor(answers.lostOrders, answers.ticketMinor);
-  const needsContact = audience === "MERCHANT" && answers.nextStep !== undefined && answers.nextStep !== "NOTHING";
-  const showContact = last && (audience === "CUSTOMER" || needsContact);
+  const isMerchant = audience === "MERCHANT";
 
   useEffect(() => {
     visitSource();
@@ -107,18 +103,14 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
   }
 
   function contactErrors(): FieldErrors {
-    const found: FieldErrors = {};
-    if (!showContact || (!needsContact && !contact.contact.trim())) return found;
-    const parsed = parseContact(contact.contact);
-    if (contact.name.trim().length < 2) found.name = "Escribí tu nombre.";
-    if (needsContact ? !parsed?.phone : !parsed) {
-      found.contact = needsContact
-        ? "Escribí el celular con característica, sin 0 ni 15. Por ejemplo: 3491 555123."
-        : "Escribí un celular con característica, sin 0 ni 15, o un email.";
-    }
-    if (!contact.city) found.city = "Elegí una opción.";
-    else if (contact.city === "OTHER" && contact.otherCity.trim().length < 2) found.otherCity = "Escribí el nombre de la localidad.";
-    return found;
+    if (!last || !contact.trim()) return {};
+    const parsed = parseContact(contact);
+    if (isMerchant ? parsed?.phone : parsed) return {};
+    return {
+      contact: isMerchant
+        ? "Escribí el celular con característica, sin 0 ni 15, o dejalo vacío. Por ejemplo: 3491 555123."
+        : "Escribí un celular con característica, sin 0 ni 15, o un email. También podés dejarlo vacío.",
+    };
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -137,19 +129,16 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
     }
     if (!last) return goTo(step + 1);
 
-    const city = contact.city === "OTHER" ? contact.otherCity.trim() : contact.city;
-    const person: Contact | null =
-      showContact && contact.contact.trim() ? { name: contact.name.trim(), contact: contact.contact.trim(), city, promoOptIn: contact.promoOptIn } : null;
     const trap = String(new FormData(event.currentTarget).get("trap") ?? "");
     // Sin las respuestas vacías, que no viajan en JSON.
     const given = Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)) as SurveyBody["answers"];
     setFailed(null);
     setSending(true);
-    const problem = await sendSurvey({ audience, answers: given, contact: person, source: visitSource(), ...(trap && { trap }) });
+    const problem = await sendSurvey({ audience, answers: given, contact: contact.trim() || null, source: visitSource(), ...(trap && { trap }) });
     setSending(false);
     if (problem) return setFailed(problem);
     writeDraft(audience, null);
-    setSent({ name: person?.name ?? null, here: city === LAUNCH_CITY });
+    setSent({ name: typeof answers.personName === "string" ? answers.personName.trim() : "", contact: contact.trim() !== "" });
   }
 
   if (sent) {
@@ -158,15 +147,11 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
         <h2 className="step-title" ref={title} tabIndex={-1}>
           {sent.name ? `Listo, ${sent.name}` : "Gracias por contestar"}
         </h2>
-        <p>{thanks(audience, sent)}</p>
+        <p>{thanks(audience, sent.contact, answers.nextStep)}</p>
       </div>
     );
   }
 
-  const set = (next: Partial<typeof EMPTY_CONTACT>) => {
-    Object.keys(next).forEach(clearError);
-    setContact({ ...contact, ...next });
-  };
   return (
     <Errors value={errors}>
       {/* method="post": si alguien envía antes de que cargue la página, los datos no quedan en la dirección. */}
@@ -210,35 +195,18 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
           </div>
         )}
 
-        {showContact && (
-          <>
-            {!needsContact && (
-              <div>
-                <h3>¿Te avisamos cuando abra?</h3>
-                <p className="hint">Es opcional. Si preferís no dejar tus datos, enviá igual.</p>
-              </div>
-            )}
-            <Field name="name" label="Tu nombre" autoComplete="name" maxLength={80} value={contact.name} onChange={(e) => set({ name: e.target.value })} />
-            {needsContact ? (
-              <Field name="contact" label="Tu celular" hint="Con característica, sin 0 ni 15" type="tel" autoComplete="tel" maxLength={30} value={contact.contact} onChange={(e) => set({ contact: e.target.value })} />
-            ) : (
-              <Field name="contact" label="Tu celular o email" hint="El celular va con característica, sin 0 ni 15" autoCapitalize="none" maxLength={254} value={contact.contact} onChange={(e) => set({ contact: e.target.value })} />
-            )}
-            <Choices
-              name="city"
-              legend={needsContact ? "¿Dónde está el comercio?" : "¿Dónde vivís?"}
-              options={{ [LAUNCH_CITY]: LAUNCH_CITY, OTHER: "Otra localidad" }}
-              picked={[contact.city]}
-              onPick={(city) => set({ city })}
-            />
-            {contact.city === "OTHER" && (
-              <Field name="otherCity" label="¿Cuál?" autoComplete="address-level2" maxLength={60} value={contact.otherCity} onChange={(e) => set({ otherCity: e.target.value })} />
-            )}
-            <label className="check">
-              <input type="checkbox" name="promoOptIn" checked={contact.promoOptIn} onChange={(e) => set({ promoOptIn: e.target.checked })} />
-              <span>También quiero recibir novedades y promociones</span>
-            </label>
-          </>
+        {last && (
+          <Field
+            name="contact"
+            label={isMerchant ? "Tu celular (opcional)" : "Tu celular o email (opcional)"}
+            hint={isMerchant ? "Con característica, sin 0 ni 15" : "Para avisarte cuando abra. El celular va con característica, sin 0 ni 15"}
+            {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
+            value={contact}
+            onChange={(e) => {
+              clearError("contact");
+              setContact(e.target.value);
+            }}
+          />
         )}
         <Trap />
 
@@ -314,8 +282,8 @@ function Question({ question: q, value, typed, onAnswer, onType }: QuestionProps
   );
 }
 
-function thanks(audience: SurveyAudience, { name, here }: { name: string | null; here: boolean }): string {
-  if (!name) return audience === "MERCHANT" ? "Si más adelante querés verlo funcionando, escribinos desde la página para comercios." : "Con tus respuestas elegimos a qué comercios sumar primero.";
-  if (!here) return `Arrancamos por ${LAUNCH_CITY}. Te contactamos si llegamos a tu localidad.`;
-  return audience === "MERCHANT" ? "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada." : "Te avisamos cuando puedas hacer tu primer pedido.";
+function thanks(audience: SurveyAudience, contact: boolean, nextStep: SurveyAnswers[string]): string {
+  if (audience === "CUSTOMER") return contact ? "Te avisamos cuando puedas hacer tu primer pedido." : "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
+  if (nextStep === "NOTHING") return "Tus respuestas nos ayudan a armar Voyya como la necesitás.";
+  return contact ? "Te escribimos para coordinar. Vamos con tus respuestas, así no te hacemos repetir nada." : "Ya anotamos qué querés hacer. Avisanos por donde te llegó este link y lo coordinamos.";
 }

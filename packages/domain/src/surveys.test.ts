@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkSurvey, lostPerMonthMinor, requestedMerchants, signupAnswers, surveyScreens } from "./surveys";
+import { checkSurvey, lostPerMonthMinor, signupAnswers, surveyQuestions, surveyScreens } from "./surveys";
 
 const merchant = {
   businessName: "Pizzería Luis",
@@ -16,17 +16,17 @@ const merchant = {
   delivery: "HIRED",
   peakDelivery: "SOMETIMES",
   value: ["NEW_CUSTOMERS"],
-  price: "MAYBE",
+  priceStyle: "FIXED",
   nextStep: "DEMO",
 };
 const customer = {
-  orders30d: "THREE_TO_FIVE",
+  orders30d: "FOUR_TO_TEN",
   knewMerchant: "NO",
   searchedIn: "INSTAGRAM",
   problems: ["SLOW_REPLY"],
   outcome: "OTHER_MERCHANT",
-  useful: ["PRICES"],
   nextOrder: "YES",
+  feeStyle: "PER_ORDER",
   phoneOs: "ANDROID",
 };
 const ids = (audience: "CUSTOMER" | "MERCHANT", answers: Record<string, string>) => surveyScreens(audience, answers).map((s) => s.id);
@@ -39,24 +39,43 @@ describe("cuestionarios", () => {
 
   it("a quien no tuvo pedidos no le pregunta por ellos", () => {
     expect(ids("CUSTOMER", { orders30d: "NONE" })).not.toContain("last-order");
-    expect(ids("CUSTOMER", { orders30d: "SIX_OR_MORE" })).toContain("last-order");
+    expect(ids("CUSTOMER", { orders30d: "MORE_THAN_TEN" })).toContain("last-order");
     expect(ids("MERCHANT", { weeklyOrders: "NONE" })).not.toContain("lost");
     expect(ids("MERCHANT", { weeklyOrders: "UP_TO_20" })).toContain("lost");
   });
 
   it("descarta lo que no corresponde: preguntas ocultas, claves y opciones inventadas", () => {
     const result = checkSurvey("CUSTOMER", { ...customer, orders30d: "NONE", otra: "x" });
-    expect(result).toEqual({ ok: true, answers: { orders30d: "NONE", useful: ["PRICES"], nextOrder: "YES", phoneOs: "ANDROID" } });
+    expect(result).toEqual({ ok: true, answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", phoneOs: "ANDROID" } });
     expect(checkSurvey("CUSTOMER", { ...customer, nextOrder: "QUIZAS" })).toMatchObject({ ok: false, errors: { nextOrder: "Elegí una opción." } });
   });
 
   it("dice qué falta y respeta el máximo de opciones", () => {
-    expect(checkSurvey("MERCHANT", { ...merchant, businessName: " ", price: undefined, value: ["NEW_CUSTOMERS", "FULL_ORDERS", "PAID"] })).toEqual({
+    expect(checkSurvey("MERCHANT", { ...merchant, businessName: " ", priceStyle: undefined, value: ["NEW_CUSTOMERS", "FULL_ORDERS", "PAID"] })).toEqual({
       ok: false,
-      errors: { businessName: "Completá este dato.", price: "Elegí una opción.", value: "Elegí hasta 2." },
+      errors: { businessName: "Completá este dato.", priceStyle: "Elegí una opción.", value: "Elegí hasta 2." },
     });
     expect(checkSurvey("MERCHANT", { ...merchant, lostOrders: -1 })).toMatchObject({ ok: false, errors: { lostOrders: expect.any(String) } });
     expect(checkSurvey("MERCHANT", { ...merchant, lostOrders: 2.5 })).toMatchObject({ ok: false });
+  });
+
+  it("de lo que pasó se puede marcar todo", () => {
+    const problems = ["SLOW_REPLY", "NO_PRICES", "DELIVERY_COST", "CLOSED", "NO_DELIVERY", "LATE"];
+    expect(checkSurvey("CUSTOMER", { ...customer, problems })).toMatchObject({ ok: true, answers: { problems } });
+    expect(checkSurvey("MERCHANT", { ...merchant, lostReasons: ["NO_REPLY", "NO_COURIER", "KITCHEN_FULL", "PAYMENT"] })).toMatchObject({ ok: true });
+  });
+
+  it("no sugiere un precio: pregunta cuánto y cómo", () => {
+    for (const audience of ["CUSTOMER", "MERCHANT"] as const) {
+      expect(JSON.stringify(surveyScreens(audience, {}))).not.toMatch(/\$\s?\d/);
+      expect(surveyQuestions(audience).map((q) => q.key)).toContain("fairPrice");
+    }
+  });
+
+  it("al comercio le pregunta qué le serviría antes de contarle qué es Voyya", () => {
+    const order = ids("MERCHANT", {});
+    expect(order.indexOf("need")).toBeGreaterThan(-1);
+    expect(order.indexOf("need")).toBeLessThan(order.indexOf("voyya"));
   });
 
   it("«Nada de esto» no se combina con otras opciones", () => {
@@ -75,14 +94,6 @@ describe("cuánto pierde un comercio por mes", () => {
     expect(lostPerMonthMinor(3, undefined)).toBeNull();
     expect(lostPerMonthMinor(1, 100)).toBeNull();
   });
-});
-
-it("junta los comercios pedidos aunque estén escritos distinto, uno por persona", () => {
-  expect(requestedMerchants(["Pizzería Luis, Heladería Sol", "pizzeria  luis y helados\nPizzería Luis", "PIZZERIA LUIS."])).toEqual([
-    { name: "Pizzería Luis", count: 3 },
-    { name: "Heladería Sol", count: 1 },
-    { name: "pizzeria luis y helados", count: 1 },
-  ]);
 });
 
 it("quien deja sus datos entra a «Interesados» con respuestas equivalentes", () => {

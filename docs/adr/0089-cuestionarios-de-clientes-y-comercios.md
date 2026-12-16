@@ -18,16 +18,19 @@ antes de visitar comercios, y que el propio cuestionario les haga ver lo que pie
   no mide lo que la gente ya buscaba.
 - **El comercio ve su propia cuenta:** pedidos caídos por semana × lo que vale uno × 52 / 12, para abajo a $5.000. Es lo
   que deja de vender, no su ganancia.
-- **Los precios se dicen:** $300 de tarifa al cliente y $25.000 por mes después del mes gratis. También en las páginas que
-  ofrecen «sin comisión».
-- **Se contesta sin dejar datos**, salvo el comercio que elige un próximo paso. Con contacto, la persona entra a
-  «Interesados» y cuenta una vez. Las respuestas del formulario corto no se pisan.
+- **No se sugiere un precio.** Se pregunta cómo preferirían pagar (fijo, comisión, abono) y cuánto les parecería justo, con
+  texto libre. Por eso el inicio y `/comercios` tampoco muestran montos ni prometen «sin comisión»: el precio se está
+  definiendo y se dice antes de empezar.
+- **Al comercio se le pregunta qué resolvería primero antes de contarle qué es Voyya.** Al contarlo, se le dice que el menú
+  lo cargamos nosotros con sus fotos, o el sistema con IA (ADR 0075).
+- **Se contesta sin dejar datos.** El celular es opcional y no se pide localidad ni permiso para promociones; al comercio se
+  le pregunta además el nombre, también opcional. Con contacto, la persona entra a «Interesados» y cuenta una vez. El
+  comercio que no lo deja se ve en los resultados del cuestionario. Las respuestas del formulario corto no se pisan.
 - **Tabla `survey_responses`**, con las respuestas en `jsonb`. Al borrar a una persona se borra su cuestionario.
-- **El informe para patrocinadores** muestra totales recién con 5 respuestas. Los textos escritos y los comercios que la
-  gente nombra se ven solo en el admin.
+- **El informe para patrocinadores** muestra totales recién con 5 respuestas. Los textos escritos se ven solo en el admin.
 
 ## Consecuencias
 
-- Migración `0075_cuestionarios`. La API se publica antes que la web.
+- Migraciones `0075_cuestionarios` y `0076_cuestionarios_sin_nombre_ni_localidad` (nombre y localidad pasan a ser opcionales). La API se publica antes que la web.
 - Las respuestas anónimas pueden repetirse. El panel y el informe lo aclaran.
 - Cambiar la clave de una pregunta o de una opción deja afuera del conteo a las respuestas viejas. Cambiar el texto, no.

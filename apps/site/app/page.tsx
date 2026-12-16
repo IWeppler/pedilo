@@ -1,4 +1,3 @@
-import { SERVICE_FEE_TEXT } from "@pedilo/domain";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -39,7 +38,6 @@ export default function HomePage() {
         </ol>
         <p className="note">
           Vas a poder pagar con tarjeta, con saldo de Mercado Pago, en efectivo o por transferencia, según lo que acepte cada comercio.
-          Cada pedido suma {SERVICE_FEE_TEXT} de tarifa de servicio, además del envío.
         </p>
       </section>
 
@@ -61,7 +59,7 @@ export default function HomePage() {
         />
         <div>
           <h2>¿Tenés un comercio?</h2>
-          <p>Recibí pedidos en tu celular o en la computadora. Pagás una cuota fija por mes, sin comisión por pedido. El cliente paga {SERVICE_FEE_TEXT} de tarifa de servicio.</p>
+          <p>Recibí pedidos en tu celular o en la computadora. Mandanos fotos de tu menú y lo cargamos nosotros.</p>
           <Link className="button" href="/comercios">
             Sumar mi comercio
           </Link>

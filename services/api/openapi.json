@@ -77720,7 +77720,7 @@
         "tags": [
           "interest"
         ],
-        "description": "El contacto es opcional, salvo para un comercio que elige un próximo paso. 400 INVALID_ANSWERS o INVALID_CONTACT.",
+        "description": "El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.",
         "requestBody": {
           "required": true,
           "content": {
@@ -77764,35 +77764,10 @@
                   "contact": {
                     "anyOf": [
                       {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 2,
-                            "maxLength": 80
-                          },
-                          "contact": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 254,
-                            "description": "Celular argentino, o email si es un cliente"
-                          },
-                          "city": {
-                            "type": "string",
-                            "minLength": 2,
-                            "maxLength": 60
-                          },
-                          "promoOptIn": {
-                            "type": "boolean",
-                            "description": "Acepta recibir novedades y promociones"
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "contact",
-                          "city",
-                          "promoOptIn"
-                        ]
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 254,
+                        "description": "Celular argentino, o email si es un cliente"
                       },
                       {
                         "type": "null"
@@ -78168,26 +78143,61 @@
                       ],
                       "description": "Pedidos nuevos por mes que pide el comercio del medio"
                     },
-                    "requestedMerchants": {
+                    "responses": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "name": {
-                            "type": "string"
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
-                          "count": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "answers": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 400
+                                },
+                                {
+                                  "maxItems": 10,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  }
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
                         "required": [
-                          "name",
-                          "count"
+                          "id",
+                          "phone",
+                          "answers",
+                          "createdAt"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Los comercios que contestaron, el último primero. Vacío para clientes"
                     },
                     "comments": {
                       "type": "array",
@@ -78197,6 +78207,7 @@
                           "question": {
                             "type": "string",
                             "enum": [
+                              "fairPrice",
                               "dependsOn",
                               "doubts"
                             ]
@@ -78230,7 +78241,7 @@
                     "merchantsLosing",
                     "lostPerMonthMinor",
                     "ordersNeeded",
-                    "requestedMerchants",
+                    "responses",
                     "comments"
                   ],
                   "additionalProperties": false
@@ -78866,7 +78877,11 @@
                             ]
                           },
                           "name": {
-                            "type": "string"
+                            "description": "Null si vino de un cuestionario sin nombre",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "phone": {
                             "type": [
@@ -78881,7 +78896,10 @@
                             ]
                           },
                           "city": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "source": {
                             "type": [

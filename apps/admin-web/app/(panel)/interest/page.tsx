@@ -124,22 +124,26 @@ async function Interest({ searchParams }: { searchParams: PageProps<"/interest">
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">
-          {report.items.map((item) => (
+          {report.items.map((item) => {
+            const business = "businessName" in item.answers ? item.answers.businessName : null;
+            const who = item.name ?? business ?? localPhoneOrEmail(item);
+            return (
             <li key={item.id} className="flex flex-wrap items-start gap-x-6 gap-y-2 p-4 text-sm">
               <div className="grid min-w-0 flex-1 basis-64 gap-1">
                 <p className="font-medium break-words">
-                  {item.name}
-                  {"businessName" in item.answers && `, de ${item.answers.businessName}`}
+                  {who}
+                  {item.name && business && `, de ${business}`}
                 </p>
                 <p className="text-muted-foreground">{describe(item.answers)}</p>
                 <p className="text-muted-foreground">
-                  {item.city}, {formatDateTime(item.createdAt)}
+                  {item.city && `${item.city}, `}
+                  {formatDateTime(item.createdAt)}
                   {item.promoOptIn ? ". Acepta novedades y promociones" : ""}
                 </p>
                 {item.survey && item.audience !== "COURIER" && <SurveyAnswers audience={item.audience} answers={item.survey} />}
               </div>
               <div className="flex flex-wrap items-center gap-4">
-                <StageSelect id={item.id} name={item.name} stage={item.stage} />
+                <StageSelect id={item.id} name={who} stage={item.stage} />
                 {item.phone ? (
                   <a className="underline underline-offset-4" href={`https://wa.me/${item.phone.slice(1)}`} target="_blank" rel="noreferrer">
                     {localArgentinePhone(item.phone)}
@@ -149,10 +153,11 @@ async function Interest({ searchParams }: { searchParams: PageProps<"/interest">
                     {item.email}
                   </a>
                 )}
-                <DeleteSignup id={item.id} name={item.name} />
+                <DeleteSignup id={item.id} name={who} />
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
@@ -168,6 +173,8 @@ async function Interest({ searchParams }: { searchParams: PageProps<"/interest">
     </>
   );
 }
+
+const localPhoneOrEmail = (item: InterestReport["items"][number]) => (item.phone ? localArgentinePhone(item.phone) : (item.email ?? ""));
 
 const sum = (totals: Record<InterestAudience, number>) => totals.CUSTOMER + totals.MERCHANT + totals.COURIER;
 

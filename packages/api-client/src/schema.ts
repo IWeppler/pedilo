@@ -28937,7 +28937,7 @@ export interface paths {
         put?: never;
         /**
          * Contestar un cuestionario
-         * @description El contacto es opcional, salvo para un comercio que elige un próximo paso. 400 INVALID_ANSWERS o INVALID_CONTACT.
+         * @description El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.
          */
         post: {
             parameters: {
@@ -28954,14 +28954,7 @@ export interface paths {
                         answers: {
                             [key: string]: string | string[] | number;
                         };
-                        contact?: {
-                            name: string;
-                            /** @description Celular argentino, o email si es un cliente */
-                            contact: string;
-                            city: string;
-                            /** @description Acepta recibir novedades y promociones */
-                            promoOptIn: boolean;
-                        } | null;
+                        contact?: string | null;
                         /** @description De qué link o QR vino */
                         source?: string | null;
                         /** @description Siempre vacío: lo llenan los bots */
@@ -29121,13 +29114,19 @@ export interface paths {
                             lostPerMonthMinor: number | null;
                             /** @description Pedidos nuevos por mes que pide el comercio del medio */
                             ordersNeeded: number | null;
-                            requestedMerchants: {
-                                name: string;
-                                count: number;
+                            /** @description Los comercios que contestaron, el último primero. Vacío para clientes */
+                            responses: {
+                                /** Format: uuid */
+                                id: string;
+                                phone: string | null;
+                                answers: {
+                                    [key: string]: string | string[] | number;
+                                };
+                                createdAt: string;
                             }[];
                             comments: {
                                 /** @enum {string} */
-                                question: "dependsOn" | "doubts";
+                                question: "fairPrice" | "dependsOn" | "doubts";
                                 text: string;
                                 businessName: string | null;
                                 createdAt: string;
@@ -29335,10 +29334,11 @@ export interface paths {
                                 id: string;
                                 /** @enum {string} */
                                 audience: "CUSTOMER" | "MERCHANT" | "COURIER";
-                                name: string;
+                                /** @description Null si vino de un cuestionario sin nombre */
+                                name: string | null;
                                 phone: string | null;
                                 email: string | null;
-                                city: string;
+                                city: string | null;
                                 source: string | null;
                                 /** @enum {string} */
                                 stage: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";

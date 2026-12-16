@@ -1,5 +1,5 @@
 import type { SurveyReport } from "@pedilo/api-client";
-import { formatARSWhole, type SurveyAudience, surveyQuestions } from "@pedilo/domain";
+import { formatARSWhole, localArgentinePhone, type SurveyAudience, surveyQuestions } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,12 +10,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { SurveyAnswers } from "../survey-answers";
+
 const AUDIENCES: [SurveyAudience, string][] = [
   ["CUSTOMER", "Clientes"],
   ["MERCHANT", "Comercios"],
 ];
 /** Se contestan después de leer qué es Voyya: no miden lo que la gente ya buscaba. */
-const AFTER_PITCH = new Set(["useful", "nextOrder", "value", "price", "nextStep"]);
+const AFTER_PITCH = new Set(["nextOrder", "feeStyle", "priceStyle", "nextStep"]);
 
 export default function SurveysPage({ searchParams }: PageProps<"/interest/surveys">) {
   return (
@@ -62,7 +64,6 @@ async function Surveys({ searchParams }: { searchParams: PageProps<"/interest/su
             {report.ordersNeeded !== null && ` A la mitad le conviene con ${report.ordersNeeded} pedidos nuevos por mes o menos.`}
           </p>
           <div className="grid gap-4 md:grid-cols-2">
-            {audience === "CUSTOMER" && <Requested merchants={report.requestedMerchants} />}
             {today.map((q) => (
               <Question key={q.key} audience={audience} question={q} />
             ))}
@@ -73,13 +74,20 @@ async function Surveys({ searchParams }: { searchParams: PageProps<"/interest/su
               <Question key={q.key} audience={audience} question={q} />
             ))}
           </div>
-          <h2 className="text-lg font-semibold">{audience === "MERCHANT" ? "Qué los haría dudar" : "De qué dependería"}</h2>
+          {audience === "MERCHANT" && (
+            <>
+              <h2 className="text-lg font-semibold">Quiénes contestaron</h2>
+              <Merchants responses={report.responses} />
+            </>
+          )}
+          <h2 className="text-lg font-semibold">Lo que escribieron</h2>
           {report.comments.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nadie escribió nada todavía.</p>
           ) : (
             <ul className="divide-y rounded-lg border text-sm">
               {report.comments.map((c, i) => (
                 <li key={i} className="grid gap-1 p-4">
+                  <p className="text-muted-foreground">{surveyQuestions(audience).find((q) => q.key === c.question)?.label}</p>
                   <p className="break-words whitespace-pre-line">{c.text}</p>
                   <p className="text-muted-foreground">
                     {c.businessName ? `${c.businessName}, ` : ""}
@@ -123,27 +131,30 @@ function Question({ audience, question: { key, answered, counts } }: { audience:
   );
 }
 
-function Requested({ merchants }: { merchants: SurveyReport["requestedMerchants"] }) {
+/** Los comercios, uno por uno: el que no dejó su celular solo aparece acá. */
+function Merchants({ responses }: { responses: SurveyReport["responses"] }) {
+  const nextStep = surveyQuestions("MERCHANT").find((q) => q.key === "nextStep");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Comercios que piden</CardTitle>
-        <p className="text-sm text-muted-foreground">Cuántas personas nombraron a cada uno.</p>
-      </CardHeader>
-      <CardContent>
-        {merchants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nadie nombró uno todavía.</p>
-        ) : (
-          <dl className="grid max-h-72 gap-2 overflow-y-auto text-sm">
-            {merchants.map((m) => (
-              <div key={m.name} className="flex justify-between gap-4">
-                <dt className="min-w-0 break-words">{m.name}</dt>
-                <dd className="tabular-nums">{m.count}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </CardContent>
-    </Card>
+    <ul className="divide-y rounded-lg border text-sm">
+      {responses.map(({ id, phone, answers, createdAt }) => (
+        <li key={id} className="grid gap-1 p-4">
+          <p className="font-medium break-words">
+            {answers.personName ? `${answers.personName}, de ${answers.businessName}` : answers.businessName}
+          </p>
+          <p className="text-muted-foreground">
+            {nextStep?.type === "choice" && `Ahora quiere: ${nextStep.options[String(answers.nextStep)]?.toLowerCase()}. `}
+            {phone ? (
+              <a className="underline underline-offset-4" href={`https://wa.me/${phone.slice(1)}`} target="_blank" rel="noreferrer">
+                {localArgentinePhone(phone)}
+              </a>
+            ) : (
+              "No dejó celular"
+            )}
+            , {formatDateTime(createdAt)}
+          </p>
+          <SurveyAnswers audience="MERCHANT" answers={answers} />
+        </li>
+      ))}
+    </ul>
   );
 }

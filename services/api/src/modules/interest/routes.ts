@@ -177,11 +177,11 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       schema: {
         tags: ["interest"],
         summary: "Contestar un cuestionario",
-        description: "El contacto es opcional, salvo para un comercio que elige un próximo paso. 400 INVALID_ANSWERS o INVALID_CONTACT.",
+        description: "El contacto es opcional. 400 INVALID_ANSWERS o INVALID_CONTACT.",
         body: z.object({
           audience: surveyAudience,
           answers: surveyAnswers,
-          contact: z.object({ name: common.name, contact: common.contact, city: common.city, promoOptIn: common.promoOptIn }).nullish(),
+          contact: common.contact.nullish(),
           source: common.source,
           trap: common.trap,
         }),
@@ -206,8 +206,10 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         response: {
           200: z.object({
             ...surveyTotalsSchema,
-            requestedMerchants: z.array(z.object({ name: z.string(), count: int })),
-            comments: z.array(z.object({ question: z.enum(["dependsOn", "doubts"]), text: z.string(), businessName: z.string().nullable(), createdAt: z.string() })),
+            responses: z
+              .array(z.object({ id: z.uuid(), phone: z.string().nullable(), answers: surveyAnswers, createdAt: z.string() }))
+              .describe("Los comercios que contestaron, el último primero. Vacío para clientes"),
+            comments: z.array(z.object({ question: z.enum(["fairPrice", "dependsOn", "doubts"]), text: z.string(), businessName: z.string().nullable(), createdAt: z.string() })),
           }),
           ...errorResponses,
         },
@@ -237,10 +239,10 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               z.object({
                 id: z.uuid(),
                 audience: z.enum(INTEREST_AUDIENCES),
-                name: z.string(),
+                name: z.string().nullable().describe("Null si vino de un cuestionario sin nombre"),
                 phone: z.string().nullable(),
                 email: z.string().nullable(),
-                city: z.string(),
+                city: z.string().nullable(),
                 source: z.string().nullable(),
                 stage,
                 answers: z.union([customerAnswers, merchantAnswers, courierAnswers]),

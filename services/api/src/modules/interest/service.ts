@@ -35,10 +35,18 @@ export async function saveInterest(db: Db, input: InterestInput, now = new Date(
   if (!input.trap) await upsertSignup(db, input, { now });
 }
 
-/** `keepAnswers`: si ya estaba anotada, no toca lo que contestó en el formulario corto. */
+/** Desde un cuestionario (`keepAnswers`): si ya estaba anotada, no toca lo que dejó en el formulario corto. */
 export async function upsertSignup(
   db: DbOrTx,
-  input: Omit<InterestInput, "trap" | "audience" | "answers"> & { audience: InterestAudience; answers: InterestSignupRow["answers"] },
+  input: {
+    audience: InterestAudience;
+    answers: InterestSignupRow["answers"];
+    contact: string;
+    name?: string | undefined;
+    city?: string | undefined;
+    promoOptIn?: boolean;
+    source?: string | null | undefined;
+  },
   { keepAnswers = false, now }: { keepAnswers?: boolean; now: Date },
 ): Promise<string> {
   const contact = parseContact(input.contact);
@@ -52,11 +60,11 @@ export async function upsertSignup(
     );
   }
   const values = {
-    name: input.name,
     ...contact,
-    city: input.city,
-    cityKey: cityKey(input.city),
-    promoOptInAt: input.promoOptIn ? now : null,
+    // Lo que no se preguntó no pisa lo que ya había.
+    ...(input.name && { name: input.name }),
+    ...(input.city && { city: input.city, cityKey: cityKey(input.city) }),
+    ...(input.promoOptIn !== undefined && { promoOptInAt: input.promoOptIn ? now : null }),
   };
   // Si vuelve a completarlo vale lo último, salvo el origen: cuenta el que la trajo.
   const [row] = await db
@@ -106,7 +114,7 @@ export async function interestSummary(db: Db, now = new Date()) {
     stages[row.audience][row.stage]++;
     const week = weeks.get(weekStart(row.createdAt));
     if (week) week[row.audience]++;
-    if (!cityNames.has(row.cityKey)) cityNames.set(row.cityKey, row.city);
+    if (row.cityKey && row.city && !cityNames.has(row.cityKey)) cityNames.set(row.cityKey, row.city);
     if (row.stage === "JOINED") joined.set(row.source, (joined.get(row.source) ?? 0) + 1);
     if (row.audience === "MERCHANT") merchantCategories.push((row.answers as MerchantAnswers).category);
     if (row.audience !== "CUSTOMER") continue;
@@ -122,7 +130,7 @@ export async function interestSummary(db: Db, now = new Date()) {
     wouldUse,
     categories: byCategory(categories),
     merchantCategories: byCategory(merchantCategories),
-    cities: tally(all.map((r) => r.cityKey)).map(({ value, count: n }) => ({ city: cityNames.get(value)!, count: n })),
+    cities: tally(all.flatMap((r) => r.cityKey ?? [])).map(({ value, count: n }) => ({ city: cityNames.get(value)!, count: n })),
     sources: tally(all.map((r) => r.source)).map(({ value, count: n }) => ({ source: value, count: n, joined: joined.get(value) ?? 0 })),
   };
 }

@@ -1,5 +1,4 @@
-import { cityKey, INTEREST_CATEGORY_LABELS, MERCHANT_DELIVERY_LABELS, WEEKLY_ORDERS_LABELS, WOULD_USE_LABELS } from "./interest";
-import { formatARSWhole } from "./money";
+import { INTEREST_CATEGORY_LABELS, MERCHANT_DELIVERY_LABELS, WEEKLY_ORDERS_LABELS, WOULD_USE_LABELS } from "./interest";
 
 /**
  * Cuestionarios para clientes y comercios (ADR 0089). Las preguntas se definen una sola vez acá: la
@@ -45,16 +44,6 @@ export interface SurveyScreen {
   when?: (a: SurveyAnswers) => boolean;
 }
 
-/** Lo que cuesta Voyya hoy (docs/MODELO-DE-NEGOCIO.md). Si cambia el precio, cambia la pregunta. */
-export const SURVEY_PRICES = { serviceFeeMinor: 30_000, subscriptionMinor: 2_500_000 } as const;
-/** Escritos como se leen en una frase: «$300». */
-export const [SERVICE_FEE_TEXT, SUBSCRIPTION_TEXT] = [SURVEY_PRICES.serviceFeeMinor, SURVEY_PRICES.subscriptionMinor].map((n) => formatARSWhole(n).replace(/\s/g, "")) as [
-  string,
-  string,
-];
-const fee = SERVICE_FEE_TEXT;
-const subscription = SUBSCRIPTION_TEXT;
-
 /** Opción que no se combina con otras. */
 const NONE = "NONE";
 const ordered = (a: SurveyAnswers) => a.orders30d !== NONE;
@@ -70,7 +59,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           type: "choice",
           key: "orders30d",
           label: "En los últimos 30 días, ¿cuántas veces pediste algo a domicilio?",
-          options: { NONE: "Ninguna", ONE_OR_TWO: "1 o 2", THREE_TO_FIVE: "Entre 3 y 5", SIX_OR_MORE: "6 o más" },
+          options: { NONE: "Ninguna", ONE_TO_THREE: "Entre 1 y 3", FOUR_TO_TEN: "Entre 4 y 10", MORE_THAN_TEN: "Más de 10" },
           max: 1,
         },
       ],
@@ -115,7 +104,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "problems",
           label: "¿Qué te pasó?",
           title: "Qué les pasó con el último pedido",
-          hint: "Hasta 2 opciones",
+          hint: "Podés elegir todas las que quieras",
           options: {
             SLOW_REPLY: "Tardaron en contestar",
             NO_PRICES: "No encontré el menú o los precios",
@@ -125,7 +114,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
             LATE: "Tardó más de lo que dijeron",
             NONE: "Nada, salió todo bien",
           },
-          max: 2,
+          max: 7,
         },
         {
           type: "choice",
@@ -141,31 +130,15 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       id: "voyya",
       title: "Qué es Voyya",
       intro: [
-        "Voyya junta a los comercios de Tostado en una app: ves quién está abierto, el menú y cuánto sale el envío antes de pedir. Después seguís el pedido hasta tu puerta.",
-        `Cada pedido suma ${fee} de tarifa de servicio, además del envío.`,
+        "Voyya junta a los comercios de Tostado en una app. Ves quién está abierto, el menú con precios y cuánto sale el envío, sin tener que preguntar.",
+        "Encontrás comercios que no conocías, pagás desde el celular y seguís el pedido hasta tu puerta.",
       ],
       questions: [
         {
           type: "choice",
-          key: "useful",
-          label: "¿Para qué te serviría?",
-          title: "Para qué les serviría Voyya",
-          hint: "Hasta 2 opciones",
-          options: {
-            OPEN_NOW: "Saber quién está abierto",
-            PRICES: "Ver menú y precios sin preguntar",
-            NEW_PLACES: "Encontrar comercios que no conozco",
-            PAY_ONLINE: "Pagar desde el celular",
-            TRACK: "Saber por dónde viene",
-            NONE: "No me serviría",
-          },
-          max: 2,
-        },
-        {
-          type: "choice",
           key: "nextOrder",
-          label: `Con esos ${fee}, ¿harías tu próximo pedido por Voyya?`,
-          title: `¿Harían el próximo pedido por Voyya, con ${fee} de tarifa?`,
+          label: "¿Harías tu próximo pedido por Voyya?",
+          title: "¿Harían el próximo pedido por Voyya?",
           options: WOULD_USE_LABELS,
           max: 1,
         },
@@ -173,17 +146,31 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       ],
     },
     {
-      id: "merchants",
-      title: "A quién sumamos primero",
+      id: "price",
+      title: "Cuánto vale para vos",
+      intro: ["Todavía estamos definiendo cuánto va a costar usar la app, aparte del envío."],
       questions: [
         {
-          type: "text",
-          key: "wantedMerchants",
-          label: "¿Qué comercios te gustaría encontrar?",
-          hint: "Separalos con comas",
-          max: 200,
-          optional: true,
+          type: "choice",
+          key: "feeStyle",
+          label: "¿Cómo te parecería mejor pagarla?",
+          title: "Cómo preferirían pagar la app",
+          options: {
+            PER_ORDER: "Un monto fijo en cada pedido",
+            PERCENT: "Un porcentaje de lo que pido",
+            MONTHLY: "Un abono por mes",
+            MERCHANT_PAYS: "Que la pague el comercio",
+            UNSURE: "No sé, depende",
+          },
+          max: 1,
         },
+        { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", hint: "Un monto, un porcentaje, nada o lo que se te ocurra", max: 300, optional: true },
+      ],
+    },
+    {
+      id: "phone",
+      title: "Lo último",
+      questions: [
         { type: "choice", key: "phoneOs", label: "¿Qué celular tenés?", options: { ANDROID: "Android", IPHONE: "iPhone", UNSURE: "No sé" }, max: 1 },
       ],
     },
@@ -243,7 +230,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "manualWork",
           label: "¿Qué hacés a mano?",
           title: "Qué hacen a mano en cada pedido",
-          hint: "Hasta 3 opciones, las que más tiempo te llevan",
+          hint: "Podés elegir todas las que quieras",
           options: {
             SEND_MENU: "Pasar el menú y los precios",
             WRITE_ORDER: "Anotar el pedido y la dirección",
@@ -253,7 +240,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
             ANSWER_STATUS: "Contestar «¿cuánto falta?»",
             NONE: "Nada de esto",
           },
-          max: 3,
+          max: 7,
         },
       ],
     },
@@ -269,7 +256,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "lostReasons",
           label: "¿Por qué se caen?",
           title: "Por qué se les caen pedidos",
-          hint: "Hasta 2 opciones",
+          hint: "Podés elegir todas las que quieras",
           options: {
             NO_REPLY: "No llego a contestar",
             NO_COURIER: "No tengo quién lo lleve",
@@ -277,7 +264,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
             PAYMENT: "Se complica el pago",
             NONE: "No se me caen",
           },
-          max: 2,
+          max: 5,
         },
       ],
     },
@@ -319,19 +306,15 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       ],
     },
     {
-      id: "voyya",
-      title: "Qué es Voyya",
-      intro: [
-        "Voyya junta a los comercios de Tostado en una app. El pedido te llega completo: qué quiere, adónde va y cómo paga. Vos lo aceptás y el cliente lo sigue solo.",
-        "La venta la cobrás vos. Podés repartir con tu gente o con repartidores de Voyya.",
-      ],
+      id: "need",
+      title: "Lo que más te serviría",
       questions: [
         {
           type: "choice",
           key: "value",
-          label: "¿Qué te serviría más?",
-          title: "Qué les serviría más de Voyya",
-          hint: "Hasta 2 opciones",
+          label: "Si pudieras resolver algo ya, ¿qué sería?",
+          title: "Qué resolverían primero",
+          hint: "Elegí hasta 2, lo más importante para vos",
           options: {
             NEW_CUSTOMERS: "Que me encuentren clientes nuevos",
             FULL_ORDERS: "Recibir el pedido completo, sin anotar",
@@ -342,18 +325,39 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           },
           max: 2,
         },
+      ],
+    },
+    {
+      id: "voyya",
+      title: "Qué es Voyya",
+      intro: [
+        "Voyya junta a los comercios de Tostado en una app, para que te encuentren clientes nuevos. El pedido te llega completo: qué quiere, adónde va y cómo paga. Vos lo aceptás y el cliente lo sigue solo.",
+        "Empezar no te da trabajo: mandanos fotos de tu menú y lo cargamos nosotros. O le sacás una foto vos y el sistema lo arma solo: revisás y listo.",
+        "La venta la cobrás vos. Podés repartir con tu gente o con repartidores de Voyya.",
+      ],
+      questions: [
         { type: "text", key: "doubts", label: "¿Qué te haría dudar?", hint: "Por ejemplo, del pago o de los repartidores", max: 300, optional: true },
       ],
     },
     {
       id: "price",
-      title: "Cuánto cuesta",
-      intro: [
-        `El primer mes es gratis. Después son ${subscription} por mes, vendas lo que vendas, sin comisión por pedido.`,
-        `El cliente paga ${fee} de tarifa de servicio en cada pedido, además del envío.`,
-      ],
+      title: "Cuánto vale para vos",
+      intro: ["Todavía estamos definiendo el precio y queremos que te cierre."],
       questions: [
-        { type: "choice", key: "price", label: `Después del mes gratis, ¿lo contratarías a ${subscription} por mes?`, options: WOULD_USE_LABELS, max: 1 },
+        {
+          type: "choice",
+          key: "priceStyle",
+          label: "¿Cómo preferirías pagar Voyya?",
+          title: "Cómo preferirían pagar Voyya",
+          options: {
+            FIXED: "Un monto fijo por mes",
+            COMMISSION: "Una comisión por cada pedido",
+            MIX: "Un fijo más bajo y una comisión chica",
+            UNSURE: "No sé, depende",
+          },
+          max: 1,
+        },
+        { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", hint: "Un monto, un porcentaje o lo que se te ocurra", max: 300, optional: true },
         { type: "number", key: "ordersNeeded", label: "¿Cuántos pedidos nuevos por mes tendría que traerte para que te convenga?", max: 5000, optional: true },
       ],
     },
@@ -367,12 +371,13 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           label: "¿Qué te gustaría hacer ahora?",
           options: {
             DEMO: "Verlo funcionando",
-            SHARE_MENU: "Pasarles mi menú para que lo carguen",
+            SHARE_MENU: "Mandarles fotos de mi menú para que lo carguen ustedes",
             PILOT: "Recibir pedidos reales en la prueba",
             NOTHING: "Nada por ahora",
           },
           max: 1,
         },
+        { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true },
       ],
     },
   ],
@@ -426,27 +431,7 @@ export function lostPerMonthMinor(lostPerWeek: unknown, ticketMinor: unknown): n
   return total > 0 ? total : null;
 }
 
-/** Comercios que pidieron los clientes, del más nombrado al menos. Cada persona cuenta una vez por comercio. */
-export function requestedMerchants(texts: string[]): { name: string; count: number }[] {
-  const found = new Map<string, { name: string; count: number }>();
-  for (const text of texts) {
-    const names = new Map(
-      text
-        .split(/[,;\n]/)
-        .map((n) => n.trim().replace(/\s+/g, " ").replace(/\.+$/, ""))
-        .filter((n) => n.length > 1)
-        .map((n) => [cityKey(n), n]),
-    );
-    for (const [key, name] of names) {
-      const entry = found.get(key);
-      if (entry) entry.count++;
-      else found.set(key, { name, count: 1 });
-    }
-  }
-  return [...found.values()].sort((a, b) => b.count - a.count);
-}
-
-const FREQUENCY: Record<string, "WEEKLY" | "MONTHLY" | "RARELY"> = { NONE: "RARELY", ONE_OR_TWO: "MONTHLY", THREE_TO_FIVE: "WEEKLY", SIX_OR_MORE: "WEEKLY" };
+const FREQUENCY: Record<string, "WEEKLY" | "MONTHLY" | "RARELY"> = { NONE: "RARELY", ONE_TO_THREE: "MONTHLY", FOUR_TO_TEN: "WEEKLY", MORE_THAN_TEN: "WEEKLY" };
 
 /** Las respuestas del cuestionario con la forma del formulario corto (ADR 0085). */
 export function signupAnswers(audience: SurveyAudience, a: SurveyAnswers) {

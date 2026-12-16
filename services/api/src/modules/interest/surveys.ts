@@ -2,7 +2,6 @@ import {
   checkSurvey,
   cleanSource,
   lostPerMonthMinor,
-  requestedMerchants,
   signupAnswers,
   type SurveyAnswers,
   type SurveyAudience,
@@ -12,14 +11,15 @@ import { desc, eq } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
 import { badRequest } from "../../lib/errors";
-import { type CustomerAnswers, type MerchantAnswers, surveyResponses } from "./schema";
+import { type CustomerAnswers, interestSignups, type MerchantAnswers, surveyResponses } from "./schema";
 import { upsertSignup } from "./service";
 
 /** Cuestionarios para clientes y comercios (ADR 0089). Se pueden contestar sin dejar datos. */
 export interface SurveyInput {
   audience: SurveyAudience;
   answers: SurveyAnswers;
-  contact?: { name: string; contact: string; city: string; promoOptIn: boolean } | null | undefined;
+  /** Celular, o email si es un cliente. */
+  contact?: string | null | undefined;
   source?: string | null | undefined;
   /** Campo que una persona no ve: si viene con algo, lo llenó un bot. */
   trap?: string | undefined;
@@ -30,17 +30,14 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
   const checked = checkSurvey(input.audience, input.answers);
   if (!checked.ok) throw badRequest("Revisá las respuestas marcadas.", { reason: "INVALID_ANSWERS", fields: checked.errors });
   const { answers } = checked;
-  // Para mostrarle Voyya a un comercio hay que poder llamarlo.
-  if (input.audience === "MERCHANT" && answers.nextStep !== "NOTHING" && !input.contact) {
-    throw badRequest("Dejanos tu nombre y tu celular para seguir.", { reason: "INVALID_CONTACT" });
-  }
   await db.transaction(async (tx) => {
     const contact = input.contact;
     const signupId = contact
       ? await upsertSignup(
           tx,
           {
-            ...contact,
+            contact,
+            name: text(answers.personName) ?? undefined,
             source: input.source,
             audience: input.audience,
             answers: signupAnswers(input.audience, answers) as unknown as CustomerAnswers | MerchantAnswers,
@@ -55,6 +52,8 @@ export async function saveSurvey(db: Db, input: SurveyInput, now = new Date()): 
       .onConflictDoUpdate({ target: surveyResponses.signupId, set: { ...values, updatedAt: now } });
   });
 }
+
+const text = (value: SurveyAnswers[string]) => (typeof value === "string" ? value : null);
 
 const median = (values: number[]): number | null => {
   if (values.length === 0) return null;
@@ -85,18 +84,28 @@ export async function surveyTotals(db: Db, audience: SurveyAudience) {
 }
 
 const MAX_COMMENTS = 100;
+const MAX_RESPONSES = 100;
 
 /** Lo mismo, más lo que escribieron: solo para el admin. */
 export async function surveyReport(db: Db, audience: SurveyAudience) {
   const { rows, totals } = await surveyTotals(db, audience);
-  const text = (value: SurveyAnswers[string]) => (typeof value === "string" ? value : null);
+  const responses =
+    audience === "MERCHANT"
+      ? await db
+          .select({ id: surveyResponses.id, phone: interestSignups.phone, answers: surveyResponses.answers, createdAt: surveyResponses.createdAt })
+          .from(surveyResponses)
+          .leftJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
+          .where(eq(surveyResponses.audience, audience))
+          .orderBy(desc(surveyResponses.createdAt))
+          .limit(MAX_RESPONSES)
+      : [];
   return {
     ...totals,
-    // De la más vieja a la más nueva: queda el nombre como lo escribió el primero.
-    requestedMerchants: requestedMerchants([...rows].reverse().flatMap((r) => text(r.answers.wantedMerchants) ?? [])),
+    /** Comercios, uno por uno: el que no dejó su celular no aparece en «Interesados». */
+    responses: responses.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     comments: rows
       .flatMap((r) =>
-        (["dependsOn", "doubts"] as const).flatMap((question) => {
+        (["fairPrice", "dependsOn", "doubts"] as const).flatMap((question) => {
           const said = text(r.answers[question]);
           return said ? [{ question, text: said, businessName: text(r.answers.businessName), createdAt: r.createdAt.toISOString() }] : [];
         }),

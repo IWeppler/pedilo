@@ -44,13 +44,14 @@ export const interestSignups = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     audience: text("audience").$type<InterestAudience>().notNull(),
-    name: text("name").notNull(),
+    /** Sin nombre ni localidad si vino de un cuestionario, que no los pide (ADR 0089). */
+    name: text("name"),
     phone: text("phone"),
     email: text("email"),
     /** El celular o el email: la misma persona cuenta una sola vez. */
     contactKey: text("contact_key").notNull(),
-    city: text("city").notNull(),
-    cityKey: text("city_key").notNull(),
+    city: text("city"),
+    cityKey: text("city_key"),
     answers: jsonb("answers").$type<CustomerAnswers | MerchantAnswers | CourierAnswers>().notNull(),
     /** De qué link o QR vino la primera vez. */
     source: text("source"),

@@ -18,7 +18,7 @@ beforeEach(async () => {
 const customer = {
   audience: "CUSTOMER",
   source: "Instagram",
-  answers: { orders30d: "NONE", useful: ["PRICES"], nextOrder: "YES", phoneOs: "IPHONE", wantedMerchants: "Pizzería Luis" },
+  answers: { orders30d: "NONE", nextOrder: "YES", feeStyle: "PER_ORDER", fairPrice: "Lo que sale un alfajor", phoneOs: "IPHONE" },
 };
 const merchant = {
   audience: "MERCHANT",
@@ -35,13 +35,15 @@ const merchant = {
     lostReasons: ["NO_COURIER"],
     delivery: "NONE",
     value: ["NEW_CUSTOMERS"],
-    price: "MAYBE",
+    priceStyle: "COMMISSION",
+    fairPrice: "El 5 por ciento",
     ordersNeeded: 20,
     doubts: "Los repartidores",
-    nextStep: "NOTHING",
+    nextStep: "DEMO",
+    personName: "Luis",
   },
 };
-const contact = { name: "Luis", contact: "3491 555124", city: "Tostado", promoOptIn: false };
+const contact = "3491 555124";
 
 let visitor = 0;
 const post = (payload: object) => ctx.app.inject({ method: "POST", url: "/v1/public/surveys", payload, remoteAddress: `10.1.0.${++visitor}` });
@@ -59,29 +61,36 @@ describe("cuestionarios (ADR 0089)", () => {
 
   it("con datos, la persona entra a «Interesados» y si contesta de nuevo cuenta una vez", async () => {
     await post({ ...merchant, contact });
-    await post({ ...merchant, contact: { ...contact, contact: "+54 9 3491 555124" }, answers: { ...merchant.answers, price: "YES" } });
+    await post({ ...merchant, contact: "+54 9 3491 555124", answers: { ...merchant.answers, priceStyle: "FIXED" } });
     const report = await get("/v1/admin/interest?audience=MERCHANT");
     expect(report.total).toBe(1);
     expect(report.items[0]).toMatchObject({
       name: "Luis",
+      city: null,
       answers: { businessName: "Pizzería Luis", category: "FOOD", delivery: "NONE", weeklyOrders: "UP_TO_20" },
-      survey: { lostOrders: 3, price: "YES" },
+      survey: { lostOrders: 3, priceStyle: "FIXED" },
     });
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(1);
   });
 
-  it("no pisa las respuestas de quien ya se había anotado", async () => {
-    const answers = { wouldUse: "MAYBE", orderFrequency: "WEEKLY", categories: ["FOOD"] };
-    await ctx.app.inject({ method: "POST", url: "/v1/public/interest", payload: { audience: "CUSTOMER", ...contact, answers }, remoteAddress: "10.1.1.1" });
-    await post({ ...customer, contact });
-    expect((await get("/v1/admin/interest?audience=CUSTOMER")).items[0]).toMatchObject({ answers, survey: customer.answers });
+  it("el cliente deja solo su celular o email", async () => {
+    expect((await post({ ...customer, contact: "ana@example.com" })).statusCode).toBe(201);
+    const report = await get("/v1/admin/interest?audience=CUSTOMER");
+    expect(report.items[0]).toMatchObject({ name: null, city: null, email: "ana@example.com", promoOptIn: false });
+    expect(report.cities).toEqual([]);
   });
 
-  it("un comercio que elige un próximo paso tiene que dejar su celular", async () => {
-    const answers = { ...merchant.answers, nextStep: "DEMO" };
-    expect((await post({ ...merchant, answers })).json().error.details).toEqual({ reason: "INVALID_CONTACT" });
-    expect((await post({ ...merchant, answers, contact: { ...contact, contact: "luis@example.com" } })).statusCode).toBe(400);
-    expect((await post({ ...merchant, answers, contact })).statusCode).toBe(201);
+  it("no pisa las respuestas de quien ya se había anotado", async () => {
+    const answers = { wouldUse: "MAYBE", orderFrequency: "WEEKLY", categories: ["FOOD"] };
+    await ctx.app.inject({ method: "POST", url: "/v1/public/interest", payload: { audience: "CUSTOMER", name: "Ana", contact, city: "Ceres", promoOptIn: true, answers }, remoteAddress: "10.1.1.1" });
+    await post({ ...customer, contact });
+    expect((await get("/v1/admin/interest?audience=CUSTOMER")).items[0]).toMatchObject({ name: "Ana", city: "Ceres", promoOptIn: true, answers, survey: customer.answers });
+  });
+
+  it("el celular es opcional para el comercio, pero si lo deja tiene que servir", async () => {
+    expect((await post(merchant)).statusCode).toBe(201);
+    expect((await post({ ...merchant, contact: "luis@example.com" })).json().error.details).toEqual({ reason: "INVALID_CONTACT" });
+    expect((await post({ ...merchant, contact })).statusCode).toBe(201);
   });
 
   it("rechaza respuestas inválidas y no guarda las de un bot", async () => {
@@ -97,31 +106,33 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(0);
   });
 
-  it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y a quiénes piden", async () => {
+  it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y quién contestó", async () => {
     await post(merchant);
-    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, lostReasons: ["NONE"], price: "YES", ordersNeeded: 40 } });
+    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, lostReasons: ["NONE"], priceStyle: "FIXED", ordersNeeded: 40 } });
     await post(customer);
-    await post({ ...customer, answers: { ...customer.answers, wantedMerchants: "pizzeria luis, Kiosco Sol" } });
 
     const merchants = await get("/v1/admin/surveys?audience=MERCHANT");
     expect(merchants.total).toBe(2);
-    expect(merchants.questions.find((q: { key: string }) => q.key === "price")).toEqual({
-      key: "price",
+    expect(merchants.questions.find((q: { key: string }) => q.key === "priceStyle")).toEqual({
+      key: "priceStyle",
       answered: 2,
       counts: [
-        { option: "YES", count: 1 },
-        { option: "MAYBE", count: 1 },
-        { option: "NO", count: 0 },
+        { option: "FIXED", count: 1 },
+        { option: "COMMISSION", count: 1 },
+        { option: "MIX", count: 0 },
+        { option: "UNSURE", count: 0 },
       ],
     });
     expect(merchants).toMatchObject({ lostPerMonthMinor: 15_500_000, merchantsLosing: 1, ordersNeeded: 30 });
-    expect(merchants.comments[0]).toMatchObject({ question: "doubts", text: "Los repartidores", businessName: "Pizzería Luis" });
+    expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "doubts", text: "Los repartidores", businessName: "Pizzería Luis" }));
+    expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "fairPrice", text: "El 5 por ciento" }));
+    // Sin celular no entra a «Interesados»: se ve acá quién fue y qué quiere hacer.
+    expect(merchants.responses).toHaveLength(2);
+    expect(merchants.responses[0]).toMatchObject({ phone: null, answers: { businessName: "Pizzería Luis", personName: "Luis", nextStep: "DEMO" } });
 
     const customers = await get("/v1/admin/surveys?audience=CUSTOMER");
-    expect(customers.requestedMerchants).toEqual([
-      { name: "Pizzería Luis", count: 2 },
-      { name: "Kiosco Sol", count: 1 },
-    ]);
+    expect(customers.responses).toEqual([]);
+    expect(customers.comments[0]).toMatchObject({ question: "fairPrice", text: "Lo que sale un alfajor" });
     const { token } = await ctx.tokenFor();
     expect((await ctx.app.inject({ method: "GET", url: "/v1/admin/surveys?audience=CUSTOMER", headers: bearer(token) })).statusCode).toBe(403);
   });
@@ -136,6 +147,6 @@ describe("cuestionarios (ADR 0089)", () => {
     await post(merchant);
     const report = await read();
     expect(report.json().declared.surveys.MERCHANT).toMatchObject({ total: 5, lostPerMonthMinor: 15_500_000, merchantsLosing: 5 });
-    expect(report.body).not.toMatch(/Luis|Los repartidores|comments|requestedMerchants/);
+    expect(report.body).not.toMatch(/Luis|Los repartidores|5 por ciento|comments|responses/);
   });
 });
