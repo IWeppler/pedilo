@@ -77,6 +77,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0083](0083-un-envio-por-vez-en-la-app-de-repartidores.md) | Un envío por vez en la app de repartidores | Aceptada |
 | [0084](0084-ganancias-y-cuenta-suspendida.md) | Ganancias del repartidor y cuenta suspendida | Aceptada |
 | [0085](0085-web-publica-y-formularios-de-interes.md) | Web pública y formularios de interés | Aceptada |
+| [0086](0086-pagos-listos-para-la-prueba-real.md) | Pagos listos para la prueba real | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

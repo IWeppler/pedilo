@@ -7,7 +7,7 @@ import { merchantMpAccounts, mpWebhookEvents, orders, payments, refunds } from "
 import { createSecretBox } from "../src/lib/secret-box";
 import { expireUnpaidOrders, UNPAID_ORDER_TTL_MS } from "../src/modules/orders/service";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "../src/modules/payments/gateway";
-import { type PaymentsContext, processRefunds, requestRefund } from "../src/modules/payments/service";
+import { type PaymentsContext, processRefunds, reconcilePayments, renewSellerTokens, requestRefund } from "../src/modules/payments/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 /** Mercado Pago falso: registra las llamadas y responde lo que diga cada test. */
@@ -266,7 +266,10 @@ describe("pantalla de pago", () => {
     expect(res.headers["content-type"]).toContain("text/html");
     expect(res.headers["cache-control"]).toContain("no-store");
     expect(res.headers["referrer-policy"]).toBe("no-referrer");
-    expect(res.body).toContain("cardPayment");
+    // El Payment Brick es el que acepta tarjeta y también saldo de la cuenta; el de tarjetas, no.
+    expect(res.body).toContain('.create("payment", "brick"');
+    expect(res.body).not.toContain("cardPayment");
+    expect(res.body).toContain("selectedPaymentMethod");
     expect(res.body).not.toContain("public-key-de-prueba");
   });
 });
@@ -566,14 +569,144 @@ describe("cobros dobles y pagos tardíos", () => {
   });
 });
 
+describe("pagos que nadie avisó", () => {
+  const walletOrder = async () => {
+    const { order, trackingToken } = (await cardOrder()).json() as { order: { id: string; totalMinor: number }; trackingToken: string };
+    const pref = await req("POST", `/v1/public/orders/${order.id}/wallet-preference`, { headers: { "x-order-token": trackingToken, "idempotency-key": `pref-${++seq}-${Date.now()}` } });
+    expect(pref.statusCode).toBe(200);
+    return order;
+  };
+  /** Pagó en Mercado Pago, cerró la app y el aviso nunca llegó. */
+  const paidSilently = (order: { id: string; totalMinor: number }) => {
+    const id = String(++fake.state.seq);
+    fake.state.payments.set(id, { id, status: "approved", statusDetail: null, externalReference: order.id, transactionAmount: order.totalMinor / 100 });
+    return id;
+  };
+  const orderRow = async (id: string) => (await ctx.db.select().from(orders).where(eq(orders.id, id)))[0]!;
+  const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+
+  it("se encuentra el pago y el pedido pasa al comercio antes de vencer", async () => {
+    const order = await walletOrder();
+    paidSilently(order);
+    await reconcilePayments(ctx.db, paymentsCtx, later(2));
+    expect(await orderRow(order.id)).toMatchObject({ status: "PLACED", paymentStatus: "APPROVED" });
+  });
+
+  it("si se encuentra con el pedido ya vencido, se devuelve la plata", async () => {
+    const order = await walletOrder();
+    await expireUnpaidOrders(ctx.db, new Date(Date.now() + UNPAID_ORDER_TTL_MS + 1000));
+    const providerId = paidSilently(order);
+    await reconcilePayments(ctx.db, paymentsCtx, later(40));
+    expect(await orderRow(order.id)).toMatchObject({ status: "EXPIRED", paymentStatus: "REFUND_PENDING" });
+    await processRefunds(ctx.db, paymentsCtx, later(41));
+    expect(fake.calls.refund.filter((r) => r.id === providerId)).toHaveLength(1);
+  });
+
+  it("sin pago no cambia nada, y no vuelve a preguntar hasta el minuto siguiente", async () => {
+    const order = await walletOrder();
+    const original = fake.gateway.searchPayments;
+    let asked = 0;
+    fake.gateway.searchPayments = async (token, reference) => {
+      if (reference === order.id) asked++;
+      return original(token, reference);
+    };
+    const now = later(2);
+    await reconcilePayments(ctx.db, paymentsCtx, now);
+    await reconcilePayments(ctx.db, paymentsCtx, new Date(now.getTime() + 30_000));
+    expect(asked).toBe(1);
+    await reconcilePayments(ctx.db, paymentsCtx, new Date(now.getTime() + 61_000));
+    fake.gateway.searchPayments = original;
+    expect(asked).toBe(2);
+    expect((await orderRow(order.id)).status).toBe("PENDING_PAYMENT");
+  });
+
+  it("si Mercado Pago no contesta por un pedido, sigue con los demás y lo reintenta después", async () => {
+    const stuck = await walletOrder();
+    const fine = await walletOrder();
+    paidSilently(stuck);
+    paidSilently(fine);
+    const original = fake.gateway.searchPayments;
+    fake.gateway.searchPayments = async (token, reference) => {
+      if (reference === stuck.id) throw new GatewayError("timeout", null, false);
+      return original(token, reference);
+    };
+    const failed: string[] = [];
+    await reconcilePayments(ctx.db, paymentsCtx, later(2), (_err, orderId) => failed.push(orderId));
+    fake.gateway.searchPayments = original;
+    expect(failed).toEqual([stuck.id]);
+    expect((await orderRow(stuck.id)).status).toBe("PENDING_PAYMENT");
+    expect((await orderRow(fine.id)).status).toBe("PLACED");
+    await reconcilePayments(ctx.db, paymentsCtx, later(4));
+    expect((await orderRow(stuck.id)).status).toBe("PLACED");
+  });
+});
+
 describe("token del comercio", () => {
+  const account = async () => (await ctx.db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId)))[0]!;
+  const expiresIn = (ms: number) =>
+    ctx.db.update(merchantMpAccounts).set({ expiresAt: new Date(Date.now() + ms) }).where(eq(merchantMpAccounts.merchantId, merchantId));
+  const offersCard = async () => (await req("GET", "/v1/public/merchants/kiosco-tarjeta")).json().merchant.payment.card as boolean;
+  const withRefreshError = async <T>(error: GatewayError, run: () => Promise<T>) => {
+    const original = fake.gateway.refresh;
+    fake.gateway.refresh = async () => {
+      throw error;
+    };
+    try {
+      return await run();
+    } finally {
+      fake.gateway.refresh = original;
+    }
+  };
+
+  it.each([
+    ["no contesta", new GatewayError("timeout", null, false)],
+    ["está caído", new GatewayError("503", 503, false)],
+    ["limita los pedidos", new GatewayError("too many requests", 429, true)],
+    ["rechaza las credenciales de Voyya", new GatewayError("invalid client_id or client_secret", 400, true)],
+  ])("si Mercado Pago %s al renovar, se cobra con el permiso vigente y el comercio sigue conectado", async (_case, error) => {
+    await expiresIn(86_400_000);
+    await withRefreshError(error, paidOrder);
+    expect((await account()).status).toBe("CONNECTED");
+    expect(await offersCard()).toBe(true);
+  });
+
+  it("con el permiso vencido y sin respuesta no se cobra, pero el comercio no queda desconectado", async () => {
+    const { order, trackingToken } = (await cardOrder()).json() as { order: { id: string }; trackingToken: string };
+    await expiresIn(-1000);
+    const res = await withRefreshError(new GatewayError("timeout", null, false), () => pay(order.id, trackingToken));
+    expect(res.json().error.details.reason).toBe("MP_UNAVAILABLE");
+    expect((await account()).status).toBe("CONNECTED");
+    expect((await pay(order.id, trackingToken)).json().status).toBe("APPROVED");
+  });
+
+  it("se renueva solo aunque el comercio no venda con tarjeta", async () => {
+    await expiresIn(86_400_000);
+    const before = fake.calls.refresh;
+    expect(await renewSellerTokens(ctx.db, paymentsCtx)).toBe(1);
+    expect(fake.calls.refresh).toBe(before + 1);
+    expect((await account()).expiresAt.getTime()).toBeGreaterThan(Date.now() + 100 * 86_400_000);
+    expect(await renewSellerTokens(ctx.db, paymentsCtx)).toBe(0);
+  });
+
   it("se renueva cuando está por vencer y se guardan los dos tokens nuevos", async () => {
     await ctx.db.update(merchantMpAccounts).set({ expiresAt: new Date(Date.now() + 86_400_000) }).where(eq(merchantMpAccounts.merchantId, merchantId));
+    const before = fake.calls.refresh;
     await paidOrder();
-    expect(fake.calls.refresh).toBe(1);
+    expect(fake.calls.refresh).toBe(before + 1);
     expect(fake.calls.create.at(-1)!.token).toBe("seller-token-renewed");
     const [row] = await ctx.db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId));
     expect(box.open(row!.refreshTokenEnc)).toBe("refresh-renewed");
+  });
+
+  it("si el comercio quitó el permiso, tiene que volver a conectarse", async () => {
+    const { order, trackingToken } = (await cardOrder()).json() as { order: { id: string }; trackingToken: string };
+    await expiresIn(86_400_000);
+    const res = await withRefreshError(new GatewayError("invalid_grant", 400, true), () => pay(order.id, trackingToken));
+    expect(res.json().error.details.reason).toBe("MP_NEEDS_REAUTH");
+    expect((await account()).status).toBe("NEEDS_REAUTH");
+    expect(await offersCard()).toBe(false);
+    await connect();
+    expect(await offersCard()).toBe(true);
   });
 
   it("desconectar deja de ofrecer tarjeta", async () => {

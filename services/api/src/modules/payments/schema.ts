@@ -84,6 +84,8 @@ export const payments = pgTable(
     applicationFeeMinor: integer("application_fee_minor").notNull(),
     refundedMinor: integer("refunded_minor").notNull().default(0),
     idempotencyKey: text("idempotency_key").notNull(),
+    /** Última vez que se le preguntó a Mercado Pago por un pago del que no llegó aviso. */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

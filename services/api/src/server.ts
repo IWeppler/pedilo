@@ -16,7 +16,7 @@ import { escalateOverdueClaims } from "./modules/claims/service";
 import { expireOffers, purgeStaleCourierLocations } from "./modules/deliveries/service";
 import { expireOverdueOrders, expireUnpaidOrders } from "./modules/orders/service";
 import { createMercadoPagoGateway } from "./modules/payments/gateway";
-import { type PaymentsContext, processRefunds } from "./modules/payments/service";
+import { type PaymentsContext, processRefunds, reconcilePayments, renewSellerTokens } from "./modules/payments/service";
 import { createSecretBox } from "./lib/secret-box";
 import { deleteAuthUser } from "./lib/supabase-admin";
 import { createSupabaseMasterCatalog } from "./modules/master-catalog/client";
@@ -95,7 +95,16 @@ const workers = [
   }),
   startIntervalWorker({ name: "unpaid-expiry", intervalMs: 60_000, log: app.log, run: () => expireUnpaidOrders(db) }),
   ...(paymentsCtx
-    ? [startIntervalWorker({ name: "refunds", intervalMs: 30_000, log: app.log, run: () => processRefunds(db, paymentsCtx) })]
+    ? [
+        startIntervalWorker({ name: "refunds", intervalMs: 30_000, log: app.log, run: () => processRefunds(db, paymentsCtx) }),
+        startIntervalWorker({
+          name: "payment-reconcile",
+          intervalMs: 60_000,
+          log: app.log,
+          run: () => reconcilePayments(db, paymentsCtx, new Date(), (err, orderId) => app.log.warn({ err, orderId }, "no se pudo revisar el pago del pedido")),
+        }),
+        startIntervalWorker({ name: "mp-token-renewal", intervalMs: 6 * 60 * 60 * 1000, log: app.log, run: () => renewSellerTokens(db, paymentsCtx) }),
+      ]
     : []),
   startIntervalWorker({ name: "offer-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOffers(db) }),
   // Ubicaciones de repartidores que dejaron de mandar (ADR 0022: retención limitada).

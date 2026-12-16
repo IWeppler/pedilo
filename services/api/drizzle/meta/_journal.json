@@ -498,6 +498,13 @@
       "when": 1797396183503,
       "tag": "0070_formularios_de_la_web",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797429357891,
+      "tag": "0071_revision_de_pagos",
+      "breakpoints": true
     }
   ]
 }
