@@ -20,3 +20,4 @@ export * from "../modules/ratings/schema";
 export * from "../modules/ads/schema";
 export * from "../modules/chat/schema";
 export * from "../modules/ai/schema";
+export * from "../modules/interest/schema";

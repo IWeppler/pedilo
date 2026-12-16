@@ -1,0 +1,510 @@
+@import "@pedilo/ui/tokens.css";
+
+/*
+ * Web pública de Voyya (ADR 0085). La página es el frente de un local: cartel, toldo y mostrador.
+ * El toldo y los productos son lo único llamativo; el resto queda quieto.
+ */
+:root {
+  --aqua: #2ad4b4;
+  --petrol: #003c3b;
+  --petrol-soft: #1d5a58;
+  --mint: #c4f7f1;
+  --paper: #ffffff;
+  --line: #7fa3a1;
+  --danger: var(--pedilo-danger);
+  --stripe: clamp(44px, 7vw, 76px);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--petrol);
+  font: 400 1.125rem/1.55 var(--font-text), sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ol,
+ul {
+  list-style: none;
+}
+h1,
+h2,
+h3,
+dt {
+  font-family: var(--font-display), sans-serif;
+  text-wrap: balance;
+}
+h1 {
+  max-width: 17ch;
+  font-size: clamp(2.6rem, 7.2vw, 5.4rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+h3,
+dt {
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.wrap {
+  width: min(100% - 40px, 1120px);
+  margin-inline: auto;
+}
+.section {
+  padding-block: clamp(64px, 9vw, 112px);
+}
+.skip {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 10;
+  padding: 12px 16px;
+  background: var(--paper);
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* Cartel */
+.fascia {
+  background: var(--petrol);
+  color: var(--paper);
+}
+.fascia-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 800 1.6rem/1 var(--font-display), sans-serif;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.fascia nav {
+  display: flex;
+  gap: clamp(14px, 3vw, 28px);
+}
+.fascia nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.fascia nav a:hover {
+  text-decoration: underline;
+}
+
+/* Toldo: franjas rectas y, abajo, un semicírculo por franja. */
+.awning {
+  position: relative;
+  z-index: 1;
+  height: calc(var(--stripe) * 1.25);
+  margin-bottom: calc(var(--stripe) * -1.25);
+  background: repeating-linear-gradient(90deg, var(--petrol) 0 var(--stripe), var(--mint) var(--stripe) calc(var(--stripe) * 2));
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--stripe) / 2) no-repeat,
+    radial-gradient(circle at 50% 0, #000 calc(var(--stripe) / 2 - 0.5px), transparent calc(var(--stripe) / 2)) 0 100% / var(--stripe)
+      calc(var(--stripe) / 2 + 1px) repeat-x;
+}
+
+/* Frente del local */
+.hero {
+  overflow: hidden;
+  padding-top: calc(var(--stripe) * 1.25 + clamp(40px, 6vw, 72px));
+  background: var(--aqua);
+}
+.lead {
+  max-width: 36ch;
+  margin-block: 20px 28px;
+  font-size: clamp(1.2rem, 2vw, 1.45rem);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.shelf {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(14px, 2.6vw, 40px);
+  margin-top: clamp(36px, 5vw, 60px);
+  border-bottom: 18px solid var(--petrol);
+}
+.shelf img {
+  flex: none;
+  width: auto;
+  height: clamp(96px, 11vw, 158px);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 12px 28px;
+  border: 2px solid var(--petrol);
+  border-radius: 14px;
+  background: var(--petrol);
+  color: var(--paper);
+  font: 700 1.125rem/1.2 var(--font-text), sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+}
+.button:hover {
+  background: var(--petrol-soft);
+}
+.button:active {
+  transform: scale(0.98);
+}
+.button:focus-visible {
+  outline-color: var(--petrol);
+  border-radius: 14px;
+}
+.button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.button.quiet {
+  background: transparent;
+  color: var(--petrol);
+}
+.button.quiet:hover {
+  background: var(--mint);
+}
+
+/* El recorrido del pedido: una línea que une cuatro paradas. */
+.route {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 44px;
+}
+.route li {
+  position: relative;
+  padding: 36px 24px 0 0;
+}
+.route li::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--aqua);
+}
+.route li:last-child::before {
+  content: none;
+}
+.route li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 4px solid var(--petrol);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.route li:last-child::after {
+  background: var(--petrol);
+}
+.route p {
+  margin-top: 8px;
+}
+.note {
+  max-width: 62ch;
+  margin-top: 44px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px clamp(32px, 6vw, 80px);
+  margin-top: 40px;
+}
+.facts dd {
+  max-width: 44ch;
+  margin-top: 8px;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) 1fr;
+  align-items: center;
+  gap: clamp(32px, 7vw, 96px);
+}
+.doors > img {
+  border-radius: 24px;
+}
+.doors p {
+  max-width: 42ch;
+  margin-block: 12px 20px;
+}
+.doors .button + h2 {
+  margin-top: 56px;
+}
+
+/* Formularios */
+.form-band {
+  padding-block: clamp(56px, 8vw, 96px);
+  background: var(--mint);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 580px);
+  gap: clamp(28px, 6vw, 80px);
+  align-items: start;
+}
+.form-grid > div:first-child p {
+  max-width: 34ch;
+  margin-top: 14px;
+}
+.form {
+  position: relative;
+  display: grid;
+  gap: 28px;
+  padding: clamp(22px, 4vw, 40px);
+  border-radius: 24px;
+  background: var(--paper);
+}
+.field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.field > label,
+.field > legend {
+  padding: 0;
+  font-weight: 700;
+}
+.hint,
+.small {
+  color: var(--petrol-soft);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.field > input {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+.field > input:focus-visible {
+  border-color: var(--petrol);
+  outline: 3px solid var(--aqua);
+  outline-offset: 0;
+  border-radius: 12px;
+}
+.field > input[aria-invalid] {
+  border-color: var(--danger);
+}
+.error,
+.problem {
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.error {
+  margin-top: 8px;
+}
+.problem {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--pedilo-danger-bg);
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.choices label {
+  position: relative;
+}
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choices span {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.choices input:hover + span {
+  border-color: var(--petrol);
+}
+.choices input:checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--paper);
+}
+.choices input:focus-visible + span {
+  outline: 3px solid var(--aqua);
+  outline-offset: 2px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--petrol);
+}
+.trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sent {
+  gap: 8px;
+}
+.sent h3 {
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+.sent h3:focus {
+  outline: none;
+}
+
+.footer {
+  background: var(--petrol);
+  color: var(--paper);
+  font-size: 1rem;
+}
+.footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  padding-block: 28px;
+}
+.footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.footer li a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 800px) {
+  .form-grid,
+  .doors,
+  .facts {
+    grid-template-columns: 1fr;
+  }
+  .route {
+    grid-template-columns: 1fr;
+    margin-top: 32px;
+  }
+  .route li {
+    padding: 0 0 32px 40px;
+  }
+  .route li::before {
+    top: 4px;
+    left: 8px;
+    width: 4px;
+    height: 100%;
+  }
+  .route li:last-child {
+    padding-bottom: 0;
+  }
+  .note {
+    margin-top: 32px;
+  }
+  .form .button {
+    width: 100%;
+  }
+}
+@media (max-width: 420px) {
+  .fascia nav a {
+    font-size: 0.95rem;
+  }
+  .logo {
+    font-size: 1.4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .button {
+    transition: none;
+  }
+}

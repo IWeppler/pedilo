@@ -76,6 +76,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0082](0082-app-de-repartidores-sin-senal.md) | App de repartidores que funciona sin señal | Aceptada |
 | [0083](0083-un-envio-por-vez-en-la-app-de-repartidores.md) | Un envío por vez en la app de repartidores | Aceptada |
 | [0084](0084-ganancias-y-cuenta-suspendida.md) | Ganancias del repartidor y cuenta suspendida | Aceptada |
+| [0085](0085-web-publica-y-formularios-de-interes.md) | Web pública y formularios de interés | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

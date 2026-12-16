@@ -28,6 +28,7 @@ import { configureMedia, createLocalStorage, createSupabaseStorage, MAX_UPLOAD_B
 import { billingRoutes } from "./modules/billing/routes";
 import { catalogRoutes } from "./modules/catalog/routes";
 import { chatRoutes } from "./modules/chat/routes";
+import { interestRoutes } from "./modules/interest/routes";
 import { liveRoutes } from "./modules/live/routes";
 import type { LiveHub } from "./lib/live-events";
 import { claimRoutes } from "./modules/claims/routes";
@@ -213,6 +214,7 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
   });
   await app.register(promotionRoutes, { prefix: "/v1", db });
   await app.register(adsRoutes, { prefix: "/v1", db });
+  await app.register(interestRoutes, { prefix: "/v1", db });
   await app.register(ratingRoutes, { prefix: "/v1", db });
   await app.register(claimRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });
   await app.register(chatRoutes, { prefix: "/v1", db, orderTokenSecret: config.orderTokenSecret });

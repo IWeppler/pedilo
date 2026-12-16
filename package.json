@@ -15,6 +15,7 @@
     "dev:customer": "npm run start -w @pedilo/customer-mobile",
     "dev:courier": "npm run start -w @pedilo/courier-mobile",
     "test": "npm run test --workspaces --if-present",
+    "dev:site": "npm run dev -w @pedilo/site",
     "dev:api": "npm run dev -w @pedilo/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "api:contract": "npm run openapi -w @pedilo/api && npm run generate -w @pedilo/api-client",

@@ -38,6 +38,7 @@ pedilo/
     customer-mobile/   Expo SDK 58 + Expo Router — app del comprador
     courier-mobile/    Expo SDK 58 + Expo Router — app del repartidor
     merchant-web/      Next.js 16 — panel del comercio (PC y celular)
+    site/              Next.js 16 — web pública: inicio y formularios (ADR 0085)
     admin-web/         Next.js 16 + shadcn/ui — panel interno (ciudades y categorías)
   services/
     api/               Fastify + Drizzle + PostgreSQL — API única
@@ -59,6 +60,7 @@ pedilo/
 | `apps/customer-mobile` | `@pedilo/customer-mobile` | Compradores | Google Play (EAS Build) | 8081 (Metro) |
 | `apps/courier-mobile` | `@pedilo/courier-mobile` | Repartidores | Google Play (EAS Build) | 8082 (Metro) |
 | `apps/merchant-web` | `@pedilo/merchant-web` | Comercios | Vercel | 3000 |
+| `apps/site` | `@pedilo/site` | Web pública | Vercel | 3002 |
 | `apps/admin-web` | `@pedilo/admin-web` | Admin Pedilo | Vercel (acceso restringido) | 3001 |
 | `services/api` | `@pedilo/api` | — | A definir (ADR) | 4000 |
 
