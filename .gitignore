@@ -66,3 +66,7 @@ ios/
 
 # Estado del asistente de Mercado Pago
 .mp-integrate-progress.md
+
+# Copias bajadas de Firebase («google-services (1).json») y temporales de pruebas.
+**/google-services*.json
+.tmp/
