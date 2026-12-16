@@ -74,6 +74,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0080](0080-tablero-compacto-y-controles-tactiles.md) | Tablero compacto, controles táctiles y menos consultas | Aceptada |
 | [0081](0081-ubicacion-del-local-en-un-mapa.md) | Ubicación del local en un mapa | Aceptada |
 | [0082](0082-app-de-repartidores-sin-senal.md) | App de repartidores que funciona sin señal | Aceptada |
+| [0083](0083-un-envio-por-vez-en-la-app-de-repartidores.md) | Un envío por vez en la app de repartidores | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

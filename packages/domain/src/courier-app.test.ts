@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDeliveryNotes, directionsUrl, isRetryableStatus, projectedStatus, queueAfterRejection, splitDeliveryNotes } from "./courier-app";
+import { buildDeliveryNotes, deliveryStage, directionsUrl, isRetryableStatus, orderDeliveries, projectedStatus, queueAfterRejection, splitDeliveryNotes } from "./courier-app";
+import type { DeliveryStatus } from "./deliveries";
 
 const NBSP_AMOUNT = "$ 25.000";
 
@@ -70,5 +71,44 @@ describe("cola de cambios sin señal", () => {
   it("se reintenta lo que puede andar después; lo que el servidor no acepta, no", () => {
     for (const s of [401, 408, 429, 500, 503]) expect(isRetryableStatus(s)).toBe(true);
     for (const s of [400, 403, 404, 409]) expect(isRetryableStatus(s)).toBe(false);
+  });
+});
+
+describe("qué envío sigue", () => {
+  const d = (id: string, status: DeliveryStatus, shop = "Kiosco", pickupReady = true) => ({ id, status, pickupReady, pickup: { name: shop, address: "San Martín 1" } });
+  const ids = (list: { id: string }[]) => list.map((x) => x.id);
+
+  it("la etapa dice si falta retirar, entregar o nada", () => {
+    expect(deliveryStage("ASSIGNED")).toBe("PICKUP");
+    expect(deliveryStage("ARRIVING_PICKUP")).toBe("PICKUP");
+    expect(deliveryStage("PICKED_UP")).toBe("DROPOFF");
+    expect(deliveryStage("ARRIVING_DROPOFF")).toBe("DROPOFF");
+    expect(deliveryStage("DELIVERED")).toBe("DONE");
+    expect(deliveryStage("DELIVERY_FAILED")).toBe("DONE");
+  });
+
+  it("al abrir: lo que ya empezó, lo retirado, lo listo, lo que se prepara y lo terminado sin enviar", () => {
+    const list = [
+      d("terminado", "DELIVERED"),
+      d("preparando", "ASSIGNED", "Bar", false),
+      d("listo", "ASSIGNED", "Bar"),
+      d("retirado", "PICKED_UP"),
+      d("llegando", "ARRIVING_DROPOFF"),
+    ];
+    expect(ids(orderDeliveries(list))).toEqual(["llegando", "retirado", "listo", "preparando", "terminado"]);
+  });
+
+  it("a igual etapa respeta el orden en que los aceptó", () => {
+    expect(ids(orderDeliveries([d("a", "ASSIGNED"), d("b", "ASSIGNED"), d("c", "ASSIGNED")]))).toEqual(["a", "b", "c"]);
+  });
+
+  it("recién retirado uno, primero lo demás que ya está listo en el mismo comercio", () => {
+    const list = [d("otro", "ASSIGNED", "Bar"), d("a", "PICKED_UP"), d("b", "ASSIGNED"), d("c", "ASSIGNED", "Kiosco", false)];
+    expect(ids(orderDeliveries(list, "a"))).toEqual(["b", "a", "otro", "c"]);
+  });
+
+  it("sin nada más para retirar ahí, sigue con el que acaba de retirar", () => {
+    const list = [d("viejo", "PICKED_UP", "Bar"), d("a", "PICKED_UP"), d("otro", "ASSIGNED", "Bar")];
+    expect(ids(orderDeliveries(list, "a"))[0]).toBe("a");
   });
 });

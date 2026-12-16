@@ -42,7 +42,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.brand} accessible accessibilityLabel="Voyya Repartidor">
             <Image source={require("../../assets/images/icon.png")} style={styles.mark} />

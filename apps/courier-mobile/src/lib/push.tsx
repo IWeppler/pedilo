@@ -160,6 +160,9 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
   return <OfferPushContext.Provider value={value}>{children}</OfferPushContext.Provider>;
 }
 
+/** La app se abrió tocando un aviso: la pantalla la decide el aviso. */
+export const openedFromNotification = (): boolean => Boolean(Notifications?.getLastNotificationResponse());
+
 export const useOfferPush = () => useContext(OfferPushContext);
 
 /**

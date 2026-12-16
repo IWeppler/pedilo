@@ -1,4 +1,4 @@
-import { type DeliveryStatus, Vehicle } from "./deliveries";
+import { DeliveryStatus, Vehicle } from "./deliveries";
 import type { LatLng } from "./geo";
 import { formatARS } from "./money";
 
@@ -80,3 +80,42 @@ export function queueAfterRejection<T extends QueuedChange>(queue: T[]): T[] {
 
 /** Sesión por renovar, demora, límite de pedidos o error del servidor: más tarde puede andar. */
 export const isRetryableStatus = (status: number): boolean => status >= 500 || [401, 408, 429].includes(status);
+
+// ---------------------------------------------------------------------------
+// Qué envío sigue
+// ---------------------------------------------------------------------------
+
+/** Qué falta: retirar en el comercio, entregar al cliente, o nada. */
+export type DeliveryStage = "PICKUP" | "DROPOFF" | "DONE";
+
+export function deliveryStage(status: DeliveryStatus): DeliveryStage {
+  if (status === DeliveryStatus.ASSIGNED || status === DeliveryStatus.ARRIVING_PICKUP) return "PICKUP";
+  if (status === DeliveryStatus.PICKED_UP || status === DeliveryStatus.ARRIVING_DROPOFF) return "DROPOFF";
+  return "DONE";
+}
+
+interface RouteDelivery {
+  id: string;
+  status: DeliveryStatus;
+  pickupReady: boolean;
+  pickup: { name: string; address: string };
+}
+
+/**
+ * Orden sugerido (ADR 0083): lo que ya empezó, lo retirado (se enfría), lo listo y lo que se prepara.
+ * `justPickedUp`: recién retirado; antes de irse conviene llevar lo demás que ya está listo ahí.
+ * A igualdad, el orden en que los aceptó.
+ */
+export function orderDeliveries<T extends RouteDelivery>(list: T[], justPickedUp?: string): T[] {
+  const from = list.find((d) => d.id === justPickedUp);
+  const rank = (d: T): number => {
+    const stage = deliveryStage(d.status);
+    if (stage === "DONE") return 6;
+    if (from && stage === "PICKUP" && d.pickupReady && d.pickup.name === from.pickup.name && d.pickup.address === from.pickup.address) return 0;
+    if (d.id === from?.id) return 1;
+    if (d.status === DeliveryStatus.ARRIVING_PICKUP || d.status === DeliveryStatus.ARRIVING_DROPOFF) return 2;
+    if (stage === "DROPOFF") return 3;
+    return d.pickupReady ? 4 : 5;
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b));
+}

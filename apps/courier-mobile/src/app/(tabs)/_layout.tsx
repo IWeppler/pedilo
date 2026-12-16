@@ -1,7 +1,8 @@
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
-import { Redirect, Tabs } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Redirect, Tabs, usePathname, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -12,7 +13,7 @@ import { API_URL } from "@/lib/config";
 import { useLiveChannel } from "@/lib/live";
 import { useAuth } from "@/lib/auth";
 import { LocationSharingProvider } from "@/lib/location";
-import { OfferPushProvider } from "@/lib/push";
+import { OfferPushProvider, openedFromNotification } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -34,6 +35,32 @@ function LiveUpdates() {
       if (name === "chat" && deliveryId) void queryClient.invalidateQueries({ queryKey: ["courier", "chat", deliveryId] });
     },
   );
+  // Al volver de Google Maps o de una llamada, los datos se piden ya, sin esperar la próxima consulta.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+      void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+    });
+    return () => sub.remove();
+  }, [queryClient]);
+  return null;
+}
+
+/** Más tarde que esto, la persona ya puede estar mirando las ofertas: no se le cambia la pantalla. */
+const OPEN_ACTIVE_WITHIN_MS = 3_000;
+
+/** Con un envío en curso, la app abre en «En curso» (ADR 0083). Solo al abrir, y no si vino de un aviso. */
+function OpenOnActive({ count }: { count: number | undefined }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [openedAt] = useState(() => Date.now());
+  const decided = useRef(false);
+  useEffect(() => {
+    if (decided.current || count === undefined) return;
+    decided.current = true;
+    if (count > 0 && pathname === "/" && Date.now() - openedAt < OPEN_ACTIVE_WITHIN_MS && !openedFromNotification()) router.navigate("/active");
+  }, [count, openedAt, pathname, router]);
   return null;
 }
 
@@ -57,9 +84,11 @@ export default function TabsLayout() {
     <LocationSharingProvider active={activeCount > 0}>
     <OfferPushProvider>
     <LiveUpdates />
+    <OpenOnActive count={active.data?.length} />
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },

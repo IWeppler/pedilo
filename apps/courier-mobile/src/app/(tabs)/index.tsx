@@ -2,8 +2,8 @@ import { ApiError, unwrap } from "@pedilo/api-client";
 import { formatARS } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -12,7 +12,11 @@ import { Badge, Card, Loading } from "@/components/ui";
 import { api, type Courier, type Offer, useMe, useOffers } from "@/lib/api";
 import { useOfferPush } from "@/lib/push";
 import { track } from "@/lib/analytics-client";
+import { usePullToRefresh } from "@/lib/refresh";
 import { font, radius, space, useTheme } from "@/lib/theme";
+
+/** Tiempo para arrepentirse de «No me interesa»: recién después se le avisa a la API. */
+const UNDO_MS = 5_000;
 
 /**
  * Bandeja de ofertas (SPEC §9.2). Sin la dirección exacta: se ve recién al aceptar. Aceptar
@@ -25,6 +29,8 @@ export default function OffersScreen() {
   const me = useMe();
   const available = me.data?.available ?? false;
   const offers = useOffers(available);
+  const { refetch } = offers;
+  const pull = usePullToRefresh(refetch);
   const push = useOfferPush();
   const [message, setMessage] = useState<string | null>(null);
   // El aviso se va solo a los 8 s; también se cierra tocándolo.
@@ -83,11 +89,49 @@ export default function OffersScreen() {
     },
   });
 
+  /** Descartadas que todavía pueden venir en la lista. */
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [undoable, setUndoable] = useState(false);
   const decline = useMutation({
     mutationFn: (id: string) => unwrap(api.POST("/v1/courier/offers/{deliveryId}/decline", { params: { path: { deliveryId: id } } })),
-    onSuccess: (_data, id) => track("courier_offer_declined", { delivery_id: id }),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] }),
+    onSuccess: async (_data, id) => {
+      track("courier_offer_declined", { delivery_id: id });
+      await queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+    },
+    onError: () => setMessage("No pudimos descartar la oferta: revisá tu conexión y probá de nuevo."),
+    // Con la lista nueva ya no viene; si falló, o el comercio la vuelve a ofrecer, se ve otra vez.
+    onSettled: (_data, _err, id) => setHidden((ids) => ids.filter((x) => x !== id)),
   });
+  const { mutate: declineNow } = decline;
+  /** La que espera el «Deshacer»: se manda al pasar el tiempo, al descartar otra o al salir de la app. */
+  const waiting = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const takeWaiting = useCallback(() => {
+    const w = waiting.current;
+    if (w) clearTimeout(w.timer);
+    waiting.current = null;
+    setUndoable(false);
+    return w?.id ?? null;
+  }, []);
+  const sendDecline = useCallback(() => {
+    const id = takeWaiting();
+    if (id) declineNow(id);
+  }, [declineNow, takeWaiting]);
+  const startDecline = (id: string) => {
+    sendDecline();
+    setHidden((ids) => [...ids, id]);
+    setUndoable(true);
+    waiting.current = { id, timer: setTimeout(sendDecline, UNDO_MS) };
+  };
+  const undoDecline = () => {
+    const id = takeWaiting();
+    setHidden((ids) => ids.filter((x) => x !== id));
+  };
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") sendDecline();
+    });
+    return () => sub.remove();
+  }, [sendDecline]);
 
   if (me.isPending) return <Loading />;
 
@@ -140,10 +184,10 @@ export default function OffersScreen() {
         </View>
       ) : (
         <FlatList
-          data={offers.data ?? []}
+          data={(offers.data ?? []).filter((o) => !hidden.includes(o.id))}
           keyExtractor={(o) => o.id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={offers.isRefetching} onRefresh={() => void offers.refetch()} tintColor={t.primary} />}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.primary} />}
           ListEmptyComponent={
             <Text style={{ color: t.muted, textAlign: "center", marginTop: space.xl }}>
               {offers.isPending ? "Buscando ofertas…" : offers.isError ? "Sin conexión. Reintentamos solos." : "No hay ofertas ahora. Se actualiza sola."}
@@ -152,12 +196,22 @@ export default function OffersScreen() {
           renderItem={({ item }) => (
             <OfferCard
               offer={item}
-              busy={accept.isPending || decline.isPending}
+              accepting={accept.isPending && accept.variables === item.id}
+              busy={accept.isPending}
               onAccept={() => accept.mutate(item.id)}
-              onDecline={() => decline.mutate(item.id)}
+              onDecline={() => startDecline(item.id)}
             />
           )}
         />
+      )}
+
+      {undoable && (
+        <View style={[styles.undo, { backgroundColor: t.primary }]} accessibilityLiveRegion="polite">
+          <Text style={{ color: t.primaryText, fontSize: 15, flex: 1 }}>Descartaste la oferta.</Text>
+          <Pressable onPress={undoDecline} accessibilityRole="button" style={({ pressed }) => [styles.undoButton, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={{ color: t.primaryText, fontSize: 16, fontWeight: "800", textDecorationLine: "underline" }}>Deshacer</Text>
+          </Pressable>
+        </View>
       )}
     </SafeAreaView>
   );
@@ -173,7 +227,21 @@ function useMinutesLeft(iso: string): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 60_000));
 }
 
-function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy: boolean; onAccept: () => void; onDecline: () => void }) {
+function OfferCard({
+  offer: o,
+  accepting,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  offer: Offer;
+  /** Se está aceptando esta. */
+  accepting: boolean;
+  /** Se está aceptando esta u otra. */
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
   const t = useTheme();
   const left = useMinutesLeft(o.expiresAt);
   return (
@@ -218,9 +286,11 @@ function OfferCard({ offer: o, busy, onAccept, onDecline }: { offer: Offer; busy
           onPress={onAccept}
           disabled={busy}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.primary, { backgroundColor: t.primary, opacity: busy ? 0.5 : pressed ? 0.85 : 1 }]}
+          accessibilityState={{ busy: accepting, disabled: busy }}
+          style={({ pressed }) => [styles.primary, { backgroundColor: t.primary, opacity: accepting ? 1 : busy ? 0.4 : pressed ? 0.85 : 1 }]}
         >
-          <Text style={{ color: t.primaryText, fontWeight: "800", fontSize: 16 }}>Aceptar</Text>
+          {accepting && <ActivityIndicator size="small" color={t.primaryText} />}
+          <Text style={{ color: t.primaryText, fontWeight: "800", fontSize: 16 }}>{accepting ? "Aceptando…" : "Aceptar"}</Text>
         </Pressable>
       </View>
     </Card>
@@ -250,5 +320,7 @@ const styles = StyleSheet.create({
   cash: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   actions: { flexDirection: "row", gap: space.md, marginTop: space.sm },
   secondary: { flex: 1, borderWidth: 1.5, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 14 },
-  primary: { flex: 1.4, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 14 },
+  undo: { flexDirection: "row", alignItems: "center", gap: space.md, marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.md, paddingLeft: space.lg, paddingRight: space.sm },
+  undoButton: { minHeight: 52, justifyContent: "center", paddingHorizontal: space.md },
+  primary: { flexDirection: "row", gap: space.sm, flex: 1.4, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 14 },
 });
