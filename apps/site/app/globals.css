@@ -557,6 +557,57 @@ img {
   font: 800 2.4rem/1.1 var(--font-display), sans-serif;
 }
 
+/* Plan de inversión, dentro del informe */
+.report-table {
+  overflow-x: auto;
+  margin-top: 24px;
+}
+.report-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report-table th,
+.report-table td {
+  padding: 10px 20px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.report-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.report-table th {
+  font: inherit;
+}
+.report-table thead th {
+  color: var(--petrol-soft);
+  font-size: 0.9375rem;
+}
+.report-table tbody th,
+.report-table tfoot :is(th, td) {
+  font-weight: 700;
+}
+.report-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.plan-stage {
+  margin-top: 40px;
+}
+.plan-stage > p,
+.plan-notes {
+  max-width: 68ch;
+  margin-top: 10px;
+}
+.plan-notes > * + * {
+  margin-top: 14px;
+}
+.plan-notes dt {
+  font: inherit;
+  font-weight: 700;
+}
+
 .footer {
   background: var(--petrol);
   color: var(--paper);
@@ -652,7 +703,8 @@ img {
   .report h3 {
     break-after: avoid;
   }
-  .report > section:nth-of-type(n + 2) {
+  .report tr,
+  .plan-notes > * {
     break-inside: avoid;
   }
 }

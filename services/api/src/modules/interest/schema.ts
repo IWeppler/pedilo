@@ -1,8 +1,10 @@
 import type {
   CourierAvailability,
+  ExpenseCategory,
   InterestAudience,
   InterestCategory,
   InterestStage,
+  LaunchPlan,
   MerchantDelivery,
   OrderFrequency,
   Vehicle,
@@ -10,7 +12,7 @@ import type {
   WouldUse,
 } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
-import { check, date, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 
@@ -78,6 +80,8 @@ export const sponsorLinks = pgTable(
     tokenHash: text("token_hash").notNull(),
     /** Desde qué día se cuentan los pedidos reales. Null = el informe no los muestra. */
     ordersSince: date("orders_since"),
+    /** Muestra el plan de inversión (ADR 0088): solo para quien pone la plata. */
+    includesPlan: boolean("includes_plan").notNull().default(false),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
@@ -86,3 +90,28 @@ export const sponsorLinks = pgTable(
   },
   (t) => [uniqueIndex("sponsor_links_token_unique").on(t.tokenHash)],
 );
+
+/** Plan de inversión (ADR 0088): una sola fila. Los montos viven acá y no en el código, que es público. */
+export const launchPlan = pgTable(
+  "launch_plan",
+  { id: integer("id").primaryKey(), content: jsonb("content").$type<LaunchPlan>().notNull(), ...timestamps },
+  (t) => [check("launch_plan_single_check", sql`${t.id} = 1`)],
+).enableRLS();
+
+/** Lo que se gastó de verdad. Los cupones no van acá: salen de los pedidos. */
+export const launchExpenses = pgTable(
+  "launch_expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spentOn: date("spent_on").notNull(),
+    category: text("category").$type<ExpenseCategory>().notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    note: text("note").notNull(),
+    createdBy: uuid("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check("launch_expenses_category_check", sql`${t.category} IN ('ADS', 'PRINT', 'INFRA', 'TAX', 'OTHER')`),
+    check("launch_expenses_amount_check", sql`${t.amountMinor} > 0`),
+  ],
+).enableRLS();

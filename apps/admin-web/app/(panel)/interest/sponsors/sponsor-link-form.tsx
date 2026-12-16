@@ -31,6 +31,10 @@ export function SponsorLinkForm() {
         <FormField id="ordersSince" label="Mostrar pedidos reales desde (opcional)" error={err.ordersSince}>
           <Input {...fieldA11y("ordersSince", err.ordersSince)} type="date" defaultValue={v?.ordersSince ?? ""} className="w-44" />
         </FormField>
+        <label className="flex h-8 items-center gap-2 text-sm">
+          <input type="checkbox" name="includesPlan" className="size-4" defaultChecked={v?.includesPlan === "on"} />
+          Incluir el plan de inversión
+        </label>
         <SubmitButton>Crear link</SubmitButton>
       </form>
       <p className="text-sm text-muted-foreground">Poné la fecha de apertura para no contar los pedidos de prueba. Sin fecha, el informe no muestra pedidos.</p>

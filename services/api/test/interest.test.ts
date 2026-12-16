@@ -44,7 +44,7 @@ const post = (payload: object, app = ctx.app, remoteAddress = `10.0.${++visitor 
   app.inject({ method: "POST", url: "/v1/public/interest", payload, remoteAddress });
 const list = async (query = "") => (await ctx.app.inject({ method: "GET", url: `/v1/admin/interest${query}`, headers: bearer(admin) })).json();
 
-const call = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object, token = admin) =>
+const call = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object, token = admin) =>
   ctx.app.inject({ method, url, headers: bearer(token), ...(payload && { payload }) });
 
 describe("etapas y evolución (ADR 0087)", () => {
@@ -98,6 +98,33 @@ describe("etapas y evolución (ADR 0087)", () => {
     expect(report.sources).toEqual([{ source: "qr-plaza", count: 2, joined: 1 }]);
   });
 });
+
+const planStage = {
+  name: "Preparación",
+  weeks: 3,
+  startsOn: null as string | null,
+  endsOn: null,
+  work: "Juntar comercios",
+  expected: "",
+  requestedWhen: "",
+  decision: "",
+  chargesServiceFee: false,
+  chargesSubscription: false,
+  amounts: { INFRA: 300, TAX: 0, PRINT: 0, ADS: 200, PROMOS: 0 },
+  goals: [{ metric: "MERCHANTS_JOINED", goal: 8, alert: 5 }],
+};
+const plan = {
+  stages: [planStage],
+  decisionAfterStage: 1,
+  reserveMinor: 100,
+  fixedMonthlyMinor: 100,
+  serviceFeeMinor: 30_000,
+  subscriptionMinor: 2_500_000,
+  charges: [],
+  scenarios: [{ name: "Medio", ordersPerDay: [0], payingMerchants: 1 }],
+  pending: [],
+  assumptions: [],
+};
 
 describe("informe para patrocinadores (ADR 0087)", () => {
   const read = (token: string) => ctx.app.inject({ method: "GET", url: "/v1/public/sponsor-report", headers: { "x-report-token": token } });
@@ -168,8 +195,8 @@ describe("informe para patrocinadores (ADR 0087)", () => {
       return order.id as string;
     };
     const [first, second] = [await ctx.customerToken(), await ctx.customerToken()];
-    await buy(first);
-    await buy(first);
+    const one = await buy(first);
+    const two = await buy(first);
     await buy(second);
     await buy(second, false); // sigue en curso: no cuenta
     const old = await buy(second);
@@ -179,6 +206,53 @@ describe("informe para patrocinadores (ADR 0087)", () => {
     const { actual } = (await read(token)).json();
     expect(actual).toMatchObject({ completedOrders: 3, customers: 2, repeatCustomers: 1, merchants: 1 });
     expect(actual.weeks.at(-1).orders).toBe(3);
+
+    // El mismo escenario, mirado contra las metas del plan.
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+    await ctx.db.update(orders).set({ createdAt: daysAgo(20) }).where(eq(orders.id, one));
+    await ctx.db.update(orders).set({ createdAt: daysAgo(10) }).where(eq(orders.id, two));
+    const day = (n: number) => new Date(daysAgo(n).getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+    const pilot = {
+      ...planStage,
+      startsOn: day(25),
+      goals: [
+        { metric: "ORDERS_PER_DAY", goal: 8, alert: 4 },
+        { metric: "REPEAT_RATE", goal: 0.25, alert: 0.1 },
+        { metric: "COST_PER_BUYER", goal: 750_000, alert: 1_200_000 },
+      ],
+    };
+    expect((await call("PUT", "/v1/admin/launch-plan", { ...plan, stages: [pilot] })).statusCode).toBe(204);
+    expect((await call("POST", "/v1/admin/launch-expenses", { spentOn: day(5), category: "ADS", amountMinor: 900_000, note: "Pauta" })).statusCode).toBe(201);
+    const withPlan = await create({ includesPlan: true });
+    const stage = (await read(withPlan.token)).json().plan.stages[0];
+    expect(stage).toMatchObject({ state: "RUNNING", spentMinor: 900_000 });
+    expect(stage.goals.map((g: { value: number; status: string }) => [Math.round(g.value * 100) / 100, g.status])).toEqual([
+      [0.14, "ALERT"], // 2 pedidos en los últimos 14 días
+      [1, "MET"], // el único comprador con 14 días cumplidos volvió
+      [450_000, "MET"], // $9.000 entre 2 compradores nuevos
+    ]);
+  });
+
+  it("el plan de inversión se ve solo con un link que lo incluye", async () => {
+    expect((await call("PUT", "/v1/admin/launch-plan", plan)).statusCode).toBe(204);
+    const [without, withPlan] = [await create(), await create({ includesPlan: true })];
+    const closed = await read(without.token);
+    expect(closed.json().plan).toBeNull();
+    expect(closed.body).not.toContain("Juntar comercios");
+    const { plan: shown } = (await read(withPlan.token)).json();
+    expect(shown).toMatchObject({ totalMinor: 600, untilDecisionMinor: 500, stages: [{ name: "Preparación", state: "PLANNED", budgetMinor: 500, goals: [{ metric: "MERCHANTS_JOINED", value: null, status: "NO_DATA" }] }] });
+  });
+
+  it("solo un admin ve y cambia el plan y los gastos", async () => {
+    const { token: stranger } = await ctx.tokenFor();
+    const expense = { spentOn: "2026-12-01", category: "PRINT", amountMinor: 100, note: "QR" };
+    expect((await call("GET", "/v1/admin/launch-plan", undefined, stranger)).statusCode).toBe(403);
+    expect((await call("PUT", "/v1/admin/launch-plan", plan, stranger)).statusCode).toBe(403);
+    expect((await call("POST", "/v1/admin/launch-expenses", expense, stranger)).statusCode).toBe(403);
+    const { id } = (await call("POST", "/v1/admin/launch-expenses", expense)).json();
+    expect((await call("GET", "/v1/admin/launch-plan")).json().expenses).toContainEqual({ id, ...expense });
+    expect((await call("DELETE", `/v1/admin/launch-expenses/${id}`)).statusCode).toBe(204);
+    expect((await call("PUT", "/v1/admin/launch-plan", { ...plan, decisionAfterStage: 5 })).statusCode).toBe(400);
   });
 
   it("un link revocado, vencido o inventado no abre nada", async () => {

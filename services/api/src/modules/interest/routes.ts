@@ -1,6 +1,8 @@
 import {
   AVAILABILITY_LABELS,
   INTEREST_AUDIENCES,
+  EXPENSE_CATEGORY_LABELS,
+  GOAL_METRIC_LABELS,
   INTEREST_CATEGORY_LABELS,
   INTEREST_STAGE_LABELS,
   MERCHANT_DELIVERY_LABELS,
@@ -16,6 +18,7 @@ import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin } from "../identity/auth-plugin";
 import { deleteInterest, interestReport, saveInterest, setInterestStage } from "./service";
+import { addLaunchExpense, deleteLaunchExpense, getLaunchPlan, saveLaunchPlan } from "./launch-plan";
 import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
 
 const security = [{ bearerAuth: [] }];
@@ -50,6 +53,64 @@ const summary = {
   merchantCategories: categoryCounts.describe("Rubros de los comercios anotados"),
   cities: z.array(z.object({ city: z.string(), count: int })),
 };
+
+const money = int.min(0).max(1_000_000_000);
+const line = z.string().trim().max(200);
+const paragraph = z.string().trim().max(600);
+const planStage = {
+  name: line.min(1),
+  weeks: int.min(1).max(26),
+  startsOn: z.iso.date().nullable(),
+  endsOn: z.iso.date().nullable(),
+  work: paragraph,
+  expected: paragraph,
+  requestedWhen: line,
+  decision: paragraph,
+  chargesServiceFee: z.boolean(),
+  chargesSubscription: z.boolean(),
+  amounts: z.object({ ADS: money, PROMOS: money, PRINT: money, INFRA: money, TAX: money }),
+};
+const goal = { metric: keysOf(GOAL_METRIC_LABELS), goal: z.number().min(0), alert: z.number().min(0) };
+const planTexts = {
+  charges: z.array(z.object({ what: line, detail: paragraph })).max(10),
+  pending: z.array(z.object({ title: line, detail: paragraph })).max(20),
+  assumptions: z.array(paragraph).max(20),
+};
+const launchPlanSchema = z.object({
+  stages: z.array(z.object({ ...planStage, goals: z.array(z.object(goal)).max(7) })).min(1).max(6),
+  decisionAfterStage: int.min(1).max(6),
+  reserveMinor: money,
+  fixedMonthlyMinor: money,
+  serviceFeeMinor: money,
+  subscriptionMinor: money,
+  scenarios: z.array(z.object({ name: line.min(1), ordersPerDay: z.array(z.number().min(0).max(10_000)).max(6), payingMerchants: int.min(0).max(1000) })).max(4),
+  ...planTexts,
+});
+const expense = {
+  spentOn: z.iso.date(),
+  category: keysOf(EXPENSE_CATEGORY_LABELS),
+  amountMinor: int.min(1).max(1_000_000_000),
+  note: line,
+};
+const planReport = z.object({
+  totalMinor: int,
+  untilDecisionMinor: int.describe("Lo que se gasta antes de decidir si se sigue"),
+  decisionAfterStage: int,
+  reserveMinor: int,
+  stages: z.array(
+    z.object({
+      ...planStage,
+      budgetMinor: int,
+      cumulativeMinor: int,
+      state: z.enum(["PLANNED", "RUNNING", "DONE"]),
+      spentMinor: int,
+      incomeMinor: int,
+      goals: z.array(z.object({ ...goal, value: z.number().nullable(), status: z.enum(["NO_DATA", "MET", "CLOSE", "ALERT"]) })),
+    }),
+  ),
+  scenarios: z.array(z.object({ name: z.string(), incomeMinor: int, monthlyMinor: int, recoveryMonths: int.nullable() })),
+  ...planTexts,
+});
 
 const common = {
   name: z.string().trim().min(2).max(80),
@@ -159,6 +220,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
               id: z.uuid(),
               label: z.string(),
               ordersSince: z.string().nullable(),
+              includesPlan: z.boolean(),
               active: z.boolean(),
               expiresAt: z.string(),
               lastViewedAt: z.string().nullable(),
@@ -184,6 +246,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         body: z.object({
           label: z.string().trim().min(2).max(80).describe("Para quién es; aparece en el informe"),
           expiresInDays: z.number().int().min(1).max(365),
+          includesPlan: z.boolean().optional().describe("Muestra el plan de inversión"),
           ordersSince: z.iso.date().nullish().describe("Desde qué día se muestran los pedidos reales. Sin fecha, no se muestran."),
         }),
         response: { 201: z.object({ id: z.uuid(), token: z.string() }), ...errorResponses },
@@ -211,6 +274,74 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
   );
 
+  // --- Plan de inversión (ADR 0088) ---
+
+  app.get(
+    "/admin/launch-plan",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Plan de inversión y gastos",
+        security,
+        response: { 200: z.object({ plan: launchPlanSchema.nullable(), expenses: z.array(z.object({ id: z.uuid(), ...expense })) }), ...errorResponses },
+      },
+    },
+    () => getLaunchPlan(db),
+  );
+
+  app.put(
+    "/admin/launch-plan",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Guardar el plan de inversión",
+        security,
+        body: launchPlanSchema.refine((p) => p.decisionAfterStage <= p.stages.length, { path: ["decisionAfterStage"], message: "Esa etapa no existe." }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await saveLaunchPlan(db, request.body, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    "/admin/launch-expenses",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Anotar un gasto del lanzamiento",
+        security,
+        body: z.object(expense),
+        response: { 201: z.object({ id: z.uuid() }), ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await addLaunchExpense(db, request.body, { userId: authOf(request).userId, requestId: request.id })),
+  );
+
+  app.delete(
+    "/admin/launch-expenses/:id",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Borrar un gasto del lanzamiento",
+        security,
+        params: z.object({ id: z.uuid() }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await deleteLaunchExpense(db, request.params.id, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
+  );
+
   app.get(
     "/public/sponsor-report",
     {
@@ -224,6 +355,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
           200: z.object({
             label: z.string(),
             generatedAt: z.string(),
+            plan: planReport.nullable().describe("Plan de inversión, si el link lo incluye"),
             declared: z.object({
               ...summary,
               otherCities: int.describe("Respuestas de localidades con menos de 5"),

@@ -79,6 +79,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0085](0085-web-publica-y-formularios-de-interes.md) | Web pública y formularios de interés | Aceptada |
 | [0086](0086-pagos-listos-para-la-prueba-real.md) | Pagos listos para la prueba real | Aceptada |
 | [0087](0087-etapas-campanas-e-informe-para-patrocinadores.md) | Etapas, campañas e informe para patrocinadores | Aceptada |
+| [0088](0088-plan-de-inversion-en-el-informe.md) | Plan de inversión en el informe privado | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

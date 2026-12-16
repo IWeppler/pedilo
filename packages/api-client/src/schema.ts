@@ -29429,6 +29429,7 @@ export interface paths {
                             id: string;
                             label: string;
                             ordersSince: string | null;
+                            includesPlan: boolean;
                             active: boolean;
                             expiresAt: string;
                             lastViewedAt: string | null;
@@ -29546,6 +29547,8 @@ export interface paths {
                         /** @description Para quién es; aparece en el informe */
                         label: string;
                         expiresInDays: number;
+                        /** @description Muestra el plan de inversión */
+                        includesPlan?: boolean;
                         /** @description Desde qué día se muestran los pedidos reales. Sin fecha, no se muestran. */
                         ordersSince?: string | null;
                     };
@@ -29789,6 +29792,612 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/launch-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan de inversión y gastos */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plan: {
+                                stages: {
+                                    name: string;
+                                    weeks: number;
+                                    startsOn: string | null;
+                                    endsOn: string | null;
+                                    work: string;
+                                    expected: string;
+                                    requestedWhen: string;
+                                    decision: string;
+                                    chargesServiceFee: boolean;
+                                    chargesSubscription: boolean;
+                                    amounts: {
+                                        ADS: number;
+                                        PROMOS: number;
+                                        PRINT: number;
+                                        INFRA: number;
+                                        TAX: number;
+                                    };
+                                    goals: {
+                                        /** @enum {string} */
+                                        metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                        goal: number;
+                                        alert: number;
+                                    }[];
+                                }[];
+                                decisionAfterStage: number;
+                                reserveMinor: number;
+                                fixedMonthlyMinor: number;
+                                serviceFeeMinor: number;
+                                subscriptionMinor: number;
+                                scenarios: {
+                                    name: string;
+                                    ordersPerDay: number[];
+                                    payingMerchants: number;
+                                }[];
+                                charges: {
+                                    what: string;
+                                    detail: string;
+                                }[];
+                                pending: {
+                                    title: string;
+                                    detail: string;
+                                }[];
+                                assumptions: string[];
+                            } | null;
+                            expenses: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                spentOn: string;
+                                /** @enum {string} */
+                                category: "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
+                                amountMinor: number;
+                                note: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /** Guardar el plan de inversión */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        stages: {
+                            name: string;
+                            weeks: number;
+                            startsOn: string | null;
+                            endsOn: string | null;
+                            work: string;
+                            expected: string;
+                            requestedWhen: string;
+                            decision: string;
+                            chargesServiceFee: boolean;
+                            chargesSubscription: boolean;
+                            amounts: {
+                                ADS: number;
+                                PROMOS: number;
+                                PRINT: number;
+                                INFRA: number;
+                                TAX: number;
+                            };
+                            goals: {
+                                /** @enum {string} */
+                                metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                goal: number;
+                                alert: number;
+                            }[];
+                        }[];
+                        decisionAfterStage: number;
+                        reserveMinor: number;
+                        fixedMonthlyMinor: number;
+                        serviceFeeMinor: number;
+                        subscriptionMinor: number;
+                        scenarios: {
+                            name: string;
+                            ordersPerDay: number[];
+                            payingMerchants: number;
+                        }[];
+                        charges: {
+                            what: string;
+                            detail: string;
+                        }[];
+                        pending: {
+                            title: string;
+                            detail: string;
+                        }[];
+                        assumptions: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/launch-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anotar un gasto del lanzamiento */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        spentOn: string;
+                        /** @enum {string} */
+                        category: "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
+                        amountMinor: number;
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/launch-expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borrar un gasto del lanzamiento */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/sponsor-report": {
         parameters: {
             query?: never;
@@ -29820,6 +30429,63 @@ export interface paths {
                         "application/json": {
                             label: string;
                             generatedAt: string;
+                            /** @description Plan de inversión, si el link lo incluye */
+                            plan: {
+                                totalMinor: number;
+                                /** @description Lo que se gasta antes de decidir si se sigue */
+                                untilDecisionMinor: number;
+                                decisionAfterStage: number;
+                                reserveMinor: number;
+                                stages: {
+                                    name: string;
+                                    weeks: number;
+                                    startsOn: string | null;
+                                    endsOn: string | null;
+                                    work: string;
+                                    expected: string;
+                                    requestedWhen: string;
+                                    decision: string;
+                                    chargesServiceFee: boolean;
+                                    chargesSubscription: boolean;
+                                    amounts: {
+                                        ADS: number;
+                                        PROMOS: number;
+                                        PRINT: number;
+                                        INFRA: number;
+                                        TAX: number;
+                                    };
+                                    budgetMinor: number;
+                                    cumulativeMinor: number;
+                                    /** @enum {string} */
+                                    state: "PLANNED" | "RUNNING" | "DONE";
+                                    spentMinor: number;
+                                    incomeMinor: number;
+                                    goals: {
+                                        /** @enum {string} */
+                                        metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                        goal: number;
+                                        alert: number;
+                                        value: number | null;
+                                        /** @enum {string} */
+                                        status: "NO_DATA" | "MET" | "CLOSE" | "ALERT";
+                                    }[];
+                                }[];
+                                scenarios: {
+                                    name: string;
+                                    incomeMinor: number;
+                                    monthlyMinor: number;
+                                    recoveryMonths: number | null;
+                                }[];
+                                charges: {
+                                    what: string;
+                                    detail: string;
+                                }[];
+                                pending: {
+                                    title: string;
+                                    detail: string;
+                                }[];
+                                assumptions: string[];
+                            } | null;
                             declared: {
                                 totals: {
                                     CUSTOMER: number;

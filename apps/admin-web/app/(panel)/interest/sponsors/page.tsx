@@ -16,10 +16,13 @@ export default function SponsorsPage() {
     <>
       <PageHeader
         title="Informe para patrocinadores"
-        description="Un link privado con los totales de los formularios. No muestra nombres, celulares ni emails."
+        description="Un link privado para cada uno. Muestra totales, nunca nombres, celulares ni emails."
       />
       <Link href="/interest" className="w-fit text-sm underline underline-offset-4">
         Volver a Interesados
+      </Link>
+      <Link href="/interest/plan" className="w-fit text-sm underline underline-offset-4">
+        Editar el plan de inversión
       </Link>
       <Card className="mt-4">
         <CardContent>
@@ -51,6 +54,7 @@ async function Links() {
             {l.active && <p className="text-muted-foreground">Vence: {formatDateTime(l.expiresAt)}</p>}
             <p className="text-muted-foreground">
               {l.ordersSince ? `Muestra los pedidos reales desde el ${l.ordersSince.split("-").reverse().join("/")}` : "No muestra pedidos reales"}
+              {l.includesPlan && ". Incluye el plan de inversión"}
             </p>
           </div>
           {l.active && <RevokeLink id={l.id} label={l.label} />}

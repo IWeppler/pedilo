@@ -14,7 +14,7 @@ export async function createLink(_prev: SponsorLinkState, formData: FormData): P
   if (label.length < 2) return { values: formValues(formData), fieldErrors: { label: "Escribí para quién es." } };
   try {
     const { token } = await adminCall((api) =>
-      api.POST("/v1/admin/sponsor-links", { body: { label, expiresInDays: Number(formData.get("expiresInDays")), ordersSince } }),
+      api.POST("/v1/admin/sponsor-links", { body: { label, expiresInDays: Number(formData.get("expiresInDays")), ordersSince, includesPlan: formData.get("includesPlan") === "on" } }),
     );
     revalidatePath("/interest/sponsors");
     return { link: `${SITE_URL}/informe#t=${token}` };

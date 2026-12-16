@@ -6,6 +6,8 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { API_URL, LAUNCH_CITY } from "@/lib/config";
 
+import { InvestmentPlan } from "./investment-plan";
+
 const api = createApiClient({ baseUrl: API_URL });
 const number = new Intl.NumberFormat("es-AR");
 const plural = (n: number, one: string, many: string) => `${number.format(n)} ${n === 1 ? one : many}`;
@@ -60,7 +62,7 @@ export function SponsorReport() {
   );
 }
 
-function Content({ report: { label, generatedAt, declared, actual } }: { report: Report }) {
+function Content({ report: { label, generatedAt, plan, declared, actual } }: { report: Report }) {
   const { CUSTOMER: customers, MERCHANT: merchants, COURIER: couriers } = declared.totals;
   const cities = declared.cities.map((c) => [c.city, c.count] as Row);
   if (declared.otherCities > 0) cities.push(["Otras localidades", declared.otherCities]);
@@ -75,6 +77,8 @@ function Content({ report: { label, generatedAt, declared, actual } }: { report:
           Imprimir o guardar en PDF
         </button>
       </header>
+
+      {plan && <InvestmentPlan plan={plan} />}
 
       <section>
         <h2>Qué dice la gente</h2>

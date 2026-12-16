@@ -7,6 +7,7 @@ import type { Db } from "../../db/client";
 import { notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { orders } from "../orders/schema";
+import { launchPlanReport } from "./launch-plan";
 import { sponsorLinks } from "./schema";
 import { interestSummary } from "./service";
 
@@ -19,7 +20,7 @@ const MIN_GROUP = 5;
 
 export async function createSponsorLink(
   db: Db,
-  input: { label: string; expiresInDays: number; ordersSince?: string | null | undefined },
+  input: { label: string; expiresInDays: number; ordersSince?: string | null | undefined; includesPlan?: boolean | undefined },
   actor: Actor,
   now = new Date(),
 ): Promise<{ id: string; token: string }> {
@@ -31,6 +32,7 @@ export async function createSponsorLink(
         label: input.label,
         tokenHash: hash(token),
         ordersSince: input.ordersSince ?? null,
+        includesPlan: input.includesPlan ?? false,
         expiresAt: new Date(now.getTime() + input.expiresInDays * 86_400_000),
         createdBy: actor.userId!,
       })
@@ -46,6 +48,7 @@ export async function listSponsorLinks(db: Db, now = new Date()) {
     id: r.id,
     label: r.label,
     ordersSince: r.ordersSince,
+    includesPlan: r.includesPlan,
     active: !r.revokedAt && r.expiresAt > now,
     expiresAt: r.expiresAt.toISOString(),
     lastViewedAt: r.lastViewedAt?.toISOString() ?? null,
@@ -86,6 +89,7 @@ export async function sponsorReport(db: Db, token: string, now = new Date()) {
   return {
     label: link.label,
     generatedAt: now.toISOString(),
+    plan: link.includesPlan ? await launchPlanReport(db, now) : null,
     declared: {
       totals,
       weeks,

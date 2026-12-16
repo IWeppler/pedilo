@@ -512,6 +512,13 @@
       "when": 1797430292974,
       "tag": "0072_etapas_e_informe",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797436696432,
+      "tag": "0073_plan_de_inversion",
+      "breakpoints": true
     }
   ]
 }
