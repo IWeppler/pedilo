@@ -534,18 +534,28 @@ img {
 }
 
 .progress-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  display: flex;
+  gap: 4px;
 }
 .progress-bar i {
+  flex: 1;
   height: 6px;
+  overflow: hidden;
   border-radius: 3px;
-  /* Los dos tonos de la flecha del logo. */
-  background:
-    linear-gradient(90deg, #2ac4a7, #017a6c) 0 0 / calc(var(--fill) * 100%) 100% no-repeat,
-    var(--hair);
-  transition: background-size 0.4s cubic-bezier(0.3, 0.8, 0.3, 1);
+  background: var(--hair);
+}
+/* Del amarillo al naranja a lo largo de toda la barra. */
+.progress-bar i::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in oklab, #ffb733, #ff5a2b var(--at));
+  transform: translateX(-101%);
+  transition: transform 0.35s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.progress-bar i[data-done]::after {
+  transform: none;
 }
 .progress p {
   margin-top: 6px;
@@ -946,7 +956,7 @@ img {
     scroll-behavior: auto;
   }
   .button,
-  .progress-bar i {
+  .progress-bar i::after {
     transition: none;
   }
 }

@@ -3,17 +3,15 @@ import { type CSSProperties, type ReactNode, type Ref } from "react";
 /** Cuánto se espera al elegir, para que se vea lo elegido antes de pasar a la pregunta siguiente. */
 export const ADVANCE_MS = 220;
 
-const SEGMENTS = [0, 1, 2, 3];
-
-/** Cuatro tramos que se van llenando. No dice cuántas preguntas faltan: depende de lo que se conteste. */
+/** Un tramo por pregunta: se llenan las contestadas y la actual. `step` igual a `total` es que ya terminó. */
 export function Progress({ step, total }: { step: number; total: number }) {
-  const percent = Math.round((step / total) * 100);
-  const text = step === 0 ? "Empecemos" : step === total ? "Completo" : `${percent}% completo`;
+  const current = Math.min(step + 1, total);
+  const text = step === total ? "Completo" : `Paso ${current} de ${total}`;
   return (
     <div className="progress">
-      <div className="progress-bar" role="progressbar" aria-label="Avance" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={text}>
-        {SEGMENTS.map((i) => (
-          <i key={i} style={{ "--fill": Math.min(1, Math.max(0, (step / total) * SEGMENTS.length - i)) } as CSSProperties} />
+      <div className="progress-bar" role="progressbar" aria-label="Avance" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current} aria-valuetext={text}>
+        {Array.from({ length: total }, (_, i) => (
+          <i key={i} data-done={i < current || undefined} style={{ "--at": `${(i / Math.max(1, total - 1)) * 100}%` } as CSSProperties} />
         ))}
       </div>
       <p aria-hidden>{text}</p>
