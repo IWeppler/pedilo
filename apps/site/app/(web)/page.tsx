@@ -42,11 +42,11 @@ export default function HomePage() {
       </section>
 
       <section className="wrap section form-grid" id="avisame">
-          <div>
-            <h2>Te avisamos cuando abra</h2>
-            <p>Contanos también qué pedirías. Con eso elegimos a qué comercios sumar primero.</p>
-          </div>
-          <InterestForm audience="CUSTOMER" />
+        <div>
+          <h2>Te avisamos cuando abra</h2>
+          <p>Contanos también qué pedirías. Con eso elegimos a qué comercios sumar primero.</p>
+        </div>
+        <InterestForm audience="CUSTOMER" />
       </section>
 
       <section className="wrap section doors">

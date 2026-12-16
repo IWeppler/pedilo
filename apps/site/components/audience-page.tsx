@@ -42,11 +42,11 @@ export function AudiencePage({ audience, title, lead, cta, factsTitle, facts, fo
       </section>
 
       <section className="wrap section form-grid" id="anotarme">
-          <div>
-            <h2>{formTitle}</h2>
-            <p>{formText}</p>
-          </div>
-          <InterestForm audience={audience} />
+        <div>
+          <h2>{formTitle}</h2>
+          <p>{formText}</p>
+        </div>
+        <InterestForm audience={audience} />
       </section>
     </>
   );

@@ -17,7 +17,7 @@ import { LAUNCH_CITY, PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, readForm, sendInterest, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, Trap } from "./form-fields";
-import { ADVANCE_MS, Route, StepActions, StepTitle } from "./step";
+import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
 const SUBMIT: Record<InterestAudience, string> = { CUSTOMER: "Avisame", MERCHANT: "Sumar mi comercio", COURIER: "Anotarme" };
 
@@ -171,7 +171,7 @@ export function InterestForm({ audience, opening }: { audience: InterestAudience
   if (sent) {
     return (
       <div className="steps">
-        <Route step={1} total={1} />
+        <Progress step={1} total={1} />
         <div className="step-body sent">
           <StepTitle id="listo" ref={done}>
             Listo, {sent.name}
@@ -186,7 +186,7 @@ export function InterestForm({ audience, opening }: { audience: InterestAudience
     <Errors value={errors}>
       {/* method="post": si alguien envía antes de que cargue la página, los datos no quedan en la dirección. */}
       <form ref={form} className="steps" method="post" noValidate onSubmit={submit} aria-busy={sending}>
-        <Route step={step} total={steps.length} />
+        <Progress step={step} total={steps.length} />
         {steps.map(({ title, Fields }, i) => (
           // Los pasos que no se ven siguen en el formulario, con lo que ya se contestó.
           <div className="step-body" key={title} hidden={i !== step}>

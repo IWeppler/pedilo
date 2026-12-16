@@ -102,7 +102,7 @@ export function Choices({ name, label, labelledBy, hint, options, multiple, pick
           {hint}
         </p>
       )}
-      <div className="choices">
+      <div className={multiple ? "choices chips" : "choices"}>
         {Object.entries(options).map(([value, text]) => (
           <label key={value}>
             <input

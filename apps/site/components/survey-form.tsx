@@ -17,7 +17,7 @@ import { PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, sendSurvey, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
-import { ADVANCE_MS, Route, StepActions, StepTitle } from "./step";
+import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
 const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-2-${audience}`;
@@ -151,7 +151,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
   if (sent) {
     return (
       <div className="steps">
-        <Route step={1} total={1} />
+        <Progress step={1} total={1} />
         <div className="step-body sent">
           <StepTitle id="pregunta" ref={title}>
             {sent.name ? `Listo, ${sent.name}` : "Gracias por contestar"}
@@ -167,7 +167,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     <Errors value={errors}>
       {/* method="post": si alguien envía antes de que cargue la página, los datos no quedan en la dirección. */}
       <form ref={form} className="steps" method="post" noValidate onSubmit={submit} aria-busy={sending}>
-        <Route step={step} total={screens.length} />
+        <Progress step={step} total={screens.length} />
         <div className="step-body" key={screen.id}>
           {step === 0 && opening}
           <StepTitle id="pregunta" ref={title}>

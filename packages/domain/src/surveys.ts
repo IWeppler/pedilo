@@ -423,7 +423,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           hint: "Elegí hasta 2, lo más importante para vos",
           options: {
             NEW_CUSTOMERS: "Que me encuentren clientes nuevos",
-            FULL_ORDERS: "Recibir el pedido completo, sin anotar",
+            FULL_ORDERS: "Recibir pedidos completos sin anotar",
             PAID: "Saber que ya está pago",
             COURIERS: "Tener repartidores cuando me faltan",
             STATUS: "No contestar más «¿cuánto falta?»",

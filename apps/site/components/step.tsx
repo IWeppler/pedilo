@@ -1,25 +1,22 @@
-import Image from "next/image";
-import { type ReactNode, type Ref } from "react";
-
-import arrow from "@/images/voyya-flecha.svg";
+import { type CSSProperties, type ReactNode, type Ref } from "react";
 
 /** Cuánto se espera al elegir, para que se vea lo elegido antes de pasar a la pregunta siguiente. */
 export const ADVANCE_MS = 220;
 
-/** La flecha de Voyya avanza con cada respuesta, como un pedido en camino. */
-export function Route({ step, total }: { step: number; total: number }) {
+const SEGMENTS = [0, 1, 2, 3];
+
+/** Cuatro tramos que se van llenando. No dice cuántas preguntas faltan: depende de lo que se conteste. */
+export function Progress({ step, total }: { step: number; total: number }) {
+  const percent = Math.round((step / total) * 100);
+  const text = step === 0 ? "Empecemos" : step === total ? "Completo" : `${percent}% completo`;
   return (
-    <div
-      className="route-line"
-      role="progressbar"
-      aria-label="Avance"
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-valuenow={step}
-      aria-valuetext={step < total ? `Paso ${step + 1} de ${total}` : "Terminaste"}
-      style={{ "--done": step / total } as React.CSSProperties}
-    >
-      <Image src={arrow} alt="" width={21} height={22} unoptimized />
+    <div className="progress">
+      <div className="progress-bar" role="progressbar" aria-label="Avance" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={text}>
+        {SEGMENTS.map((i) => (
+          <i key={i} style={{ "--fill": Math.min(1, Math.max(0, (step / total) * SEGMENTS.length - i)) } as CSSProperties} />
+        ))}
+      </div>
+      <p aria-hidden>{text}</p>
     </div>
   );
 }
@@ -36,7 +33,7 @@ export function StepActions({ first, label, busy, onBack }: { first: boolean; la
   return (
     <div className="step-actions">
       {!first && (
-        <button className="back" type="button" disabled={busy} onClick={onBack}>
+        <button className="button quiet" type="button" disabled={busy} onClick={onBack}>
           Atrás
         </button>
       )}

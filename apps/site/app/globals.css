@@ -186,6 +186,7 @@ img {
   font: 600 1.0625rem/1.2 var(--font-text), sans-serif;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.28);
   transition:
     background 0.15s,
     transform 0.1s;
@@ -205,6 +206,8 @@ img {
   cursor: progress;
 }
 .button.quiet {
+  border-color: var(--line);
+  box-shadow: none;
   background: transparent;
   color: var(--petrol);
 }
@@ -352,13 +355,17 @@ img {
   border-radius: 12px;
   background: var(--pedilo-danger-bg);
 }
-/* Opciones: una lista para leer de corrido, con su marca a la izquierda. */
+/* Opciones: una sola va en recuadros; varias, en fichas. */
 .choices {
   display: grid;
-  margin-inline: -12px;
+  gap: 8px;
+}
+.choices:has(label:nth-child(6)) {
+  grid-template-columns: 1fr 1fr;
 }
 .choices label {
   position: relative;
+  display: grid;
 }
 .choices input {
   position: absolute;
@@ -372,43 +379,58 @@ img {
 .choices span {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  line-height: 1.25;
-}
-.choices span::before {
-  content: "";
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid var(--line);
-  border-radius: 50%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #b7c7c5;
+  font-weight: 500;
+  line-height: 1.2;
   transition:
-    border-width 0.12s,
-    background 0.12s;
-}
-.choices [type="checkbox"] + span::before {
-  border-radius: 6px;
+    background 0.12s,
+    box-shadow 0.12s;
 }
 .choices input:hover + span {
   background: var(--mist);
 }
 .choices input:checked + span {
+  box-shadow: inset 0 0 0 2px var(--petrol);
   font-weight: 600;
 }
-.choices [type="radio"]:checked + span::before {
-  border: 6.5px solid var(--petrol);
+.choices.chips {
+  display: flex;
+  flex-wrap: wrap;
 }
-.choices [type="checkbox"]:checked + span::before {
-  border-color: var(--petrol);
-  background: var(--petrol)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 10.5 3.6 3.6 7.4-8'/%3E%3C/svg%3E") center / 18px;
+.chips span {
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 10px;
+  background: var(--mist);
+  box-shadow: none;
+}
+.chips span::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M8 3.5v9M3.5 8h9'/%3E%3C/svg%3E") center / contain;
+}
+.chips input:hover + span {
+  background: #e3ebea;
+}
+.chips input:checked + span {
+  background: var(--petrol);
+  box-shadow: none;
+  color: var(--paper);
+  font-weight: 500;
+}
+.chips input:checked + span::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-6.5'/%3E%3C/svg%3E");
 }
 .choices input:focus-visible + span {
   outline: 2px solid var(--petrol);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .check {
   display: flex;
@@ -437,6 +459,12 @@ img {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-width: 0;
+}
+.form-grid .steps {
+  padding: clamp(18px, 2.6vw, 32px) clamp(16px, 2.6vw, 32px) 0;
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px -36px rgb(0 60 59 / 0.35);
 }
 .form-grid .step-body {
   min-height: 22rem;
@@ -480,23 +508,15 @@ img {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 20px;
+  padding-block: 16px 20px;
+  border-top: 1px solid var(--hair);
 }
 .step-actions .button {
+  min-width: 112px;
+}
+.step-actions .button:last-child {
   min-width: 148px;
   margin-left: auto;
-}
-.back {
-  min-height: 52px;
-  padding: 0 16px 0 0;
-  border: 0;
-  background: none;
-  color: var(--petrol-soft);
-  font: 500 1.0625rem var(--font-text), sans-serif;
-  cursor: pointer;
-}
-.back:hover {
-  color: var(--petrol);
 }
 .sent p {
   max-width: 44ch;
@@ -513,21 +533,25 @@ img {
   letter-spacing: -0.02em;
 }
 
-/* La flecha recorre la línea a medida que se contesta. */
-.route-line {
-  position: relative;
-  height: 22px;
-  background:
-    linear-gradient(var(--petrol) 0 0) 0 50% / calc(var(--done) * (100% - 22px)) 2px no-repeat,
-    linear-gradient(var(--hair) 0 0) 0 50% / 100% 2px no-repeat;
-  transition: background-size 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+.progress-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
 }
-.route-line img {
-  position: absolute;
-  left: calc(var(--done) * (100% - 22px));
-  height: 22px;
-  rotate: -80deg;
-  transition: left 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+.progress-bar i {
+  height: 6px;
+  border-radius: 3px;
+  /* Los dos tonos de la flecha del logo. */
+  background:
+    linear-gradient(90deg, #2ac4a7, #017a6c) 0 0 / calc(var(--fill) * 100%) 100% no-repeat,
+    var(--hair);
+  transition: background-size 0.4s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.progress p {
+  margin-top: 6px;
+  color: var(--petrol-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 /* Cuestionario: toda la página es una pantalla. */
@@ -538,6 +562,13 @@ img {
   height: 100dvh;
   margin-inline: auto;
 }
+.survey-side {
+  display: flex;
+  align-items: center;
+}
+.survey-side img:not(.logo img) {
+  display: none;
+}
 .survey main {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -545,13 +576,55 @@ img {
 }
 .survey .steps {
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: 680px;
 }
 /* Con letra muy grande o un celular muy chico se desliza la pregunta, no la página. */
 .survey .step-body {
   overflow-y: auto;
   margin-inline: -14px;
   padding-inline: 14px;
+}
+/* En la computadora, todo en un marco: ilustración de un lado, preguntas del otro. */
+@media (min-width: 900px) {
+  .survey {
+    grid-template: minmax(0, 1fr) / minmax(0, 400px) minmax(0, 1fr);
+    gap: 44px;
+    width: min(100% - 64px, 1040px);
+    height: min(100dvh - 40px, 700px);
+    margin-block: max(20px, 50dvh - 350px);
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: 32px;
+    box-shadow: 0 24px 60px -36px rgb(0 60 59 / 0.35);
+  }
+  .survey-side {
+    position: relative;
+    align-items: flex-start;
+    overflow: hidden;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--mist);
+  }
+  .survey-side img:not(.logo img) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 78% 50%;
+  }
+  .survey-side .logo {
+    position: relative;
+    padding: 0 16px 0 12px;
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .survey main {
+    padding: 16px 28px 0 0;
+  }
+  .survey .step-actions {
+    padding-bottom: 12px;
+  }
 }
 .opening {
   margin-bottom: 14px;
@@ -838,9 +911,20 @@ img {
     break-inside: avoid;
   }
 }
-@media (max-height: 620px) {
+@media (max-height: 680px) {
   :root {
     --header: 52px;
+  }
+  .progress p {
+    display: none;
+  }
+  .choices {
+    gap: 6px;
+  }
+  .chips span {
+    min-height: 38px;
+    padding-inline: 8px 10px;
+    gap: 6px;
   }
   .choices span {
     min-height: 40px;
@@ -851,10 +935,10 @@ img {
   }
   .step-body {
     gap: 12px;
-    padding-block: 14px 8px;
+    padding-block: 12px 6px;
   }
   .step-actions {
-    padding-bottom: 10px;
+    padding-block: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -862,8 +946,7 @@ img {
     scroll-behavior: auto;
   }
   .button,
-  .route-line,
-  .route-line img {
+  .progress-bar i {
     transition: none;
   }
 }
