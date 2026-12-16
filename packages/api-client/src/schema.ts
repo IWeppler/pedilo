@@ -29114,7 +29114,7 @@ export interface paths {
                             lostPerMonthMinor: number | null;
                             /** @description Pedidos nuevos por mes que pide el comercio del medio */
                             ordersNeeded: number | null;
-                            /** @description Los comercios que contestaron, el último primero. Vacío para clientes */
+                            /** @description Los comercios, y los clientes que dejaron su nombre. El último primero */
                             responses: {
                                 /** Format: uuid */
                                 id: string;

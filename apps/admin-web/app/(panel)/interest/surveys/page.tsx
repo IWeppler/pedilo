@@ -74,10 +74,10 @@ async function Surveys({ searchParams }: { searchParams: PageProps<"/interest/su
               <Question key={q.key} audience={audience} question={q} />
             ))}
           </div>
-          {audience === "MERCHANT" && (
+          {report.responses.length > 0 && (
             <>
               <h2 className="text-lg font-semibold">Quiénes contestaron</h2>
-              <Merchants responses={report.responses} />
+              <Respondents audience={audience} responses={report.responses} />
             </>
           )}
           <h2 className="text-lg font-semibold">Lo que escribieron</h2>
@@ -131,18 +131,18 @@ function Question({ audience, question: { key, answered, counts } }: { audience:
   );
 }
 
-/** Los comercios, uno por uno: el que no dejó su celular solo aparece acá. */
-function Merchants({ responses }: { responses: SurveyReport["responses"] }) {
+/** Uno por uno: el que no dejó su celular solo aparece acá. */
+function Respondents({ audience, responses }: { audience: SurveyAudience; responses: SurveyReport["responses"] }) {
   const nextStep = surveyQuestions("MERCHANT").find((q) => q.key === "nextStep");
   return (
     <ul className="divide-y rounded-lg border text-sm">
       {responses.map(({ id, phone, answers, createdAt }) => (
         <li key={id} className="grid gap-1 p-4">
           <p className="font-medium break-words">
-            {answers.personName ? `${answers.personName}, de ${answers.businessName}` : answers.businessName}
+            {[answers.personName, answers.businessName].filter(Boolean).join(", de ")}
           </p>
           <p className="text-muted-foreground">
-            {nextStep?.type === "choice" && `Ahora quiere: ${nextStep.options[String(answers.nextStep)]?.toLowerCase()}. `}
+            {answers.nextStep && nextStep?.type === "choice" && `Ahora quiere: ${nextStep.options[String(answers.nextStep)]?.toLowerCase()}. `}
             {phone ? (
               <a className="underline underline-offset-4" href={`https://wa.me/${phone.slice(1)}`} target="_blank" rel="noreferrer">
                 {localArgentinePhone(phone)}
@@ -152,7 +152,7 @@ function Merchants({ responses }: { responses: SurveyReport["responses"] }) {
             )}
             , {formatDateTime(createdAt)}
           </p>
-          <SurveyAnswers audience="MERCHANT" answers={answers} />
+          <SurveyAnswers audience={audience} answers={answers} />
         </li>
       ))}
     </ul>

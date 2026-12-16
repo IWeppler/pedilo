@@ -50,6 +50,8 @@ const NONE = "NONE";
 const ordered = (a: SurveyAnswers) => a.orders30d !== NONE;
 const sells = (a: SurveyAnswers) => a.weeklyOrders !== NONE;
 
+const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true };
+
 export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
   CUSTOMER: [
     {
@@ -219,7 +221,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
     {
       id: "contact",
       title: "¿Te avisamos cuando abra?",
-      questions: [],
+      questions: [PERSON_NAME],
     },
   ],
   MERCHANT: [
@@ -497,7 +499,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       id: "contact",
       title: "¿Cómo seguimos en contacto?",
       questions: [
-        { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true },
+        PERSON_NAME,
       ],
     },
   ],

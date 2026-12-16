@@ -73,7 +73,17 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(1);
   });
 
-  it("el cliente deja solo su celular o email", async () => {
+  it("el nombre del cliente es opcional; si lo deja, se ve quién contestó", async () => {
+    await post(customer);
+    await post({ ...customer, answers: { ...customer.answers, personName: "Ana" } });
+    await post({ ...customer, answers: { ...customer.answers, personName: "Beto" }, contact: "beto@example.com" });
+    expect((await get("/v1/admin/interest?audience=CUSTOMER")).items).toMatchObject([{ name: "Beto", email: "beto@example.com" }]);
+    const { total, responses } = await get("/v1/admin/surveys?audience=CUSTOMER");
+    expect(total).toBe(3);
+    expect(responses.map((r: { answers: { personName: string } }) => r.answers.personName).sort()).toEqual(["Ana", "Beto"]);
+  });
+
+  it("el cliente puede dejar solo su celular o email", async () => {
     expect((await post({ ...customer, contact: "ana@example.com" })).statusCode).toBe(201);
     const report = await get("/v1/admin/interest?audience=CUSTOMER");
     expect(report.items[0]).toMatchObject({ name: null, city: null, email: "ana@example.com", promoOptIn: false });

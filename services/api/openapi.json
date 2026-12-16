@@ -78197,7 +78197,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Los comercios que contestaron, el último primero. Vacío para clientes"
+                      "description": "Los comercios, y los clientes que dejaron su nombre. El último primero"
                     },
                     "comments": {
                       "type": "array",

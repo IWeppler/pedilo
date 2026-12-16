@@ -208,7 +208,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
             ...surveyTotalsSchema,
             responses: z
               .array(z.object({ id: z.uuid(), phone: z.string().nullable(), answers: surveyAnswers, createdAt: z.string() }))
-              .describe("Los comercios que contestaron, el último primero. Vacío para clientes"),
+              .describe("Los comercios, y los clientes que dejaron su nombre. El último primero"),
             comments: z.array(z.object({ question: z.enum(["fairPrice", "dependsOn", "doubts"]), text: z.string(), businessName: z.string().nullable(), createdAt: z.string() })),
           }),
           ...errorResponses,

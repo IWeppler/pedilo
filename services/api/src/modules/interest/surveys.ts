@@ -7,7 +7,7 @@ import {
   type SurveyAudience,
   surveyQuestions,
 } from "@pedilo/domain";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
 import { badRequest } from "../../lib/errors";
@@ -89,19 +89,17 @@ const MAX_RESPONSES = 100;
 /** Lo mismo, más lo que escribieron: solo para el admin. */
 export async function surveyReport(db: Db, audience: SurveyAudience) {
   const { rows, totals } = await surveyTotals(db, audience);
-  const responses =
-    audience === "MERCHANT"
-      ? await db
-          .select({ id: surveyResponses.id, phone: interestSignups.phone, answers: surveyResponses.answers, createdAt: surveyResponses.createdAt })
-          .from(surveyResponses)
-          .leftJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
-          .where(eq(surveyResponses.audience, audience))
-          .orderBy(desc(surveyResponses.createdAt))
-          .limit(MAX_RESPONSES)
-      : [];
+  const responses = await db
+    .select({ id: surveyResponses.id, phone: interestSignups.phone, answers: surveyResponses.answers, createdAt: surveyResponses.createdAt })
+    .from(surveyResponses)
+    .leftJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
+    // Un comercio siempre dice cuál es; un cliente, solo si dejó su nombre.
+    .where(and(eq(surveyResponses.audience, audience), audience === "CUSTOMER" ? sql`${surveyResponses.answers} ? 'personName'` : undefined))
+    .orderBy(desc(surveyResponses.createdAt))
+    .limit(MAX_RESPONSES);
   return {
     ...totals,
-    /** Comercios, uno por uno: el que no dejó su celular no aparece en «Interesados». */
+    /** Quién contestó: el que no dejó su celular no aparece en «Interesados». */
     responses: responses.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     comments: rows
       .flatMap((r) =>
