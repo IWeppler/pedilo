@@ -1,17 +1,25 @@
+"use client";
+
 import type { SponsorReport } from "@pedilo/api-client";
 import { GOAL_METRIC_LABELS, type GoalMetric, PLAN_CATEGORIES, PLAN_CATEGORY_LABELS } from "@pedilo/domain";
+import { createContext, useContext, useState } from "react";
 
 type Plan = NonNullable<SponsorReport["plan"]>;
 type Stage = Plan["stages"][number];
 
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
-const money = (minor: number) => `${minor < 0 ? "−" : ""}$${number.format(Math.round(Math.abs(minor) / 100))}`;
+type Currency = "ARS" | "USD";
+type Money = (minor: number) => string;
+const sign = (minor: number) => (minor < 0 ? "−" : "");
+const inPesos: Money = (minor) => `${sign(minor)}$${number.format(Math.round(Math.abs(minor) / 100))}`;
+const MoneyContext = createContext<Money>(inPesos);
 const percent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 0 });
-const goalValue = (metric: GoalMetric, value: number) =>
+const goalValue = (money: Money, metric: GoalMetric, value: number) =>
   metric === "REPEAT_RATE" ? percent.format(value) : metric === "COST_PER_BUYER" ? money(value) : number.format(value);
 const day = (iso: string) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 const weeks = (n: number) => `${n} ${n === 1 ? "semana" : "semanas"}`;
-const months = (n: number) => `${n} ${n === 1 ? "mes" : "meses"}`;
+const recovery = (n: number | null) =>
+  n === null ? "No vuelve" : n === 0 ? "Durante el plan" : `${n} ${n === 1 ? "mes" : "meses"} después`;
 
 const RESULT = { NO_DATA: "Sin datos", MET: "Se cumplió", CLOSE: "Quedó cerca", ALERT: "No se cumplió" } as const;
 /** Con la etapa en curso todavía no hay resultado. */
@@ -19,12 +27,28 @@ const SO_FAR = { NO_DATA: "Sin datos", MET: "Se cumple", CLOSE: "Cerca", ALERT: 
 
 /** Cuánta plata hace falta, cuándo, para qué y si se cumple lo prometido (ADR 0088). */
 export function InvestmentPlan({ plan }: { plan: Plan }) {
-  const spend = plan.stages.at(-1)?.cumulativeMinor ?? 0;
+  const [currency, setCurrency] = useState<Currency>("ARS");
+  const money: Money =
+    currency === "ARS" ? inPesos : (minor) => `${sign(minor)}US$ ${number.format(Math.round(Math.abs(minor) / plan.usdRateMinor))}`;
+  const own = plan.ownCategories;
+  const total = (c: (typeof PLAN_CATEGORIES)[number]) => plan.stages.reduce((n, s) => n + s.amounts[c], 0);
   const decision = plan.stages[plan.decisionAfterStage - 1];
   return (
-    <>
+    <MoneyContext value={money}>
       <section>
         <h2>Cuánto hace falta y cuándo</h2>
+        <fieldset className="field currency no-print">
+          <legend>Ver los montos en</legend>
+          <div className="choices">
+            {(["ARS", "USD"] as const).map((c) => (
+              <label key={c}>
+                <input type="radio" name="currency" checked={currency === c} onChange={() => setCurrency(c)} />
+                <span>{c === "ARS" ? "Pesos" : "Dólares"}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="small">Dólar a {inPesos(plan.usdRateMinor)}.</p>
         <p className="report-key">
           Hasta {money(plan.totalMinor)} en {weeks(plan.stages.reduce((n, s) => n + s.weeks, 0))}.
         </p>
@@ -32,6 +56,9 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
           <p>
             Para saber si funciona alcanza con {money(plan.untilDecisionMinor)}. Al terminar «{decision.name}» se decide si se sigue.
           </p>
+        )}
+        {plan.ownMinor > 0 && (
+          <p>Además hay {money(plan.ownMinor)} que no se piden: los paga quien lleva Voyya. Van en la tabla para saber cuánto cuesta todo.</p>
         )}
         <div className="report-table">
           <table>
@@ -87,28 +114,21 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
               </tr>
             </thead>
             <tbody>
-              {PLAN_CATEGORIES.map((c) => (
-                <tr key={c}>
-                  <th scope="row">{PLAN_CATEGORY_LABELS[c]}</th>
-                  {plan.stages.map((s, i) => (
-                    <td key={i} className="num">
-                      {money(s.amounts[c])}
-                    </td>
-                  ))}
-                  <td className="num">{money(plan.stages.reduce((n, s) => n + s.amounts[c], 0))}</td>
-                </tr>
+              {PLAN_CATEGORIES.filter((c) => !own.includes(c)).map((c) => (
+                <CategoryRow key={c} label={PLAN_CATEGORY_LABELS[c]} amounts={plan.stages.map((s) => s.amounts[c])} total={total(c)} />
               ))}
+              <CategoryRow label="Se pide, sin la reserva" strong amounts={plan.stages.map((s) => s.budgetMinor)} total={plan.investedMinor} />
+              {PLAN_CATEGORIES.filter((c) => own.includes(c)).map((c) => (
+                <CategoryRow key={c} label={PLAN_CATEGORY_LABELS[c]} amounts={plan.stages.map((s) => s.amounts[c])} total={total(c)} />
+              ))}
+              {plan.ownMinor > 0 && <CategoryRow label="Lo paga quien lleva Voyya" strong amounts={plan.stages.map((s) => s.ownMinor)} total={plan.ownMinor} />}
             </tbody>
             <tfoot>
-              <tr>
-                <th scope="row">Total sin la reserva</th>
-                {plan.stages.map((s, i) => (
-                  <td key={i} className="num">
-                    {money(s.budgetMinor)}
-                  </td>
-                ))}
-                <td className="num">{money(spend)}</td>
-              </tr>
+              <CategoryRow
+                label="Todo lo que se gasta"
+                amounts={plan.stages.map((s) => s.budgetMinor + s.ownMinor)}
+                total={plan.investedMinor + plan.ownMinor}
+              />
             </tfoot>
           </table>
         </div>
@@ -138,7 +158,11 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
       {plan.scenarios.length > 0 && (
         <section>
           <h2>Cuándo vuelve la plata</h2>
-          <p>Son tres supuestos para comparar, no pronósticos. El piloto dice a cuál nos parecemos.</p>
+          <p>Son supuestos para comparar, no pronósticos. El piloto dice a cuál nos parecemos.</p>
+          <p>
+            La cuenta se hace sobre los {money(plan.investedMinor)} del plan completo. Si se usa la reserva, tarda más.
+            {decision && ` Si se frena en «${decision.name}», no vuelve nada: lo máximo que se pierde son ${money(plan.untilDecisionMinor)}.`}
+          </p>
           <div className="report-table">
             <table>
               <thead>
@@ -150,7 +174,8 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
                   <th scope="col" className="num">
                     Queda por mes después
                   </th>
-                  <th scope="col">Se recupera</th>
+                  <th scope="col">Vuelve lo invertido</th>
+                  {plan.ownMinor > 0 && <th scope="col">Vuelve todo lo gastado</th>}
                 </tr>
               </thead>
               <tbody>
@@ -159,7 +184,8 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
                     <th scope="row">{s.name}</th>
                     <td className="num">{money(s.incomeMinor)}</td>
                     <td className="num">{money(s.monthlyMinor)}</td>
-                    <td>{s.recoveryMonths === null ? "No se recupera" : `${months(s.recoveryMonths)} después del plan`}</td>
+                    <td>{recovery(s.recoveryMonths)}</td>
+                    {plan.ownMinor > 0 && <td>{recovery(s.recoveryAllMonths)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -192,11 +218,27 @@ export function InvestmentPlan({ plan }: { plan: Plan }) {
           </div>
         </section>
       )}
-    </>
+    </MoneyContext>
+  );
+}
+
+function CategoryRow({ label, amounts, total, strong }: { label: string; amounts: number[]; total: number; strong?: boolean }) {
+  const money = useContext(MoneyContext);
+  return (
+    <tr className={strong ? "subtotal" : undefined}>
+      <th scope="row">{label}</th>
+      {amounts.map((n, i) => (
+        <td key={i} className="num">
+          {money(n)}
+        </td>
+      ))}
+      <td className="num">{money(total)}</td>
+    </tr>
   );
 }
 
 function StagePlan({ stage: s }: { stage: Stage }) {
+  const money = useContext(MoneyContext);
   const started = s.state !== "PLANNED";
   return (
     <div className="plan-stage">
@@ -212,6 +254,7 @@ function StagePlan({ stage: s }: { stage: Stage }) {
             ? `En curso desde el ${day(s.startsOn!)}.`
             : `Terminó el ${day(s.endsOn!)}.`}
         {started && ` Se gastaron ${money(s.spentMinor)} de ${money(s.budgetMinor)} y entraron ${money(s.incomeMinor)}.`}
+        {started && s.ownSpentMinor > 0 && ` Aparte, quien lleva Voyya pagó ${money(s.ownSpentMinor)}.`}
       </p>
       {s.work && <p>{s.work}</p>}
       {s.expected && (
@@ -248,14 +291,14 @@ function StagePlan({ stage: s }: { stage: Stage }) {
                   <tr key={g.metric}>
                     <th scope="row">{GOAL_METRIC_LABELS[g.metric]}</th>
                     <td className="num">
-                      {goalValue(g.metric, g.goal)} {lowerIsBetter ? "o menos" : "o más"}
+                      {goalValue(money, g.metric, g.goal)} {lowerIsBetter ? "o menos" : "o más"}
                     </td>
                     <td className="num">
-                      {lowerIsBetter ? "Más de" : "Menos de"} {goalValue(g.metric, g.alert)}
+                      {lowerIsBetter ? "Más de" : "Menos de"} {goalValue(money, g.metric, g.alert)}
                     </td>
                     {started && (
                       <>
-                        <td className="num">{g.value === null ? "" : goalValue(g.metric, g.value)}</td>
+                        <td className="num">{g.value === null ? "" : goalValue(money, g.metric, g.value)}</td>
                         <td>{(s.state === "DONE" ? RESULT : SO_FAR)[g.status]}</td>
                       </>
                     )}

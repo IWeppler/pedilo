@@ -29817,6 +29817,10 @@ export interface paths {
                     content: {
                         "application/json": {
                             plan: {
+                                /** @description Lo que no se le pide al inversor */
+                                ownCategories: ("CONTENT" | "ADS" | "PROMOS" | "PRINT" | "INFRA" | "TAX")[];
+                                /** @description Pesos por dólar, en centavos */
+                                usdRateMinor: number;
                                 stages: {
                                     name: string;
                                     weeks: number;
@@ -29829,6 +29833,7 @@ export interface paths {
                                     chargesServiceFee: boolean;
                                     chargesSubscription: boolean;
                                     amounts: {
+                                        CONTENT: number;
                                         ADS: number;
                                         PROMOS: number;
                                         PRINT: number;
@@ -29868,9 +29873,11 @@ export interface paths {
                                 /** Format: date */
                                 spentOn: string;
                                 /** @enum {string} */
-                                category: "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
+                                category: "CONTENT" | "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
                                 amountMinor: number;
                                 note: string;
+                                /** @enum {string} */
+                                paidBy: "INVESTOR" | "OWN";
                             }[];
                         };
                     };
@@ -29978,6 +29985,10 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Lo que no se le pide al inversor */
+                        ownCategories: ("CONTENT" | "ADS" | "PROMOS" | "PRINT" | "INFRA" | "TAX")[];
+                        /** @description Pesos por dólar, en centavos */
+                        usdRateMinor: number;
                         stages: {
                             name: string;
                             weeks: number;
@@ -29990,6 +30001,7 @@ export interface paths {
                             chargesServiceFee: boolean;
                             chargesSubscription: boolean;
                             amounts: {
+                                CONTENT: number;
                                 ADS: number;
                                 PROMOS: number;
                                 PRINT: number;
@@ -30155,9 +30167,11 @@ export interface paths {
                         /** Format: date */
                         spentOn: string;
                         /** @enum {string} */
-                        category: "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
+                        category: "CONTENT" | "ADS" | "PRINT" | "INFRA" | "TAX" | "OTHER";
                         amountMinor: number;
                         note: string;
+                        /** @enum {string} */
+                        paidBy: "INVESTOR" | "OWN";
                     };
                 };
             };
@@ -30431,7 +30445,15 @@ export interface paths {
                             generatedAt: string;
                             /** @description Plan de inversión, si el link lo incluye */
                             plan: {
+                                /** @description Lo que no se le pide al inversor */
+                                ownCategories: ("CONTENT" | "ADS" | "PROMOS" | "PRINT" | "INFRA" | "TAX")[];
+                                /** @description Pesos por dólar, en centavos */
+                                usdRateMinor: number;
+                                /** @description Lo que se pide, con la reserva */
                                 totalMinor: number;
+                                /** @description Lo que se pide, sin la reserva */
+                                investedMinor: number;
+                                ownMinor: number;
                                 /** @description Lo que se gasta antes de decidir si se sigue */
                                 untilDecisionMinor: number;
                                 decisionAfterStage: number;
@@ -30448,6 +30470,7 @@ export interface paths {
                                     chargesServiceFee: boolean;
                                     chargesSubscription: boolean;
                                     amounts: {
+                                        CONTENT: number;
                                         ADS: number;
                                         PROMOS: number;
                                         PRINT: number;
@@ -30455,10 +30478,12 @@ export interface paths {
                                         TAX: number;
                                     };
                                     budgetMinor: number;
+                                    ownMinor: number;
                                     cumulativeMinor: number;
                                     /** @enum {string} */
                                     state: "PLANNED" | "RUNNING" | "DONE";
                                     spentMinor: number;
+                                    ownSpentMinor: number;
                                     incomeMinor: number;
                                     goals: {
                                         /** @enum {string} */
@@ -30475,6 +30500,7 @@ export interface paths {
                                     incomeMinor: number;
                                     monthlyMinor: number;
                                     recoveryMonths: number | null;
+                                    recoveryAllMonths: number | null;
                                 }[];
                                 charges: {
                                     what: string;

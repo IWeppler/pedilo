@@ -7,6 +7,7 @@ import type {
   LaunchPlan,
   MerchantDelivery,
   OrderFrequency,
+  PaidBy,
   Vehicle,
   WeeklyOrders,
   WouldUse,
@@ -98,7 +99,7 @@ export const launchPlan = pgTable(
   (t) => [check("launch_plan_single_check", sql`${t.id} = 1`)],
 ).enableRLS();
 
-/** Lo que se gastó de verdad. Los cupones no van acá: salen de los pedidos. */
+/** Lo que se gastó de verdad. Las promociones no van acá: salen de los pedidos. */
 export const launchExpenses = pgTable(
   "launch_expenses",
   {
@@ -107,11 +108,13 @@ export const launchExpenses = pgTable(
     category: text("category").$type<ExpenseCategory>().notNull(),
     amountMinor: integer("amount_minor").notNull(),
     note: text("note").notNull(),
+    paidBy: text("paid_by").$type<PaidBy>().notNull(),
     createdBy: uuid("created_by").notNull(),
     ...timestamps,
   },
   (t) => [
-    check("launch_expenses_category_check", sql`${t.category} IN ('ADS', 'PRINT', 'INFRA', 'TAX', 'OTHER')`),
+    check("launch_expenses_category_check", sql`${t.category} IN ('CONTENT', 'ADS', 'PRINT', 'INFRA', 'TAX', 'OTHER')`),
+    check("launch_expenses_paid_by_check", sql`${t.paidBy} IN ('INVESTOR', 'OWN')`),
     check("launch_expenses_amount_check", sql`${t.amountMinor} > 0`),
   ],
 ).enableRLS();

@@ -110,11 +110,13 @@ const planStage = {
   decision: "",
   chargesServiceFee: false,
   chargesSubscription: false,
-  amounts: { INFRA: 300, TAX: 0, PRINT: 0, ADS: 200, PROMOS: 0 },
+  amounts: { CONTENT: 100, INFRA: 300, TAX: 0, PRINT: 0, ADS: 200, PROMOS: 0 },
   goals: [{ metric: "MERCHANTS_JOINED", goal: 8, alert: 5 }],
 };
 const plan = {
   stages: [planStage],
+  ownCategories: ["INFRA"],
+  usdRateMinor: 170_000,
   decisionAfterStage: 1,
   reserveMinor: 100,
   fixedMonthlyMinor: 100,
@@ -222,10 +224,12 @@ describe("informe para patrocinadores (ADR 0087)", () => {
       ],
     };
     expect((await call("PUT", "/v1/admin/launch-plan", { ...plan, stages: [pilot] })).statusCode).toBe(204);
-    expect((await call("POST", "/v1/admin/launch-expenses", { spentOn: day(5), category: "ADS", amountMinor: 900_000, note: "Pauta" })).statusCode).toBe(201);
+    expect((await call("POST", "/v1/admin/launch-expenses", { spentOn: day(5), category: "ADS", amountMinor: 500_000, note: "Pauta", paidBy: "INVESTOR" })).statusCode).toBe(201);
+    await call("POST", "/v1/admin/launch-expenses", { spentOn: day(5), category: "CONTENT", amountMinor: 400_000, note: "Videos", paidBy: "INVESTOR" });
+    await call("POST", "/v1/admin/launch-expenses", { spentOn: day(5), category: "INFRA", amountMinor: 8_500, note: "Fly", paidBy: "OWN" });
     const withPlan = await create({ includesPlan: true });
     const stage = (await read(withPlan.token)).json().plan.stages[0];
-    expect(stage).toMatchObject({ state: "RUNNING", spentMinor: 900_000 });
+    expect(stage).toMatchObject({ state: "RUNNING", spentMinor: 900_000, ownSpentMinor: 8_500 });
     expect(stage.goals.map((g: { value: number; status: string }) => [Math.round(g.value * 100) / 100, g.status])).toEqual([
       [0.14, "ALERT"], // 2 pedidos en los últimos 14 días
       [1, "MET"], // el único comprador con 14 días cumplidos volvió
@@ -240,12 +244,12 @@ describe("informe para patrocinadores (ADR 0087)", () => {
     expect(closed.json().plan).toBeNull();
     expect(closed.body).not.toContain("Juntar comercios");
     const { plan: shown } = (await read(withPlan.token)).json();
-    expect(shown).toMatchObject({ totalMinor: 600, untilDecisionMinor: 500, stages: [{ name: "Preparación", state: "PLANNED", budgetMinor: 500, goals: [{ metric: "MERCHANTS_JOINED", value: null, status: "NO_DATA" }] }] });
+    expect(shown).toMatchObject({ totalMinor: 400, untilDecisionMinor: 300, ownMinor: 300, usdRateMinor: 170_000, stages: [{ name: "Preparación", state: "PLANNED", budgetMinor: 300, ownMinor: 300, goals: [{ metric: "MERCHANTS_JOINED", value: null, status: "NO_DATA" }] }] });
   });
 
   it("solo un admin ve y cambia el plan y los gastos", async () => {
     const { token: stranger } = await ctx.tokenFor();
-    const expense = { spentOn: "2026-12-01", category: "PRINT", amountMinor: 100, note: "QR" };
+    const expense = { spentOn: "2026-12-01", category: "PRINT", amountMinor: 100, note: "QR", paidBy: "INVESTOR" };
     expect((await call("GET", "/v1/admin/launch-plan", undefined, stranger)).statusCode).toBe(403);
     expect((await call("PUT", "/v1/admin/launch-plan", plan, stranger)).statusCode).toBe(403);
     expect((await call("POST", "/v1/admin/launch-expenses", expense, stranger)).statusCode).toBe(403);

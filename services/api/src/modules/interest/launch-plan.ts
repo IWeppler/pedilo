@@ -4,6 +4,7 @@ import {
   type GoalMetric,
   type LaunchPlan,
   OrderStatus,
+  type PaidBy,
   planTotals,
   scenarioResults,
 } from "@pedilo/domain";
@@ -36,7 +37,7 @@ export async function getLaunchPlan(db: Db) {
   ]);
   return {
     plan: row?.content ?? null,
-    expenses: expenses.map(({ id, spentOn, category, amountMinor, note }) => ({ id, spentOn, category, amountMinor, note })),
+    expenses: expenses.map(({ id, spentOn, category, amountMinor, note, paidBy }) => ({ id, spentOn, category, amountMinor, note, paidBy })),
   };
 }
 
@@ -49,7 +50,7 @@ export async function saveLaunchPlan(db: Db, content: LaunchPlan, actor: Actor):
 
 export async function addLaunchExpense(
   db: Db,
-  input: { spentOn: string; category: ExpenseCategory; amountMinor: number; note: string },
+  input: { spentOn: string; category: ExpenseCategory; amountMinor: number; note: string; paidBy: PaidBy },
   actor: Actor,
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
@@ -67,7 +68,7 @@ export async function deleteLaunchExpense(db: Db, id: string, actor: Actor): Pro
       action: "launch_expense.deleted",
       entityType: "launch_expense",
       entityId: id,
-      before: { spentOn: row.spentOn, category: row.category, amountMinor: row.amountMinor, note: row.note },
+      before: { spentOn: row.spentOn, category: row.category, amountMinor: row.amountMinor, note: row.note, paidBy: row.paidBy },
     });
   });
 }
@@ -113,7 +114,7 @@ export async function launchPlanReport(db: Db, now = new Date()) {
     const spent = (list: typeof expenses, promos: typeof sales) =>
       list.reduce((n, e) => n + e.amountMinor, 0) + promos.reduce((n, o) => n + o.promoMinor, 0);
     const acquisitionMinor = spent(
-      expenses.filter((e) => (e.category === "ADS" || e.category === "PRINT") && startOf(e.spentOn) < until),
+      expenses.filter((e) => ["CONTENT", "ADS", "PRINT"].includes(e.category) && startOf(e.spentOn) < until),
       sales.filter((o) => o.at < until),
     );
     const buyersSoFar = [...byBuyer.values()].filter((list) => list[0]!.at < until).length;
@@ -130,11 +131,15 @@ export async function launchPlanReport(db: Db, now = new Date()) {
       COST_PER_BUYER: () => (buyersSoFar ? acquisitionMinor / buyersSoFar : null),
       PAYING_MERCHANTS: () => new Set(payments.filter((p) => within(p.createdAt.getTime())).map((p) => p.merchantId)).size,
     };
+    const ownPromos = plan.ownCategories.includes("PROMOS");
+    const spentBy = (who: PaidBy) =>
+      started ? spent(expenses.filter((e) => e.paidBy === who && within(startOf(e.spentOn))), (who === "OWN") === ownPromos ? mine : []) : 0;
     return {
       ...stage,
       ...totals.stages[i]!,
       state: !started ? ("PLANNED" as const) : planned <= now.getTime() ? ("DONE" as const) : ("RUNNING" as const),
-      spentMinor: started ? spent(expenses.filter((e) => within(startOf(e.spentOn))), mine) : 0,
+      spentMinor: spentBy("INVESTOR"),
+      ownSpentMinor: spentBy("OWN"),
       incomeMinor: started
         ? mine.reduce((n, o) => n + o.feeMinor, 0) + payments.filter((p) => within(p.createdAt.getTime())).reduce((n, p) => n + p.amountMinor, 0)
         : 0,
@@ -147,6 +152,10 @@ export async function launchPlanReport(db: Db, now = new Date()) {
   return {
     totalMinor: totals.totalMinor,
     untilDecisionMinor: totals.untilDecisionMinor,
+    investedMinor: totals.investedMinor,
+    ownMinor: totals.ownMinor,
+    ownCategories: plan.ownCategories,
+    usdRateMinor: plan.usdRateMinor,
     decisionAfterStage: plan.decisionAfterStage,
     reserveMinor: plan.reserveMinor,
     stages,

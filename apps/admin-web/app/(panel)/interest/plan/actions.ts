@@ -1,6 +1,6 @@
 "use server";
 
-import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory, type LaunchPlan } from "@pedilo/domain";
+import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory, type LaunchPlan, PAID_BY_LABELS, type PaidBy } from "@pedilo/domain";
 import { errorToFormState, type FormState, formValues, optionalMoney } from "@pedilo/web-utils";
 import { revalidatePath } from "next/cache";
 
@@ -25,10 +25,11 @@ export async function addExpense(_prev: FormState, formData: FormData): Promise<
   if (!amountMinor || Number.isNaN(amountMinor)) return { values, fieldErrors: { amount: "Escribí el monto." } };
   if (!values.spentOn) return { values, fieldErrors: { spentOn: "Elegí la fecha." } };
   if (!(category in EXPENSE_CATEGORY_LABELS)) return { values, fieldErrors: { category: "Elegí en qué se gastó." } };
+  if (!((values.paidBy ?? "") in PAID_BY_LABELS)) return { values, fieldErrors: { paidBy: "Elegí quién lo pagó." } };
   try {
     await adminCall((api) =>
       api.POST("/v1/admin/launch-expenses", {
-        body: { spentOn: values.spentOn!, category: category as ExpenseCategory, amountMinor, note: (values.note ?? "").trim() },
+        body: { spentOn: values.spentOn!, category: category as ExpenseCategory, amountMinor, note: (values.note ?? "").trim(), paidBy: values.paidBy as PaidBy },
       }),
     );
   } catch (error) {

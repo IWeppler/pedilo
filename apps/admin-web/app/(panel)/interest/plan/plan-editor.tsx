@@ -11,7 +11,7 @@ import {
   planTotals,
 } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor } from "@pedilo/web-utils";
-import { type ReactNode, useId, useState, useTransition } from "react";
+import { createContext, type ReactNode, useContext, useId, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
@@ -32,12 +32,14 @@ const emptyStage = (): PlanStage => ({
   decision: "",
   chargesServiceFee: false,
   chargesSubscription: false,
-  amounts: { ADS: 0, PROMOS: 0, PRINT: 0, INFRA: 0, TAX: 0 },
+  amounts: { CONTENT: 0, ADS: 0, PROMOS: 0, PRINT: 0, INFRA: 0, TAX: 0 },
   goals: [],
 });
 const emptyPlan = (): LaunchPlan => ({
   stages: [emptyStage()],
   decisionAfterStage: 1,
+  ownCategories: [],
+  usdRateMinor: 170_000,
   reserveMinor: 0,
   fixedMonthlyMinor: 0,
   serviceFeeMinor: 30_000,
@@ -48,19 +50,26 @@ const emptyPlan = (): LaunchPlan => ({
   assumptions: [],
 });
 
+/** Los montos se guardan en pesos. En dólares, se convierten con el valor del plan. */
+const UsdRate = createContext<number | null>(null);
+
 const replaceAt = <T,>(list: T[], index: number, value: T) => list.map((item, i) => (i === index ? value : item));
 const without = <T,>(list: T[], index: number) => list.filter((_, i) => i !== index);
 
 export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
   const [plan, setPlan] = useState<LaunchPlan>(saved ?? emptyPlan);
+  const [inUsd, setInUsd] = useState(false);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ plan: LaunchPlan; error: string | null } | null>(null);
   const set = (change: Partial<LaunchPlan>) => setPlan((p) => ({ ...p, ...change }));
   const setStage = (i: number, change: Partial<PlanStage>) => setPlan((p) => ({ ...p, stages: replaceAt(p.stages, i, { ...p.stages[i]!, ...change }) }));
   const totals = planTotals(plan);
   const current = result?.plan === plan ? result : null;
+  const rate = inUsd && plan.usdRateMinor > 0 ? plan.usdRateMinor : null;
+  const money = (minor: number) => (rate ? `US$ ${Math.round(minor / rate).toLocaleString("es-AR")}` : formatARSWhole(minor));
 
   return (
+    <UsdRate value={rate}>
     <form
       className="grid gap-4"
       onSubmit={(event) => {
@@ -71,12 +80,40 @@ export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
         });
       }}
     >
+      <Card>
+        <CardContent className="grid gap-5">
+          <Row>
+            <div className="grid gap-1.5">
+              <Label htmlFor="currency">Ver y cargar los montos en</Label>
+              <NativeSelect id="currency" className="w-40" value={inUsd ? "USD" : "ARS"} onChange={(e) => setInUsd(e.target.value === "USD")}>
+                <option value="ARS">Pesos</option>
+                <option value="USD">Dólares</option>
+              </NativeSelect>
+            </div>
+            <Parsed label="Valor del dólar ($)" value={plan.usdRateMinor} onChange={(usdRateMinor) => set({ usdRateMinor })} show={minorToPesosInput} parse={parsePesosToMinor} />
+          </Row>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">Qué pagás vos y no se le pide al inversor</legend>
+            <Row>
+              {PLAN_CATEGORIES.map((c) => (
+                <Check
+                  key={c}
+                  label={PLAN_CATEGORY_LABELS[c]}
+                  checked={plan.ownCategories.includes(c)}
+                  onChange={(own) => set({ ownCategories: own ? [...plan.ownCategories, c] : plan.ownCategories.filter((x) => x !== c) })}
+                />
+              ))}
+            </Row>
+          </fieldset>
+        </CardContent>
+      </Card>
       {plan.stages.map((s, i) => (
         <Card key={i}>
           <CardHeader>
             <CardTitle>
-              Etapa {i + 1}, {formatARSWhole(totals.stages[i]!.budgetMinor)}
+              Etapa {i + 1}, se piden {money(totals.stages[i]!.budgetMinor)}
             </CardTitle>
+            {totals.stages[i]!.ownMinor > 0 && <p className="text-sm text-muted-foreground">Vos pagás {money(totals.stages[i]!.ownMinor)}.</p>}
           </CardHeader>
           <CardContent className="grid gap-5">
             <Row>
@@ -88,7 +125,7 @@ export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
             </Row>
             <Row>
               {PLAN_CATEGORIES.map((c) => (
-                <MoneyField key={c} label={`${PLAN_CATEGORY_LABELS[c]} ($)`} value={s.amounts[c]} onChange={(n) => setStage(i, { amounts: { ...s.amounts, [c]: n } })} />
+                <MoneyField key={c} label={`${PLAN_CATEGORY_LABELS[c]}`} value={s.amounts[c]} onChange={(n) => setStage(i, { amounts: { ...s.amounts, [c]: n } })} />
               ))}
             </Row>
             <Row>
@@ -115,16 +152,16 @@ export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Total {formatARSWhole(totals.totalMinor)}</CardTitle>
-          <p className="text-sm text-muted-foreground">Antes de decidir se gastan {formatARSWhole(totals.untilDecisionMinor)}.</p>
+          <CardTitle>Se piden {money(totals.totalMinor)} en total</CardTitle>
+          <p className="text-sm text-muted-foreground">Antes de decidir se gastan {money(totals.untilDecisionMinor)}. Vos pagás aparte {money(totals.ownMinor)}.</p>
         </CardHeader>
         <CardContent className="grid gap-5">
           <Row>
-            <MoneyField label="Reserva ($)" value={plan.reserveMinor} onChange={(reserveMinor) => set({ reserveMinor })} />
+            <MoneyField label="Reserva" value={plan.reserveMinor} onChange={(reserveMinor) => set({ reserveMinor })} />
             <NumberField label="Se decide después de la etapa" value={plan.decisionAfterStage} onChange={(n) => set({ decisionAfterStage: Math.round(n) })} />
-            <MoneyField label="Gastos fijos por mes ($)" value={plan.fixedMonthlyMinor} onChange={(fixedMonthlyMinor) => set({ fixedMonthlyMinor })} />
-            <MoneyField label="Tarifa por pedido ($)" value={plan.serviceFeeMinor} onChange={(serviceFeeMinor) => set({ serviceFeeMinor })} />
-            <MoneyField label="Cuota por comercio ($)" value={plan.subscriptionMinor} onChange={(subscriptionMinor) => set({ subscriptionMinor })} />
+            <MoneyField label="Gastos fijos por mes" value={plan.fixedMonthlyMinor} onChange={(fixedMonthlyMinor) => set({ fixedMonthlyMinor })} />
+            <MoneyField label="Tarifa por pedido" value={plan.serviceFeeMinor} onChange={(serviceFeeMinor) => set({ serviceFeeMinor })} />
+            <MoneyField label="Cuota por comercio" value={plan.subscriptionMinor} onChange={(subscriptionMinor) => set({ subscriptionMinor })} />
           </Row>
         </CardContent>
       </Card>
@@ -194,6 +231,7 @@ export function PlanEditor({ plan: saved }: { plan: LaunchPlan | null }) {
         </p>
       </div>
     </form>
+    </UsdRate>
   );
 }
 
@@ -205,7 +243,7 @@ function Goals({ stage, onChange }: { stage: PlanStage; onChange: (goals: PlanSt
       {stage.goals.map((g, i) => {
         const Field = g.metric === "COST_PER_BUYER" ? MoneyField : NumberField;
         const scale = g.metric === "REPEAT_RATE" ? 100 : 1;
-        const unit = g.metric === "COST_PER_BUYER" ? " ($)" : scale === 100 ? " (%)" : "";
+        const unit = scale === 100 ? " (%)" : "";
         return (
           <div key={g.metric} className="flex flex-wrap items-end gap-4">
             <p className="w-64 pb-2 text-sm">{GOAL_METRIC_LABELS[g.metric]}</p>
@@ -342,4 +380,18 @@ function Parsed({ label, value, onChange, show, parse }: FieldProps<number> & { 
 }
 
 const NumberField = (props: FieldProps<number>) => <Parsed {...props} show={(n) => String(n).replace(".", ",")} parse={(t) => Number(t.replace(",", "."))} />;
-const MoneyField = (props: FieldProps<number>) => <Parsed {...props} show={minorToPesosInput} parse={parsePesosToMinor} />;
+function MoneyField({ label, ...props }: FieldProps<number>) {
+  const rate = useContext(UsdRate);
+  if (!rate) return <Parsed label={`${label} ($)`} {...props} show={minorToPesosInput} parse={parsePesosToMinor} />;
+  return (
+    <Parsed
+      label={`${label} (US$)`}
+      {...props}
+      show={(n) => String(Math.round((n / rate) * 100) / 100).replace(".", ",")}
+      parse={(text) => {
+        const cents = parsePesosToMinor(text);
+        return cents === undefined ? undefined : Math.round((cents / 100) * rate);
+      }}
+    />
+  );
+}

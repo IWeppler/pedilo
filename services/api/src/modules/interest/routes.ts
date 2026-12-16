@@ -5,6 +5,8 @@ import {
   GOAL_METRIC_LABELS,
   INTEREST_CATEGORY_LABELS,
   INTEREST_STAGE_LABELS,
+  PAID_BY_LABELS,
+  PLAN_CATEGORY_LABELS,
   MERCHANT_DELIVERY_LABELS,
   ORDER_FREQUENCY_LABELS,
   VEHICLE_LABELS,
@@ -68,15 +70,20 @@ const planStage = {
   decision: paragraph,
   chargesServiceFee: z.boolean(),
   chargesSubscription: z.boolean(),
-  amounts: z.object({ ADS: money, PROMOS: money, PRINT: money, INFRA: money, TAX: money }),
+  amounts: z.object({ CONTENT: money, ADS: money, PROMOS: money, PRINT: money, INFRA: money, TAX: money }),
 };
 const goal = { metric: keysOf(GOAL_METRIC_LABELS), goal: z.number().min(0), alert: z.number().min(0) };
+const planBase = {
+  ownCategories: z.array(keysOf(PLAN_CATEGORY_LABELS)).max(6).describe("Lo que no se le pide al inversor"),
+  usdRateMinor: int.min(100).max(100_000_000).describe("Pesos por dólar, en centavos"),
+};
 const planTexts = {
   charges: z.array(z.object({ what: line, detail: paragraph })).max(10),
   pending: z.array(z.object({ title: line, detail: paragraph })).max(20),
   assumptions: z.array(paragraph).max(20),
 };
 const launchPlanSchema = z.object({
+  ...planBase,
   stages: z.array(z.object({ ...planStage, goals: z.array(z.object(goal)).max(7) })).min(1).max(6),
   decisionAfterStage: int.min(1).max(6),
   reserveMinor: money,
@@ -91,9 +98,13 @@ const expense = {
   category: keysOf(EXPENSE_CATEGORY_LABELS),
   amountMinor: int.min(1).max(1_000_000_000),
   note: line,
+  paidBy: keysOf(PAID_BY_LABELS),
 };
 const planReport = z.object({
-  totalMinor: int,
+  ...planBase,
+  totalMinor: int.describe("Lo que se pide, con la reserva"),
+  investedMinor: int.describe("Lo que se pide, sin la reserva"),
+  ownMinor: int,
   untilDecisionMinor: int.describe("Lo que se gasta antes de decidir si se sigue"),
   decisionAfterStage: int,
   reserveMinor: int,
@@ -101,14 +112,16 @@ const planReport = z.object({
     z.object({
       ...planStage,
       budgetMinor: int,
+      ownMinor: int,
       cumulativeMinor: int,
       state: z.enum(["PLANNED", "RUNNING", "DONE"]),
       spentMinor: int,
+      ownSpentMinor: int,
       incomeMinor: int,
       goals: z.array(z.object({ ...goal, value: z.number().nullable(), status: z.enum(["NO_DATA", "MET", "CLOSE", "ALERT"]) })),
     }),
   ),
-  scenarios: z.array(z.object({ name: z.string(), incomeMinor: int, monthlyMinor: int, recoveryMonths: int.nullable() })),
+  scenarios: z.array(z.object({ name: z.string(), incomeMinor: int, monthlyMinor: int, recoveryMonths: int.nullable(), recoveryAllMonths: int.nullable() })),
   ...planTexts,
 });
 

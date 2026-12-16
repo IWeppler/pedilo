@@ -79856,6 +79856,28 @@
                         {
                           "type": "object",
                           "properties": {
+                            "ownCategories": {
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "CONTENT",
+                                  "ADS",
+                                  "PROMOS",
+                                  "PRINT",
+                                  "INFRA",
+                                  "TAX"
+                                ]
+                              },
+                              "description": "Lo que no se le pide al inversor"
+                            },
+                            "usdRateMinor": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 100000000,
+                              "description": "Pesos por dólar, en centavos"
+                            },
                             "stages": {
                               "minItems": 1,
                               "maxItems": 6,
@@ -79922,6 +79944,11 @@
                                   "amounts": {
                                     "type": "object",
                                     "properties": {
+                                      "CONTENT": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 1000000000
+                                      },
                                       "ADS": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -79949,6 +79976,7 @@
                                       }
                                     },
                                     "required": [
+                                      "CONTENT",
                                       "ADS",
                                       "PROMOS",
                                       "PRINT",
@@ -80123,6 +80151,8 @@
                             }
                           },
                           "required": [
+                            "ownCategories",
+                            "usdRateMinor",
                             "stages",
                             "decisionAfterStage",
                             "reserveMinor",
@@ -80159,6 +80189,7 @@
                           "category": {
                             "type": "string",
                             "enum": [
+                              "CONTENT",
                               "ADS",
                               "PRINT",
                               "INFRA",
@@ -80174,6 +80205,13 @@
                           "note": {
                             "type": "string",
                             "maxLength": 200
+                          },
+                          "paidBy": {
+                            "type": "string",
+                            "enum": [
+                              "INVESTOR",
+                              "OWN"
+                            ]
                           }
                         },
                         "required": [
@@ -80181,7 +80219,8 @@
                           "spentOn",
                           "category",
                           "amountMinor",
-                          "note"
+                          "note",
+                          "paidBy"
                         ],
                         "additionalProperties": false
                       }
@@ -80414,6 +80453,28 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "ownCategories": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "CONTENT",
+                        "ADS",
+                        "PROMOS",
+                        "PRINT",
+                        "INFRA",
+                        "TAX"
+                      ]
+                    },
+                    "description": "Lo que no se le pide al inversor"
+                  },
+                  "usdRateMinor": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 100000000,
+                    "description": "Pesos por dólar, en centavos"
+                  },
                   "stages": {
                     "minItems": 1,
                     "maxItems": 6,
@@ -80480,6 +80541,11 @@
                         "amounts": {
                           "type": "object",
                           "properties": {
+                            "CONTENT": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
                             "ADS": {
                               "type": "integer",
                               "minimum": 0,
@@ -80507,6 +80573,7 @@
                             }
                           },
                           "required": [
+                            "CONTENT",
                             "ADS",
                             "PROMOS",
                             "PRINT",
@@ -80675,6 +80742,8 @@
                   }
                 },
                 "required": [
+                  "ownCategories",
+                  "usdRateMinor",
                   "stages",
                   "decisionAfterStage",
                   "reserveMinor",
@@ -80927,6 +80996,7 @@
                   "category": {
                     "type": "string",
                     "enum": [
+                      "CONTENT",
                       "ADS",
                       "PRINT",
                       "INFRA",
@@ -80942,13 +81012,21 @@
                   "note": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "paidBy": {
+                    "type": "string",
+                    "enum": [
+                      "INVESTOR",
+                      "OWN"
+                    ]
                   }
                 },
                 "required": [
                   "spentOn",
                   "category",
                   "amountMinor",
-                  "note"
+                  "note",
+                  "paidBy"
                 ]
               }
             }
@@ -81460,7 +81538,41 @@
                         {
                           "type": "object",
                           "properties": {
+                            "ownCategories": {
+                              "maxItems": 6,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "CONTENT",
+                                  "ADS",
+                                  "PROMOS",
+                                  "PRINT",
+                                  "INFRA",
+                                  "TAX"
+                                ]
+                              },
+                              "description": "Lo que no se le pide al inversor"
+                            },
+                            "usdRateMinor": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 100000000,
+                              "description": "Pesos por dólar, en centavos"
+                            },
                             "totalMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Lo que se pide, con la reserva"
+                            },
+                            "investedMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Lo que se pide, sin la reserva"
+                            },
+                            "ownMinor": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
@@ -81545,6 +81657,11 @@
                                   "amounts": {
                                     "type": "object",
                                     "properties": {
+                                      "CONTENT": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 1000000000
+                                      },
                                       "ADS": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -81572,6 +81689,7 @@
                                       }
                                     },
                                     "required": [
+                                      "CONTENT",
                                       "ADS",
                                       "PROMOS",
                                       "PRINT",
@@ -81581,6 +81699,11 @@
                                     "additionalProperties": false
                                   },
                                   "budgetMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "ownMinor": {
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
@@ -81599,6 +81722,11 @@
                                     ]
                                   },
                                   "spentMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "ownSpentMinor": {
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
@@ -81673,9 +81801,11 @@
                                   "chargesSubscription",
                                   "amounts",
                                   "budgetMinor",
+                                  "ownMinor",
                                   "cumulativeMinor",
                                   "state",
                                   "spentMinor",
+                                  "ownSpentMinor",
                                   "incomeMinor",
                                   "goals"
                                 ],
@@ -81711,13 +81841,26 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "recoveryAllMonths": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
                                   "name",
                                   "incomeMinor",
                                   "monthlyMinor",
-                                  "recoveryMonths"
+                                  "recoveryMonths",
+                                  "recoveryAllMonths"
                                 ],
                                 "additionalProperties": false
                               }
@@ -81776,7 +81919,11 @@
                             }
                           },
                           "required": [
+                            "ownCategories",
+                            "usdRateMinor",
                             "totalMinor",
+                            "investedMinor",
+                            "ownMinor",
                             "untilDecisionMinor",
                             "decisionAfterStage",
                             "reserveMinor",

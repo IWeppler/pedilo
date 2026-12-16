@@ -519,6 +519,13 @@
       "when": 1797436696432,
       "tag": "0073_plan_de_inversion",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797438523769,
+      "tag": "0074_quien_paga_los_gastos",
+      "breakpoints": true
     }
   ]
 }

@@ -592,6 +592,16 @@ img {
 .report-table :is(th, td):last-child {
   padding-right: 0;
 }
+.report-table .subtotal > * {
+  font-weight: 700;
+  background: var(--mint);
+}
+.report-table .subtotal th {
+  padding-left: 8px;
+}
+.currency {
+  margin-block: 16px 8px;
+}
 .plan-stage {
   margin-top: 40px;
 }

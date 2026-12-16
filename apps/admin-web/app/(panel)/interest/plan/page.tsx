@@ -32,7 +32,7 @@ async function Plan() {
         <CardHeader>
           <CardTitle>Gastos hechos</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Van {formatARSWhole(expenses.reduce((n, e) => n + e.amountMinor, 0))}. Los cupones no se anotan: se suman solos desde los pedidos.
+            Van {formatARSWhole(expenses.reduce((n, e) => n + e.amountMinor, 0))}. Las promociones no se anotan: se suman solas desde los pedidos.
           </p>
         </CardHeader>
         <CardContent>

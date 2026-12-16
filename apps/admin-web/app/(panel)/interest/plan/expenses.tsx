@@ -1,7 +1,7 @@
 "use client";
 
 import type { LaunchPlanAdmin } from "@pedilo/api-client";
-import { EXPENSE_CATEGORY_LABELS, formatARSWhole } from "@pedilo/domain";
+import { EXPENSE_CATEGORY_LABELS, formatARSWhole, PAID_BY_LABELS } from "@pedilo/domain";
 import { formKey, type FormState, initialFormState } from "@pedilo/web-utils";
 import { useActionState, useState, useTransition } from "react";
 
@@ -28,6 +28,15 @@ export function Expenses({ expenses }: { expenses: Expense[] }) {
         <FormField id="category" label="En qué" error={err.category}>
           <NativeSelect id="category" name="category" defaultValue={v?.category ?? "ADS"}>
             {Object.entries(EXPENSE_CATEGORY_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </FormField>
+        <FormField id="paidBy" label="Quién lo pagó" error={err.paidBy}>
+          <NativeSelect id="paidBy" name="paidBy" defaultValue={v?.paidBy ?? "INVESTOR"}>
+            {Object.entries(PAID_BY_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -69,6 +78,7 @@ function ExpenseRow({ expense: e }: { expense: Expense }) {
         {EXPENSE_CATEGORY_LABELS[e.category]}
         {e.note && <span className="text-muted-foreground">: {e.note}</span>}
       </span>
+      <span className="text-muted-foreground">Pagó: {PAID_BY_LABELS[e.paidBy].toLowerCase()}</span>
       <span className="font-medium tabular-nums">{formatARSWhole(e.amountMinor)}</span>
       {confirming ? (
         <span className="flex gap-2">
