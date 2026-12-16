@@ -526,6 +526,13 @@
       "when": 1797438523769,
       "tag": "0074_quien_paga_los_gastos",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797439250188,
+      "tag": "0075_cuestionarios",
+      "breakpoints": true
     }
   ]
 }

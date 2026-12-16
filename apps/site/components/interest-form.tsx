@@ -11,13 +11,14 @@ import {
   WEEKLY_ORDERS_LABELS,
   WOULD_USE_LABELS,
 } from "@pedilo/domain";
-import { createContext, type InputHTMLAttributes, type SubmitEvent, useContext, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { LAUNCH_CITY, PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, readForm, sendInterest, visitSource } from "@/lib/interest";
 
+import { Choices, Errors, Field, Trap } from "./form-fields";
+
 const SUBMIT: Record<InterestAudience, string> = { CUSTOMER: "Avisame", MERCHANT: "Sumar mi comercio", COURIER: "Anotarme" };
-const Errors = createContext<FieldErrors>({});
 
 export function InterestForm({ audience }: { audience: InterestAudience }) {
   const done = useRef<HTMLHeadingElement>(null);
@@ -104,13 +105,7 @@ export function InterestForm({ audience }: { audience: InterestAudience }) {
           <Field name="contact" label="Tu celular" hint="Con característica, sin 0 ni 15" type="tel" autoComplete="tel" maxLength={30} />
         )}
 
-        {/* Para bots: una persona no lo ve ni llega con el teclado. */}
-        <div className="trap" aria-hidden>
-          <label>
-            No completar
-            <input name="trap" tabIndex={-1} autoComplete="off" />
-          </label>
-        </div>
+        <Trap />
 
         <label className="check">
           <input type="checkbox" name="promoOptIn" />
@@ -147,59 +142,4 @@ function thanks(body: InterestBody): string {
   return body.audience === "MERCHANT"
     ? "Te llamamos para mostrarte el panel y responder tus dudas."
     : "Te escribimos antes de abrir para terminar tu registro.";
-}
-
-function FieldError({ name }: { name: string }) {
-  const message = useContext(Errors)[name];
-  if (!message) return null;
-  return (
-    <p className="error" id={`${name}-error`}>
-      {message}
-    </p>
-  );
-}
-
-function Field({ name, label, hint, ...input }: { name: string; label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
-  const invalid = name in useContext(Errors);
-  const describedBy = [hint && `${name}-hint`, invalid && `${name}-error`].filter(Boolean).join(" ") || undefined;
-  return (
-    <div className="field">
-      <label htmlFor={name}>{label}</label>
-      {hint && (
-        <p className="hint" id={`${name}-hint`}>
-          {hint}
-        </p>
-      )}
-      <input id={name} name={name} aria-invalid={invalid || undefined} aria-describedby={describedBy} {...input} />
-      <FieldError name={name} />
-    </div>
-  );
-}
-
-interface ChoicesProps {
-  name: string;
-  legend: string;
-  hint?: string;
-  options: Record<string, string>;
-  multiple?: boolean;
-  onPick?: (value: string) => void;
-}
-
-function Choices({ name, legend, hint, options, multiple, onPick }: ChoicesProps) {
-  const invalid = name in useContext(Errors);
-  return (
-    <fieldset className="field" aria-describedby={invalid ? `${name}-error` : undefined}>
-      <legend>{legend}</legend>
-      {hint && <p className="hint">{hint}</p>}
-      <div className="choices">
-        {Object.entries(options).map(([value, label]) => (
-          <label key={value}>
-            <input type={multiple ? "checkbox" : "radio"} name={name} value={value} onChange={onPick && (() => onPick(value))} />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
-      <FieldError name={name} />
-    </fieldset>
-  );
 }

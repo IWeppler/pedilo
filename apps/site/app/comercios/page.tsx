@@ -1,3 +1,4 @@
+import { SERVICE_FEE_TEXT, SUBSCRIPTION_TEXT } from "@pedilo/domain";
 import type { Metadata } from "next";
 
 import { AudiencePage } from "@/components/audience-page";
@@ -16,6 +17,7 @@ export default function MerchantsPage() {
       cta="Sumar mi comercio"
       factsTitle="Cómo trabajás con Voyya"
       facts={[
+        ["Cuánto cuesta", `${SUBSCRIPTION_TEXT} por mes, sin comisión por pedido. El primer mes es gratis. El cliente paga ${SERVICE_FEE_TEXT} de tarifa de servicio en cada pedido, además del envío.`],
         ["La venta la cobrás vos", "El cliente te paga directo, por Mercado Pago, en efectivo o por transferencia."],
         ["Vos decidís qué entra", "Aceptás cada pedido. Si la cocina no da abasto, pausás el local o avisás que hay demora."],
         ["Repartís a tu manera", "Con tu propio repartidor, con los de Voyya o solo con retiro en el local."],

@@ -8,6 +8,8 @@ import type {
   MerchantDelivery,
   OrderFrequency,
   PaidBy,
+  SurveyAudience,
+  SurveyRecord,
   Vehicle,
   WeeklyOrders,
   WouldUse,
@@ -67,6 +69,27 @@ export const interestSignups = pgTable(
 );
 
 export type InterestSignupRow = typeof interestSignups.$inferSelect;
+
+/**
+ * Cuestionarios contestados (ADR 0089). Sin contacto son anónimos; con contacto van unidos a la
+ * persona, cuentan una sola vez y se borran con ella.
+ */
+export const surveyResponses = pgTable(
+  "survey_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    audience: text("audience").$type<SurveyAudience>().notNull(),
+    signupId: uuid("signup_id").references(() => interestSignups.id, { onDelete: "cascade" }),
+    answers: jsonb("answers").$type<SurveyRecord>().notNull(),
+    source: text("source"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("survey_responses_signup_unique").on(t.signupId),
+    index("survey_responses_audience_idx").on(t.audience, t.createdAt),
+    check("survey_responses_audience_check", sql`${t.audience} IN ('CUSTOMER', 'MERCHANT')`),
+  ],
+).enableRLS();
 
 /**
  * Links privados al informe para patrocinadores (ADR 0087). Se guarda solo el hash del token: el

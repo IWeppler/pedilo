@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { CampaignLink } from "./campaign-link";
 import { DeleteSignup } from "./delete-signup";
 import { StageSelect } from "./stage-select";
+import { SurveyAnswers } from "./survey-answers";
 
 const AUDIENCE_LABEL: Record<InterestAudience, string> = { CUSTOMER: "Clientes", MERCHANT: "Comercios", COURIER: "Repartidores" };
 
@@ -60,9 +61,14 @@ async function Interest({ searchParams }: { searchParams: PageProps<"/interest">
         title="Interesados"
         description="Lo que la gente dijo en los formularios de la web. Es interés declarado: no son pedidos ni altas."
       />
-      <Link href="/interest/sponsors" className="w-fit text-sm underline underline-offset-4">
-        Informe para patrocinadores
-      </Link>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <Link href="/interest/surveys" className="underline underline-offset-4">
+          Resultados de los cuestionarios
+        </Link>
+        <Link href="/interest/sponsors" className="underline underline-offset-4">
+          Informe para patrocinadores
+        </Link>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Weeks weeks={report.weeks} />
         <Card>
@@ -130,6 +136,7 @@ async function Interest({ searchParams }: { searchParams: PageProps<"/interest">
                   {item.city}, {formatDateTime(item.createdAt)}
                   {item.promoOptIn ? ". Acepta novedades y promociones" : ""}
                 </p>
+                {item.survey && item.audience !== "COURIER" && <SurveyAnswers audience={item.audience} answers={item.survey} />}
               </div>
               <div className="flex flex-wrap items-center gap-4">
                 <StageSelect id={item.id} name={item.name} stage={item.stage} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError, createApiClient, type SponsorReport as Report, unwrap } from "@pedilo/api-client";
-import { INTEREST_CATEGORY_LABELS, WOULD_USE_LABELS } from "@pedilo/domain";
+import { formatARSWhole, INTEREST_CATEGORY_LABELS, type SurveyAudience, surveyQuestions, WOULD_USE_LABELS } from "@pedilo/domain";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { API_URL, LAUNCH_CITY } from "@/lib/config";
@@ -100,6 +100,9 @@ function Content({ report: { label, generatedAt, plan, declared, actual } }: { r
         </div>
       </section>
 
+      <Survey audience="CUSTOMER" title="Cómo piden los clientes" totals={declared.surveys.CUSTOMER} keys={["orders30d", "problems", "nextOrder"]} />
+      <Survey audience="MERCHANT" title="Cómo venden los comercios" totals={declared.surveys.MERCHANT} keys={["menuPlace", "lostReasons", "value", "price"]} />
+
       <section>
         <h2>Cuánto avanzamos</h2>
         <div className="report-grid">
@@ -129,6 +132,34 @@ function Content({ report: { label, generatedAt, plan, declared, actual } }: { r
 }
 
 type Row = [label: string, count: number];
+
+function Survey({ audience, title, totals, keys }: { audience: SurveyAudience; title: string; totals: Report["declared"]["surveys"][SurveyAudience]; keys: string[] }) {
+  if (!totals) return null;
+  const questions = surveyQuestions(audience);
+  return (
+    <section>
+      <h2>{title}</h2>
+      <p className="small">
+        {plural(totals.total, "respuesta", "respuestas")} al cuestionario. Quien no dejó sus datos puede haber contestado más de una vez.
+      </p>
+      {totals.lostPerMonthMinor !== null && (
+        <p className="report-key">
+          A {number.format(totals.merchantsLosing)} de {number.format(totals.total)} se les caen pedidos. La mitad de ellos calcula que deja de vender{" "}
+          {formatARSWhole(totals.lostPerMonthMinor).replace(/\s/g, "")} o más por mes.
+        </p>
+      )}
+      <div className="report-grid">
+        {keys.map((key) => {
+          const q = questions.find((x) => x.key === key);
+          const result = totals.questions.find((x) => x.key === key);
+          if (q?.type !== "choice" || !result) return null;
+          const rows = result.counts.map((c): Row => [q.options[c.option] ?? c.option, c.count]);
+          return <Bars key={key} title={q.title ?? q.label} {...(q.max > 1 && { note: "Podían elegir más de una." })} rows={rows} of={result.answered} />;
+        })}
+      </div>
+    </section>
+  );
+}
 
 function Block({ title, note, wide, children }: { title: string; note?: string; wide?: boolean; children: ReactNode }) {
   return (

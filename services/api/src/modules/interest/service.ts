@@ -12,10 +12,10 @@ import {
 } from "@pedilo/domain";
 import { and, count, desc, eq } from "drizzle-orm";
 
-import type { Db } from "../../db/client";
+import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
-import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers } from "./schema";
+import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers, surveyResponses } from "./schema";
 
 export type InterestInput = {
   name: string;
@@ -32,7 +32,15 @@ export type InterestInput = {
 );
 
 export async function saveInterest(db: Db, input: InterestInput, now = new Date()): Promise<void> {
-  if (input.trap) return;
+  if (!input.trap) await upsertSignup(db, input, { now });
+}
+
+/** `keepAnswers`: si ya estaba anotada, no toca lo que contestó en el formulario corto. */
+export async function upsertSignup(
+  db: DbOrTx,
+  input: Omit<InterestInput, "trap" | "audience" | "answers"> & { audience: InterestAudience; answers: InterestSignupRow["answers"] },
+  { keepAnswers = false, now }: { keepAnswers?: boolean; now: Date },
+): Promise<string> {
   const contact = parseContact(input.contact);
   // A un comercio o un repartidor se lo llama: hace falta el celular.
   if (!contact || (input.audience !== "CUSTOMER" && !contact.phone)) {
@@ -48,14 +56,15 @@ export async function saveInterest(db: Db, input: InterestInput, now = new Date(
     ...contact,
     city: input.city,
     cityKey: cityKey(input.city),
-    answers: input.answers,
     promoOptInAt: input.promoOptIn ? now : null,
   };
   // Si vuelve a completarlo vale lo último, salvo el origen: cuenta el que la trajo.
-  await db
+  const [row] = await db
     .insert(interestSignups)
-    .values({ ...values, audience: input.audience, contactKey: contact.phone ?? contact.email, source: cleanSource(input.source) })
-    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, updatedAt: now } });
+    .values({ ...values, answers: input.answers, audience: input.audience, contactKey: contact.phone ?? contact.email, source: cleanSource(input.source) })
+    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, ...(!keepAnswers && { answers: input.answers }), updatedAt: now } })
+    .returning({ id: interestSignups.id });
+  return row!.id;
 }
 
 export const INTEREST_PAGE_SIZE = 50;
@@ -127,8 +136,9 @@ export async function interestReport(
   const [summary, items, [filtered]] = await Promise.all([
     interestSummary(db),
     db
-      .select()
+      .select({ signup: interestSignups, survey: surveyResponses.answers })
       .from(interestSignups)
+      .leftJoin(surveyResponses, eq(surveyResponses.signupId, interestSignups.id))
       .where(where)
       .orderBy(desc(interestSignups.createdAt), desc(interestSignups.id))
       .limit(INTEREST_PAGE_SIZE)
@@ -141,7 +151,7 @@ export async function interestReport(
     total: filtered?.n ?? 0,
     page,
     pageSize: INTEREST_PAGE_SIZE,
-    items: items.map(toDto),
+    items: items.map(({ signup, survey }) => ({ ...toDto(signup), survey })),
   };
 }
 

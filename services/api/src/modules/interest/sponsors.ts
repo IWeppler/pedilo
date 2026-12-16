@@ -10,6 +10,7 @@ import { orders } from "../orders/schema";
 import { launchPlanReport } from "./launch-plan";
 import { sponsorLinks } from "./schema";
 import { interestSummary } from "./service";
+import { surveyTotals } from "./surveys";
 
 /** Informe para patrocinadores (ADR 0087): un link privado con totales, nunca con datos de personas. */
 
@@ -76,6 +77,8 @@ export async function sponsorReport(db: Db, token: string, now = new Date()) {
     .returning();
   if (!link) throw notFound("Informe");
   const { totals, stages, weeks, wouldUse, categories, merchantCategories, cities } = await interestSummary(db, now);
+  const [customerSurvey, merchantSurvey] = await Promise.all([surveyTotals(db, "CUSTOMER"), surveyTotals(db, "MERCHANT")]);
+  const enough = ({ totals: t }: typeof customerSurvey) => (t.total >= MIN_GROUP ? t : null);
   const shown = cities.filter((c) => c.count >= MIN_GROUP);
   const progress = (audience: InterestAudience) => {
     const from = (...list: InterestStage[]) => list.reduce((n, s) => n + stages[audience][s], 0);
@@ -98,6 +101,7 @@ export async function sponsorReport(db: Db, token: string, now = new Date()) {
       merchantCategories,
       cities: shown,
       otherCities: cities.reduce((n, c) => n + c.count, 0) - shown.reduce((n, c) => n + c.count, 0),
+      surveys: { CUSTOMER: enough(customerSurvey), MERCHANT: enough(merchantSurvey) },
       progress: { MERCHANT: progress("MERCHANT"), COURIER: progress("COURIER") },
     },
     actual: link.ordersSince ? await actualUse(db, link.ordersSince, now) : null,

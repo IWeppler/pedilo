@@ -22,6 +22,7 @@ import { authOf, requireAdmin } from "../identity/auth-plugin";
 import { deleteInterest, interestReport, saveInterest, setInterestStage } from "./service";
 import { addLaunchExpense, deleteLaunchExpense, getLaunchPlan, saveLaunchPlan } from "./launch-plan";
 import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
+import { saveSurvey, surveyReport } from "./surveys";
 
 const security = [{ bearerAuth: [] }];
 const keysOf = <K extends string>(labels: Record<K, string>) => z.enum(Object.keys(labels) as [K, ...K[]]);
@@ -54,6 +55,17 @@ const summary = {
   categories: categoryCounts.describe("Qué pedirían los clientes"),
   merchantCategories: categoryCounts.describe("Rubros de los comercios anotados"),
   cities: z.array(z.object({ city: z.string(), count: int })),
+};
+
+const surveyAudience = z.enum(["CUSTOMER", "MERCHANT"]);
+/** La forma fina la valida el dominio, con las mismas preguntas que muestra la web. */
+const surveyAnswers = z.record(z.string().max(40), z.union([z.string().max(400), z.array(z.string().max(40)).max(10), z.number()]));
+const surveyTotalsSchema = {
+  total: int,
+  questions: z.array(z.object({ key: z.string(), answered: int, counts: z.array(z.object({ option: z.string(), count: int })) })),
+  merchantsLosing: int.describe("Comercios que dijeron que se les caen pedidos"),
+  lostPerMonthMinor: int.nullable().describe("Lo que deja de vender por mes el comercio del medio, según sus números"),
+  ordersNeeded: int.nullable().describe("Pedidos nuevos por mes que pide el comercio del medio"),
 };
 
 const money = int.min(0).max(1_000_000_000);
@@ -158,6 +170,52 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
   );
 
+  app.post(
+    "/public/surveys",
+    {
+      config: { rateLimit: { max: 20, timeWindow: "10 minutes" } },
+      schema: {
+        tags: ["interest"],
+        summary: "Contestar un cuestionario",
+        description: "El contacto es opcional, salvo para un comercio que elige un próximo paso. 400 INVALID_ANSWERS o INVALID_CONTACT.",
+        body: z.object({
+          audience: surveyAudience,
+          answers: surveyAnswers,
+          contact: z.object({ name: common.name, contact: common.contact, city: common.city, promoOptIn: common.promoOptIn }).nullish(),
+          source: common.source,
+          trap: common.trap,
+        }),
+        response: { 201: z.object({ ok: z.literal(true) }), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await saveSurvey(db, request.body);
+      return reply.code(201).send({ ok: true as const });
+    },
+  );
+
+  app.get(
+    "/admin/surveys",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Resultados de un cuestionario",
+        security,
+        querystring: z.object({ audience: surveyAudience }),
+        response: {
+          200: z.object({
+            ...surveyTotalsSchema,
+            requestedMerchants: z.array(z.object({ name: z.string(), count: int })),
+            comments: z.array(z.object({ question: z.enum(["dependsOn", "doubts"]), text: z.string(), businessName: z.string().nullable(), createdAt: z.string() })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => surveyReport(db, request.query.audience),
+  );
+
   app.get(
     "/admin/interest",
     {
@@ -186,6 +244,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 source: z.string().nullable(),
                 stage,
                 answers: z.union([customerAnswers, merchantAnswers, courierAnswers]),
+                survey: surveyAnswers.nullable().describe("Lo que contestó en el cuestionario"),
                 promoOptIn: z.boolean(),
                 createdAt: z.string(),
               }),
@@ -372,6 +431,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
             declared: z.object({
               ...summary,
               otherCities: int.describe("Respuestas de localidades con menos de 5"),
+              surveys: z.object({ CUSTOMER: z.object(surveyTotalsSchema).nullable(), MERCHANT: z.object(surveyTotalsSchema).nullable() }).describe("Null con menos de 5 respuestas"),
               progress: z.object({ MERCHANT: progress, COURIER: progress }),
             }),
             actual: z

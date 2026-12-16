@@ -113,6 +113,8 @@ export type PricingVersionDoc = MerchantBilling["pricing"];
 export type PlanCode = MerchantBilling["plan"]["code"];
 /** Lo pendiente de pago y la mora del comercio (ADR 0068). */
 export type InterestBody = JsonOf<NonNullable<paths["/v1/public/interest"]["post"]["requestBody"]>>;
+export type SurveyBody = JsonOf<NonNullable<paths["/v1/public/surveys"]["post"]["requestBody"]>>;
+export type SurveyReport = JsonOf<paths["/v1/admin/surveys"]["get"]["responses"][200]>;
 export type InterestReport = JsonOf<paths["/v1/admin/interest"]["get"]["responses"][200]>;
 export type SponsorReport = JsonOf<paths["/v1/public/sponsor-report"]["get"]["responses"][200]>;
 export type SponsorLink = JsonOf<paths["/v1/admin/sponsor-links"]["get"]["responses"][200]>[number];
