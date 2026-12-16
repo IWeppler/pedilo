@@ -439,6 +439,75 @@ img {
   outline: none;
 }
 
+/* 404: el número gigante, tono sobre tono, y la frase que lo cruza. */
+.lost {
+  position: relative;
+  display: grid;
+  grid-template: 1fr auto / minmax(0, 1fr);
+  overflow: hidden;
+  min-height: max(480px, calc(100svh - 64px));
+  padding-top: calc(var(--stripe) * 1.25);
+  background: var(--aqua);
+}
+.lost-digits {
+  position: absolute;
+  inset: calc(var(--stripe) * 0.75) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vw;
+}
+.lost-digits svg {
+  flex: none;
+  width: 37vw;
+  overflow: visible;
+  fill: #17b99b;
+}
+.lost-line {
+  position: relative;
+  align-self: center;
+  max-width: none;
+  font-size: clamp(1.9rem, 3.4vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.lost-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.lost-run {
+  display: flex;
+  width: max-content;
+  animation: lost-run 70s linear infinite;
+}
+.lost-run:hover {
+  animation-play-state: paused;
+}
+.lost-run span {
+  padding-right: 1.1em;
+  white-space: nowrap;
+}
+@keyframes lost-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.lost-help {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-block: 24px 36px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
 .footer {
   background: var(--petrol);
   color: var(--paper);
@@ -492,6 +561,35 @@ img {
     width: 100%;
   }
 }
+/* En el celular los números van uno abajo del otro y la frase queda quieta. */
+@media (max-width: 800px) {
+  .lost-digits {
+    flex-direction: column;
+    gap: 3vw;
+  }
+  .lost-digits svg {
+    width: 74vw;
+  }
+  .lost-text {
+    position: static;
+    display: block;
+    width: min(100% - 40px, 14ch);
+    height: auto;
+    margin-inline: auto;
+    clip-path: none;
+    text-align: center;
+  }
+  .lost-run {
+    display: none;
+  }
+  .lost-help {
+    flex-direction: column;
+    text-align: center;
+  }
+  .lost-help .button {
+    width: min(100%, 420px);
+  }
+}
 @media (max-width: 420px) {
   .fascia nav a {
     font-size: 0.95rem;
@@ -500,11 +598,26 @@ img {
     font-size: 1.4rem;
   }
 }
+@media (max-width: 350px) {
+  .fascia nav {
+    gap: 10px;
+  }
+  .fascia nav a {
+    font-size: 0.875rem;
+  }
+  .logo {
+    gap: 4px;
+    font-size: 1.25rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .button {
     transition: none;
+  }
+  .lost-run {
+    animation: none;
   }
 }
