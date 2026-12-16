@@ -70,6 +70,18 @@ export function createPhotonPlaces(baseUrl: string): PlacesProvider {
     async details(placeId) {
       return decodePlaceId(placeId);
     },
+
+    async locateCity(name, province) {
+      const features = await search(`${name}, ${province}`, ["city"], null);
+      const city = features.find(
+        (f) =>
+          f.properties.countrycode === "AR" &&
+          normalize(f.properties.name ?? "") === normalize(name) &&
+          normalize(f.properties.state ?? "") === normalize(province),
+      );
+      const [lng, lat] = city?.geometry?.coordinates ?? [];
+      return typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
+    },
   };
 }
 

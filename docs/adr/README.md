@@ -72,6 +72,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0078](0078-ubicacion-sin-permiso-permanente-y-privacidad.md) | Ubicación del repartidor sin «todo el tiempo» y política de privacidad pública | Aceptada |
 | [0079](0079-panel-agil-y-cortes-de-conexion.md) | Panel ágil: cambios al instante, cortes de conexión y región São Paulo | Aceptada |
 | [0080](0080-tablero-compacto-y-controles-tactiles.md) | Tablero compacto, controles táctiles y menos consultas | Aceptada |
+| [0081](0081-ubicacion-del-local-en-un-mapa.md) | Ubicación del local en un mapa | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

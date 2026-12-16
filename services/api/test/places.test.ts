@@ -6,7 +6,7 @@ import { PlacesError, type PlacesProvider } from "../src/modules/places/client";
 import { createPhotonPlaces, decodePlaceId } from "../src/modules/places/photon";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
-const calls = { autocomplete: [] as Array<{ input: string; center: unknown }>, details: 0 };
+const calls = { autocomplete: [] as Array<{ input: string; center: unknown }>, details: 0, cities: [] as string[] };
 let failNext = false;
 const fake: PlacesProvider = {
   async autocomplete(input, { center }) {
@@ -16,6 +16,11 @@ const fake: PlacesProvider = {
       throw new PlacesError("caído");
     }
     return [{ placeId: "p-1", main: "San Martín 123", secondary: "Tostado, Santa Fe" }];
+  },
+  async locateCity(name, province) {
+    calls.cities.push(`${name}, ${province}`);
+    if (name === "Villa Minetti") throw new PlacesError("caído");
+    return { lat: -28.95, lng: -62.12 };
   },
   async details(placeId) {
     calls.details++;
@@ -67,6 +72,29 @@ describe("autocompletado de direcciones", () => {
   it("sin ciudad (o sin sucursales con ubicación) busca en todo el país", async () => {
     await get(`/v1/places/autocomplete?q=Belgrano&session=${session}`);
     expect(calls.autocomplete.at(-1)).toEqual({ input: "Belgrano", center: null });
+  });
+
+  it("devuelve el centro de la ciudad, para abrir el mapa ahí si no aparece la dirección", async () => {
+    const res = await get(`/v1/places/autocomplete?q=San%20Mart&citySlug=tostado&session=${session}`);
+    expect(res.json().center).toEqual({ lat: -29.2, lng: -61.8 });
+    expect((await get(`/v1/places/autocomplete?q=Belgrano&session=${session}`)).json().center).toBeNull();
+  });
+
+  it("primer comercio de una ciudad: ubica la ciudad en el mapa en vez de buscar en todo el país", async () => {
+    const admin = await ctx.adminToken();
+    const city = (name: string) =>
+      ctx.app.inject({ method: "POST", url: "/v1/admin/cities", headers: bearer(admin), payload: { name, province: "Santa Fe" } });
+    const slug = (await city("Gato Colorado")).json().slug;
+    const res = await get(`/v1/places/autocomplete?q=Mitre&citySlug=${slug}&session=${session}`);
+    expect(calls.cities).toEqual(["Gato Colorado, Santa Fe"]);
+    expect(calls.autocomplete.at(-1)).toEqual({ input: "Mitre", center: { lat: -28.95, lng: -62.12 } });
+    expect(res.json().center).toEqual({ lat: -28.95, lng: -62.12 });
+
+    // Si no se puede ubicar la ciudad, la búsqueda sigue como antes.
+    const other = (await city("Villa Minetti")).json().slug;
+    const fallback = await get(`/v1/places/autocomplete?q=Mitre&citySlug=${other}&session=${session}`);
+    expect(fallback.statusCode).toBe(200);
+    expect(fallback.json().center).toBeNull();
   });
 
   it("el detalle trae calle, número y ubicación; sin altura lo avisa", async () => {
@@ -162,6 +190,25 @@ describe("cliente de OpenStreetMap (Photon)", () => {
     expect(decodePlaceId("otro")).toBeNull();
     expect(decodePlaceId("osm.no-es-json")).toBeNull();
     expect(decodePlaceId(`osm.${Buffer.from(JSON.stringify(["X", true, true, 200, 0])).toString("base64url")}`)).toBeNull();
+  });
+
+  it("ubica una ciudad por nombre, solo si es de esa provincia", async () => {
+    let url = "";
+    vi.stubGlobal("fetch", async (u: string) => {
+      url = u;
+      return new Response(
+        JSON.stringify({
+          features: [
+            feature({ type: "city", name: "San Cristóbal", state: "Táchira", countrycode: "VE" }, 7.77, -72.22),
+            feature({ type: "city", name: "San Cristóbal", state: "Santa Fe" }, -30.31, -61.24),
+          ],
+        }),
+      );
+    });
+    const photon = createPhotonPlaces("https://photon.test");
+    expect(await photon.locateCity("San Cristobal", "Santa Fe")).toEqual({ lat: -30.31, lng: -61.24 });
+    expect(url).toContain("layer=city");
+    expect(await photon.locateCity("San Cristobal", "Chaco")).toBeNull();
   });
 
   it("si Photon falla es un PlacesError", async () => {

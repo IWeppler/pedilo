@@ -12743,7 +12743,7 @@ export interface paths {
         };
         /**
          * Sugerencias de direcciones mientras se escribe
-         * @description Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.
+         * @description Cerca de la ciudad elegida. 503 sin proveedor configurado o si no responde.
          */
         get: {
             parameters: {
@@ -12771,6 +12771,11 @@ export interface paths {
                                 main: string;
                                 secondary: string | null;
                             }[];
+                            /** @description Centro de la ciudad: dónde abrir el mapa si no aparece la dirección */
+                            center: {
+                                lat: number;
+                                lng: number;
+                            } | null;
                         };
                     };
                 };

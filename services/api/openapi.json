@@ -33933,7 +33933,7 @@
         "tags": [
           "geography"
         ],
-        "description": "Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.",
+        "description": "Cerca de la ciudad elegida. 503 sin proveedor configurado o si no responde.",
         "parameters": [
           {
             "schema": {
@@ -33999,10 +33999,35 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "center": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Centro de la ciudad: dónde abrir el mapa si no aparece la dirección"
                     }
                   },
                   "required": [
-                    "suggestions"
+                    "suggestions",
+                    "center"
                   ],
                   "additionalProperties": false
                 }

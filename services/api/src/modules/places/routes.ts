@@ -17,7 +17,8 @@ const CACHE_MAX = 500;
 
 /**
  * Autocompletado de direcciones (ADR 0069). Sin proveedor configurado responde 503 y la app deja
- * el campo libre, como antes. Busca cerca de la ciudad: el centro es el promedio de sus sucursales.
+ * el campo libre, como antes. Busca cerca de la ciudad: el centro es el promedio de sus sucursales
+ * o, si todavía no hay ninguna ubicada, el de la ciudad en el mapa (ADR 0081).
  * No pide sesión (ADR 0072): sin cuenta también se carga la dirección. Lo cuidan el límite por IP
  * y la caché.
  */
@@ -52,7 +53,8 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
         .select({ lat: avg(branches.lat).mapWith(Number), lng: avg(branches.lng).mapWith(Number) })
         .from(branches)
         .where(and(eq(branches.cityId, cityId), eq(branches.active, true), isNotNull(branches.lat)));
-      return row && Number.isFinite(row.lat) && Number.isFinite(row.lng) ? { lat: row.lat, lng: row.lng } : null;
+      if (row && Number.isFinite(row.lat) && Number.isFinite(row.lng)) return { lat: row.lat, lng: row.lng };
+      return provider().locateCity(city.name, city.province);
     });
 
   app.get(
@@ -62,14 +64,17 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
       schema: {
         tags: ["geography"],
         summary: "Sugerencias de direcciones mientras se escribe",
-        description: "Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.",
+        description: "Cerca de la ciudad elegida. 503 sin proveedor configurado o si no responde.",
         querystring: z.object({
           q: z.string().trim().min(3).max(120),
           citySlug: z.string().trim().min(1).max(80).optional().describe("Ciudad elegida en la app"),
           session: sessionSchema,
         }),
         response: {
-          200: z.object({ suggestions: z.array(z.object({ placeId: z.string(), main: z.string(), secondary: z.string().nullable() })) }),
+          200: z.object({
+            suggestions: z.array(z.object({ placeId: z.string(), main: z.string(), secondary: z.string().nullable() })),
+            center: z.object({ lat: z.number(), lng: z.number() }).nullable().describe("Centro de la ciudad: dónde abrir el mapa si no aparece la dirección"),
+          }),
           ...responses,
         },
       },
@@ -77,9 +82,16 @@ export const placesRoutes: FastifyPluginAsyncZod<{ db: Db; places: PlacesProvide
     async (request) => {
       const places = provider();
       const { q, citySlug, session } = request.query;
-      const center = citySlug ? await cityCenter(citySlug) : null;
+      // Sin centro se busca en todo el país: que falle ubicar la ciudad no corta la búsqueda.
+      const center = citySlug
+        ? await cityCenter(citySlug).catch((err: unknown) => {
+            if (!(err instanceof PlacesError)) throw err;
+            app.log.warn({ err }, "ubicar la ciudad");
+            return null;
+          })
+        : null;
       const suggestions = await cached(`q:${citySlug ?? ""}:${q.toLowerCase()}`, () => upstream(places.autocomplete(q, { session, center })));
-      return { suggestions };
+      return { suggestions, center };
     },
   );
 

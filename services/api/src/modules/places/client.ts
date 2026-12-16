@@ -35,6 +35,8 @@ export interface PlacesProvider {
   /** `center`: busca cerca de la ciudad (radio fijo). `session`: agrupa la búsqueda y el detalle en un cobro (Google). */
   autocomplete(input: string, opts: { session: string; center: LatLngPoint | null }): Promise<PlaceSuggestion[]>;
   details(placeId: string, session: string): Promise<PlaceDetail | null>;
+  /** Centro de una ciudad argentina, para buscar cerca cuando todavía no hay comercios ubicados. */
+  locateCity(name: string, province: string): Promise<LatLngPoint | null>;
 }
 
 export class PlacesError extends Error {}
