@@ -11,7 +11,7 @@ import {
   ACTIVE_COURIER_STATUSES,
   DeliveryStatus,
   distanceMeters,
-  formatARS,
+  buildDeliveryNotes,
   isSchedulableSlot,
   MAX_DROPOFF_DISTANCE_M,
   zonesForDropoff,
@@ -2058,12 +2058,12 @@ export async function anonymizeCustomerOrders(tx: DbOrTx, userId: string): Promi
 /** Indicaciones del reparto: las del cliente, el vuelto que hay que llevar y el aviso de +18 (ADR 0037). */
 function deliveryNotesFor(row: OrderRow): string | null {
   const cashPending = row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING;
-  const change =
-    cashPending && row.cashPaysWithMinor !== null && row.cashPaysWithMinor > row.totalMinor
-      ? `Paga con ${formatARS(row.cashPaysWithMinor)}: llevá ${formatARS(row.cashPaysWithMinor - row.totalMinor)} de vuelto`
-      : null;
-  const age = row.ageConfirmed ? "Tiene productos +18: pedí el DNI al entregar" : null;
-  return [row.deliveryAddressNotes, change, age].filter(Boolean).join(" · ") || null;
+  return buildDeliveryNotes({
+    address: row.deliveryAddressNotes,
+    paysWithMinor: cashPending ? row.cashPaysWithMinor : null,
+    totalMinor: row.totalMinor,
+    askId: Boolean(row.ageConfirmed),
+  });
 }
 
 // ---------------------------------------------------------------------------

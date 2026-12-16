@@ -1,10 +1,12 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { fetchWithTimeout } from "@pedilo/api-client";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import { setTokenSource } from "./api";
+import { REQUEST_TIMEOUT_MS, setTokenSource } from "./api";
 import { unregisterForOffers } from "./push";
+import { clearSavedData } from "./saved-data";
 import { kv } from "./storage";
 import { stopAnalytics } from "./analytics-client";
 
@@ -17,6 +19,22 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 /** Donde versiones anteriores guardaban un token de desarrollo: se borra al abrir. */
 const LEGACY_DEV_TOKEN_KEY = "pedilo.courier.devToken";
+/**
+ * Quién entró la última vez. La sesión se renueva cada una hora y para eso hace falta señal: sin
+ * ella, Supabase responde «sin sesión» y la app mostraría el ingreso en medio de un envío (ADR 0082).
+ */
+const LAST_USER_KEY = "pedilo.courier.lastUser";
+interface LastUser {
+  id: string;
+  email: string | null;
+}
+async function lastUser(): Promise<LastUser | null> {
+  try {
+    return JSON.parse((await kv.get(LAST_USER_KEY)) ?? "null") as LastUser | null;
+  } catch {
+    return null;
+  }
+}
 
 /** Supabase guarda la sesión en el teléfono (expo-sqlite kv) y la renueva sola. */
 const supabase: SupabaseClient | null =
@@ -28,6 +46,7 @@ const supabase: SupabaseClient | null =
           autoRefreshToken: true,
           detectSessionInUrl: false,
         },
+        global: { fetch: fetchWithTimeout(REQUEST_TIMEOUT_MS) },
       })
     : null;
 
@@ -42,6 +61,8 @@ async function currentToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 setTokenSource(currentToken);
+
+const forgetUser = () => Promise.all([kv.remove(LAST_USER_KEY).catch(() => undefined), clearSavedData()]);
 
 type Status = "loading" | "signedOut" | "signedIn";
 
@@ -67,14 +88,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       void kv.remove(LEGACY_DEV_TOKEN_KEY).catch(() => null);
-      const session = (await supabase?.auth.getSession())?.data.session;
+      const enter = (user: LastUser | null) => {
+        setEmail(user?.email ?? null);
+        analyticsUser.current = user?.id ?? null;
+        setUserId(analyticsUser.current);
+        setStatus(user ? "signedIn" : "signedOut");
+      };
+      // Se entra ya con quien estaba; renovar la sesión puede tardar (o no poder, sin señal).
+      const known = supabase ? await lastUser() : null;
       if (cancelled) return;
-      setEmail(session?.user.email ?? null);
-      analyticsUser.current = session?.user.id ?? null;
-      setUserId(analyticsUser.current);
-      setStatus(session ? "signedIn" : "signedOut");
+      if (known) enter(known);
+      const result = await supabase?.auth.getSession();
+      if (cancelled) return;
+      const user = result?.data.session?.user;
+      if (user) {
+        enter({ id: user.id, email: user.email ?? null });
+        void kv.set(LAST_USER_KEY, JSON.stringify({ id: user.id, email: user.email ?? null })).catch(() => undefined);
+      } else if (!known || !isAuthRetryableFetchError(result?.error)) {
+        // Sin sesión de verdad (no es falta de señal): afuera, y sin datos de clientes en el teléfono.
+        if (known) await forgetUser();
+        enter(null);
+      }
     })();
-    const sub = supabase?.auth.onAuthStateChange((_event, session) => {
+    const sub = supabase?.auth.onAuthStateChange((event, session) => {
+      // El estado al abrir lo decide `getSession`, que distingue «sin sesión» de «sin señal».
+      if (event === "INITIAL_SESSION") return;
+      if (session) void kv.set(LAST_USER_KEY, JSON.stringify({ id: session.user.id, email: session.user.email ?? null })).catch(() => undefined);
+      else void forgetUser();
       const nextUser = session?.user.id ?? null;
       if (analyticsUser.current !== nextUser) {
         stopAnalytics();
@@ -116,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Antes de perder la sesión: este celular deja de recibir ofertas de esta cuenta.
     await unregisterForOffers(opts?.accountDeleted);
     await supabase?.auth.signOut();
+    await forgetUser();
     setStatus("signedOut");
   }, []);
 

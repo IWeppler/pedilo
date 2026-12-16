@@ -1,16 +1,28 @@
-import { type CourierDeliveryAction, courierDeliveryActions, DELIVERY_STATUS_LABELS, type DeliveryStatus, formatARS } from "@pedilo/domain";
+import {
+  type CourierDeliveryAction,
+  courierDeliveryActions,
+  DELIVERY_STATUS_LABELS,
+  type DeliveryStatus,
+  directionsUrl,
+  formatARS,
+  projectedStatus,
+  splitDeliveryNotes,
+  type Vehicle,
+} from "@pedilo/domain";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
 import { Icon, type IconName } from "@/components/icon";
 import { Badge, Card } from "@/components/ui";
-import { type Delivery, useMyDeliveries } from "@/lib/api";
+import { type Delivery, useMe, useMyDeliveries } from "@/lib/api";
 import { backgroundSupported, useLocationSharing } from "@/lib/location";
 import { type PendingAction, useOutbox } from "@/lib/outbox";
 import { font, radius, space, useTheme } from "@/lib/theme";
+
+const timeFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** Repartos asignados: retiro, entrega y acciones. Las acciones van por la cola (funcionan sin señal). */
 export default function ActiveScreen() {
@@ -36,6 +48,15 @@ export default function ActiveScreen() {
       >
         <Text style={[styles.title, { color: t.text }]}>En curso</Text>
 
+        {active.isError && list.length > 0 && (
+          <View style={[styles.notice, { backgroundColor: t.surface }]} accessibilityLiveRegion="polite">
+            <Icon name="sync" size={18} color={t.text} />
+            <Text style={{ color: t.text, flex: 1 }}>
+              Sin conexión. Ves lo último que recibimos, a las {timeFormat.format(new Date(active.dataUpdatedAt))}. Podés seguir marcando tus envíos.
+            </Text>
+          </View>
+        )}
+
         {list.length > 0 && <LocationNotice />}
 
         {pending.length > 0 && (
@@ -46,7 +67,8 @@ export default function ActiveScreen() {
             </Text>
           </View>
         )}
-        {rejected && (
+        {/* Si el envío sigue en la lista, el aviso va en su tarjeta, al lado de los botones. */}
+        {rejected && !list.some((d) => d.id === rejected.action.deliveryId) && (
           <Pressable
             onPress={dismissRejected}
             accessibilityRole="button"
@@ -67,7 +89,12 @@ export default function ActiveScreen() {
           </Text>
         )}
         {list.map((d) => (
-          <DeliveryCard key={d.id} delivery={d} pending={pending.filter((p) => p.deliveryId === d.id)} />
+          <DeliveryCard
+            key={d.id}
+            delivery={d}
+            pending={pending.filter((p) => p.deliveryId === d.id)}
+            rejected={rejected?.action.deliveryId === d.id ? rejected : null}
+          />
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -113,27 +140,51 @@ function LocationNotice() {
   );
 }
 
-function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: PendingAction[] }) {
+function DeliveryCard({
+  delivery: d,
+  pending,
+  rejected,
+}: {
+  delivery: Delivery;
+  pending: PendingAction[];
+  rejected: { action: PendingAction; message: string } | null;
+}) {
   const t = useTheme();
   const router = useRouter();
-  const { enqueue } = useOutbox();
+  const { enqueue, dismissRejected } = useOutbox();
+  const vehicle = useMe().data?.vehicle ?? "MOTO";
   const [withReason, setWithReason] = useState<CourierDeliveryAction | null>(null);
   const [reason, setReason] = useState("");
-  const [askPin, setAskPin] = useState<CourierDeliveryAction | null>(null);
+  const [askPin, setAskPin] = useState(false);
   const [pin, setPin] = useState("");
+  // Recién tocado: los botones esperan, así un doble toque en «Ya lo retiré» no cae en «Entregado».
+  const [justTapped, setJustTapped] = useState(false);
+  useEffect(() => {
+    if (!justTapped) return;
+    const id = setTimeout(() => setJustTapped(false), 1500);
+    return () => clearTimeout(id);
+  }, [justTapped]);
   const waiting = pending.at(-1);
-  const pickedUp = d.status === "PICKED_UP" || d.status === "ARRIVING_DROPOFF";
+  // Sin señal se sigue desde lo último marcado, aunque falte mandarlo.
+  const status = projectedStatus(d.status as DeliveryStatus, pending, d.id);
+  const pickedUp = status === "PICKED_UP" || status === "ARRIVING_DROPOFF" || status === "DELIVERED";
+  const notes = splitDeliveryNotes(d.dropoff.notes);
+  const actions = courierDeliveryActions(status);
+  const deliver = actions.find((a) => a.to === "DELIVERED");
+  // Con el PIN mal, el campo vuelve a quedar abierto con el motivo al lado.
+  const pinOpen = Boolean(deliver) && !d.pinLocked && (askPin || (rejected?.action.to === "DELIVERED" && d.pinRequired));
 
   const run = (a: CourierDeliveryAction, why: string | null = null, code: string | null = null) => {
     void enqueue(d.id, a.to, why, code);
+    setJustTapped(true);
     setWithReason(null);
     setReason("");
-    setAskPin(null);
+    setAskPin(false);
     setPin("");
   };
   const choose = (a: CourierDeliveryAction) => {
     if (a.needsReason) setWithReason(a);
-    else if (a.to === "DELIVERED" && d.pinRequired) setAskPin(a);
+    else if (a.to === "DELIVERED" && d.pinRequired) setAskPin(true);
     else run(a);
   };
 
@@ -141,7 +192,7 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
     <Card>
       <View style={styles.row}>
         <Text style={[styles.reference, { color: t.text }]}>{d.reference}</Text>
-        <Badge label={waiting ? `Enviando: ${DELIVERY_STATUS_LABELS[waiting.to]}` : DELIVERY_STATUS_LABELS[d.status as DeliveryStatus]} />
+        <Badge label={waiting ? `${DELIVERY_STATUS_LABELS[waiting.to]}, ${justTapped ? "enviando" : "sin enviar"}` : DELIVERY_STATUS_LABELS[status]} />
       </View>
 
       <Stop
@@ -151,15 +202,22 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         address={d.pickup.address}
         phone={d.pickup.phone}
         muted={pickedUp}
+        // Una API anterior no manda la ciudad ni el punto del comercio.
+        city={d.city ?? null}
+        point={d.pickup.location ?? null}
+        vehicle={vehicle}
       />
       <Stop
         icon="location"
         title="Entregá a"
         name={d.recipient?.name ?? "—"}
         address={d.dropoff.address ?? d.dropoff.area}
-        notes={d.dropoff.notes}
+        notes={notes.address}
         phone={d.recipient?.phone ?? null}
+        city={d.city ?? null}
         point={d.dropoff.location}
+        markedByCustomer={d.dropoff.location !== null}
+        vehicle={vehicle}
       />
       <Text style={{ color: t.muted }}>{d.packageDescription}</Text>
       {/* Chat con el cliente (ADR 0058): solo en envíos de pedidos de Voyya. */}
@@ -193,15 +251,18 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
       {d.cashToCollectMinor > 0 && (
         <View style={[styles.cash, { backgroundColor: t.successBg }]}>
           <Icon name="cash" size={20} color={t.success} />
-          <Text style={{ color: t.success, fontWeight: "700", flex: 1 }}>Cobrale {formatARS(d.cashToCollectMinor)} en efectivo al cliente</Text>
+          <Text style={[styles.must, { color: t.success }]}>Cobrale {formatARS(d.cashToCollectMinor)} en efectivo al cliente</Text>
         </View>
       )}
+      {/* Lo que no se puede olvidar: sin el vuelto o el DNI, la entrega falla en la puerta. */}
+      {notes.change && <Must icon="cash" text={notes.change} />}
+      {notes.askId && <Must icon="person" text={notes.askId} />}
       <Text style={{ color: t.muted, fontSize: 13 }}>
         Te pagan {formatARS(d.courierFeeMinor)}
         {d.tipMinor > 0 ? ` + ${formatARS(d.tipMinor)} de propina` : ""}
       </Text>
 
-      {d.pinRequired && pickedUp && !waiting && (
+      {d.pinRequired && deliver && (d.pinLocked || !pinOpen) && (
         <Text style={{ color: d.pinLocked ? t.danger : t.muted, fontSize: 13 }}>
           {d.pinLocked
             ? "PIN bloqueado por demasiados intentos: llamá al comercio para que lo desbloquee."
@@ -209,12 +270,37 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         </Text>
       )}
 
-      {waiting ? null : askPin ? (
+      {waiting && !justTapped && (
+        <View style={[styles.cash, { backgroundColor: t.primarySoft }]} accessibilityLiveRegion="polite">
+          <Icon name="sync" size={18} color={t.text} />
+          <Text style={{ color: t.text, flex: 1 }}>
+            Guardamos «{DELIVERY_STATUS_LABELS[waiting.to]}» en el teléfono y lo mandamos cuando haya señal.
+            {waiting.pin ? " Todavía no pudimos comprobar el PIN: confirmalo con el cliente antes de irte." : ""}
+          </Text>
+        </View>
+      )}
+      {rejected && (
+        <Pressable
+          onPress={dismissRejected}
+          accessibilityRole="button"
+          accessibilityHint="Cierra el aviso"
+          accessibilityLiveRegion="assertive"
+          style={[styles.cash, { backgroundColor: t.dangerBg }]}
+        >
+          <Icon name="warning" size={20} color={t.danger} />
+          <Text style={[styles.must, { color: t.danger }]}>
+            No quedó como «{DELIVERY_STATUS_LABELS[rejected.action.to]}». {rejected.message}
+          </Text>
+          <Icon name="close" size={18} color={t.danger} />
+        </Pressable>
+      )}
+
+      {pinOpen && deliver ? (
         <View style={{ gap: space.sm }}>
           <TextInput
             value={pin}
             onChangeText={(v) => setPin(v.replace(/[^0-9]/g, "").slice(0, 4))}
-            placeholder="PIN del cliente"
+            placeholder="PIN"
             placeholderTextColor={t.muted}
             accessibilityLabel="PIN de entrega"
             keyboardType="number-pad"
@@ -222,8 +308,16 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
             style={[styles.input, styles.pin, { backgroundColor: t.surface, color: t.text }]}
           />
           <View style={styles.actions}>
-            <ActionButton label="Volver" tone="neutral" onPress={() => setAskPin(null)} />
-            <ActionButton label="Confirmar entrega" tone="primary" disabled={pin.length !== 4} onPress={() => run(askPin, null, pin)} />
+            <ActionButton
+              label="Volver"
+              tone="neutral"
+              onPress={() => {
+                setAskPin(false);
+                setPin("");
+                if (rejected) dismissRejected();
+              }}
+            />
+            <ActionButton label="Confirmar entrega" tone="primary" disabled={pin.length !== 4} onPress={() => run(deliver, null, pin)} />
           </View>
         </View>
       ) : withReason ? (
@@ -244,12 +338,24 @@ function DeliveryCard({ delivery: d, pending }: { delivery: Delivery; pending: P
         </View>
       ) : (
         <View style={styles.actions}>
-          {courierDeliveryActions(d.status as DeliveryStatus).map((a) => (
-            <ActionButton key={a.to} label={a.label} tone={a.tone} onPress={() => choose(a)} />
+          {actions.map((a) => (
+            <ActionButton key={a.to} label={a.label} tone={a.tone} disabled={justTapped} onPress={() => choose(a)} />
           ))}
         </View>
       )}
     </Card>
+  );
+}
+
+/** Algo que el repartidor tiene que hacer sí o sí: llevar vuelto, pedir el DNI. */
+function Must({ icon, text }: { icon: IconName; text: string }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.cash, styles.mustBox, { borderColor: t.text }]}>
+      <Icon name={icon} size={20} color={t.text} />
+      {/* El importe no se parte en dos renglones. */}
+      <Text style={[styles.must, { color: t.text }]}>{text.replace(/\$ /g, "$\u00a0")}</Text>
+    </View>
   );
 }
 
@@ -261,7 +367,10 @@ function Stop({
   notes,
   phone,
   muted,
+  city,
   point,
+  markedByCustomer = false,
+  vehicle,
 }: {
   icon: IconName;
   title: string;
@@ -270,8 +379,11 @@ function Stop({
   notes?: string | null;
   phone: string | null;
   muted?: boolean;
-  /** Punto exacto que marcó el cliente (ADR 0023): se navega ahí en vez de buscar la dirección. */
-  point?: { lat: number; lng: number } | null;
+  city: string | null;
+  /** Punto exacto del comercio o del cliente (ADR 0023): se navega ahí en vez de buscar la dirección. */
+  point: { lat: number; lng: number } | null;
+  markedByCustomer?: boolean;
+  vehicle: Vehicle;
 }) {
   const t = useTheme();
   return (
@@ -282,19 +394,13 @@ function Stop({
         <Text style={{ color: t.text, fontWeight: "700" }}>{name}</Text>
         <Text style={{ color: t.text }}>{address}</Text>
         {notes && <Text style={{ color: t.muted }}>{notes}</Text>}
-        {point && <Text style={{ color: t.success, fontSize: 12, fontWeight: "700" }}>El cliente marcó su puerta en el mapa</Text>}
+        {markedByCustomer && <Text style={{ color: t.success, fontSize: 12, fontWeight: "700" }}>El cliente marcó su puerta en el mapa</Text>}
       </View>
       <View style={styles.stopActions}>
         <RoundButton
           icon="map"
           label={`Abrir ${address} en el mapa`}
-          onPress={() =>
-            void Linking.openURL(
-              point
-                ? `https://www.google.com/maps/dir/?api=1&destination=${point.lat},${point.lng}&travelmode=driving`
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-            )
-          }
+          onPress={() => void Linking.openURL(directionsUrl({ address, city, point, vehicle }))}
         />
         {phone && <RoundButton icon="phone" label={`Llamar a ${name}`} onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)} />}
       </View>
@@ -346,6 +452,9 @@ const styles = StyleSheet.create({
   stopActions: { flexDirection: "row", gap: space.sm },
   round: { width: 38, height: 38, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   cash: { flexDirection: "row", gap: space.sm, alignItems: "center", borderRadius: radius.md, padding: space.md },
+  // Borde y no color: el rojo es de los errores y el verde, de lo que se cobra.
+  mustBox: { borderWidth: 2 },
+  must: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: "700" },
   readiness: { flexDirection: "row", gap: space.sm, alignItems: "center" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   action: { flexGrow: 1, borderWidth: 1.5, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: space.md, alignItems: "center" },

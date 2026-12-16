@@ -19,6 +19,7 @@ import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
 import { publishLive } from "../../lib/live-events";
 import { type Actor, recordAudit } from "../audit/service";
+import { cities } from "../geography/schema";
 import { branches } from "../merchants/schema";
 import { deliveryRatings } from "../ratings/schema";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
@@ -357,7 +358,10 @@ export interface DeliveryDto {
   reference: string;
   status: DeliveryStatus;
   version: number;
-  pickup: { name: string; address: string; phone: string | null };
+  /** «Tostado, Santa Fe»: las direcciones se guardan sin ciudad. */
+  city: string;
+  /** `location`: la de la sucursal, si el comercio la cargó. */
+  pickup: { name: string; address: string; phone: string | null; location: { lat: number; lng: number } | null };
   /** `location`: punto exacto que marcó el cliente (ADR 0023); como la dirección, solo asignado. */
   dropoff: { area: string; address: string | null; notes: string | null; location: { lat: number; lng: number } | null };
   recipient: { name: string; phone: string | null } | null;
@@ -392,6 +396,7 @@ function toDeliveryDto(
   reveal: boolean,
   showPin: boolean,
   hideRecipientPhone: boolean,
+  place: { city: string; pickup: { lat: number; lng: number } | null },
   location: CourierLocationDto | null = null,
 ): DeliveryDto {
   return {
@@ -400,7 +405,8 @@ function toDeliveryDto(
     reference: d.reference,
     status: d.status,
     version: d.version,
-    pickup: { name: d.pickupName, address: d.pickupAddress, phone: d.pickupPhone },
+    city: place.city,
+    pickup: { name: d.pickupName, address: d.pickupAddress, phone: d.pickupPhone, location: place.pickup },
     dropoff: {
       area: d.dropoffArea,
       address: reveal ? d.dropoffAddress : null,
@@ -446,11 +452,15 @@ async function withCouriers(
   hideRecipientPhone = false,
 ): Promise<DeliveryDto[]> {
   const ids = [...new Set(rows.map((r) => r.courierId).filter((x): x is string => x !== null))];
-  const [couriers, locations] = await Promise.all([
+  const [couriers, locations, towns, shops] = await Promise.all([
     ids.length ? db.select().from(courierProfiles).where(inArray(courierProfiles.id, ids)) : [],
     forMerchant ? freshLocations(db, ids) : new Map<string, CourierLocationDto>(),
+    rows.length ? db.select({ id: cities.id, name: cities.name, province: cities.province }).from(cities).where(inArray(cities.id, rows.map((r) => r.cityId))) : [],
+    rows.length ? db.select({ id: branches.id, lat: branches.lat, lng: branches.lng }).from(branches).where(inArray(branches.id, rows.map((r) => r.branchId))) : [],
   ]);
   const byId = new Map(couriers.map((c) => [c.id, c]));
+  const cityOf = new Map(towns.map((c) => [c.id, `${c.name}, ${c.province}`]));
+  const shopAt = new Map(shops.map((b) => [b.id, b.lat !== null && b.lng !== null ? { lat: b.lat, lng: b.lng } : null]));
   return rows.map((r) =>
     toDeliveryDto(
       r,
@@ -458,6 +468,7 @@ async function withCouriers(
       reveal(r),
       forMerchant,
       hideRecipientPhone,
+      { city: cityOf.get(r.cityId)!, pickup: shopAt.get(r.branchId) ?? null },
       r.courierId && ACTIVE_COURIER_STATUSES.includes(r.status) ? (locations.get(r.courierId) ?? null) : null,
     ),
   );

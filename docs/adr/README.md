@@ -73,6 +73,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0079](0079-panel-agil-y-cortes-de-conexion.md) | Panel ágil: cambios al instante, cortes de conexión y región São Paulo | Aceptada |
 | [0080](0080-tablero-compacto-y-controles-tactiles.md) | Tablero compacto, controles táctiles y menos consultas | Aceptada |
 | [0081](0081-ubicacion-del-local-en-un-mapa.md) | Ubicación del local en un mapa | Aceptada |
+| [0082](0082-app-de-repartidores-sin-senal.md) | App de repartidores que funciona sin señal | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

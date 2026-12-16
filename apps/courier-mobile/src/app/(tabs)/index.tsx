@@ -59,7 +59,14 @@ export default function OffersScreen() {
       await queryClient.invalidateQueries({ queryKey: ["courier"] });
       router.navigate("/active");
     },
-    onError: (err) => {
+    onError: async (err, id) => {
+      // La aceptación pudo haber llegado aunque se cortara la respuesta: manda lo que dice el servidor.
+      const mine = await unwrap(api.GET("/v1/courier/deliveries", { params: { query: { scope: "active" } } })).catch(() => []);
+      if (mine.some((d) => d.id === id)) {
+        await queryClient.invalidateQueries({ queryKey: ["courier"] });
+        router.navigate("/active");
+        return;
+      }
       const reason = err instanceof ApiError ? (err.details as { reason?: string } | undefined)?.reason : undefined;
       setMessage(
         reason === "OFFER_TAKEN"

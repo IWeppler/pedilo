@@ -3,6 +3,7 @@ import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
 export type { paths } from "./schema";
+export { fetchWithTimeout } from "./timeout";
 
 /**
  * Cliente tipado de la API de Voyya.

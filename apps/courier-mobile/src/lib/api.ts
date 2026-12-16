@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, type paths, unwrap } from "@pedilo/api-client";
+import { ApiError, createApiClient, fetchWithTimeout, type paths, unwrap } from "@pedilo/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { API_URL } from "./config";
@@ -9,7 +9,9 @@ export function setTokenSource(source: () => Promise<string | null>) {
   tokenSource = source;
 }
 
-export const api = createApiClient({ baseUrl: API_URL, getToken: () => tokenSource() });
+/** Con mala señal es mejor cortar y reintentar que esperar sin fin (ADR 0082). */
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const api = createApiClient({ baseUrl: API_URL, getToken: () => tokenSource(), fetch: fetchWithTimeout(REQUEST_TIMEOUT_MS) });
 /** El token de ahora, para lo que no pasa por el cliente de la API (el canal en vivo). */
 export const currentToken = () => tokenSource();
 

@@ -47,7 +47,8 @@ export default function TabsLayout() {
   const active = useMyDeliveries("active", me.data?.status === "APPROVED");
 
   if (me.isPending) return <Loading />;
-  if (me.isError) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void me.refetch()} />;
+  // Con el perfil guardado se sigue aunque no haya señal.
+  if (me.data === undefined) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void me.refetch()} />;
   if (me.data === null) return <Redirect href="/register" />;
   if (me.data.status !== "APPROVED") return <NotApproved courier={me.data} />;
 

@@ -616,6 +616,20 @@ describe("punto exacto de entrega (ADR 0023)", () => {
   });
 });
 
+describe("cómo llegar (ADR 0082)", () => {
+  it("el repartidor recibe la ciudad y el punto del comercio, para no ir a otra «San Martín 123»", async () => {
+    const branch = (payload: Body) => req("PATCH", `/v1/merchants/${merchantId}/branches/${branchId}`, { token: owner, payload });
+    const { deliveryId } = await offeredOrder();
+    expect((await accept(c2, deliveryId)).json()).toMatchObject({ city: "Tostado, Santa Fe", pickup: { address: "San Martín 123", location: null } });
+
+    await branch({ lat: -29.232, lng: -61.769 });
+    const mine = (await req("GET", "/v1/courier/deliveries", { token: c2 })).json() as Array<{ id: string; pickup: unknown }>;
+    expect(mine.find((d) => d.id === deliveryId)!.pickup).toMatchObject({ location: { lat: -29.232, lng: -61.769 } });
+    await branch({ lat: null, lng: null });
+    expect((await courierStatus(c2, deliveryId, "COURIER_CANCELLED", undefined, "Prueba")).statusCode).toBe(200);
+  });
+});
+
 describe("avisos de ofertas a los repartidores (ADR 0025)", () => {
   const T1 = "ExponentPushToken[courier-uno]";
   const T2 = "ExponentPushToken[courier-dos]";

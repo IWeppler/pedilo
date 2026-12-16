@@ -14069,10 +14069,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -14386,10 +14393,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -14602,10 +14616,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -14933,10 +14954,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -15139,10 +15167,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -15342,10 +15377,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;
@@ -15539,10 +15581,17 @@ export interface paths {
                             /** @enum {string} */
                             status: "DELIVERY_NEEDED" | "OFFERED" | "OFFER_EXPIRED" | "ASSIGNED" | "ARRIVING_PICKUP" | "PICKED_UP" | "ARRIVING_DROPOFF" | "DELIVERED" | "COURIER_CANCELLED" | "DELIVERY_FAILED" | "CANCELLED";
                             version: number;
+                            /** @description «Tostado, Santa Fe». Las direcciones vienen sin ciudad */
+                            city: string;
                             pickup: {
                                 name: string;
                                 address: string;
                                 phone: string | null;
+                                /** @description Dónde está el comercio, si lo marcó en el mapa (ADR 0081) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
                             };
                             dropoff: {
                                 area: string;

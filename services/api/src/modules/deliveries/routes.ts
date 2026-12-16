@@ -98,7 +98,13 @@ const deliverySchema = z.object({
   reference: z.string(),
   status: deliveryStatusSchema,
   version: z.number().int(),
-  pickup: z.object({ name: z.string(), address: z.string(), phone: z.string().nullable() }),
+  city: z.string().describe("«Tostado, Santa Fe». Las direcciones vienen sin ciudad"),
+  pickup: z.object({
+    name: z.string(),
+    address: z.string(),
+    phone: z.string().nullable(),
+    location: latLngSchema.nullable().describe("Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"),
+  }),
   dropoff: z.object({
     area: z.string(),
     address: z.string().nullable(),
