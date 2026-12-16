@@ -78,7 +78,6 @@ export async function surveyTotals(db: Db, audience: SurveyAudience) {
       questions,
       merchantsLosing: losses.length,
       lostPerMonthMinor: median(losses),
-      ordersNeeded: median(rows.flatMap((r) => (typeof r.answers.ordersNeeded === "number" ? [r.answers.ordersNeeded] : []))),
     },
   };
 }

@@ -20,7 +20,7 @@ import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
 import { ADVANCE_MS, Progress, StepActions, StepTitle } from "./step";
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
-const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-2-${audience}`;
+const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-3-${audience}`;
 interface Draft {
   step: number;
   answers: SurveyAnswers;
@@ -93,11 +93,14 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     clearError(key);
     change({ ...draft, step, answers: { ...answers, [key]: value } });
   };
-  /** Al tocar una opción única, pasa sola a la pregunta siguiente. */
+  /** Al tocar la última opción única de la pantalla, pasa sola a la siguiente. */
   const answerAndAdvance = (key: string, value: string) => {
     answer(key, value);
     clearTimeout(advance.current);
-    advance.current = setTimeout(() => goTo(step + 1, { ...answers, [key]: value }), ADVANCE_MS);
+    const given = { ...answers, [key]: value };
+    // Si en la pantalla queda algo por contestar o para escribir, espera.
+    const { questions } = surveyScreens(audience, given)[step]!;
+    if (questions.every((q) => q.type === "choice" && given[q.key] !== undefined)) advance.current = setTimeout(() => goTo(step + 1, given), ADVANCE_MS);
   };
 
   function goTo(next: number, given = answers) {
@@ -162,7 +165,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
     );
   }
 
-  const only = screen.title ? undefined : screen.questions[0];
+  const heading = screen.title ? undefined : screen.questions[0];
   return (
     <Errors value={errors}>
       {/* method="post": si alguien envía antes de que cargue la página, los datos no quedan en la dirección. */}
@@ -171,8 +174,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
         <div className="step-body" key={screen.id}>
           {step === 0 && opening}
           <StepTitle id="pregunta" ref={title}>
-            {screen.title ?? only?.label}
-            {only?.optional && <small> (opcional)</small>}
+            {screen.title ?? heading?.label}
           </StepTitle>
           {screen.intro?.map((text) => (
             <p key={text}>{text}</p>
@@ -181,7 +183,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
             <Question
               key={q.key}
               question={q}
-              labelledBy={q === only ? "pregunta" : undefined}
+              labelledBy={q === heading ? "pregunta" : undefined}
               value={answers[q.key]}
               typed={numbers[q.key]}
               onAnswer={(value) => answer(q.key, value)}
@@ -206,7 +208,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
               <Field
                 name="contact"
                 label={isMerchant ? "Tu celular (opcional)" : "Tu celular o email (opcional)"}
-                hint={isMerchant ? "Con característica, sin 0 ni 15" : "El celular va con característica, sin 0 ni 15"}
+                placeholder="3491 555123"
                 {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
                 value={contact}
                 onChange={(e) => {
@@ -215,7 +217,7 @@ export function SurveyForm({ audience, opening }: { audience: SurveyAudience; op
                 }}
               />
               <p className="small">
-                Las respuestas se cuentan sin nombres y tus datos son solo para contactarte. Podés pedir que los borremos.{" "}
+                Tus datos son solo para contactarte y los borramos si lo pedís.{" "}
                 <a href={PRIVACY_URL}>Política de privacidad</a>
               </p>
             </>

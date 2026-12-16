@@ -29,15 +29,12 @@ const merchant = {
     channels: ["WHATSAPP"],
     weeklyOrders: "UP_TO_20",
     menuPlace: "ON_REQUEST",
-    manualWork: ["SEND_MENU"],
     lostOrders: 3,
     ticketMinor: 1_200_000,
-    lostReasons: ["NO_COURIER"],
     delivery: "NONE",
     value: ["NEW_CUSTOMERS"],
     priceStyle: "COMMISSION",
     fairPrice: "El 5 por ciento",
-    ordersNeeded: 20,
     doubts: "Los repartidores",
     nextStep: "DEMO",
     personName: "Luis",
@@ -119,7 +116,7 @@ describe("cuestionarios (ADR 0089)", () => {
 
   it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y quién contestó", async () => {
     await post(merchant);
-    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, lostReasons: ["NONE"], priceStyle: "FIXED", ordersNeeded: 40 } });
+    await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, priceStyle: "FIXED" } });
     await post(customer);
 
     const merchants = await get("/v1/admin/surveys?audience=MERCHANT");
@@ -134,7 +131,7 @@ describe("cuestionarios (ADR 0089)", () => {
         { option: "UNSURE", count: 0 },
       ],
     });
-    expect(merchants).toMatchObject({ lostPerMonthMinor: 15_500_000, merchantsLosing: 1, ordersNeeded: 30 });
+    expect(merchants).toMatchObject({ lostPerMonthMinor: 15_500_000, merchantsLosing: 1 });
     expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "doubts", text: "Los repartidores", businessName: "Pizzería Luis" }));
     expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "fairPrice", text: "El 5 por ciento" }));
     // Sin celular no entra a «Interesados»: se ve acá quién fue y qué quiere hacer.

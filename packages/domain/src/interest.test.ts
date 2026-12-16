@@ -14,7 +14,8 @@ describe("formularios de la web", () => {
   });
 
   it("arma el link de una campaña", () => {
-    expect(interestLink("https://voyya.vercel.app/", "CUSTOMER", "QR Plaza")).toBe("https://voyya.vercel.app/encuesta?origen=qr-plaza");
+    expect(interestLink("https://voyya.vercel.app/", "ANY", "QR Plaza")).toBe("https://voyya.vercel.app/encuesta?origen=qr-plaza");
+    expect(interestLink("https://voyya.vercel.app", "CUSTOMER", "")).toBe("https://voyya.vercel.app/encuesta/clientes");
     expect(interestLink("https://voyya.vercel.app", "MERCHANT", "")).toBe("https://voyya.vercel.app/encuesta/comercios");
     expect(interestLink("https://voyya.vercel.app", "COURIER", "wsp")).toBe("https://voyya.vercel.app/encuesta/repartidores?origen=wsp");
   });

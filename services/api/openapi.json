@@ -78130,19 +78130,6 @@
                       ],
                       "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
                     },
-                    "ordersNeeded": {
-                      "anyOf": [
-                        {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Pedidos nuevos por mes que pide el comercio del medio"
-                    },
                     "responses": {
                       "type": "array",
                       "items": {
@@ -78247,7 +78234,6 @@
                     "questions",
                     "merchantsLosing",
                     "lostPerMonthMinor",
-                    "ordersNeeded",
                     "responses",
                     "comments"
                   ],
@@ -82985,27 +82971,13 @@
                                         }
                                       ],
                                       "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
-                                    },
-                                    "ordersNeeded": {
-                                      "anyOf": [
-                                        {
-                                          "type": "integer",
-                                          "minimum": -9007199254740991,
-                                          "maximum": 9007199254740991
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ],
-                                      "description": "Pedidos nuevos por mes que pide el comercio del medio"
                                     }
                                   },
                                   "required": [
                                     "total",
                                     "questions",
                                     "merchantsLosing",
-                                    "lostPerMonthMinor",
-                                    "ordersNeeded"
+                                    "lostPerMonthMinor"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -83085,27 +83057,13 @@
                                         }
                                       ],
                                       "description": "Lo que deja de vender por mes el comercio del medio, según sus números"
-                                    },
-                                    "ordersNeeded": {
-                                      "anyOf": [
-                                        {
-                                          "type": "integer",
-                                          "minimum": -9007199254740991,
-                                          "maximum": 9007199254740991
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ],
-                                      "description": "Pedidos nuevos por mes que pide el comercio del medio"
                                     }
                                   },
                                   "required": [
                                     "total",
                                     "questions",
                                     "merchantsLosing",
-                                    "lostPerMonthMinor",
-                                    "ordersNeeded"
+                                    "lostPerMonthMinor"
                                   ],
                                   "additionalProperties": false
                                 },

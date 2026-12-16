@@ -10,8 +10,8 @@ antes de visitar comercios, y que el propio cuestionario les haga ver lo que pie
 
 ## Decisión
 
-- **`/encuesta` y `/encuesta/comercios` pasan a ser cuestionarios** de una pregunta por pantalla, sin menú ni pie: la
-  página nunca supera el alto del celular y al tocar una opción única avanza sola. El formulario corto sigue
+- **`/encuesta` deja elegir** entre `/encuesta/clientes` y `/encuesta/comercios`: hasta 7 y 10 pantallas, sin menú ni pie.
+  La página nunca supera el alto del celular y avanza sola cuando ya no queda nada por elegir. El formulario corto sigue
   en la página de inicio, en `/comercios` y para repartidores.
 - **Las preguntas se definen una sola vez, en `packages/domain/src/surveys.ts`.** La web las muestra, la API las valida y
   el admin las cuenta. A quien no tuvo pedidos no se le pregunta por ellos.

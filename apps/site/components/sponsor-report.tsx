@@ -101,7 +101,7 @@ function Content({ report: { label, generatedAt, plan, declared, actual } }: { r
       </section>
 
       <Survey audience="CUSTOMER" title="Cómo piden los clientes" totals={declared.surveys.CUSTOMER} keys={["orders30d", "problems", "nextOrder", "feeStyle"]} />
-      <Survey audience="MERCHANT" title="Cómo venden los comercios" totals={declared.surveys.MERCHANT} keys={["menuPlace", "lostReasons", "value", "priceStyle"]} />
+      <Survey audience="MERCHANT" title="Cómo venden los comercios" totals={declared.surveys.MERCHANT} keys={["menuPlace", "peakDelivery", "value", "priceStyle"]} />
 
       <section>
         <h2>Cuánto avanzamos</h2>

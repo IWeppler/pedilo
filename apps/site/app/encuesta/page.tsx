@@ -1,9 +1,37 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 
-import { SurveyPage } from "@/components/survey-page";
+import { RememberSource } from "@/components/remember-source";
+import merchant from "@/images/almacen.webp";
+import customer from "@/images/comida-hamburguesa.webp";
 
-export const metadata: Metadata = { title: "¿Cómo pedís en Tostado?", description: "Contanos cómo pedís hoy. Son dos minutos y no hace falta dejar tus datos." };
+export const metadata: Metadata = { title: "Contanos cómo pedís o vendés", description: "Unas preguntas cortas para armar Voyya con la gente de Tostado." };
 
-export default function CustomerSurveyPage() {
-  return <SurveyPage audience="CUSTOMER" title="¿Cómo pedís en Tostado?" text="Son dos minutos." />;
+export default function SurveyStartPage() {
+  return (
+    <div className="start">
+      <RememberSource />
+      <div className="opening">
+        <h1>¿Cómo vas a usar Voyya?</h1>
+        <p>Elegí y contestá unas pocas preguntas.</p>
+      </div>
+      <nav className="start-options" aria-label="Elegí tu cuestionario">
+        <Link href="/encuesta/clientes">
+          <Image src={customer} alt="" sizes="96px" />
+          <span>
+            <strong>Quiero pedir</strong>
+            Comida, helado, kiosco y más
+          </span>
+        </Link>
+        <Link href="/encuesta/comercios">
+          <Image src={merchant} alt="" sizes="96px" />
+          <span>
+            <strong>Tengo un comercio</strong>
+            Quiero recibir pedidos
+          </span>
+        </Link>
+      </nav>
+    </div>
+  );
 }

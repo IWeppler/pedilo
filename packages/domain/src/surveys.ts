@@ -37,7 +37,7 @@ export type SurveyQuestion = ChoiceQuestion | NumberQuestion | TextQuestion;
 
 export interface SurveyScreen {
   id: string;
-  /** Si falta, el título es la pregunta. */
+  /** Si falta, el título es la primera pregunta. */
   title?: string;
   /** Lo que se cuenta de Voyya antes de preguntar. */
   intro?: string[];
@@ -51,7 +51,10 @@ const ordered = (a: SurveyAnswers) => a.orders30d !== NONE;
 const sells = (a: SurveyAnswers) => a.weeklyOrders !== NONE;
 
 const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true };
+/** Farmacias no sumamos por ahora: quien tenga una la escribe en «Otra cosa». */
+const { PHARMACY: _, ...SURVEY_CATEGORIES } = INTEREST_CATEGORY_LABELS;
 
+// Pocas pantallas, aunque alguna tenga dos preguntas: ver muchos pasos hace abandonar.
 export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
   CUSTOMER: [
     {
@@ -61,12 +64,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           type: "choice",
           key: "orders30d",
           label: "En los últimos 30 días, ¿cuántas veces pediste algo a domicilio?",
-          options: {
-            NONE: "Ninguna",
-            ONE_TO_THREE: "Entre 1 y 3",
-            FOUR_TO_TEN: "Entre 4 y 10",
-            MORE_THAN_TEN: "Más de 10",
-          },
+          options: { NONE: "Ninguna", ONE_TO_THREE: "Entre 1 y 3", FOUR_TO_TEN: "Entre 4 y 10", MORE_THAN_TEN: "Más de 10" },
           max: 1,
         },
       ],
@@ -80,19 +78,9 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "knewMerchant",
           label: "La última vez, ¿ya sabías a quién pedirle?",
           title: "La última vez, ¿ya sabían a quién pedirle?",
-          options: {
-            YES: "Sí",
-            BETWEEN_SOME: "Dudaba entre algunos",
-            NO: "No",
-          },
+          options: { YES: "Sí", BETWEEN_SOME: "Dudaba", NO: "No" },
           max: 1,
         },
-      ],
-    },
-    {
-      id: "searched",
-      when: ordered,
-      questions: [
         {
           type: "choice",
           key: "searchedIn",
@@ -141,13 +129,7 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           type: "choice",
           key: "outcome",
           label: "¿Cómo terminó ese pedido?",
-          title: "Cómo terminó ese pedido",
-          options: {
-            ORDERED: "Les pedí a ellos",
-            OTHER_MERCHANT: "Le pedí a otro comercio",
-            PICKED_UP: "Lo fui a buscar",
-            GAVE_UP: "No pedí nada",
-          },
+          options: { ORDERED: "Les pedí a ellos", OTHER_MERCHANT: "Le pedí a otro comercio", PICKED_UP: "Lo fui a buscar", GAVE_UP: "No pedí nada" },
           max: 1,
         },
       ],
@@ -155,25 +137,17 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
     {
       id: "voyya",
       title: "Con Voyya pedís sin preguntar",
-      intro: [
-        "Ves qué comercios de Tostado están abiertos, el menú con precios y cuánto sale el envío. Pagás desde el celular y seguís el pedido hasta tu puerta.",
-      ],
+      intro: ["Ves qué comercios de Tostado están abiertos, el menú con precios y cuánto sale el envío. Pagás desde el celular y seguís el pedido hasta tu puerta."],
       questions: [
+        { type: "choice", key: "nextOrder", label: "¿Harías tu próximo pedido por Voyya?", title: "¿Harían el próximo pedido por Voyya?", options: WOULD_USE_LABELS, max: 1 },
         {
-          type: "choice",
-          key: "nextOrder",
-          label: "¿Harías tu próximo pedido por Voyya?",
-          title: "¿Harían el próximo pedido por Voyya?",
-          options: WOULD_USE_LABELS,
-          max: 1,
+          type: "text",
+          key: "dependsOn",
+          label: "¿De qué dependería?",
+          when: (a) => a.nextOrder === "MAYBE" || a.nextOrder === "NO",
+          max: 300,
+          optional: true,
         },
-      ],
-    },
-    {
-      id: "depends",
-      when: (a) => a.nextOrder !== "YES",
-      questions: [
-        { type: "text", key: "dependsOn", label: "¿De qué dependería?", max: 300, optional: true },
       ],
     },
     {
@@ -184,81 +158,40 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "feeStyle",
           label: "¿Cómo te parecería mejor pagar por usar la app?",
           title: "Cómo preferirían pagar la app",
-          hint: "Es aparte del envío. Todavía lo estamos definiendo",
+          hint: "Aparte del envío. Lo estamos definiendo",
           options: {
-            PER_ORDER: "Un monto fijo en cada pedido",
-            PERCENT: "Un porcentaje de lo que pido",
+            PER_ORDER: "Un monto por pedido",
+            PERCENT: "Un porcentaje del pedido",
             MONTHLY: "Un abono por mes",
-            MERCHANT_PAYS: "Que la pague el comercio",
+            MERCHANT_PAYS: "Que pague el comercio",
             UNSURE: "No sé, depende",
           },
           max: 1,
         },
-      ],
-    },
-    {
-      id: "fair-price",
-      questions: [
-        { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", hint: "Un monto, un porcentaje, nada o lo que se te ocurra", max: 300, optional: true },
-      ],
-    },
-    {
-      id: "phone",
-      questions: [
-        {
-          type: "choice",
-          key: "phoneOs",
-          label: "¿Qué celular tenés?",
-          options: {
-            ANDROID: "Android",
-            IPHONE: "iPhone",
-            UNSURE: "No sé",
-          },
-          max: 1,
-        },
+        { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", max: 300, optional: true },
       ],
     },
     {
       id: "contact",
-      title: "¿Te avisamos cuando abra?",
-      questions: [PERSON_NAME],
+      questions: [
+        { type: "choice", key: "phoneOs", label: "¿Qué celular tenés?", options: { ANDROID: "Android", IPHONE: "iPhone", UNSURE: "No sé" }, max: 1 },
+        PERSON_NAME,
+      ],
     },
   ],
   MERCHANT: [
     {
       id: "business",
       questions: [
-        { type: "text", key: "businessName", label: "¿Cómo se llama tu comercio?", max: 80 },
+        { type: "text", key: "businessName", label: "¿Cómo se llama?", max: 80 },
+        { type: "choice", key: "role", label: "¿Qué hacés ahí?", title: "Quién contestó", options: { OWNER: "Soy el dueño o la dueña", MANAGER: "Estoy a cargo", EMPLOYEE: "Trabajo ahí" }, max: 1 },
       ],
     },
     {
       id: "category",
       questions: [
-        {
-          type: "choice",
-          key: "category",
-          label: "¿Qué vendés?",
-          title: "Rubro",
-          options: INTEREST_CATEGORY_LABELS,
-          max: 1,
-        },
-      ],
-    },
-    {
-      id: "role",
-      questions: [
-        {
-          type: "choice",
-          key: "role",
-          label: "¿Qué hacés ahí?",
-          title: "Quién contestó",
-          options: {
-            OWNER: "Soy el dueño o la dueña",
-            MANAGER: "Estoy a cargo",
-            EMPLOYEE: "Trabajo ahí",
-          },
-          max: 1,
-        },
+        { type: "choice", key: "category", label: "¿Qué vendés?", title: "Rubro", options: SURVEY_CATEGORIES, max: 1 },
+        { type: "text", key: "categoryOther", label: "¿Qué cosa?", max: 80, when: (a) => a.category === "OTHER" },
       ],
     },
     {
@@ -269,27 +202,10 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           key: "channels",
           label: "¿Por dónde te piden?",
           hint: "Podés elegir todas las que quieras",
-          options: {
-            WHATSAPP: "WhatsApp",
-            PHONE: "Teléfono",
-            SOCIAL: "Instagram o Facebook",
-            APP: "Otra app",
-            COUNTER: "Solo en el local",
-          },
+          options: { WHATSAPP: "WhatsApp", PHONE: "Teléfono", SOCIAL: "Instagram o Facebook", APP: "Otra app", COUNTER: "Solo en el local" },
           max: 5,
         },
-      ],
-    },
-    {
-      id: "weekly",
-      questions: [
-        {
-          type: "choice",
-          key: "weeklyOrders",
-          label: "¿Cuántos pedidos a domicilio hacés por semana?",
-          options: WEEKLY_ORDERS_LABELS,
-          max: 1,
-        },
+        { type: "choice", key: "weeklyOrders", label: "¿Cuántos pedidos a domicilio hacés por semana?", options: WEEKLY_ORDERS_LABELS, max: 1 },
       ],
     },
     {
@@ -312,56 +228,12 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       ],
     },
     {
-      id: "manual",
-      when: sells,
-      questions: [
-        {
-          type: "choice",
-          key: "manualWork",
-          label: "En cada pedido, ¿qué hacés a mano?",
-          title: "Qué hacen a mano en cada pedido",
-          hint: "Podés elegir todas las que quieras",
-          options: {
-            SEND_MENU: "Pasar el menú y los precios",
-            WRITE_ORDER: "Anotar el pedido y la dirección",
-            CALCULATE: "Calcular el total y el envío",
-            CHECK_TRANSFERS: "Revisar si entró la transferencia",
-            FIND_COURIER: "Conseguir quién lo lleve",
-            ANSWER_STATUS: "Contestar «¿cuánto falta?»",
-            NONE: "Nada de esto",
-          },
-          max: 7,
-        },
-      ],
-    },
-    {
       id: "lost",
       title: "Los pedidos que no llegaste a vender",
       when: sells,
       questions: [
         { type: "number", key: "lostOrders", label: "¿Cuántos pedidos se te cayeron la semana pasada?", hint: "Si no perdiste ninguno, poné 0", max: 500 },
         { type: "money", key: "ticketMinor", label: "¿Cuánto gasta un cliente en un pedido?", hint: "Más o menos, en pesos", max: 100_000_000 },
-      ],
-    },
-    {
-      id: "lost-reasons",
-      when: sells,
-      questions: [
-        {
-          type: "choice",
-          key: "lostReasons",
-          label: "¿Por qué se te caen pedidos?",
-          title: "Por qué se les caen pedidos",
-          hint: "Podés elegir todas las que quieras",
-          options: {
-            NO_REPLY: "No llego a contestar",
-            NO_COURIER: "No tengo quién lo lleve",
-            KITCHEN_FULL: "No doy abasto para prepararlo",
-            PAYMENT: "Se complica el pago",
-            NONE: "No se me caen",
-          },
-          max: 5,
-        },
       ],
     },
     {
@@ -388,28 +260,13 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       id: "delivery",
       when: sells,
       questions: [
-        {
-          type: "choice",
-          key: "delivery",
-          label: "¿Hoy hacés envíos?",
-          options: MERCHANT_DELIVERY_LABELS,
-          max: 1,
-        },
-      ],
-    },
-    {
-      id: "peak",
-      when: (a) => sells(a) && a.delivery !== NONE,
-      questions: [
+        { type: "choice", key: "delivery", label: "¿Hoy hacés envíos?", options: MERCHANT_DELIVERY_LABELS, max: 1 },
         {
           type: "choice",
           key: "peakDelivery",
           label: "En las horas de más trabajo, ¿te alcanza la gente para repartir?",
-          options: {
-            ENOUGH: "Siempre alcanza",
-            SOMETIMES: "A veces falta",
-            OFTEN: "Casi siempre falta",
-          },
+          when: (a) => a.delivery !== undefined && a.delivery !== NONE,
+          options: { ENOUGH: "Siempre", SOMETIMES: "A veces no", OFTEN: "Casi nunca" },
           max: 1,
         },
       ],
@@ -439,17 +296,10 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
       id: "voyya",
       title: "Con Voyya te piden sin que anotes nada",
       intro: [
-        "Te encuentran clientes nuevos de Tostado y el pedido te llega completo: qué quieren, adónde va y cómo pagan.",
-        "Empezar no te da trabajo: mandanos fotos de tu menú y lo cargamos nosotros. O sacale una foto vos y el sistema lo arma solo.",
-        "La venta la cobrás vos. Repartís con tu gente o con repartidores de Voyya.",
+        "Te encuentran clientes nuevos y el pedido te llega completo. Vos cobrás la venta y repartís con tu gente o con la nuestra.",
+        "El menú lo cargamos nosotros: mandanos fotos y listo. O sacale una foto vos y el sistema lo arma solo.",
       ],
-      questions: [],
-    },
-    {
-      id: "doubts",
-      questions: [
-        { type: "text", key: "doubts", label: "¿Qué te haría dudar?", hint: "Por ejemplo, del pago o de los repartidores", max: 300, optional: true },
-      ],
+      questions: [{ type: "text", key: "doubts", label: "¿Qué te haría dudar?", max: 300, optional: true }],
     },
     {
       id: "price",
@@ -460,45 +310,22 @@ export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {
           label: "¿Cómo preferirías pagar Voyya?",
           title: "Cómo preferirían pagar Voyya",
           hint: "Todavía estamos definiendo el precio y queremos que te cierre",
-          options: {
-            FIXED: "Un monto fijo por mes",
-            COMMISSION: "Una comisión por cada pedido",
-            MIX: "Un fijo más bajo y una comisión chica",
-            UNSURE: "No sé, depende",
-          },
+          options: { FIXED: "Un fijo por mes", COMMISSION: "Una comisión por pedido", MIX: "Un fijo bajo más comisión", UNSURE: "No sé, depende" },
           max: 1,
         },
-      ],
-    },
-    {
-      id: "fair-price",
-      title: "Cuánto vale para vos",
-      questions: [
         { type: "text", key: "fairPrice", label: "¿Cuánto te parecería justo?", title: "Cuánto les parecería justo", hint: "Un monto, un porcentaje o lo que se te ocurra", max: 300, optional: true },
-        { type: "number", key: "ordersNeeded", label: "¿Cuántos pedidos nuevos por mes te tendría que traer?", max: 5000, optional: true },
       ],
     },
     {
-      id: "next-step",
+      id: "contact",
       questions: [
         {
           type: "choice",
           key: "nextStep",
           label: "¿Qué te gustaría hacer ahora?",
-          options: {
-            DEMO: "Verlo funcionando",
-            SHARE_MENU: "Mandarles fotos de mi menú para que lo carguen ustedes",
-            PILOT: "Recibir pedidos reales en la prueba",
-            NOTHING: "Nada por ahora",
-          },
+          options: { DEMO: "Verlo funcionando", SHARE_MENU: "Que carguen mi menú", PILOT: "Probar con pedidos reales", NOTHING: "Nada por ahora" },
           max: 1,
         },
-      ],
-    },
-    {
-      id: "contact",
-      title: "¿Cómo seguimos en contacto?",
-      questions: [
         PERSON_NAME,
       ],
     },

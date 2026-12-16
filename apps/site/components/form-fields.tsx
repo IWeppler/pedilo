@@ -76,7 +76,7 @@ export function LongField({ name, label, labelledBy, hint, ...input }: Labelled 
   return (
     <div className="field">
       <Label {...field} />
-      <textarea id={name} name={name} rows={3} {...aria} {...input} />
+      <textarea id={name} name={name} rows={2} {...aria} {...input} />
       <FieldError name={name} />
     </div>
   );
@@ -92,6 +92,13 @@ interface ChoicesProps extends Labelled {
   onTap?: ((value: string) => void) | undefined;
 }
 
+/** Las opciones cortas van en fila, para que todo entre en la pantalla. */
+function columns(labels: string[]): number {
+  const longest = Math.max(...labels.map((l) => l.length));
+  if (labels.length === 3 && longest <= 10) return 3;
+  return labels.length >= 4 && longest <= 26 ? 2 : 1;
+}
+
 export function Choices({ name, label, labelledBy, hint, options, multiple, picked, onPick, onTap }: ChoicesProps) {
   const aria = useField({ name, label, labelledBy, hint });
   return (
@@ -102,7 +109,7 @@ export function Choices({ name, label, labelledBy, hint, options, multiple, pick
           {hint}
         </p>
       )}
-      <div className={multiple ? "choices chips" : "choices"}>
+      <div className={multiple ? "choices chips" : "choices"} data-columns={multiple ? undefined : columns(Object.values(options))}>
         {Object.entries(options).map(([value, text]) => (
           <label key={value}>
             <input

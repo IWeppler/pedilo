@@ -60,10 +60,11 @@ export function lastWeeks(n: number, now: Date): string[] {
   return Array.from({ length: n }, (_, i) => isoDay(current - (n - 1 - i) * 7 * DAY_MS));
 }
 
-const SURVEY_PATH: Record<InterestAudience, string> = { CUSTOMER: "/encuesta", MERCHANT: "/encuesta/comercios", COURIER: "/encuesta/repartidores" };
+/** `ANY`: una pantalla para elegir si es cliente o comercio. */
+const SURVEY_PATH: Record<InterestAudience | "ANY", string> = { ANY: "/encuesta", CUSTOMER: "/encuesta/clientes", MERCHANT: "/encuesta/comercios", COURIER: "/encuesta/repartidores" };
 
 /** Link de un formulario para una campaña: el origen dice después cuál funcionó. */
-export function interestLink(siteUrl: string, audience: InterestAudience, campaign: string): string {
+export function interestLink(siteUrl: string, audience: keyof typeof SURVEY_PATH, campaign: string): string {
   const source = cleanSource(campaign);
   return `${siteUrl.replace(/\/+$/, "")}${SURVEY_PATH[audience]}${source ? `?origen=${source}` : ""}`;
 }

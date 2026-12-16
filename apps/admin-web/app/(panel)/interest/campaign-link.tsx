@@ -12,7 +12,7 @@ import { CopyButton } from "./copy-button";
 /** Arma el link de un formulario con el nombre de la campaña, para saber después cuál funcionó. */
 export function CampaignLink({ siteUrl }: { siteUrl: string }) {
   const id = useId();
-  const [audience, setAudience] = useState<InterestAudience>("CUSTOMER");
+  const [audience, setAudience] = useState<InterestAudience | "ANY">("ANY");
   const [campaign, setCampaign] = useState("");
   const link = interestLink(siteUrl, audience, campaign);
   return (
@@ -20,7 +20,8 @@ export function CampaignLink({ siteUrl }: { siteUrl: string }) {
       <div className="flex flex-wrap gap-4">
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-form`}>Formulario</Label>
-          <NativeSelect id={`${id}-form`} className="w-44" value={audience} onChange={(e) => setAudience(e.target.value as InterestAudience)}>
+          <NativeSelect id={`${id}-form`} className="w-44" value={audience} onChange={(e) => setAudience(e.target.value as InterestAudience | "ANY")}>
+            <option value="ANY">Cliente o comercio</option>
             <option value="CUSTOMER">Clientes</option>
             <option value="MERCHANT">Comercios</option>
             <option value="COURIER">Repartidores</option>

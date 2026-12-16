@@ -61,7 +61,6 @@ async function Surveys({ searchParams }: { searchParams: PageProps<"/interest/su
             {report.total} {report.total === 1 ? "respuesta" : "respuestas"}.
             {report.lostPerMonthMinor !== null &&
               ` A ${report.merchantsLosing} se les caen pedidos. La mitad de ellos calcula que deja de vender ${formatARSWhole(report.lostPerMonthMinor)} o más por mes.`}
-            {report.ordersNeeded !== null && ` A la mitad le conviene con ${report.ordersNeeded} pedidos nuevos por mes o menos.`}
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             {today.map((q) => (

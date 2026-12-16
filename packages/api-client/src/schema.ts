@@ -29112,8 +29112,6 @@ export interface paths {
                             merchantsLosing: number;
                             /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                             lostPerMonthMinor: number | null;
-                            /** @description Pedidos nuevos por mes que pide el comercio del medio */
-                            ordersNeeded: number | null;
                             /** @description Los comercios, y los clientes que dejaron su nombre. El último primero */
                             responses: {
                                 /** Format: uuid */
@@ -30879,8 +30877,6 @@ export interface paths {
                                         merchantsLosing: number;
                                         /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                         lostPerMonthMinor: number | null;
-                                        /** @description Pedidos nuevos por mes que pide el comercio del medio */
-                                        ordersNeeded: number | null;
                                     } | null;
                                     MERCHANT: {
                                         total: number;
@@ -30896,8 +30892,6 @@ export interface paths {
                                         merchantsLosing: number;
                                         /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                         lostPerMonthMinor: number | null;
-                                        /** @description Pedidos nuevos por mes que pide el comercio del medio */
-                                        ordersNeeded: number | null;
                                     } | null;
                                 };
                                 progress: {

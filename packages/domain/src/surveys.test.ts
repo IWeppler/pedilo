@@ -9,10 +9,8 @@ const merchant = {
   channels: ["WHATSAPP", "PHONE"],
   weeklyOrders: "UP_TO_50",
   menuPlace: "ON_REQUEST",
-  manualWork: ["SEND_MENU", "CHECK_TRANSFERS"],
   lostOrders: 3,
   ticketMinor: 1_200_000,
-  lostReasons: ["NO_COURIER"],
   delivery: "HIRED",
   peakDelivery: "SOMETIMES",
   value: ["NEW_CUSTOMERS"],
@@ -62,7 +60,6 @@ describe("cuestionarios", () => {
   it("de lo que pasó se puede marcar todo", () => {
     const problems = ["SLOW_REPLY", "NO_PRICES", "DELIVERY_COST", "CLOSED", "NO_DELIVERY", "LATE"];
     expect(checkSurvey("CUSTOMER", { ...customer, problems })).toMatchObject({ ok: true, answers: { problems } });
-    expect(checkSurvey("MERCHANT", { ...merchant, lostReasons: ["NO_REPLY", "NO_COURIER", "KITCHEN_FULL", "PAYMENT"] })).toMatchObject({ ok: true });
   });
 
   it("no sugiere un precio: pregunta cuánto y cómo", () => {
@@ -72,20 +69,22 @@ describe("cuestionarios", () => {
     }
   });
 
-  it("una pregunta por pantalla: solo entran juntos dos datos cortos", () => {
-    for (const audience of ["CUSTOMER", "MERCHANT"] as const) {
-      for (const s of surveyScreens(audience, {})) {
-        const choices = s.questions.filter((q) => q.type === "choice").length;
-        expect(choices <= 1 && s.questions.length <= 2 && (choices === 0 || s.questions.length === 1), s.id).toBe(true);
-        expect(s.title ?? (s.questions.length === 1 && s.questions[0]?.label), s.id).toBeTruthy();
-      }
-      expect(surveyScreens(audience, {}).at(-1)?.id).toBe("contact");
-    }
+  it("es corto: hasta 7 pantallas para un cliente y 10 para un comercio", () => {
+    expect(surveyScreens("CUSTOMER", {}).length).toBeLessThanOrEqual(7);
+    expect(surveyScreens("MERCHANT", {}).length).toBeLessThanOrEqual(10);
+  });
+
+  it("si vende otra cosa pregunta cuál, y farmacia no está", () => {
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "OTHER" })).toMatchObject({ ok: false, errors: { categoryOther: "Completá este dato." } });
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "OTHER", categoryOther: "Flores" })).toMatchObject({ ok: true, answers: { categoryOther: "Flores" } });
+    expect(checkSurvey("MERCHANT", { ...merchant, categoryOther: "Flores" })).toEqual({ ok: true, answers: merchant });
+    expect(checkSurvey("MERCHANT", { ...merchant, category: "PHARMACY" })).toMatchObject({ ok: false });
   });
 
   it("a quien pediría por Voyya no le pregunta de qué dependería", () => {
-    expect(ids("CUSTOMER", { nextOrder: "YES" })).not.toContain("depends");
-    expect(ids("CUSTOMER", { nextOrder: "MAYBE" })).toContain("depends");
+    const asks = (nextOrder: string) => surveyScreens("CUSTOMER", { nextOrder }).flatMap((x) => x.questions).some((q) => q.key === "dependsOn");
+    expect(asks("YES")).toBe(false);
+    expect(asks("MAYBE")).toBe(true);
   });
 
   it("al comercio le pregunta qué le serviría antes de contarle qué es Voyya", () => {
@@ -95,8 +94,8 @@ describe("cuestionarios", () => {
   });
 
   it("«Nada de esto» no se combina con otras opciones", () => {
-    expect(checkSurvey("MERCHANT", { ...merchant, manualWork: ["NONE", "SEND_MENU"] })).toMatchObject({ ok: false, errors: { manualWork: expect.any(String) } });
-    expect(checkSurvey("MERCHANT", { ...merchant, manualWork: ["NONE"] })).toMatchObject({ ok: true });
+    expect(checkSurvey("MERCHANT", { ...merchant, value: ["NONE", "PAID"] })).toMatchObject({ ok: false, errors: { value: expect.any(String) } });
+    expect(checkSurvey("MERCHANT", { ...merchant, value: ["NONE"] })).toMatchObject({ ok: true });
   });
 });
 

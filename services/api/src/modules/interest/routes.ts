@@ -65,7 +65,6 @@ const surveyTotalsSchema = {
   questions: z.array(z.object({ key: z.string(), answered: int, counts: z.array(z.object({ option: z.string(), count: int })) })),
   merchantsLosing: int.describe("Comercios que dijeron que se les caen pedidos"),
   lostPerMonthMinor: int.nullable().describe("Lo que deja de vender por mes el comercio del medio, según sus números"),
-  ordersNeeded: int.nullable().describe("Pedidos nuevos por mes que pide el comercio del medio"),
 };
 
 const money = int.min(0).max(1_000_000_000);
