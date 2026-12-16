@@ -78,6 +78,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0084](0084-ganancias-y-cuenta-suspendida.md) | Ganancias del repartidor y cuenta suspendida | Aceptada |
 | [0085](0085-web-publica-y-formularios-de-interes.md) | Web pública y formularios de interés | Aceptada |
 | [0086](0086-pagos-listos-para-la-prueba-real.md) | Pagos listos para la prueba real | Aceptada |
+| [0087](0087-etapas-campanas-e-informe-para-patrocinadores.md) | Etapas, campañas e informe para patrocinadores | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

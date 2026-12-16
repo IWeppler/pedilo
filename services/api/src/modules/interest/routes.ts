@@ -2,6 +2,7 @@ import {
   AVAILABILITY_LABELS,
   INTEREST_AUDIENCES,
   INTEREST_CATEGORY_LABELS,
+  INTEREST_STAGE_LABELS,
   MERCHANT_DELIVERY_LABELS,
   ORDER_FREQUENCY_LABELS,
   VEHICLE_LABELS,
@@ -14,7 +15,8 @@ import { z } from "zod";
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin } from "../identity/auth-plugin";
-import { deleteInterest, interestReport, saveInterest } from "./service";
+import { deleteInterest, interestReport, saveInterest, setInterestStage } from "./service";
+import { createSponsorLink, listSponsorLinks, revokeSponsorLink, sponsorReport } from "./sponsors";
 
 const security = [{ bearerAuth: [] }];
 const keysOf = <K extends string>(labels: Record<K, string>) => z.enum(Object.keys(labels) as [K, ...K[]]);
@@ -32,6 +34,22 @@ const merchantAnswers = z.object({
   weeklyOrders: keysOf(WEEKLY_ORDERS_LABELS),
 });
 const courierAnswers = z.object({ vehicle: keysOf(VEHICLE_LABELS), availability: z.array(keysOf(AVAILABILITY_LABELS)).min(1).max(3) });
+
+const int = z.number().int();
+const stage = keysOf(INTEREST_STAGE_LABELS);
+const stageCounts = z.object({ NEW: int, CONTACTED: int, MEETING: int, JOINED: int, DISCARDED: int });
+const byAudience = { CUSTOMER: int, MERCHANT: int, COURIER: int };
+const categoryCounts = z.array(z.object({ category, count: int }));
+const progress = z.object({ signups: int, contacted: int, meeting: int, joined: int });
+/** Lo que se puede mostrar sin señalar a nadie. */
+const summary = {
+  totals: z.object(byAudience),
+  weeks: z.array(z.object({ week: z.string().describe("Lunes de la semana"), ...byAudience })),
+  wouldUse: z.object({ YES: int, MAYBE: int, NO: int }).describe("Solo clientes"),
+  categories: categoryCounts.describe("Qué pedirían los clientes"),
+  merchantCategories: categoryCounts.describe("Rubros de los comercios anotados"),
+  cities: z.array(z.object({ city: z.string(), count: int })),
+};
 
 const common = {
   name: z.string().trim().min(2).max(80),
@@ -74,14 +92,12 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         tags: ["interest"],
         summary: "Resumen y lista de los formularios de la web",
         security,
-        querystring: z.object({ audience: z.enum(INTEREST_AUDIENCES).optional(), page: z.coerce.number().int().min(1).max(10_000).default(1) }),
+        querystring: z.object({ audience: z.enum(INTEREST_AUDIENCES).optional(), stage: stage.optional(), page: z.coerce.number().int().min(1).max(10_000).default(1) }),
         response: {
           200: z.object({
-            totals: z.object({ CUSTOMER: z.number().int(), MERCHANT: z.number().int(), COURIER: z.number().int() }),
-            wouldUse: z.object({ YES: z.number().int(), MAYBE: z.number().int(), NO: z.number().int() }).describe("Solo clientes"),
-            categories: z.array(z.object({ category, count: z.number().int() })).describe("Qué pedirían los clientes"),
-            cities: z.array(z.object({ city: z.string(), count: z.number().int() })),
-            sources: z.array(z.object({ source: z.string().nullable(), count: z.number().int() })),
+            ...summary,
+            stages: z.object({ CUSTOMER: stageCounts, MERCHANT: stageCounts, COURIER: stageCounts }),
+            sources: z.array(z.object({ source: z.string().nullable(), count: int, joined: int.describe("Cuántos terminaron sumados") })),
             total: z.number().int().describe("Registros del filtro"),
             page: z.number().int(),
             pageSize: z.number().int(),
@@ -94,6 +110,7 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 email: z.string().nullable(),
                 city: z.string(),
                 source: z.string().nullable(),
+                stage,
                 answers: z.union([customerAnswers, merchantAnswers, courierAnswers]),
                 promoOptIn: z.boolean(),
                 createdAt: z.string(),
@@ -105,6 +122,130 @@ export const interestRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => interestReport(db, request.query),
+  );
+
+  app.patch(
+    "/admin/interest/:id",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Cambiar la etapa de una persona",
+        security,
+        params: z.object({ id: z.uuid() }),
+        body: z.object({ stage }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await setInterestStage(db, request.params.id, request.body.stage, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
+  );
+
+  // --- Informe para patrocinadores (ADR 0087) ---
+
+  app.get(
+    "/admin/sponsor-links",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Links al informe para patrocinadores",
+        security,
+        response: {
+          200: z.array(
+            z.object({
+              id: z.uuid(),
+              label: z.string(),
+              ordersSince: z.string().nullable(),
+              active: z.boolean(),
+              expiresAt: z.string(),
+              lastViewedAt: z.string().nullable(),
+              createdAt: z.string(),
+            }),
+          ),
+          ...errorResponses,
+        },
+      },
+    },
+    () => listSponsorLinks(db),
+  );
+
+  app.post(
+    "/admin/sponsor-links",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Crear un link al informe",
+        description: "El token se devuelve una sola vez: se guarda su hash.",
+        security,
+        body: z.object({
+          label: z.string().trim().min(2).max(80).describe("Para quién es; aparece en el informe"),
+          expiresInDays: z.number().int().min(1).max(365),
+          ordersSince: z.iso.date().nullish().describe("Desde qué día se muestran los pedidos reales. Sin fecha, no se muestran."),
+        }),
+        response: { 201: z.object({ id: z.uuid(), token: z.string() }), ...errorResponses },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await createSponsorLink(db, request.body, { userId: authOf(request).userId, requestId: request.id })),
+  );
+
+  app.delete(
+    "/admin/sponsor-links/:id",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["interest"],
+        summary: "Dar de baja un link al informe",
+        security,
+        params: z.object({ id: z.uuid() }),
+        response: { 204: z.null(), ...errorResponses },
+      },
+    },
+    async (request, reply) => {
+      await revokeSponsorLink(db, request.params.id, { userId: authOf(request).userId, requestId: request.id });
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    "/public/sponsor-report",
+    {
+      config: { rateLimit: { max: 60, timeWindow: "10 minutes" } },
+      schema: {
+        tags: ["interest"],
+        summary: "Informe para patrocinadores",
+        description: "Con el token del link. Solo totales, sin datos de personas. 404 si el link venció o se dio de baja.",
+        headers: z.object({ "x-report-token": z.string().min(20).max(100) }),
+        response: {
+          200: z.object({
+            label: z.string(),
+            generatedAt: z.string(),
+            declared: z.object({
+              ...summary,
+              otherCities: int.describe("Respuestas de localidades con menos de 5"),
+              progress: z.object({ MERCHANT: progress, COURIER: progress }),
+            }),
+            actual: z
+              .object({
+                since: z.string(),
+                completedOrders: int,
+                customers: int,
+                repeatCustomers: int,
+                merchants: int,
+                weeks: z.array(z.object({ week: z.string(), orders: int })),
+              })
+              .nullable()
+              .describe("Pedidos reales, si el link los incluye"),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    async (request, reply) => reply.header("cache-control", "no-store").send(await sponsorReport(db, request.headers["x-report-token"])),
   );
 
   app.delete(

@@ -28938,6 +28938,7 @@ export interface paths {
             parameters: {
                 query?: {
                     audience?: "CUSTOMER" | "MERCHANT" | "COURIER";
+                    stage?: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
                     page?: number;
                 };
                 header?: never;
@@ -28958,6 +28959,13 @@ export interface paths {
                                 MERCHANT: number;
                                 COURIER: number;
                             };
+                            weeks: {
+                                /** @description Lunes de la semana */
+                                week: string;
+                                CUSTOMER: number;
+                                MERCHANT: number;
+                                COURIER: number;
+                            }[];
                             /** @description Solo clientes */
                             wouldUse: {
                                 YES: number;
@@ -28970,13 +28978,44 @@ export interface paths {
                                 category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
                                 count: number;
                             }[];
+                            /** @description Rubros de los comercios anotados */
+                            merchantCategories: {
+                                /** @enum {string} */
+                                category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                count: number;
+                            }[];
                             cities: {
                                 city: string;
                                 count: number;
                             }[];
+                            stages: {
+                                CUSTOMER: {
+                                    NEW: number;
+                                    CONTACTED: number;
+                                    MEETING: number;
+                                    JOINED: number;
+                                    DISCARDED: number;
+                                };
+                                MERCHANT: {
+                                    NEW: number;
+                                    CONTACTED: number;
+                                    MEETING: number;
+                                    JOINED: number;
+                                    DISCARDED: number;
+                                };
+                                COURIER: {
+                                    NEW: number;
+                                    CONTACTED: number;
+                                    MEETING: number;
+                                    JOINED: number;
+                                    DISCARDED: number;
+                                };
+                            };
                             sources: {
                                 source: string | null;
                                 count: number;
+                                /** @description Cuántos terminaron sumados */
+                                joined: number;
                             }[];
                             /** @description Registros del filtro */
                             total: number;
@@ -28992,6 +29031,8 @@ export interface paths {
                                 email: string | null;
                                 city: string;
                                 source: string | null;
+                                /** @enum {string} */
+                                stage: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
                                 answers: {
                                     /** @enum {string} */
                                     wouldUse: "YES" | "MAYBE" | "NO";
@@ -29238,6 +29279,709 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        /** Cambiar la etapa de una persona */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        stage: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/admin/sponsor-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Links al informe para patrocinadores */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            ordersSince: string | null;
+                            active: boolean;
+                            expiresAt: string;
+                            lastViewedAt: string | null;
+                            createdAt: string;
+                        }[];
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Crear un link al informe
+         * @description El token se devuelve una sola vez: se guarda su hash.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Para quién es; aparece en el informe */
+                        label: string;
+                        expiresInDays: number;
+                        /** @description Desde qué día se muestran los pedidos reales. Sin fecha, no se muestran. */
+                        ordersSince?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            token: string;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sponsor-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Dar de baja un link al informe */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/sponsor-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Informe para patrocinadores
+         * @description Con el token del link. Solo totales, sin datos de personas. 404 si el link venció o se dio de baja.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-report-token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            label: string;
+                            generatedAt: string;
+                            declared: {
+                                totals: {
+                                    CUSTOMER: number;
+                                    MERCHANT: number;
+                                    COURIER: number;
+                                };
+                                weeks: {
+                                    /** @description Lunes de la semana */
+                                    week: string;
+                                    CUSTOMER: number;
+                                    MERCHANT: number;
+                                    COURIER: number;
+                                }[];
+                                /** @description Solo clientes */
+                                wouldUse: {
+                                    YES: number;
+                                    MAYBE: number;
+                                    NO: number;
+                                };
+                                /** @description Qué pedirían los clientes */
+                                categories: {
+                                    /** @enum {string} */
+                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                    count: number;
+                                }[];
+                                /** @description Rubros de los comercios anotados */
+                                merchantCategories: {
+                                    /** @enum {string} */
+                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                    count: number;
+                                }[];
+                                cities: {
+                                    city: string;
+                                    count: number;
+                                }[];
+                                /** @description Respuestas de localidades con menos de 5 */
+                                otherCities: number;
+                                progress: {
+                                    MERCHANT: {
+                                        signups: number;
+                                        contacted: number;
+                                        meeting: number;
+                                        joined: number;
+                                    };
+                                    COURIER: {
+                                        signups: number;
+                                        contacted: number;
+                                        meeting: number;
+                                        joined: number;
+                                    };
+                                };
+                            };
+                            /** @description Pedidos reales, si el link los incluye */
+                            actual: {
+                                since: string;
+                                completedOrders: number;
+                                customers: number;
+                                repeatCustomers: number;
+                                merchants: number;
+                                weeks: {
+                                    week: string;
+                                    orders: number;
+                                }[];
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

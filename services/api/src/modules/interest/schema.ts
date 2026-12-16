@@ -2,6 +2,7 @@ import type {
   CourierAvailability,
   InterestAudience,
   InterestCategory,
+  InterestStage,
   MerchantDelivery,
   OrderFrequency,
   Vehicle,
@@ -9,7 +10,7 @@ import type {
   WouldUse,
 } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../lib/timestamps";
 
@@ -50,14 +51,38 @@ export const interestSignups = pgTable(
     source: text("source"),
     /** Cuándo aceptó recibir novedades y promociones; null = solo se la contacta por lo que pidió. */
     promoOptInAt: timestamp("promo_opt_in_at", { withTimezone: true }),
+    stage: text("stage").$type<InterestStage>().notNull().default("NEW"),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("interest_signups_contact_unique").on(t.audience, t.contactKey),
     index("interest_signups_created_idx").on(t.createdAt),
     check("interest_signups_audience_check", sql`${t.audience} IN ('CUSTOMER', 'MERCHANT', 'COURIER')`),
+    check("interest_signups_stage_check", sql`${t.stage} IN ('NEW', 'CONTACTED', 'MEETING', 'JOINED', 'DISCARDED')`),
     check("interest_signups_contact_check", sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
   ],
 );
 
 export type InterestSignupRow = typeof interestSignups.$inferSelect;
+
+/**
+ * Links privados al informe para patrocinadores (ADR 0087). Se guarda solo el hash del token: el
+ * link se muestra una vez, al crearlo.
+ */
+export const sponsorLinks = pgTable(
+  "sponsor_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Para quién es: aparece en el informe. */
+    label: text("label").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    /** Desde qué día se cuentan los pedidos reales. Null = el informe no los muestra. */
+    ordersSince: date("orders_since"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("sponsor_links_token_unique").on(t.tokenHash)],
+);
