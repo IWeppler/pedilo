@@ -106,7 +106,7 @@ describe("envío gratis del comercio", () => {
   });
 });
 
-describe("promos de Pedilo", () => {
+describe("promos de Voyya", () => {
   const order = { subtotalMinor: 1_000_000, merchantDiscountMinor: 200_000, deliveryFeeMinor: 150_000 };
   it("el porcentaje va sobre lo que quedó después de la promo del comercio", () => {
     expect(evaluatePlatformPromotion({ benefit: "PERCENT", value: 10, minSubtotalMinor: 0, maxDiscountMinor: null }, order)).toEqual({ ok: true, discountMinor: 80_000 });

@@ -81,7 +81,7 @@ export const deliveries = pgTable(
     recipientPhone: text("recipient_phone").notNull(),
     packageDescription: text("package_description").notNull(),
 
-    /** Lo que el comercio le paga al repartidor (fuera de Pedilo). */
+    /** Lo que el comercio le paga al repartidor (fuera de Voyya). */
     courierFeeMinor: integer("courier_fee_minor").notNull(),
     tipMinor: integer("tip_minor").notNull().default(0),
     /** Efectivo que el repartidor cobra al cliente y le debe al comercio. */
@@ -223,7 +223,7 @@ export const CourierMerchantEntryKind = {
 export type CourierMerchantEntryKind = (typeof CourierMerchantEntryKind)[keyof typeof CourierMerchantEntryKind];
 
 /**
- * Cuenta entre un comercio y un repartidor (SPEC §8.3, §9.2): Pedilo registra, no custodia fondos.
+ * Cuenta entre un comercio y un repartidor (SPEC §8.3, §9.2): Voyya registra, no custodia fondos.
  * Positivo = el comercio le debe al repartidor; negativo = el repartidor le debe al comercio.
  * Append-only: el saldo es la suma.
  */

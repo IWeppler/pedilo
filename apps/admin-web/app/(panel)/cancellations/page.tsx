@@ -20,7 +20,7 @@ export default function CancellationsPage() {
     <>
       <PageHeader
         title="Cancelaciones"
-        description="Pedidos que el comercio rechazó o canceló, y los que el cliente dice que le entregaron igual: posible cobro por fuera de Pedilo."
+        description="Pedidos que el comercio rechazó o canceló, y los que el cliente dice que le entregaron igual: posible cobro por fuera de Voyya."
       />
       <Suspense fallback={<TableSkeleton />}>
         <CancellationsSection />

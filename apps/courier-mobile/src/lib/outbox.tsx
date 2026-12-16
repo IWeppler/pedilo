@@ -1,5 +1,5 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
-import type { DeliveryStatus } from "@pedilo/domain";
+import { type DeliveryStatus, isRetryableStatus, queueAfterRejection } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
@@ -29,7 +29,7 @@ export interface PendingAction {
 
 interface OutboxValue {
   pending: PendingAction[];
-  /** Último rechazo del servidor (acción inválida, reparto cancelado…), para mostrarlo. */
+  /** Último rechazo del servidor (PIN mal, reparto cancelado…). Queda hasta cerrarlo o volver a intentar. */
   rejected: { action: PendingAction; message: string } | null;
   enqueue: (deliveryId: string, to: DeliveryStatus, reason?: string | null, pin?: string | null) => Promise<void>;
   flush: () => Promise<void>;
@@ -74,11 +74,19 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           });
         } catch (err) {
           // Sin conexión o error del servidor: se reintenta más tarde, en el mismo orden.
-          if (!(err instanceof ApiError) || err.status >= 500 || err.status === 401) break;
+          if (!(err instanceof ApiError) || isRetryableStatus(err.status)) break;
           // El servidor la rechazó (4xx): reintentar no sirve. Se descarta y se avisa.
           setRejected({ action, message: err.message });
+          await persist(queueAfterRejection(queue.current));
+          await queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+          continue;
         }
         await persist(queue.current.slice(1));
+        if (action.to === "DELIVERED") {
+          // Lo entregado cambia lo generado y la cuenta con el comercio.
+          void queryClient.invalidateQueries({ queryKey: ["courier", "earnings"] });
+          void queryClient.invalidateQueries({ queryKey: ["courier", "balances"] });
+        }
         await queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
       }
     } finally {
@@ -100,13 +108,6 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [flush]);
 
-  // El aviso de rechazo se va solo a los 8 s; también se cierra tocándolo.
-  useEffect(() => {
-    if (!rejected) return;
-    const id = setTimeout(() => setRejected(null), 8000);
-    return () => clearTimeout(id);
-  }, [rejected]);
-
   useEffect(() => {
     if (pending.length === 0) return;
     const id = setInterval(() => void flush(), RETRY_MS);
@@ -116,7 +117,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const enqueue = useCallback(
     async (deliveryId: string, to: DeliveryStatus, reason: string | null = null, pin: string | null = null) => {
       // Un nuevo intento reemplaza el aviso del anterior (p. ej. un PIN mal escrito).
-      setRejected(null);
+      setRejected((r) => (r?.action.deliveryId === deliveryId ? null : r));
       await persist([...queue.current, { eventId: newEventId(), deliveryId, to, reason, pin, createdAt: new Date().toISOString() }]);
       await flush();
     },

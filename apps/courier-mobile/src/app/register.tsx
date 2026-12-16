@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
@@ -21,7 +21,7 @@ const DEFAULT_CITY_SLUG = "tostado";
 
 /**
  * Alta del perfil de repartidor. Al enviarlo queda en revisión: la app pasa a la pantalla
- * «Recibimos tus datos» (en `(tabs)/_layout`), que cambia sola cuando Pedilo lo aprueba.
+ * «Recibimos tus datos» (en `(tabs)/_layout`), que cambia sola cuando Voyya lo aprueba.
  */
 export default function RegisterScreen() {
   const t = useTheme();
@@ -39,7 +39,7 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
 
   if (cities.isPending) return <Loading />;
-  if (cities.isError) return <ErrorState message="No pudimos conectar con Pedilo. Revisá tu conexión." onRetry={() => void cities.refetch()} />;
+  if (cities.isError) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void cities.refetch()} />;
 
   const list = cities.data ?? [];
   const fixedCity = list.find((c) => c.slug === DEFAULT_CITY_SLUG) ?? (list.length === 1 ? list[0] : undefined);
@@ -77,14 +77,14 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: t.background }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={{ gap: space.sm }}>
             <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
               Tus datos de repartidor
             </Text>
             <Text style={[styles.lede, { color: t.muted }]}>
-              {fixedCity ? `Para repartir en ${fixedCity.name}. ` : ""}Pedilo los revisa antes de habilitarte.
+              {fixedCity ? `Para repartir en ${fixedCity.name}. ` : ""}Voyya los revisa antes de habilitarte.
             </Text>
           </View>
 

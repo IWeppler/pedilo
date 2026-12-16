@@ -1,6 +1,7 @@
 "use client";
 
 import { CHAT_MAX_LENGTH, CHAT_QUICK_REPLIES } from "@pedilo/domain";
+import { withConnection } from "@pedilo/web-utils";
 import { LoaderCircle, MessageCircle, SendHorizontal } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -38,12 +39,12 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
     if (!open) return;
     let alive = true;
     const load = async () => {
-      const res = await getOrderChat(merchantId, orderId);
+      const res = await withConnection(() => getOrderChat(merchantId, orderId));
       if (!alive) return;
       if ("chat" in res) {
         setChat(res.chat);
         setError(null);
-      } else setError(res.error);
+      } else setError("error" in res ? res.error : res.message);
     };
     void load();
     const timer = setInterval(() => void load(), POLL_MS);
@@ -70,12 +71,12 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
     const text = body.trim();
     if (!text) return;
     startSending(async () => {
-      const res = await sendOrderChat(merchantId, orderId, text);
+      const res = await withConnection(() => sendOrderChat(merchantId, orderId, text));
       if ("chat" in res) {
         setChat(res.chat);
         setDraft("");
         setError(null);
-      } else setError(res.error);
+      } else setError("error" in res ? res.error : res.message);
     });
   };
 
@@ -91,14 +92,14 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
         render={
           <Button
             type="button"
-            size="sm"
+            size={unread > 0 ? "sm" : "icon-sm"}
             variant={unread > 0 ? "default" : "outline"}
+            title="Chat con el cliente"
             aria-label={unread > 0 ? `Chat con el cliente: ${unread} ${unread === 1 ? "mensaje nuevo" : "mensajes nuevos"}` : "Chat con el cliente"}
           />
         }
       >
         <MessageCircle aria-hidden />
-        Chat
         {unread > 0 && (
           <span className="ml-0.5 rounded-full bg-background px-1.5 text-xs font-semibold text-foreground tabular-nums">{unread > 9 ? "9+" : unread}</span>
         )}

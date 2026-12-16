@@ -166,7 +166,7 @@ export async function enqueueAdminTest(db: Db) {
   await db.insert(notificationOutbox).values({
     kind: NotificationKind.TEST,
     audience: NotificationAudience.ADMIN,
-    payload: { title: "Aviso de prueba", body: "Así te van a llegar las alertas de Pedilo.", url: "/live", tag: "admin-test" },
+    payload: { title: "Aviso de prueba", body: "Así te van a llegar las alertas de Voyya.", url: "/live", tag: "admin-test" },
   });
 }
 
@@ -300,7 +300,7 @@ export async function enqueueTest(db: Db, merchantId: string, userId: string) {
   await db.insert(notificationOutbox).values({
     kind: NotificationKind.TEST,
     merchantId,
-    payload: { title: "Pedilo: aviso de prueba", body: "Así te vamos a avisar cuando entre un pedido.", url: `/m/${merchantId}/orders`, tag: "pedilo-test" },
+    payload: { title: "Voyya: aviso de prueba", body: "Así te vamos a avisar cuando entre un pedido.", url: `/m/${merchantId}/orders`, tag: "pedilo-test" },
   });
 }
 

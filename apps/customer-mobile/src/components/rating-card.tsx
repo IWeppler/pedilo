@@ -14,7 +14,7 @@ const LABELS = ["", "Muy mal", "Mal", "Bien", "Muy bien", "Excelente"] as const;
 /**
  * Calificar un pedido terminado: el comercio (ADR 0031) o el repartidor que lo llevó (ADR 0044).
  * Estrellas y un comentario opcional; se manda una sola vez. El del comercio lo lee el comercio; el
- * del repartidor, solo Pedilo.
+ * del repartidor, solo Voyya.
  */
 export function RatingCard({
   orderId,
@@ -107,7 +107,7 @@ export function RatingCard({
             style={[styles.input, { backgroundColor: t.background, color: t.text }]}
           />
           <Text style={{ color: t.muted, fontSize: 12 }}>
-            {forCourier ? "El comentario lo lee solo Pedilo." : "El comentario lo lee el comercio; no se publica."}
+            {forCourier ? "El comentario lo lee solo Voyya." : "El comentario lo lee el comercio; no se publica."}
           </Text>
           {error && <Text style={{ color: t.danger, fontWeight: "600" }}>{error}</Text>}
           <Button

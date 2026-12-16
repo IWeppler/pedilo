@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pedilo — Admin",
-  description: "Panel interno de administración de Pedilo.",
+  title: "Voyya — Admin",
+  description: "Panel interno de administración de Voyya.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

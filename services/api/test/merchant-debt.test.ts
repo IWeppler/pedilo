@@ -18,7 +18,7 @@ import type { PaymentGateway, ProviderPayment } from "../src/modules/payments/ga
 import type { PaymentsContext } from "../src/modules/payments/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
-/** Mercado Pago falso, con la cuenta de Pedilo: links de pago y pagos que el test aprueba. */
+/** Mercado Pago falso, con la cuenta de Voyya: links de pago y pagos que el test aprueba. */
 const mp = { payments: new Map<string, ProviderPayment>(), preferences: [] as Array<{ token: string; amount: number; ref: string; key: string }> };
 const gateway = {
   createCheckoutPreference: async (token, input, key) => {
@@ -169,7 +169,7 @@ describe("deuda y mora", () => {
 describe("pago con link de Mercado Pago", () => {
   let checkoutId: string;
 
-  it("sin la cuenta de Pedilo configurada no hay link", async () => {
+  it("sin la cuenta de Voyya configurada no hay link", async () => {
     await expect(createBillingCheckout(ctx.db, null, merchantId, ownerId)).rejects.toMatchObject({ statusCode: 503 });
   });
 
@@ -217,7 +217,7 @@ describe("pago con link de Mercado Pago", () => {
     expect((await req("POST", `/v1/merchants/${merchantId}/debt/checkout`, { token: owner })).json().error.details.reason).toBe("NOTHING_DUE");
   });
 
-  it("el webhook de un pago de la cuenta de Pedilo también lo imputa", async () => {
+  it("el webhook de un pago de la cuenta de Voyya también lo imputa", async () => {
     // Deuda nueva: otra liquidación.
     const [s] = await ctx.db
       .insert(settlements)

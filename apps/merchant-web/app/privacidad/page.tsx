@@ -91,7 +91,7 @@ export default function PrivacyPage() {
             Proveedores que usamos para funcionar: Supabase (cuentas, base de datos y archivos), Fly.io y Vercel
             (servidores), Mercado Pago (pagos), Expo, Apple y Google (notificaciones, ingreso y mapas), Resend (emails),
             Twilio (código de ingreso por WhatsApp o SMS), OpenAI (lectura de cartas),
-            Photon de OpenStreetMap (búsqueda de direcciones), PostHog (datos de uso) y Sentry (errores).
+            Photon y OpenStreetMap (búsqueda de direcciones y mapa del panel del comercio), PostHog (datos de uso) y Sentry (errores).
           </li>
           <li>Autoridades, cuando la ley lo exige.</li>
         </List>

@@ -10,7 +10,7 @@ import { orders } from "../orders/schema";
 
 /**
  * Pagos digitales con Mercado Pago (ADR 0021): Split 1:1. Cada comercio conecta su cuenta por
- * OAuth; los cobros se hacen con SU token y la comisión de Pedilo va como `application_fee`.
+ * OAuth; los cobros se hacen con SU token y la comisión de Voyya va como `application_fee`.
  */
 
 /** `state` del OAuth: aleatorio, de un solo uso, con vencimiento, atado al usuario que conecta. */
@@ -80,7 +80,7 @@ export const payments = pgTable(
     providerStatus: text("provider_status"),
     providerStatusDetail: text("provider_status_detail"),
     amountMinor: integer("amount_minor").notNull(),
-    /** Comisión de Pedilo retenida en el split. */
+    /** Comisión de Voyya retenida en el split. */
     applicationFeeMinor: integer("application_fee_minor").notNull(),
     refundedMinor: integer("refunded_minor").notNull().default(0),
     idempotencyKey: text("idempotency_key").notNull(),

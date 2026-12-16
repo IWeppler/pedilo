@@ -162,7 +162,7 @@ describe("el comercio propone, el cliente responde", () => {
   });
 });
 
-describe("Pedilo interviene", () => {
+describe("Voyya interviene", () => {
   it("sin respuesta del comercio en 24 h se escala; el admin lo resuelve con nota", async () => {
     const o = await completedOrder();
     const claimId = (await customer(o.orderId, o.token).open({ reason: "QUALITY", description: "El pan estaba duro" })).json().id;
@@ -183,7 +183,7 @@ describe("Pedilo interviene", () => {
     expect((await customer(o.orderId, o.token).escalate("El menú decía otro precio")).json().status).toBe("ESCALATED");
   });
 
-  it("salud o seguridad: directo a Pedilo, el comercio no propone", async () => {
+  it("salud o seguridad: directo a Voyya, el comercio no propone", async () => {
     const o = await completedOrder();
     const res = await customer(o.orderId, o.token).open({ reason: "QUALITY", description: "Me cayó mal, estaba en mal estado", sensitive: true });
     expect(res.json()).toMatchObject({ status: "ESCALATED", sensitive: true });

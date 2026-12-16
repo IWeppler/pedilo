@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, type paths, unwrap } from "@pedilo/api-client";
+import { ApiError, createApiClient, fetchWithTimeout, type paths, unwrap } from "@pedilo/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { API_URL } from "./config";
@@ -9,7 +9,9 @@ export function setTokenSource(source: () => Promise<string | null>) {
   tokenSource = source;
 }
 
-export const api = createApiClient({ baseUrl: API_URL, getToken: () => tokenSource() });
+/** Con mala señal es mejor cortar y reintentar que esperar sin fin (ADR 0082). */
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const api = createApiClient({ baseUrl: API_URL, getToken: () => tokenSource(), fetch: fetchWithTimeout(REQUEST_TIMEOUT_MS) });
 /** El token de ahora, para lo que no pasa por el cliente de la API (el canal en vivo). */
 export const currentToken = () => tokenSource();
 
@@ -31,8 +33,8 @@ export function useMe(enabled = true) {
         throw err;
       }
     },
-    // El admin puede aprobarlo mientras mira la pantalla.
-    refetchInterval: (q) => (q.state.data?.status === "PENDING_REVIEW" ? 30_000 : false),
+    // El admin puede aprobarlo (o levantarle la suspensión) mientras mira la pantalla.
+    refetchInterval: (q) => (q.state.data && q.state.data.status !== "APPROVED" ? 30_000 : false),
   });
 }
 
@@ -56,6 +58,13 @@ export function useMyDeliveries(scope: "active" | "done", enabled = true) {
     queryFn: () => unwrap(api.GET("/v1/courier/deliveries", { params: { query: { scope } } })),
     refetchInterval: scope === "active" ? 15_000 : false,
   });
+}
+
+export type Earnings = JsonOf<paths["/v1/courier/earnings"]["get"]["responses"][200]>;
+
+/** Lo que generó hoy, esta semana, la pasada y este mes (ADR 0084). */
+export function useEarnings() {
+  return useQuery({ queryKey: ["courier", "earnings"], queryFn: () => unwrap(api.GET("/v1/courier/earnings")) });
 }
 
 export type Balance = JsonOf<paths["/v1/courier/balances"]["get"]["responses"][200]>[number];

@@ -12,7 +12,7 @@ import "./auth";
 
 /**
  * Seguimiento en vivo (ADR 0022): mientras el repartidor tiene un reparto en curso, la app manda
- * su ubicación a Pedilo cada ~15 s (o cada 10 m). La API guarda solo el último punto y lo borra al
+ * su ubicación a Voyya cada ~15 s (o cada 10 m). La API guarda solo el último punto y lo borra al
  * terminar; cuando responde `sharing: false` (ya no hay repartos activos) se deja de mandar.
  *
  * - **Pantalla apagada** (build propio): una tarea de `expo-location` con un servicio visible en

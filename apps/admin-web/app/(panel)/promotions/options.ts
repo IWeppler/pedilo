@@ -1,6 +1,6 @@
 import { adminCall } from "@/lib/api";
 
-/** Ciudades y comercios aprobados para elegir el alcance de una promo de Pedilo. */
+/** Ciudades y comercios aprobados para elegir el alcance de una promo de Voyya. */
 export async function scopeOptions() {
   const [cities, merchants] = await Promise.all([
     adminCall((api) => api.GET("/v1/admin/cities")),

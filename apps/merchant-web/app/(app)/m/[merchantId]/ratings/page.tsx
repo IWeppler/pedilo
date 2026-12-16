@@ -103,7 +103,7 @@ type Pickup = Awaited<ReturnType<typeof loadRatings>>["pickup"];
 const loadRatings = (merchantId: string) =>
   merchantCall((api) => api.GET("/v1/merchants/{merchantId}/ratings", { params: { path: { merchantId } } }));
 
-/** El retiro, calificado por los repartidores de Pedilo (ADR 0044). Sin pedido ni repartidor: no se sabe quién fue. */
+/** El retiro, calificado por los repartidores de Voyya (ADR 0044). Sin pedido ni repartidor: no se sabe quién fue. */
 function PickupRatings({ pickup }: { pickup: Pickup }) {
   if (pickup.count === 0) return null;
   const s = pickup.summary;
@@ -113,7 +113,7 @@ function PickupRatings({ pickup }: { pickup: Pickup }) {
         <CardTitle>El retiro, según los repartidores</CardTitle>
         <CardDescription>
           {s
-            ? "Cómo califican los repartidores de Pedilo el momento de retirar: si estaba listo, el trato y el embalaje. No se muestra en la app ni se sabe quién calificó."
+            ? "Cómo califican los repartidores de Voyya el momento de retirar: si estaba listo, el trato y el embalaje. No se muestra en la app ni se sabe quién calificó."
             : `Te calificaron ${pickup.count} ${pickup.count === 1 ? "vez" : "veces"}. El promedio y los comentarios aparecen con ${MIN_RATINGS_PUBLIC}, para que no se sepa quién calificó.`}
         </CardDescription>
       </CardHeader>

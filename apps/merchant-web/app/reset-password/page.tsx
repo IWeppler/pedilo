@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { ResetPasswordForm } from "./reset-password-form";
+import logo from "../icon.png";
 
 /**
  * Elegir una contraseña nueva, con la sesión que dejó el link de recuperación (`/auth/recovery`).
@@ -10,8 +12,8 @@ export default function ResetPasswordPage() {
   return (
     <main className="flex min-h-svh flex-1 flex-col px-6 py-8 sm:px-10">
       <Link href="/login" className="flex w-fit items-center gap-2 font-semibold">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background">P</span>
-        Pedilo Comercios
+        <Image src={logo} alt="" width={32} height={32} />
+        Voyya Comercios
       </Link>
       <div className="flex flex-1 items-center justify-center py-10">
         <div className="grid w-full max-w-sm gap-6">

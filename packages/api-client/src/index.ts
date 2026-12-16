@@ -3,9 +3,10 @@ import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
 export type { paths } from "./schema";
+export { fetchWithTimeout } from "./timeout";
 
 /**
- * Cliente tipado de la API de Pedilo.
+ * Cliente tipado de la API de Voyya.
  *
  * Los tipos salen de `services/api/openapi.json` (`npm run generate -w @pedilo/api-client`).
  * Rutas, parámetros, bodies y respuestas se chequean en tiempo de compilación:

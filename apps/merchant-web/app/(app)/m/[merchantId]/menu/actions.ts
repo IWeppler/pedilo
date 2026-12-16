@@ -3,11 +3,13 @@
 import { ApiError, type MasterCatalogItem, type MenuPhotoReading, type ProductBody } from "@pedilo/api-client";
 import {
   checkbox,
+  CONNECTION_LOST_MESSAGE,
   describeMenuProblems,
   errorToFormState,
   type FormState,
   formValues,
   type ImportRow,
+  isConnectionError,
   optionalInt,
   text,
 } from "@pedilo/web-utils";
@@ -199,6 +201,7 @@ async function tableCall(merchantId: string, fn: () => Promise<unknown>): Promis
     await fn();
   } catch (err) {
     if (err instanceof ApiError && !err.isUnauthorized && !err.isForbidden) return { error: err.message };
+    if (isConnectionError(err)) return { error: CONNECTION_LOST_MESSAGE };
     throw err;
   }
   revalidatePath(menuPath(merchantId));

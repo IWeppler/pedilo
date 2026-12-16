@@ -17,8 +17,8 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex flex-1 items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Pedilo Admin</CardTitle>
-          <CardDescription>Acceso para el equipo de Pedilo.</CardDescription>
+          <CardTitle>Voyya Admin</CardTitle>
+          <CardDescription>Acceso para el equipo de Voyya.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <Suspense>

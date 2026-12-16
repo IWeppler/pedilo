@@ -79,7 +79,7 @@ export function BoardTabs({ columns, panels }: { columns: BoardColumn[]; panels:
         })}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">
+      <div className="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-2 @[56rem]:grid-cols-4 @[56rem]:gap-3">
         {columns.map((c, i) => (
           <div
             key={c.key}
@@ -90,7 +90,7 @@ export function BoardTabs({ columns, panels }: { columns: BoardColumn[]; panels:
               "grid-cols-1",
               c.key === active ? "grid" : "hidden",
               // Con dos columnas, las vacías no ocupan lugar; con cuatro se ven todas.
-              c.count === 0 ? "@3xl:hidden @6xl:grid" : "@3xl:grid",
+              c.count === 0 ? "@3xl:hidden @[56rem]:grid" : "@3xl:grid",
             )}
           >
             {panels[i]}

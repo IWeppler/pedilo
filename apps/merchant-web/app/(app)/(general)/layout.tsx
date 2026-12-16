@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <header className="border-b">
         <div className="mx-auto flex h-14 w-full max-w-4xl items-center gap-4 px-4">
           <Link href="/" className="font-semibold">
-            Pedilo <span className="font-normal text-muted-foreground">Comercios</span>
+            Voyya <span className="font-normal text-muted-foreground">Comercios</span>
           </Link>
           <div className="ml-auto flex items-center gap-3">
             <Suspense fallback={<Skeleton className="h-4 w-32" />}>

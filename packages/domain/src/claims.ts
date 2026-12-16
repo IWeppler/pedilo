@@ -27,7 +27,7 @@ export type ClaimStatus = (typeof ClaimStatus)[keyof typeof ClaimStatus];
 const S = ClaimStatus;
 
 export const claimStateMachine = defineStateMachine<ClaimStatus>("claim", {
-  // Primero propone solución el comercio; Pedilo escala si no responde o hay casos graves.
+  // Primero propone solución el comercio; Voyya escala si no responde o hay casos graves.
   [S.OPEN]: [S.MERCHANT_REVIEW, S.ESCALATED],
   [S.MERCHANT_REVIEW]: [S.AGREED_REFUND, S.RESOLVED, S.DISPUTED, S.ESCALATED],
   // Efectivo: el reembolso se registra con comprobante y pasa directo a RESOLVED.
@@ -59,7 +59,7 @@ export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   PAYMENT_REFUND_PENDING: "Devolución en proceso",
   RESOLVED: "Resuelto",
   DISPUTED: "En desacuerdo",
-  ESCALATED: "Lo revisa Pedilo",
+  ESCALATED: "Lo revisa Voyya",
   CLOSED: "Cerrado",
 };
 
@@ -85,7 +85,7 @@ export const isRefundResolution = (t: ClaimResolutionType) => t === ClaimResolut
 
 /** Ventana para reclamar desde que el pedido terminó. */
 export const CLAIM_WINDOW_HOURS = 48;
-/** Plazo del comercio para proponer una solución; vencido, se escala a Pedilo. */
+/** Plazo del comercio para proponer una solución; vencido, se escala a Voyya. */
 export const MERCHANT_CLAIM_SLA_HOURS = 24;
 
 /** Estados en los que el reclamo todavía espera a alguien. */

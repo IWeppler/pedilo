@@ -16,7 +16,7 @@ export async function CustomersTab({ merchantId, query, toolbar }: TabProps) {
     <>
       {toolbar(r)}
       <p className="text-sm text-muted-foreground">
-        Clientes que te compraron (pedidos entregados o retirados). Solo cantidades: Pedilo no comparte los datos de cada cliente.
+        Clientes que te compraron (pedidos entregados o retirados). Solo cantidades: Voyya no comparte los datos de cada cliente.
       </p>
 
       <KpiRow>

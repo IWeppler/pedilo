@@ -1,7 +1,7 @@
 /**
  * Chat del pedido (ADR 0058): dos conversaciones separadas, cliente ↔ comercio y cliente ↔
  * repartidor. Solo texto y respuestas rápidas. Los datos de contacto se ocultan: el trato queda
- * dentro de Pedilo y nadie publica su teléfono (control de fugas, ADR 0038).
+ * dentro de Voyya y nadie publica su teléfono (control de fugas, ADR 0038).
  */
 
 export const ChatThread = { MERCHANT: "MERCHANT", COURIER: "COURIER" } as const;

@@ -3,7 +3,7 @@ import { divideRoundHalfUp } from "./money";
 /**
  * Calificaciones de comercios (SPEC §11.3, ADR 0031): solo quien hizo el pedido, una vez, sobre
  * pedidos entregados o retirados y dentro de un plazo. El promedio se publica recién con un mínimo
- * de calificaciones; los comentarios los ven el comercio y Pedilo.
+ * de calificaciones; los comentarios los ven el comercio y Voyya.
  */
 
 /** Días para calificar desde que el pedido se entregó o se retiró. */

@@ -2,7 +2,7 @@
   "name": "@pedilo/api-client",
   "version": "0.1.0",
   "private": true,
-  "description": "Cliente tipado de la API de Pedilo, generado desde services/api/openapi.json.",
+  "description": "Cliente tipado de la API de Voyya, generado desde services/api/openapi.json.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

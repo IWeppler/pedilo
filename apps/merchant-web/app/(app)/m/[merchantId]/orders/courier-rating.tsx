@@ -1,17 +1,17 @@
 "use client";
 
-import { initialFormState } from "@pedilo/web-utils";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+import { useBoardAction } from "../order-alerts";
 import { rateCourier } from "./actions";
 
 /**
- * Calificar al repartidor de Pedilo que hizo el reparto (ADR 0044): estrellas y un comentario
- * opcional que lee solo Pedilo. Una vez, hasta 14 días después.
+ * Calificar al repartidor de Voyya que hizo el reparto (ADR 0044): estrellas y un comentario
+ * opcional que lee solo Voyya. Una vez, hasta 14 días después.
  */
 export function CourierRating({
   merchantId,
@@ -25,7 +25,7 @@ export function CourierRating({
   /** Las que ya dio; null = todavía puede calificar. */
   stars: number | null;
 }) {
-  const [state, formAction, pending] = useActionState(rateCourier.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(rateCourier.bind(null, merchantId, deliveryId));
   const [stars, setStars] = useState(0);
 
   if (given !== null) {
@@ -52,7 +52,7 @@ export function CourierRating({
             aria-checked={stars === n}
             aria-label={`${n} ${n === 1 ? "estrella" : "estrellas"}`}
             onClick={() => setStars(n)}
-            className={cn("text-2xl leading-none", n <= stars ? "text-amber-500" : "text-muted-foreground/40")}
+            className={cn("size-9 text-2xl leading-none pointer-coarse:size-11", n <= stars ? "text-amber-500" : "text-muted-foreground/40")}
           >
             ★
           </button>
@@ -64,7 +64,7 @@ export function CourierRating({
           <Input
             name="comment"
             maxLength={500}
-            placeholder="Comentario para Pedilo (opcional)"
+            placeholder="Comentario para Voyya (opcional)"
             aria-label="Comentario sobre el repartidor"
             className="min-w-48 flex-1"
           />

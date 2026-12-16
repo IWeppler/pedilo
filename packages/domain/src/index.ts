@@ -4,6 +4,7 @@ export * from "./orders";
 export * from "./payments";
 export * from "./deliveries";
 export * from "./courier-location";
+export * from "./courier-app";
 export * from "./claims";
 export * from "./pricing";
 export * from "./merchants";

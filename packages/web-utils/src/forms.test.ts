@@ -2,6 +2,7 @@ import { ApiError } from "@pedilo/api-client";
 import { describe, expect, it } from "vitest";
 
 import { errorToFormState, formKey, minorToPesosInput, parsePesosToMinor } from "./forms";
+import { CONNECTION_LOST_MESSAGE } from "./live-board";
 
 describe("parsePesosToMinor", () => {
   it.each([
@@ -37,6 +38,13 @@ describe("errorToFormState", () => {
     expect(errorToFormState(err, { name: "a" })).toEqual({
       message: "Revisá los campos marcados.",
       fieldErrors: { name: "Muy corto" },
+      values: { name: "a" },
+    });
+  });
+
+  it("un corte con la API se muestra en el formulario, sin perder lo escrito", () => {
+    expect(errorToFormState(new TypeError("fetch failed"), { name: "a" })).toEqual({
+      message: CONNECTION_LOST_MESSAGE,
       values: { name: "a" },
     });
   });

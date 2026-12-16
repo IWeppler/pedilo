@@ -10,7 +10,7 @@ export const UserStatus = { ACTIVE: "ACTIVE", SUSPENDED: "SUSPENDED" } as const;
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
 /**
- * Usuarios de Pedilo. El `id` es el `sub` del token de Supabase Auth (ADR 0004):
+ * Usuarios de Voyya. El `id` es el `sub` del token de Supabase Auth (ADR 0004):
  * Supabase autentica, esta tabla autoriza.
  */
 export const users = pgTable(

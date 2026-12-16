@@ -70,7 +70,7 @@ export async function strikeMerchant(id: string, _prev: FormState, formData: For
   return { saved: true };
 }
 
-/** Pedilo cancela un pedido en curso a pedido del comercio, por código (ADR 0038). */
+/** Voyya cancela un pedido en curso a pedido del comercio, por código (ADR 0038). */
 export async function cancelMerchantOrder(merchantId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
   try {

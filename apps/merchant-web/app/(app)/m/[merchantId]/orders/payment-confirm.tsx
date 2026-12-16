@@ -1,12 +1,11 @@
 "use client";
 
-import { initialFormState } from "@pedilo/web-utils";
 import { formatARS } from "@pedilo/domain";
 import { LoaderCircle } from "lucide-react";
-import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { useBoardAction } from "../order-alerts";
 import { confirmPayment, reportPaymentDifference } from "./actions";
 
 /**
@@ -24,13 +23,10 @@ export function PaymentConfirm({
   orderId: string;
   method: "CASH" | "TRANSFER";
   totalMinor: number;
-  /** Efectivo que cobró el repartidor de Pedilo: se marca cuando te lo entrega. */
+  /** Efectivo que cobró el repartidor de Voyya: se marca cuando te lo entrega. */
   viaCourier?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(
-    confirmPayment.bind(null, merchantId, orderId),
-    initialFormState,
-  );
+  const [state, formAction, pending] = useBoardAction(confirmPayment.bind(null, merchantId, orderId));
   return (
     <form action={formAction} className="grid gap-1">
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
@@ -49,11 +45,11 @@ export function PaymentConfirm({
 }
 
 export function PaymentDifference({ merchantId, orderId }: { merchantId: string; orderId: string }) {
-  const [state, action, pending] = useActionState(reportPaymentDifference.bind(null, merchantId, orderId), initialFormState);
+  const [state, action, pending] = useBoardAction(reportPaymentDifference.bind(null, merchantId, orderId));
   if (state.saved) return <p role="status">Diferencia registrada.</p>;
   return (
     <details>
-      <summary className="cursor-pointer">Más opciones de cobro</summary>
+      <summary className="cursor-pointer pointer-coarse:py-2">Más opciones de cobro</summary>
       <form action={action} className="mt-2 grid gap-2">
         <label className="grid gap-1">
           Monto recibido en pesos

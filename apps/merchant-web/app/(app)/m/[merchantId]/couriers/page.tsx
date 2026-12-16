@@ -22,8 +22,8 @@ export default function CouriersPage({ params, searchParams }: Props) {
 }
 
 /**
- * Cuentas con los repartidores de Pedilo (ADR 0016): lo que el comercio les debe por envíos y lo
- * que ellos le deben por efectivo cobrado. Pedilo registra; los pagos se hacen por fuera.
+ * Cuentas con los repartidores de Voyya (ADR 0016): lo que el comercio les debe por envíos y lo
+ * que ellos le deben por efectivo cobrado. Voyya registra; los pagos se hacen por fuera.
  */
 async function Couriers({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
@@ -63,7 +63,7 @@ async function Couriers({ params, searchParams }: Pick<Props, "params" | "search
       <h2 className="mb-2 text-sm font-medium text-muted-foreground">Cuentas</h2>
 
       {balances.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no trabajaste con repartidores de Pedilo.</p>
+        <p className="text-sm text-muted-foreground">Todavía no trabajaste con repartidores de Voyya.</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
           <Card>

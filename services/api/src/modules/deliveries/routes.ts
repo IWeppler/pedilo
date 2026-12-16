@@ -17,6 +17,7 @@ import {
   DEFAULT_OFFER_MINUTES,
   getMerchantCourierAccount,
   getMyCourier,
+  getCourierEarnings,
   listCourierBalances,
   listMerchantCourierBalances,
   recordCourierPayment,
@@ -98,7 +99,13 @@ const deliverySchema = z.object({
   reference: z.string(),
   status: deliveryStatusSchema,
   version: z.number().int(),
-  pickup: z.object({ name: z.string(), address: z.string(), phone: z.string().nullable() }),
+  city: z.string().describe("«Tostado, Santa Fe». Las direcciones vienen sin ciudad"),
+  pickup: z.object({
+    name: z.string(),
+    address: z.string(),
+    phone: z.string().nullable(),
+    location: latLngSchema.nullable().describe("Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"),
+  }),
   dropoff: z.object({
     area: z.string(),
     address: z.string().nullable(),
@@ -126,6 +133,13 @@ const deliverySchema = z.object({
   deliveredAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+const earningsPeriodSchema = z.object({
+  delivered: z.number().int(),
+  failed: z.number().int(),
+  earnedMinor: z.number().int().describe("Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado"),
+  tipsMinor: z.number().int().describe("Cuánto de eso es propina"),
 });
 
 const accountEntrySchema = z.object({
@@ -618,6 +632,24 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
       },
     },
     (request) => listCourierBalances(db, authOf(request).userId),
+  );
+
+  app.get(
+    "/courier/earnings",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["couriers"],
+        summary: "Lo que generé: hoy, esta semana, la pasada y este mes",
+        description: "Con los días de la ciudad del repartidor; la semana empieza el lunes (ADR 0084).",
+        security,
+        response: {
+          200: z.object({ today: earningsPeriodSchema, thisWeek: earningsPeriodSchema, lastWeek: earningsPeriodSchema, thisMonth: earningsPeriodSchema }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => getCourierEarnings(db, authOf(request).userId),
   );
 
   // --- Admin ---

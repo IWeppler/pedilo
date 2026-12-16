@@ -393,7 +393,7 @@ function Review({
                         <img src={r.catalog.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-8 rounded border bg-white object-contain" />
                       )}
                       <span>
-                        Usar {r.catalog.imageUrl ? "el nombre, el código y la foto" : "el nombre y el código"} del catálogo de Pedilo. En la carta: «
+                        Usar {r.catalog.imageUrl ? "el nombre, el código y la foto" : "el nombre y el código"} del catálogo de Voyya. En la carta: «
                         {r.readName}»
                       </span>
                     </label>

@@ -47,7 +47,8 @@ export function PrintButton({
           }
         }}
       >
-        {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : <Printer aria-hidden />}
+        {/* En tarjetas angostas va sin ícono, para que todas las acciones entren en un renglón. */}
+        {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : <Printer className="@max-[14rem]/actions:hidden" aria-hidden />}
         {label}
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
@@ -85,7 +86,7 @@ export function PrintSettingsForm() {
               aria-pressed={settings.width === w.value}
               onClick={() => savePrintSettings({ ...settings, width: w.value })}
               className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium",
+                "rounded-md px-3 py-1 text-sm font-medium pointer-coarse:py-2.5",
                 settings.width === w.value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -98,7 +99,7 @@ export function PrintSettingsForm() {
       <fieldset className="grid gap-1">
         <legend className="mb-2 text-sm font-medium">Al aceptar un pedido, imprimir</legend>
         {AUTO.map((a) => (
-          <label key={a.value} className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-muted">
+          <label key={a.value} className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-muted pointer-coarse:py-2">
             <input
               type="radio"
               name="auto-print"

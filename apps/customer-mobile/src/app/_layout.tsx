@@ -130,8 +130,8 @@ function Routes() {
       <ErrorState
         message={
           err instanceof ApiError
-            ? `Pedilo respondió con un error (${err.status}). Probá de nuevo en un rato.`
-            : "No pudimos conectar con Pedilo. Revisá tu conexión."
+            ? `Voyya respondió con un error (${err.status}). Probá de nuevo en un rato.`
+            : "No pudimos conectar con Voyya. Revisá tu conexión."
         }
         onRetry={() => void profile.refetch()}
       />

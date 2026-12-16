@@ -1,7 +1,7 @@
 import { MercadoPagoConfig, Payment, PaymentRefund, Preference } from "mercadopago";
 
 /**
- * Lo que Pedilo necesita de Mercado Pago (ADR 0021), detrás de una interfaz: así los tests usan un
+ * Lo que Voyya necesita de Mercado Pago (ADR 0021), detrás de una interfaz: así los tests usan un
  * proveedor falso y otro PSP (SPEC §8.1) se puede enchufar sin tocar pedidos ni reclamos.
  */
 
@@ -46,7 +46,7 @@ export interface CreateWalletPreferenceInput {
   returnUrl: string | null;
 }
 
-/** Link de pago con la cuenta de Pedilo: el comercio paga su cuota y sus cargos (ADR 0068). */
+/** Link de pago con la cuenta de Voyya: el comercio paga su cuota y sus cargos (ADR 0068). */
 export interface CreateCheckoutPreferenceInput {
   transactionAmount: number;
   externalReference: string;

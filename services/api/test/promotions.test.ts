@@ -222,7 +222,7 @@ describe("N×M: 2x1, 3x2 (ADR 0045)", () => {
   });
 });
 
-describe("promos de Pedilo (ADR 0047)", () => {
+describe("promos de Voyya (ADR 0047)", () => {
   const platform = (payload: Body) => req("POST", "/v1/admin/platform-promotions", { token: admin, payload });
   const pause = (id: string, payload: Body) => req("PUT", `/v1/admin/platform-promotions/${id}`, { token: admin, payload: { ...payload, active: false } });
   const transition = (orderId: string, to: string) =>
@@ -238,7 +238,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
   });
 
   it("bienvenida: se suma a la oferta del comercio, solo en el primer pedido, y se acredita al completarse", async () => {
-    const welcome = (await platform({ kind: "WELCOME", title: "Bienvenida Pedilo", benefit: "FIXED", value: 100_000 })).json();
+    const welcome = (await platform({ kind: "WELCOME", title: "Bienvenida Voyya", benefit: "FIXED", value: 100_000 })).json();
     expect(welcome).toMatchObject({ label: "$ 1.000 off", perCustomerLimit: 1, live: true });
     const offer = (await promo({ kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10 })).json();
 
@@ -249,7 +249,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
       discountMinor: 90_000,
       platformDiscountMinor: 100_000,
       totalMinor: 710_000,
-      platformPromotion: { title: "Bienvenida Pedilo", label: "$ 1.000 off" },
+      platformPromotion: { title: "Bienvenida Voyya", label: "$ 1.000 off" },
     });
 
     const before = await balance();
@@ -264,7 +264,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
     // Al completarse se acredita el descuento de $1.000 financiado por VoyYa.
     expect((await balance()) - before).toBe(-100_000);
 
-    await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida Pedilo", benefit: "FIXED", value: 100_000 });
+    await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida Voyya", benefit: "FIXED", value: 100_000 });
     await req("PUT", `/v1/merchants/${merchantId}/promotions/${offer.id}`, {
       token: owner,
       payload: { kind: "OFFER", title: "10% en todo", discountType: "PERCENT", value: 10, active: false },
@@ -287,7 +287,7 @@ describe("promos de Pedilo (ADR 0047)", () => {
     await pause(welcome.id, { kind: "WELCOME", title: "Bienvenida 2", benefit: "FIXED", value: 50_000 });
   });
 
-  it("cupón de Pedilo: vale con el código, una vez; si el pedido se cancela vuelve el uso", async () => {
+  it("cupón de Voyya: vale con el código, una vez; si el pedido se cancela vuelve el uso", async () => {
     const customer = await newCustomer();
     const q = (await quote(customer, [[pizza, 1]], "PEDILO10")).json();
     expect(q).toMatchObject({ platformDiscountMinor: 90_000, totalMinor: 810_000, platformPromotion: { code: "PEDILO10" }, couponError: null });
@@ -381,11 +381,11 @@ describe("envío gratis del comercio", () => {
     expect(res.json().order.totalMinor).toBe(1_200_000);
   });
 
-  it("no aplica a un retiro ni debajo del mínimo; Pedilo no regala un envío ya regalado", async () => {
+  it("no aplica a un retiro ni debajo del mínimo; Voyya no regala un envío ya regalado", async () => {
     const customer = await newCustomer();
     expect((await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("PICKUP") })).json()).toMatchObject({ discountMinor: 0, promotion: null });
 
-    // Un cupón de envío gratis de Pedilo no suma nada encima: el comercio ya lo regaló.
+    // Un cupón de envío gratis de Voyya no suma nada encima: el comercio ya lo regaló.
     const quoted = (await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("DELIVERY", "ENVIOGRATIS") })).json();
     expect(quoted).toMatchObject({ discountMinor: 120_000, promotion: { freeDelivery: true }, couponError: { reason: "COUPON_NOT_APPLICABLE" } });
 

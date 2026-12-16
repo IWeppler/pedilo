@@ -2,7 +2,7 @@
   "name": "@pedilo/domain",
   "version": "0.1.0",
   "private": true,
-  "description": "Tipos, estados y reglas puras de Pedilo compartidas entre la API y las apps.",
+  "description": "Tipos, estados y reglas puras de Voyya compartidas entre la API y las apps.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

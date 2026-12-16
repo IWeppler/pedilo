@@ -1,4 +1,4 @@
-# API de Pedilo (ADR 0024). Se construye desde la raíz del monorepo:
+# API de Voyya (ADR 0024). Se construye desde la raíz del monorepo:
 #   docker build -f services/api/Dockerfile .
 # Corre el TypeScript con tsx, igual que `npm start`; empaquetar queda para cuando haga falta.
 FROM node:22-bookworm-slim

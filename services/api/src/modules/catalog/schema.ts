@@ -23,7 +23,7 @@ export const CategoryKind = {
 export type CategoryKind = (typeof CategoryKind)[keyof typeof CategoryKind];
 
 /**
- * Categorías administradas por Pedilo (SPEC §15). Las secciones del menú de cada comercio
+ * Categorías administradas por Voyya (SPEC §15). Las secciones del menú de cada comercio
  * ("Pizzas", "Bebidas") son otra cosa y vivirán con el catálogo del comercio.
  */
 export const categories = pgTable(

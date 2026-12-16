@@ -1,9 +1,10 @@
 import type { Branch, City } from "@pedilo/api-client";
+import { formatPoint } from "@pedilo/web-utils";
 
 import { FormField, fieldA11y } from "@/components/form-field";
+import { LocationPicker } from "@/components/location-picker";
 import { NativeSelect } from "@/components/native-select";
 import { Input } from "@/components/ui/input";
-import { formatCoords } from "@/lib/location";
 
 /**
  * Dónde está el comercio y cómo entrega. Por detrás es la única sucursal del comercio (la API
@@ -18,7 +19,7 @@ export function LocationFields({
 }: {
   cities: City[];
   branch?: Branch;
-  /** Mostrar el campo de coordenadas (página «Local y entregas»; el registro no lo pide). */
+  /** Mostrar el mapa (página «Local y entregas»; el registro no lo pide). */
   withCoords?: boolean;
   /** Lo que mandó el usuario, si el form volvió con errores. */
   values?: Record<string, string>;
@@ -26,6 +27,8 @@ export function LocationFields({
 }) {
   const value = (key: string, fallback: string) => values?.[key] ?? fallback;
   const checked = (key: string, fallback: boolean) => (values ? values[key] === "on" : fallback);
+
+  const savedCoords = branch?.lat != null && branch.lng != null ? formatPoint({ lat: branch.lat, lng: branch.lng }) : "";
 
   return (
     <>
@@ -65,19 +68,7 @@ export function LocationFields({
       </FormField>
 
       {withCoords && (
-        <FormField
-          id="coords"
-          label="Ubicación en el mapa (opcional)"
-          error={errors.coords}
-          hint="En Google Maps, tocá tu local y copiá los números que aparecen (latitud, longitud). Hace falta para cobrar el envío por distancia."
-        >
-          <Input
-            {...fieldA11y("coords", errors.coords, true)}
-            defaultValue={value("coords", branch ? formatCoords(branch) : "")}
-            inputMode="decimal"
-            placeholder="-29.230512, -61.769834"
-          />
-        </FormField>
+        <LocationPicker cities={cities} saved={savedCoords} initial={value("coords", savedCoords)} error={errors.coords} />
       )}
 
       <fieldset className="grid gap-2">

@@ -59,7 +59,7 @@ export function LeakCheckCard({
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <Text style={[styles.title, { color: t.text }]}>¿Te entregaron el pedido igual?</Text>
       <Text style={{ color: t.muted }}>
-        {merchantName} canceló este pedido. Si te lo llevaron de todas formas, avisanos: nos ayuda a que los pedidos sigan pasando por Pedilo.
+        {merchantName} canceló este pedido. Si te lo llevaron de todas formas, avisanos: nos ayuda a que los pedidos sigan pasando por Voyya.
       </Text>
       <View style={styles.actions}>
         {[

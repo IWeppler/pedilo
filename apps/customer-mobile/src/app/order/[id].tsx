@@ -12,7 +12,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -203,7 +203,7 @@ export default function OrderScreen() {
         />
       )}
 
-      {/* Repartidor de Pedilo y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
+      {/* Repartidor de Voyya y PIN de entrega (ADR 0016). Su teléfono nunca se muestra. */}
       {o.tracking && (o.tracking.pin || courier) && (
         <Card t={t} padded>
           {courier && (
@@ -387,7 +387,7 @@ export default function OrderScreen() {
         {o.platformDiscountMinor > 0 && (
           <View style={styles.rowBetween}>
             <Text style={[styles.meta, { color: t.success, fontSize: 15, fontWeight: "600" }]}>
-              {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Pedilo)`}
+              {o.platformPromotion?.code ? `Cupón ${o.platformPromotion.code}` : `${o.platformPromotion?.title ?? "Promo"} (Voyya)`}
             </Text>
             <Text style={{ color: t.success, fontSize: 15, fontWeight: "600" }}>−{formatARSWhole(o.platformDiscountMinor)}</Text>
           </View>
@@ -461,7 +461,8 @@ export default function OrderScreen() {
   const refresh = <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={t.primary} />;
 
   return (
-    <View style={[styles.screen, { backgroundColor: t.background }]}>
+    // Calificar o reclamar: el teclado no tapa el campo. Con el mapa no hay campos y la hoja maneja su alto.
+    <KeyboardAvoidingView style={[styles.screen, { backgroundColor: t.background }]} behavior="padding" enabled={!showMap}>
       {showMap ? (
         <TrackingSheet
           renderMap={(bottomInset) => (
@@ -509,7 +510,7 @@ export default function OrderScreen() {
         </>
       )}
       {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -551,7 +552,7 @@ function TransferRow({ t, label, value }: { t: Theme; label: string; value: stri
 const timeOf = (iso: string) =>
   new Intl.DateTimeFormat("es-AR", { timeZone: ORDER_TIMEZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
-/** Qué está pasando, en palabras del cliente; con repartidor de Pedilo, según su etapa. */
+/** Qué está pasando, en palabras del cliente; con repartidor de Voyya, según su etapa. */
 function headline(o: Order): string {
   const courier = o.tracking?.courier?.name;
   const delivery = o.tracking?.status as DeliveryStatus | undefined;

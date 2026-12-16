@@ -11,7 +11,7 @@ type Kind = "AUTO" | "COUPON" | "WELCOME";
 type Benefit = "PERCENT" | "FIXED" | "FREE_DELIVERY";
 
 /**
- * Crea o edita una promo de Pedilo (ADR 0047). Montos en pesos y fechas en hora de Argentina.
+ * Crea o edita una promo de Voyya (ADR 0047). Montos en pesos y fechas en hora de Argentina.
  * Sin ciudades o comercios marcados = vale en todas / todos.
  */
 export async function savePlatformPromotion(id: string | null, _prev: FormState, formData: FormData): Promise<FormState> {

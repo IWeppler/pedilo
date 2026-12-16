@@ -11,7 +11,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 export const SHELF_MIN = 3;
 
 /**
- * Fila de comercios del inicio (ADR 0073): «Envío gratis», «Hecho en casa», «Nuevos en Pedilo».
+ * Fila de comercios del inicio (ADR 0073): «Envío gratis», «Hecho en casa», «Nuevos en Voyya».
  * La portada manda; abajo el nombre y una sola línea con lo que hace distinta a la sección.
  */
 export function MerchantShelf({

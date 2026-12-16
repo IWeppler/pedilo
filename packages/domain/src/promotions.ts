@@ -60,7 +60,7 @@ export interface DiscountContext {
 
 /**
  * Cuánto descuenta la promo en este pedido. Porcentaje con redondeo half-up (la regla única de
- * Pedilo) y nunca más que lo que suman los productos alcanzados ni que el tope.
+ * Voyya) y nunca más que lo que suman los productos alcanzados ni que el tope.
  */
 export function evaluatePromotion(rule: PromotionRule, lines: readonly DiscountLine[], ctx: DiscountContext = {}): DiscountResult {
   const subtotal = lines.reduce((s, l) => s + l.totalMinor, 0);
@@ -125,7 +125,7 @@ export function bestPromotion<R extends PromotionRule>(
 
 /**
  * Cómo se reparte el descuento del comercio: sobre los productos (baja la base de la comisión y
- * es la base de la promo de Pedilo) o sobre el envío (lo cubre el comercio; el repartidor cobra igual).
+ * es la base de la promo de Voyya) o sobre el envío (lo cubre el comercio; el repartidor cobra igual).
  */
 export function splitMerchantDiscount(discountType: DiscountType | null | undefined, discountMinor: number): { productsMinor: number; deliveryMinor: number } {
   return discountType === DiscountType.FREE_DELIVERY ? { productsMinor: 0, deliveryMinor: discountMinor } : { productsMinor: discountMinor, deliveryMinor: 0 };
@@ -156,7 +156,7 @@ export function offerUnitPrice(rule: PromotionRule, productId: string, unitPrice
 export const normalizeCouponCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, "");
 
 // ---------------------------------------------------------------------------
-// Promos de Pedilo (ADR 0047): las paga Pedilo y se suman a la del comercio.
+// Promos de Voyya (ADR 0047): las paga Voyya y se suman a la del comercio.
 // ---------------------------------------------------------------------------
 
 /** AUTO: sola, por ciudad/comercios y fechas. COUPON: con código. WELCOME: primer pedido del cliente. */
@@ -178,7 +178,7 @@ export interface PlatformPromotionRule {
 export type PlatformDiscountResult = { ok: true; discountMinor: number } | { ok: false; reason: "MIN_NOT_MET" | "NO_DELIVERY_FEE" | "NOTHING_TO_DISCOUNT" };
 
 /**
- * Cuánto descuenta Pedilo. Se aplica después de la promo del comercio: el porcentaje y el monto
+ * Cuánto descuenta Voyya. Se aplica después de la promo del comercio: el porcentaje y el monto
  * van sobre lo que quedó de los productos; el envío gratis, sobre el envío. El total nunca baja de 0.
  */
 export function evaluatePlatformPromotion(

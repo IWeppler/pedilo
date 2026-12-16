@@ -160,10 +160,13 @@ export function OfferPushProvider({ children }: { children: ReactNode }) {
   return <OfferPushContext.Provider value={value}>{children}</OfferPushContext.Provider>;
 }
 
+/** La app se abrió tocando un aviso: la pantalla la decide el aviso. */
+export const openedFromNotification = (): boolean => Boolean(Notifications?.getLastNotificationResponse());
+
 export const useOfferPush = () => useContext(OfferPushContext);
 
 /**
- * Tocar un aviso abre su pantalla: la bandeja (ofertas), «En curso» (tus envíos), el perfil (tu
+ * Tocar un aviso abre su pantalla: la bandeja (ofertas), «En curso» (tus envíos), «Ganancias» (tu
  * cuenta con un comercio) o el chat con el cliente. Sin el módulo (Expo Go, web) no hace nada.
  */
 export const OfferNotificationRouter = Notifications ? NotificationRouter : () => null;
@@ -173,7 +176,9 @@ function NotificationRouter() {
   const response = Notifications!.useLastNotificationResponse();
   useEffect(() => {
     const url = response?.notification.request.content.data?.url;
-    if (url === "/" || url === "/active" || url === "/profile") router.navigate(url);
+    if (url === "/" || url === "/active") router.navigate(url);
+    // El aviso de un pago manda «/profile», donde estaba la plata antes de «Ganancias» (ADR 0084).
+    else if (url === "/profile") router.navigate("/earnings");
     // Mensaje del cliente (ADR 0058): abre la conversación de ese reparto.
     else if (typeof url === "string" && /^\/chat\/[0-9a-f-]{36}$/.test(url)) {
       router.navigate({ pathname: "/chat/[deliveryId]", params: { deliveryId: url.slice("/chat/".length) } });

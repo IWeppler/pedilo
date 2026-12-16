@@ -8,9 +8,9 @@ import {
   VEHICLE_LABELS,
   type Vehicle,
 } from "@pedilo/domain";
-import { initialFormState, minorToPesosInput } from "@pedilo/web-utils";
+import { minorToPesosInput } from "@pedilo/web-utils";
 import { Bike, ChevronDown, LoaderCircle } from "lucide-react";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import {
   requestDispatch,
   resetDispatchPin,
 } from "./actions";
-import { useMinutesLeft } from "../order-alerts";
+import { useBoardAction, useMinutesLeft } from "../order-alerts";
 
 type Dispatch = NonNullable<MerchantOrder["dispatch"]>;
 
@@ -50,7 +50,7 @@ function raisedFee(feeMinor: number): number {
 }
 
 /**
- * Repartidor de Pedilo para un pedido con envío (ADR 0014). La tarifa no se escribe: es la del
+ * Repartidor de Voyya para un pedido con envío (ADR 0014). La tarifa no se escribe: es la del
  * envío del pedido (la de la ciudad). Si nadie acepta, un botón la sube; si no, el comercio lo
  * lleva por su cuenta.
  */
@@ -88,7 +88,7 @@ function RequestButton({
   feeMinor: number;
   early: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(requestDispatch.bind(null, merchantId, orderId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(requestDispatch.bind(null, merchantId, orderId));
   if (feeMinor === 0) {
     return (
       <form action={formAction} className="grid grid-cols-1 gap-1.5" aria-busy={pending}>
@@ -96,7 +96,7 @@ function RequestButton({
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-sm">
             Le pagás $
-            <Input name="fee" inputMode="decimal" required className="h-8 w-24" aria-label="Pago al repartidor en pesos" />
+            <Input name="fee" inputMode="decimal" required className="w-24" aria-label="Pago al repartidor en pesos" />
           </label>
           <Button type="submit" size="sm" variant={early ? "outline" : "default"} disabled={pending}>
             {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
@@ -117,10 +117,12 @@ function RequestButton({
         size={early ? "sm" : "lg"}
         variant={early ? "outline" : "default"}
         disabled={pending}
-        className={cn("whitespace-normal", early ? "justify-self-start" : "h-auto min-h-10 w-full py-2")}
+        className={cn("whitespace-normal", early ? "justify-self-start" : "h-auto min-h-11 w-full py-2")}
       >
-        {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
-        {early ? "Pedir repartidor ya" : "Pedir repartidor"} · {formatARS(feeMinor)}
+        {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : early && <Bike aria-hidden />}
+        <span>
+          {early ? "Pedir repartidor ya" : "Pedir repartidor"} <span className="whitespace-nowrap tabular-nums">{formatARS(feeMinor)}</span>
+        </span>
       </Button>
       {state.message && <p className="text-xs text-destructive">{state.message}</p>}
     </form>
@@ -129,11 +131,11 @@ function RequestButton({
 
 /** Volver a publicar la oferta con una tarifa (más alta si nadie la quiso). */
 function ReofferButton({ merchantId, deliveryId, feeMinor, label }: { merchantId: string; deliveryId: string; feeMinor: number; label: string }) {
-  const [state, formAction, pending] = useActionState(reofferDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(reofferDispatch.bind(null, merchantId, deliveryId));
   return (
     <form action={formAction} className="grid grid-cols-1 gap-1" aria-busy={pending}>
       <input type="hidden" name="fee" value={minorToPesosInput(feeMinor)} />
-      <Button type="submit" size="sm" disabled={pending} className="h-auto min-h-8 w-full whitespace-normal py-1.5">
+      <Button type="submit" size="sm" disabled={pending} className="h-auto min-h-9 pointer-coarse:min-h-11 w-full whitespace-normal py-1.5">
         {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {label}
       </Button>
@@ -160,10 +162,10 @@ function OwnDeliveryButton({
   confirming: boolean;
   onConfirming: (v: boolean) => void;
 }) {
-  const [state, formAction, pending] = useActionState(cancelDispatch.bind(null, merchantId, deliveryId), initialFormState);
+  const [state, formAction, pending] = useBoardAction(cancelDispatch.bind(null, merchantId, deliveryId));
   if (!confirming) {
     return (
-      <Button type="button" size="sm" variant="outline" className="h-auto min-h-8 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
+      <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 pointer-coarse:min-h-11 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
         Lo llevo yo
       </Button>
     );
@@ -178,11 +180,11 @@ function OwnDeliveryButton({
           : "Se cancela la búsqueda y el envío lo hacés vos. ¿Seguís?"}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-8 whitespace-normal py-1.5">
+        <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal py-1.5">
           {pending && <LoaderCircle className="animate-spin" aria-hidden />}
           Sí, lo llevo yo
         </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal py-1.5" onClick={() => onConfirming(false)}>
+        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal py-1.5" onClick={() => onConfirming(false)}>
           No
         </Button>
       </div>
@@ -198,7 +200,7 @@ function DispatchStatus({ merchantId, d, departOrderId }: { merchantId: string; 
   const teamFirst = useUntil(searching ? d.priorityUntil : null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [pinState, pinAction, pinPending] = useActionState(resetDispatchPin.bind(null, merchantId, d.id), initialFormState);
+  const [pinState, pinAction, pinPending] = useBoardAction(resetDispatchPin.bind(null, merchantId, d.id));
 
   // Hay que hacer algo: nadie aceptó, el repartidor canceló o falta uno. Los botones quedan a la vista.
   const needsYou = status === "OFFER_EXPIRED" || status === "COURIER_CANCELLED" || status === "DELIVERY_NEEDED";

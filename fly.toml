@@ -1,4 +1,4 @@
-# API de Pedilo en Fly.io (ADR 0024). Los secretos van con `fly secrets set`, nunca acá.
+# API de Voyya en Fly.io (ADR 0024). Los secretos van con `fly secrets set`, nunca acá.
 app = "pedilo"
 primary_region = "gru"
 

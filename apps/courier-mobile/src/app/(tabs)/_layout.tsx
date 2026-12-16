@@ -1,10 +1,12 @@
 import { formatARS, VEHICLE_LABELS } from "@pedilo/domain";
 import { useQueryClient } from "@tanstack/react-query";
-import { Redirect, Tabs } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Redirect, Tabs, usePathname, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
+import { ContactVoyya } from "@/components/contact-voyya";
 import { Icon } from "@/components/icon";
 import { ErrorState, Loading } from "@/components/ui";
 import { type Courier, currentToken, useCities, useMe, useMyDeliveries } from "@/lib/api";
@@ -12,7 +14,7 @@ import { API_URL } from "@/lib/config";
 import { useLiveChannel } from "@/lib/live";
 import { useAuth } from "@/lib/auth";
 import { LocationSharingProvider } from "@/lib/location";
-import { OfferPushProvider } from "@/lib/push";
+import { OfferPushProvider, openedFromNotification } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 /**
@@ -34,31 +36,63 @@ function LiveUpdates() {
       if (name === "chat" && deliveryId) void queryClient.invalidateQueries({ queryKey: ["courier", "chat", deliveryId] });
     },
   );
+  // Al volver de Google Maps o de una llamada, los datos se piden ya, sin esperar la próxima consulta.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void queryClient.invalidateQueries({ queryKey: ["courier", "me"] });
+      void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+      void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+    });
+    return () => sub.remove();
+  }, [queryClient]);
+  return null;
+}
+
+/** Más tarde que esto, la persona ya puede estar mirando las ofertas: no se le cambia la pantalla. */
+const OPEN_ACTIVE_WITHIN_MS = 3_000;
+
+/** Con un envío en curso, la app abre en «En curso» (ADR 0083). Solo al abrir, y no si vino de un aviso. */
+function OpenOnActive({ count }: { count: number | undefined }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [openedAt] = useState(() => Date.now());
+  const decided = useRef(false);
+  useEffect(() => {
+    if (decided.current || count === undefined) return;
+    decided.current = true;
+    if (count > 0 && pathname === "/" && Date.now() - openedAt < OPEN_ACTIVE_WITHIN_MS && !openedFromNotification()) router.navigate("/active");
+  }, [count, openedAt, pathname, router]);
   return null;
 }
 
 /**
- * Pestañas: Ofertas, En curso y Perfil. Antes de mostrarlas: sin perfil → registro; perfil sin
- * aprobar → «Recibimos tus datos» (no puede ver ofertas hasta que Pedilo lo habilite).
+ * Pestañas: Ofertas, En curso, Ganancias y Perfil. Antes de mostrarlas: sin perfil → registro; perfil
+ * sin aprobar → «Recibimos tus datos» (no puede ver ofertas hasta que Voyya lo habilite). Un
+ * suspendido sí entra: tiene que poder terminar sus envíos, ver sus cuentas y escribirnos (ADR 0084).
  */
 export default function TabsLayout() {
   const t = useTheme();
   const me = useMe();
-  const active = useMyDeliveries("active", me.data?.status === "APPROVED");
+  const worked = me.data?.status === "APPROVED" || me.data?.status === "SUSPENDED";
+  const active = useMyDeliveries("active", worked);
 
   if (me.isPending) return <Loading />;
-  if (me.isError) return <ErrorState message="No pudimos conectar con Pedilo. Revisá tu conexión." onRetry={() => void me.refetch()} />;
+  // Con el perfil guardado se sigue aunque no haya señal.
+  if (me.data === undefined) return <ErrorState message="No pudimos conectar con Voyya. Revisá tu conexión." onRetry={() => void me.refetch()} />;
   if (me.data === null) return <Redirect href="/register" />;
-  if (me.data.status !== "APPROVED") return <NotApproved courier={me.data} />;
+  if (!worked) return <NotApproved courier={me.data} />;
 
   const activeCount = active.data?.length ?? 0;
   return (
     <LocationSharingProvider active={activeCount > 0}>
     <OfferPushProvider>
     <LiveUpdates />
+    <OpenOnActive count={active.data?.length} />
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
@@ -76,6 +110,7 @@ export default function TabsLayout() {
           tabBarBadgeStyle: { backgroundColor: t.accent, color: t.accentText, fontSize: 11 },
         }}
       />
+      <Tabs.Screen name="earnings" options={{ title: "Ganancias", tabBarIcon: ({ color }) => <Icon name="cash" color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Perfil", tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }} />
     </Tabs>
     </OfferPushProvider>
@@ -85,10 +120,11 @@ export default function TabsLayout() {
 
 /**
  * Perfil sin habilitar. Recién enviado (o en revisión) muestra lo que se mandó y se actualiza
- * solo cada 30 s (`useMe`): cuando Pedilo lo aprueba, aparecen las pestañas.
+ * solo cada 30 s (`useMe`): cuando Voyya lo aprueba, aparecen las pestañas.
  */
 function NotApproved({ courier }: { courier: Courier }) {
   const t = useTheme();
+  const router = useRouter();
   const { signOut, email } = useAuth();
   const cities = useCities();
   const pending = courier.status === "PENDING_REVIEW";
@@ -109,12 +145,12 @@ function NotApproved({ courier }: { courier: Courier }) {
         </View>
         <View style={{ gap: space.sm }}>
           <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
-            {pending ? "Recibimos tus datos" : courier.status === "SUSPENDED" ? "Tu cuenta está suspendida" : "No pudimos aprobar tu registro"}
+            {pending ? "Recibimos tus datos" : "No pudimos aprobar tu registro"}
           </Text>
           <Text style={[styles.lede, { color: t.muted }]} accessibilityLiveRegion="polite">
             {pending
-              ? "Pedilo los revisa y te habilita para recibir ofertas. No tenés que hacer nada más: cuando te aprueben, esta pantalla cambia sola."
-              : (courier.statusReason ?? "Escribinos para saber más.")}
+              ? "Voyya los revisa y te habilita para recibir ofertas. No tenés que hacer nada más: cuando te aprueben, esta pantalla cambia sola."
+              : `${courier.statusReason ? `Motivo: ${courier.statusReason.replace(/\.$/, "")}. ` : ""}Si querés corregir algún dato o tenés dudas, escribinos.`}
           </Text>
         </View>
 
@@ -131,9 +167,16 @@ function NotApproved({ courier }: { courier: Courier }) {
           </View>
         )}
 
-        <Pressable onPress={() => void signOut()} accessibilityRole="button" hitSlop={8} style={styles.signOut}>
-          <Text style={[styles.signOutText, { color: t.muted }]}>{email ? `Salir de ${email}` : "Salir"}</Text>
-        </Pressable>
+        <ContactVoyya subject={pending ? "Mi registro de repartidor" : "Mi registro de repartidor no fue aprobado"} variant={pending ? "outline" : "primary"} />
+
+        <View>
+          <Pressable onPress={() => void signOut()} accessibilityRole="button" style={styles.signOut}>
+            <Text style={[styles.signOutText, { color: t.muted }]}>{email ? `Salir de ${email}` : "Salir"}</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/delete-account")} accessibilityRole="button" style={styles.signOut}>
+            <Text style={[styles.signOutText, { color: t.muted }]}>Eliminar mi cuenta</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -148,6 +191,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", gap: space.lg, paddingVertical: 14 },
   rowLabel: { fontSize: 15 },
   rowValue: { fontSize: 15, fontWeight: "600", flexShrink: 1, textAlign: "right" },
-  signOut: { alignSelf: "flex-start", paddingVertical: space.xs },
-  signOutText: { fontSize: 14, fontWeight: "600", textDecorationLine: "underline" },
+  signOut: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  signOutText: { fontSize: 15, fontWeight: "600", textDecorationLine: "underline" },
 });

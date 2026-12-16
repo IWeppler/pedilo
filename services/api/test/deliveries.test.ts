@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { courierLocations, courierPushTokens, deliveries, deliveryEvents, notificationOutbox } from "../src/db/schema";
-import { expireOffers, purgeStaleCourierLocations } from "../src/modules/deliveries/service";
+import { expireOffers, getCourierEarnings, purgeStaleCourierLocations } from "../src/modules/deliveries/service";
 import { type ExpoPushSender, processOutbox } from "../src/modules/notifications/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -462,6 +462,64 @@ describe("saldos comercio ↔ repartidor (ADR 0016)", () => {
     expect(mine).toEqual([expect.objectContaining({ merchant: { id: merchantId, name: "Pizzería Centro" }, balanceMinor: start + 400000 })]);
   });
 
+  it("ganancias por día, semana y mes, en la hora de su ciudad (ADR 0084)", async () => {
+    const token = (await ctx.tokenFor()).token;
+    const id = (await registerCourier(token)).json().id as string;
+    await req("POST", `/v1/admin/couriers/${id}/review`, { token: admin, payload: { status: "APPROVED" } });
+    await req("PATCH", "/v1/courier/me", { token, payload: { available: true } });
+    /** Entregado (o no) en ese momento. En Argentina son 3 horas menos que en UTC. */
+    const finished = async (at: string, feeMinor: number, to = "DELIVERED") => {
+      const { deliveryId } = await offeredOrder({ requirePin: false, feeMinor });
+      expect((await accept(token, deliveryId)).statusCode).toBe(200);
+      await courierStatus(token, deliveryId, "PICKED_UP");
+      expect((await courierStatus(token, deliveryId, to, undefined, to === "DELIVERED" ? undefined : "No estaba")).statusCode).toBe(200);
+      await ctx.db.execute(
+        to === "DELIVERED"
+          ? sql`update deliveries set delivered_at = ${at}::timestamptz where id = ${deliveryId}`
+          : sql`update deliveries set updated_at = ${at}::timestamptz where id = ${deliveryId}`,
+      );
+    };
+    await finished("2026-03-11T15:00:00Z", 100_000); // miércoles al mediodía
+    await finished("2026-03-11T14:00:00Z", 90_000, "DELIVERY_FAILED"); // no suma plata
+    await finished("2026-03-11T02:00:00Z", 20_000); // martes a las 23
+    await finished("2026-03-09T02:00:00Z", 3_000); // domingo a las 23: semana pasada
+    await finished("2026-03-01T02:00:00Z", 400); // 28 de febrero a las 23: ni este mes ni la semana pasada
+
+    const { userId } = (await req("GET", "/v1/admin/couriers", { token: admin })).json().find((c: { id: string }) => c.id === id);
+    expect(await getCourierEarnings(ctx.db, userId, new Date("2026-03-11T20:00:00Z"))).toEqual({
+      today: { delivered: 1, failed: 1, earnedMinor: 100_000, tipsMinor: 0 },
+      thisWeek: { delivered: 2, failed: 1, earnedMinor: 120_000, tipsMinor: 0 },
+      lastWeek: { delivered: 1, failed: 0, earnedMinor: 3_000, tipsMinor: 0 },
+      thisMonth: { delivered: 3, failed: 1, earnedMinor: 123_000, tipsMinor: 0 },
+    });
+
+    const res = await req("GET", "/v1/courier/earnings", { token });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().today).toMatchObject({ delivered: 0, earnedMinor: 0 });
+    expect((await req("GET", "/v1/courier/earnings", { token: buyer })).statusCode).toBe(404);
+  });
+
+  it("suspendido en medio de un envío: lo puede terminar y ver sus cuentas, pero no recibe ofertas (ADR 0084)", async () => {
+    const token = (await ctx.tokenFor()).token;
+    const id = (await registerCourier(token)).json().id as string;
+    const review = (payload: Body) => req("POST", `/v1/admin/couriers/${id}/review`, { token: admin, payload });
+    await review({ status: "APPROVED" });
+    await req("PATCH", "/v1/courier/me", { token, payload: { available: true } });
+    const { deliveryId } = await offeredOrder({ requirePin: false });
+    await accept(token, deliveryId);
+    await review({ status: "SUSPENDED", reason: "Documentación vencida" });
+
+    const active = await req("GET", "/v1/courier/deliveries", { token });
+    expect(active.json()[0]).toMatchObject({ id: deliveryId, dropoff: { address: DROPOFF } });
+    expect((await courierStatus(token, deliveryId, "PICKED_UP")).statusCode).toBe(200);
+    // El cliente lo sigue viendo en el mapa hasta que llegue.
+    expect((await req("PUT", "/v1/courier/location", { token, payload: { lat: -29.23, lng: -61.77 } })).statusCode).toBeLessThan(300);
+    expect((await courierStatus(token, deliveryId, "DELIVERED")).statusCode).toBe(200);
+    expect((await req("GET", "/v1/courier/balances", { token })).json()).toHaveLength(1);
+    expect((await req("GET", "/v1/courier/earnings", { token })).json().today.delivered).toBe(1);
+    expect((await offers(token)).statusCode).toBe(403);
+  });
+
   it("append-only", async () => {
     await expect(ctx.db.execute(sql`update courier_merchant_entries set amount_minor = 1`)).rejects.toThrow();
   });
@@ -613,6 +671,20 @@ describe("punto exacto de entrega (ADR 0023)", () => {
     const plain = (await order(null)).json().order;
     expect(plain.delivery.location).toBeNull();
     await req("PATCH", `/v1/merchants/${merchantId}/branches/${branchId}`, { token: owner, payload: { lat: null, lng: null } });
+  });
+});
+
+describe("cómo llegar (ADR 0082)", () => {
+  it("el repartidor recibe la ciudad y el punto del comercio, para no ir a otra «San Martín 123»", async () => {
+    const branch = (payload: Body) => req("PATCH", `/v1/merchants/${merchantId}/branches/${branchId}`, { token: owner, payload });
+    const { deliveryId } = await offeredOrder();
+    expect((await accept(c2, deliveryId)).json()).toMatchObject({ city: "Tostado, Santa Fe", pickup: { address: "San Martín 123", location: null } });
+
+    await branch({ lat: -29.232, lng: -61.769 });
+    const mine = (await req("GET", "/v1/courier/deliveries", { token: c2 })).json() as Array<{ id: string; pickup: unknown }>;
+    expect(mine.find((d) => d.id === deliveryId)!.pickup).toMatchObject({ location: { lat: -29.232, lng: -61.769 } });
+    await branch({ lat: null, lng: null });
+    expect((await courierStatus(c2, deliveryId, "COURIER_CANCELLED", undefined, "Prueba")).statusCode).toBe(200);
   });
 });
 
@@ -984,7 +1056,7 @@ describe("pedir para otra persona", () => {
     await transition(order.id, "ACCEPTED");
     const dispatch = await requestCourier(order.id);
     expect(dispatch.statusCode).toBe(201);
-    // Con repartidor de Pedilo el comercio no ve teléfonos (ADR 0077): llama el repartidor.
+    // Con repartidor de Voyya el comercio no ve teléfonos (ADR 0077): llama el repartidor.
     expect(dispatch.json()).toMatchObject({ customer: { name: "Ana", phone: null }, recipient: { name: recipient.name, phone: null },
       dispatch: { recipient: { name: recipient.name, phone: null } } });
     const { token } = await ctx.tokenFor();

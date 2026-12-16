@@ -32,7 +32,7 @@ export function formatDay(iso: string): string {
 export const COMMISSION_ENTRY_LABELS: Record<"ACCRUED" | "ADJUSTMENT" | "PROMO_CREDIT" | "AD_FEE" | "SERVICE_FEE", string> = {
   ACCRUED: "Comisión",
   ADJUSTMENT: "Ajuste",
-  PROMO_CREDIT: "Promo de Pedilo (crédito)",
+  PROMO_CREDIT: "Promo de Voyya (crédito)",
   AD_FEE: "Publicidad",
   SERVICE_FEE: "Tarifa de servicio cobrada",
 };

@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 
 import { addAdjustment, changePlan } from "./billing-actions";
 
-/** Saldo del comercio con Pedilo y ajustes (ADR 0012, ADR 0066). La cuota mensual está en Suscripciones. */
+/** Saldo del comercio con Voyya y ajustes (ADR 0012, ADR 0066). La cuota mensual está en Suscripciones. */
 export function BillingCard({ merchantId, billing: b }: { merchantId: string; billing: MerchantBilling }) {
   const [planState, planAction] = useActionState(changePlan.bind(null, merchantId), initialFormState);
   const [adjState, adjAction] = useActionState(addAdjustment.bind(null, merchantId), initialFormState);
@@ -25,7 +25,7 @@ export function BillingCard({ merchantId, billing: b }: { merchantId: string; bi
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Cuenta con Pedilo</CardTitle>
+        <CardTitle>Cuenta con Voyya</CardTitle>
         <CardDescription>
           Tarifas de servicio cobradas en efectivo o transferencia, banners, ajustes y comisiones de pedidos anteriores.
           La cuota mensual se gestiona en Suscripciones.

@@ -14,7 +14,7 @@ import { getCurrentUser, getMyMerchant } from "@/lib/api";
 
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
-import { AlertBanner, NotificationBell, OrderAlertsProvider } from "./order-alerts";
+import { AlertBanner, ConnectionNotice, NotificationBell, OrderAlertsProvider } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
 
@@ -44,7 +44,8 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               </Suspense>
               <NotificationBell />
             </header>
-            <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8">
+            <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
+              <ConnectionNotice />
               <AlertBanner />
               <Suspense fallback={null}>
                 <Strikes params={params} />
@@ -99,7 +100,7 @@ async function Sidebar({ params }: { params: Params }) {
       <div className="flex h-14 items-center gap-3 border-b px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
         <Link
           href="/"
-          title="Pedilo Comercios"
+          title="Voyya Comercios"
           className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background"
         >
           {merchant.displayName.charAt(0).toUpperCase()}
@@ -112,7 +113,7 @@ async function Sidebar({ params }: { params: Params }) {
             )}
           </span>
           {approved ? (
-            <span className="text-xs text-muted-foreground">Pedilo Comercios</span>
+            <span className="text-xs text-muted-foreground">Voyya Comercios</span>
           ) : (
             <MerchantStatusBadge status={merchant.status} />
           )}

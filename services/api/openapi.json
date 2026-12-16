@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Pedilo API",
+    "title": "Voyya API",
     "version": "0.1.0",
-    "description": "API única de Pedilo. Ver docs/SPEC.md y docs/adr/."
+    "description": "API única de Voyya. Ver docs/SPEC.md y docs/adr/."
   },
   "components": {
     "securitySchemes": {
@@ -17206,7 +17206,7 @@
                       },
                       "isNew": {
                         "type": "boolean",
-                        "description": "Aprobado en los últimos 30 días: «Nuevo en Pedilo»"
+                        "description": "Aprobado en los últimos 30 días: «Nuevo en Voyya»"
                       },
                       "food": {
                         "type": "boolean",
@@ -33933,7 +33933,7 @@
         "tags": [
           "geography"
         ],
-        "description": "Cerca de la ciudad, si tiene sucursales con ubicación. 503 sin proveedor configurado o si no responde.",
+        "description": "Cerca de la ciudad elegida. 503 sin proveedor configurado o si no responde.",
         "parameters": [
           {
             "schema": {
@@ -33999,10 +33999,35 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "center": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Centro de la ciudad: dónde abrir el mapa si no aparece la dirección"
                     }
                   },
                   "required": [
-                    "suggestions"
+                    "suggestions",
+                    "center"
                   ],
                   "additionalProperties": false
                 }
@@ -36660,6 +36685,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
                     "pickup": {
                       "type": "object",
                       "properties": {
@@ -36674,12 +36703,41 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                         }
                       },
                       "required": [
                         "name",
                         "address",
-                        "phone"
+                        "phone",
+                        "location"
                       ],
                       "additionalProperties": false
                     },
@@ -36933,6 +36991,7 @@
                     "reference",
                     "status",
                     "version",
+                    "city",
                     "pickup",
                     "dropoff",
                     "recipient",
@@ -37478,6 +37537,10 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "city": {
+                        "type": "string",
+                        "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                      },
                       "pickup": {
                         "type": "object",
                         "properties": {
@@ -37492,12 +37555,41 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "lng": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                           }
                         },
                         "required": [
                           "name",
                           "address",
-                          "phone"
+                          "phone",
+                          "location"
                         ],
                         "additionalProperties": false
                       },
@@ -37786,6 +37878,7 @@
                       "reference",
                       "status",
                       "version",
+                      "city",
                       "pickup",
                       "dropoff",
                       "recipient",
@@ -38156,6 +38249,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
                     "pickup": {
                       "type": "object",
                       "properties": {
@@ -38170,12 +38267,41 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                         }
                       },
                       "required": [
                         "name",
                         "address",
-                        "phone"
+                        "phone",
+                        "location"
                       ],
                       "additionalProperties": false
                     },
@@ -38429,6 +38555,7 @@
                     "reference",
                     "status",
                     "version",
+                    "city",
                     "pickup",
                     "dropoff",
                     "recipient",
@@ -39019,6 +39146,10 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "city": {
+                        "type": "string",
+                        "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                      },
                       "pickup": {
                         "type": "object",
                         "properties": {
@@ -39033,12 +39164,41 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "lng": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                           }
                         },
                         "required": [
                           "name",
                           "address",
-                          "phone"
+                          "phone",
+                          "location"
                         ],
                         "additionalProperties": false
                       },
@@ -39292,6 +39452,7 @@
                       "reference",
                       "status",
                       "version",
+                      "city",
                       "pickup",
                       "dropoff",
                       "recipient",
@@ -39635,6 +39796,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
                     "pickup": {
                       "type": "object",
                       "properties": {
@@ -39649,12 +39814,41 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                         }
                       },
                       "required": [
                         "name",
                         "address",
-                        "phone"
+                        "phone",
+                        "location"
                       ],
                       "additionalProperties": false
                     },
@@ -39908,6 +40102,7 @@
                     "reference",
                     "status",
                     "version",
+                    "city",
                     "pickup",
                     "dropoff",
                     "recipient",
@@ -40245,6 +40440,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
                     "pickup": {
                       "type": "object",
                       "properties": {
@@ -40259,12 +40458,41 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                         }
                       },
                       "required": [
                         "name",
                         "address",
-                        "phone"
+                        "phone",
+                        "location"
                       ],
                       "additionalProperties": false
                     },
@@ -40518,6 +40746,7 @@
                     "reference",
                     "status",
                     "version",
+                    "city",
                     "pickup",
                     "dropoff",
                     "recipient",
@@ -40835,6 +41064,10 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "city": {
+                      "type": "string",
+                      "description": "«Tostado, Santa Fe». Las direcciones vienen sin ciudad"
+                    },
                     "pickup": {
                       "type": "object",
                       "properties": {
@@ -40849,12 +41082,41 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "location": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -90,
+                                  "maximum": 90
+                                },
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -180,
+                                  "maximum": 180
+                                }
+                              },
+                              "required": [
+                                "lat",
+                                "lng"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Dónde está el comercio, si lo marcó en el mapa (ADR 0081)"
                         }
                       },
                       "required": [
                         "name",
                         "address",
-                        "phone"
+                        "phone",
+                        "location"
                       ],
                       "additionalProperties": false
                     },
@@ -41108,6 +41370,7 @@
                     "reference",
                     "status",
                     "version",
+                    "city",
                     "pickup",
                     "dropoff",
                     "recipient",
@@ -43355,6 +43618,381 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error con forma estable (ADR 0005)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Error con forma estable (ADR 0005)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/courier/earnings": {
+      "get": {
+        "summary": "Lo que generé: hoy, esta semana, la pasada y este mes",
+        "tags": [
+          "couriers"
+        ],
+        "description": "Con los días de la ciudad del repartidor; la semana empieza el lunes (ADR 0084).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "today": {
+                      "type": "object",
+                      "properties": {
+                        "delivered": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "earnedMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado"
+                        },
+                        "tipsMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Cuánto de eso es propina"
+                        }
+                      },
+                      "required": [
+                        "delivered",
+                        "failed",
+                        "earnedMinor",
+                        "tipsMinor"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "thisWeek": {
+                      "type": "object",
+                      "properties": {
+                        "delivered": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "earnedMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado"
+                        },
+                        "tipsMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Cuánto de eso es propina"
+                        }
+                      },
+                      "required": [
+                        "delivered",
+                        "failed",
+                        "earnedMinor",
+                        "tipsMinor"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "lastWeek": {
+                      "type": "object",
+                      "properties": {
+                        "delivered": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "earnedMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado"
+                        },
+                        "tipsMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Cuánto de eso es propina"
+                        }
+                      },
+                      "required": [
+                        "delivered",
+                        "failed",
+                        "earnedMinor",
+                        "tipsMinor"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "thisMonth": {
+                      "type": "object",
+                      "properties": {
+                        "delivered": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "earnedMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado"
+                        },
+                        "tipsMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Cuánto de eso es propina"
+                        }
+                      },
+                      "required": [
+                        "delivered",
+                        "failed",
+                        "earnedMinor",
+                        "tipsMinor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "today",
+                    "thisWeek",
+                    "lastWeek",
+                    "thisMonth"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -50398,7 +51036,7 @@
                               "AD_FEE",
                               "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -52393,7 +53031,7 @@
                               "AD_FEE",
                               "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -53208,7 +53846,7 @@
                               "AD_FEE",
                               "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -54015,7 +54653,7 @@
                               "AD_FEE",
                               "SERVICE_FEE"
                             ],
-                            "description": "PROMO_CREDIT: crédito por una promo de Pedilo (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
+                            "description": "PROMO_CREDIT: crédito por una promo de Voyya (ADR 0047). AD_FEE: cargo por publicidad (ADR 0048). SERVICE_FEE: tarifa de servicio que el comercio cobró en efectivo o por transferencia (ADR 0049)"
                           },
                           "amountMinor": {
                             "type": "integer",
@@ -54942,7 +55580,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                          "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                         },
                         "platformPromotion": {
                           "anyOf": [
@@ -54973,7 +55611,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                          "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                         },
                         "promotion": {
                           "anyOf": [
@@ -55021,7 +55659,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                          "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                         },
                         "totalMinor": {
                           "type": "integer",
@@ -56018,7 +56656,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -56049,7 +56687,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -56097,7 +56735,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -56419,7 +57057,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Con el repartidor de Pedilo, desde que lo toma"
+                          "description": "Con el repartidor de Voyya, desde que lo toma"
                         }
                       },
                       "required": [
@@ -56968,7 +57606,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de la promo de Pedilo (ADR 0047)"
+                      "description": "Descuento de la promo de Voyya (ADR 0047)"
                     },
                     "deliveryFeeMinor": {
                       "type": "integer",
@@ -56979,7 +57617,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -57376,7 +58014,7 @@
                         "description": "Estrellas que le diste al repartidor (ADR 0044)"
                       },
                       "courierRatableUntil": {
-                        "description": "Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Pedilo",
+                        "description": "Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Voyya",
                         "type": [
                           "string",
                           "null"
@@ -58044,7 +58682,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -58075,7 +58713,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -58123,7 +58761,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -58445,7 +59083,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Con el repartidor de Pedilo, desde que lo toma"
+                          "description": "Con el repartidor de Voyya, desde que lo toma"
                         }
                       },
                       "required": [
@@ -59633,7 +60271,7 @@
         "tags": [
           "orders"
         ],
-        "description": "Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). Se busca por comercio y código. Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.",
+        "description": "Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Voyya (ADR 0038). Se busca por comercio y código. Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.",
         "requestBody": {
           "required": true,
           "content": {
@@ -60044,7 +60682,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -60075,7 +60713,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -60123,7 +60761,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -61282,7 +61920,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -61313,7 +61951,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -61361,7 +61999,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -62254,7 +62892,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                        "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                       },
                       "platformPromotion": {
                         "anyOf": [
@@ -62285,7 +62923,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                        "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                       },
                       "promotion": {
                         "anyOf": [
@@ -62333,7 +62971,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                        "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                       },
                       "totalMinor": {
                         "type": "integer",
@@ -62611,7 +63249,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Comisión Pedilo congelada al crear el pedido (ADR 0012)"
+                        "description": "Comisión Voyya congelada al crear el pedido (ADR 0012)"
                       },
                       "dispatch": {
                         "anyOf": [
@@ -62942,7 +63580,7 @@
                             "type": "null"
                           }
                         ],
-                        "description": "Reparto con repartidor de Pedilo (ADR 0014), si se pidió"
+                        "description": "Reparto con repartidor de Voyya (ADR 0014), si se pidió"
                       },
                       "courierRating": {
                         "anyOf": [
@@ -63700,7 +64338,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -63731,7 +64369,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -63779,7 +64417,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -64057,7 +64695,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Comisión Pedilo congelada al crear el pedido (ADR 0012)"
+                      "description": "Comisión Voyya congelada al crear el pedido (ADR 0012)"
                     }
                   },
                   "required": [
@@ -65285,7 +65923,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -65316,7 +65954,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -65364,7 +66002,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -65642,7 +66280,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Comisión Pedilo congelada al crear el pedido (ADR 0012)"
+                      "description": "Comisión Voyya congelada al crear el pedido (ADR 0012)"
                     }
                   },
                   "required": [
@@ -65896,7 +66534,7 @@
     },
     "/v1/merchants/{merchantId}/orders/{orderId}/delivery": {
       "post": {
-        "summary": "Pedir un repartidor de Pedilo para un pedido con envío",
+        "summary": "Pedir un repartidor de Voyya para un pedido con envío",
         "tags": [
           "deliveries"
         ],
@@ -66343,7 +66981,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"
+                      "description": "Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"
                     },
                     "platformPromotion": {
                       "anyOf": [
@@ -66374,7 +67012,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
+                      "description": "Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"
                     },
                     "promotion": {
                       "anyOf": [
@@ -66422,7 +67060,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"
+                      "description": "Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"
                     },
                     "totalMinor": {
                       "type": "integer",
@@ -66700,7 +67338,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Comisión Pedilo congelada al crear el pedido (ADR 0012)"
+                      "description": "Comisión Voyya congelada al crear el pedido (ADR 0012)"
                     },
                     "dispatch": {
                       "anyOf": [
@@ -67031,7 +67669,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Reparto con repartidor de Pedilo (ADR 0014), si se pidió"
+                      "description": "Reparto con repartidor de Voyya (ADR 0014), si se pidió"
                     }
                   },
                   "required": [
@@ -69429,11 +70067,11 @@
     },
     "/v1/admin/platform-promotions": {
       "get": {
-        "summary": "Promos de Pedilo",
+        "summary": "Promos de Voyya",
         "tags": [
           "promotions"
         ],
-        "description": "Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Pedilo.",
+        "description": "Bienvenida, envío gratis, cupones de campaña y descuentos por ciudad. `fundedMinor`: lo que lleva pagado Voyya.",
         "security": [
           {
             "bearerAuth": []
@@ -69581,7 +70219,7 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
-                        "description": "Descuento que lleva pagado Pedilo en pedidos vigentes"
+                        "description": "Descuento que lleva pagado Voyya en pedidos vigentes"
                       },
                       "active": {
                         "type": "boolean"
@@ -69828,11 +70466,11 @@
         }
       },
       "post": {
-        "summary": "Crear una promo de Pedilo",
+        "summary": "Crear una promo de Voyya",
         "tags": [
           "promotions"
         ],
-        "description": "La paga Pedilo: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.",
+        "description": "La paga Voyya: se le acredita al comercio en la liquidación. 409 CODE_TAKEN si el código ya existe.",
         "requestBody": {
           "required": true,
           "content": {
@@ -70134,7 +70772,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento que lleva pagado Pedilo en pedidos vigentes"
+                      "description": "Descuento que lleva pagado Voyya en pedidos vigentes"
                     },
                     "active": {
                       "type": "boolean"
@@ -70382,7 +71020,7 @@
     },
     "/v1/admin/platform-promotions/{promotionId}": {
       "put": {
-        "summary": "Editar una promo de Pedilo (todo menos el tipo)",
+        "summary": "Editar una promo de Voyya (todo menos el tipo)",
         "tags": [
           "promotions"
         ],
@@ -70699,7 +71337,7 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "Descuento que lleva pagado Pedilo en pedidos vigentes"
+                      "description": "Descuento que lleva pagado Voyya en pedidos vigentes"
                     },
                     "active": {
                       "type": "boolean"
@@ -77172,7 +77810,7 @@
         "tags": [
           "ratings"
         ],
-        "description": "Solo quien hizo el pedido, una vez, con el pedido entregado o retirado y dentro de los 14 días (ADR 0031). 409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Pedilo.",
+        "description": "Solo quien hizo el pedido, una vez, con el pedido entregado o retirado y dentro de los 14 días (ADR 0031). 409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Voyya.",
         "requestBody": {
           "required": true,
           "content": {
@@ -77466,7 +78104,7 @@
         "tags": [
           "ratings"
         ],
-        "description": "Solo quien hizo el pedido, con el pedido entregado por un repartidor de Pedilo. 409 ORDER_NOT_COMPLETED o NO_COURIER, además de 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Pedilo.",
+        "description": "Solo quien hizo el pedido, con el pedido entregado por un repartidor de Voyya. 409 ORDER_NOT_COMPLETED o NO_COURIER, además de 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Voyya.",
         "requestBody": {
           "required": true,
           "content": {
@@ -77760,7 +78398,7 @@
         "tags": [
           "ratings"
         ],
-        "description": "Con el reparto entregado o fallido. 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Pedilo.",
+        "description": "Con el reparto entregado o fallido. 409 DELIVERY_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED (14 días). Una sola vez (ADR 0044). El comentario lo ve solo Voyya.",
         "requestBody": {
           "required": true,
           "content": {
@@ -79072,7 +79710,7 @@
         "tags": [
           "claims"
         ],
-        "description": "Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Pedilo. 409 NOT_CLAIMABLE, CLAIM_WINDOW_CLOSED o CLAIM_EXISTS.",
+        "description": "Hasta 48 h después de entregado o retirado; uno por pedido. `sensitive` (salud o seguridad) lo escala directo a Voyya. 409 NOT_CLAIMABLE, CLAIM_WINDOW_CLOSED o CLAIM_EXISTS.",
         "requestBody": {
           "required": true,
           "content": {
@@ -79185,7 +79823,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -79657,7 +80295,7 @@
                             },
                             "sensitive": {
                               "type": "boolean",
-                              "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                              "description": "Salud o seguridad: lo gestiona Voyya directamente"
                             },
                             "status": {
                               "type": "string",
@@ -80138,7 +80776,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -80636,7 +81274,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -81024,7 +81662,7 @@
     },
     "/v1/public/orders/{orderId}/claim/escalate": {
       "post": {
-        "summary": "Pedir que intervenga Pedilo",
+        "summary": "Pedir que intervenga Voyya",
         "tags": [
           "claims"
         ],
@@ -81125,7 +81763,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -81614,7 +82252,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -82093,7 +82731,7 @@
                       },
                       "sensitive": {
                         "type": "boolean",
-                        "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                        "description": "Salud o seguridad: lo gestiona Voyya directamente"
                       },
                       "status": {
                         "type": "string",
@@ -82936,7 +83574,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -83459,7 +84097,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -83851,7 +84489,7 @@
         "tags": [
           "claims"
         ],
-        "description": "Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Pedilo con un asiento compensatorio.",
+        "description": "Efectivo o transferencia. Resuelve el reclamo y corrige la comisión de Voyya con un asiento compensatorio.",
         "requestBody": {
           "required": true,
           "content": {
@@ -83964,7 +84602,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -84458,7 +85096,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -84932,7 +85570,7 @@
                       },
                       "sensitive": {
                         "type": "boolean",
-                        "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                        "description": "Salud o seguridad: lo gestiona Voyya directamente"
                       },
                       "status": {
                         "type": "string",
@@ -85758,7 +86396,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -86251,7 +86889,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -86639,7 +87277,7 @@
     },
     "/v1/admin/claims/{claimId}/messages": {
       "post": {
-        "summary": "Mensaje de Pedilo",
+        "summary": "Mensaje de Voyya",
         "tags": [
           "claims"
         ],
@@ -86735,7 +87373,7 @@
                     },
                     "sensitive": {
                       "type": "boolean",
-                      "description": "Salud o seguridad: lo gestiona Pedilo directamente"
+                      "description": "Salud o seguridad: lo gestiona Voyya directamente"
                     },
                     "status": {
                       "type": "string",
@@ -89660,7 +90298,7 @@
         "tags": [
           "reports"
         ],
-        "description": "Ventas de pedidos completados, comisión Pedilo y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.",
+        "description": "Ventas de pedidos completados, comisión Voyya y devoluciones por reclamos, día por día en la zona horaria de la liquidación. Incluye los totales del período anterior para comparar.",
         "parameters": [
           {
             "schema": {
@@ -89733,7 +90371,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Comisión Pedilo del período (devengos y ajustes del ledger)"
+                          "description": "Comisión Voyya del período (devengos y ajustes del ledger)"
                         },
                         "refundsMinor": {
                           "type": "integer",
@@ -89796,7 +90434,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Comisión Pedilo del período (devengos y ajustes del ledger)"
+                          "description": "Comisión Voyya del período (devengos y ajustes del ledger)"
                         },
                         "refundsMinor": {
                           "type": "integer",
@@ -95488,7 +96126,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Descuentos que pagó Pedilo (crédito en la liquidación)"
+                          "description": "Descuentos que pagó Voyya (crédito en la liquidación)"
                         },
                         "couponOrders": {
                           "type": "integer",

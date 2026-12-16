@@ -152,7 +152,7 @@ function LocateNotice({ result }: { result: LocateFailure }) {
     case "denied":
       message = result.canAskAgain
         ? "Necesitamos permiso de ubicación para detectar tu ciudad."
-        : "El permiso de ubicación está desactivado para Pedilo.";
+        : "El permiso de ubicación está desactivado para Voyya.";
       settings = !result.canAskAgain;
       break;
     case "services-off":

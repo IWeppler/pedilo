@@ -7,7 +7,7 @@ import {
 } from "./money";
 
 /**
- * Comisión Pedilo por tramos marginales con tope por rubro. SPEC §6.2.
+ * Comisión Voyya por tramos marginales con tope por rubro. SPEC §6.2.
  *
  * - Cada tramo aplica un porcentaje de la tasa base del plan SOLO sobre el excedente
  *   dentro de ese tramo (nunca retroactivo al pedido completo).
@@ -18,7 +18,7 @@ import {
  * la hipótesis comercial v0.4 (tramos, topes y planes pagos); `FLAT_PRICING` es la vigente desde
  * 2026-11-28: 3% del subtotal, sin mensualidad y sin tope.
  *
- * Desde el 2026-12-10 los pedidos nuevos no calculan comisión (ADR 0066): Pedilo cobra una tarifa de
+ * Desde el 2026-12-10 los pedidos nuevos no calculan comisión (ADR 0066): Voyya cobra una tarifa de
  * servicio al cliente y una cuota mensual al comercio. Esto queda para recalcular pedidos viejos.
  */
 
@@ -101,7 +101,7 @@ export function hasSinglePlan(pricing: Pick<PricingVersion, "plans">): boolean {
 export interface CommissionInput {
   /**
    * Base comisionable en centavos: subtotal de productos después de descuentos financiados
-   * por el comercio, antes de envío, propina y descuentos financiados por Pedilo.
+   * por el comercio, antes de envío, propina y descuentos financiados por Voyya.
    */
   readonly basisMinor: MinorUnits;
   readonly baseRateBps: BasisPoints;

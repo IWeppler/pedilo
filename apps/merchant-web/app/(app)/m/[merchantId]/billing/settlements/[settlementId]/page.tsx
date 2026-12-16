@@ -47,7 +47,7 @@ async function Settlement({ params }: { params: Props["params"] }) {
           <Row label="Pendiente" value={formatARS(s.outstandingMinor)} strong />
           {s.outstandingMinor > 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Para pagar, transferí a la cuenta de Pedilo y avisanos el número de operación: lo registramos acá.
+              Para pagar, transferí a la cuenta de Voyya y avisanos el número de operación: lo registramos acá.
             </p>
           )}
         </CardContent>

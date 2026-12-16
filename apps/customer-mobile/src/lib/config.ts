@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 
 /** API publicada (ADR 0024): un build sin `EXPO_PUBLIC_API_URL` nunca queda apuntando al propio teléfono. */
 const PRODUCTION_API_URL = "https://pedilo.fly.dev";
@@ -23,3 +24,12 @@ export const API_URL = resolveApiUrl();
 
 /** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
 export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;
+
+/** Ingreso con el celular (ADR 0077): dado de baja por ahora. Para volver a ofrecerlo hace falta Twilio. */
+export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "true";
+
+/**
+ * Ingreso con Apple (ADR 0026): solo en iPhone, donde es nativo. En Android y web va por navegador
+ * y necesita aparte un Services ID y una clave que vence cada 6 meses: queda para más adelante.
+ */
+export const appleSignInEnabled = Platform.OS === "ios";

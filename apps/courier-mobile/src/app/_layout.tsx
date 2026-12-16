@@ -14,6 +14,7 @@ import { AnalyticsProvider } from "@/lib/analytics";
 import "@/lib/location";
 import { OutboxProvider } from "@/lib/outbox";
 import { OfferNotificationRouter } from "@/lib/push";
+import { SavedData } from "@/lib/saved-data";
 import { useTheme } from "@/lib/theme";
 
 // Sin DSN, Sentry queda apagado. El DSN es público; el token de subida vive solo en el entorno de EAS.
@@ -57,11 +58,11 @@ export default Sentry.wrap(RootLayout);
 
 /** Sin sesión solo existe el login; con sesión, la app (el registro lo decide `(tabs)`). */
 function Routes() {
-  const { status } = useAuth();
+  const { status, userId } = useAuth();
   const t = useTheme();
   if (status === "loading") return <Loading />;
   const signedIn = status === "signedIn";
-  return (
+  const screens = (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
@@ -77,4 +78,5 @@ function Routes() {
       {signedIn && Platform.OS !== "web" && <OfferNotificationRouter />}
     </Stack>
   );
+  return signedIn && userId ? <SavedData userId={userId}>{screens}</SavedData> : screens;
 }

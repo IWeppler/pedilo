@@ -211,7 +211,7 @@ export function ImportWizard({ merchantId }: { merchantId: string }) {
           ) : (
             <a
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(IMPORT_TEMPLATE_CSV)}`}
-              download="pedilo-catalogo-ejemplo.csv"
+              download="voyya-catalogo-ejemplo.csv"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
               <Download /> Planilla de ejemplo

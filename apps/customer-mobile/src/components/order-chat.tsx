@@ -1,6 +1,6 @@
 import { CHAT_MAX_LENGTH } from "@pedilo/domain";
 import { useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/icon";
@@ -61,7 +61,7 @@ export function OrderChat({
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.screen, { backgroundColor: t.background }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={[styles.screen, { backgroundColor: t.background }]} behavior="padding">
       <View style={[styles.header, { paddingTop: insets.top + space.sm, borderBottomColor: t.border }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack} hitSlop={8} style={[styles.round, { backgroundColor: t.surface }]}>
           <Icon name="back" size={20} color={t.text} />
@@ -102,7 +102,7 @@ export function OrderChat({
             </View>
             {m.hidden && (
               <Text style={[styles.hiddenNote, { color: t.muted }]}>
-                Ocultamos un dato de contacto: hablen por acá, así queda todo dentro de Pedilo.
+                Ocultamos un dato de contacto: hablen por acá, así queda todo dentro de Voyya.
               </Text>
             )}
           </View>

@@ -1,6 +1,9 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, unwrap } from "@pedilo/api-client";
+import { createMemory, fetchRetryingReads } from "@pedilo/web-utils";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -13,7 +16,7 @@ import { getToken } from "./session";
 export const API_URL = process.env.API_URL ?? "http://localhost:4000";
 
 export function apiClient(token?: string | null): ApiClient {
-  return createApiClient({ baseUrl: API_URL, getToken: async () => token ?? (await getToken()) });
+  return createApiClient({ baseUrl: API_URL, getToken: async () => token ?? (await getToken()), fetch: fetchRetryingReads() });
 }
 
 type Call<T> = (api: ApiClient) => Promise<{ data?: T; error?: unknown; response: Response }>;
@@ -58,8 +61,28 @@ export async function merchantUpload<T>(path: string, files: File | File[], meth
   return json as T;
 }
 
+// El layout se vuelve a dibujar con cada «Aceptar»: la cuenta y la deuda no hacen falta cada vez (ADR 0080).
+const MEMORY_MS = 60_000;
+const users = createMemory<Me>(MEMORY_MS);
+const debts = createMemory<MerchantDebt>(MEMORY_MS, (debt) => debt.stage === "CURRENT");
+
+/** Clave por sesión, sin dejar el token suelto en memoria. Sin sesión, `merchantCall` manda al login. */
+async function sessionKey(): Promise<string> {
+  await connection();
+  return createHash("sha256").update((await getToken()) ?? "").digest("hex");
+}
+
 export async function getCurrentUser(): Promise<Me> {
-  return merchantCall((api) => api.GET("/v1/me"));
+  return users.get(await sessionKey(), () => merchantCall((api) => api.GET("/v1/me")));
+}
+
+type MerchantDebt = Awaited<ReturnType<typeof loadDebt>>;
+const loadDebt = (merchantId: string) =>
+  merchantCall((api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId } } }));
+
+/** Deuda del comercio para el aviso del layout. Solo «al día» se recuerda: al pagar, el aviso se va enseguida. */
+export async function getMerchantDebt(merchantId: string): Promise<MerchantDebt> {
+  return debts.get(`${await sessionKey()}:${merchantId}`, () => loadDebt(merchantId));
 }
 
 /** Detalle del comercio del usuario; 404 si no es miembro. */
@@ -95,7 +118,7 @@ export function getProductTypes() {
 
 /** ¿Se pueden modificar datos operativos (local, horarios, zonas)? */
 export function operationsLocked(status: string): string | null {
-  if (status === "PENDING_REVIEW") return "Tu comercio está en revisión. Vas a poder editar cuando el equipo de Pedilo responda.";
-  if (status === "SUSPENDED") return "Tu comercio está suspendido. Contactá al equipo de Pedilo.";
+  if (status === "PENDING_REVIEW") return "Tu comercio está en revisión. Vas a poder editar cuando el equipo de Voyya responda.";
+  if (status === "SUSPENDED") return "Tu comercio está suspendido. Contactá al equipo de Voyya.";
   return null;
 }

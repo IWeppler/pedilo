@@ -15,7 +15,7 @@ import { SurchargeForm } from "./surcharge-form";
 export default function FeesPage() {
   return (
     <>
-      <PageHeader title="Tarifas" description="Lo que cobra Pedilo y el recargo del envío por ciudad. Los cambios rigen para los pedidos nuevos." />
+      <PageHeader title="Tarifas" description="Lo que cobra Voyya y el recargo del envío por ciudad. Los cambios rigen para los pedidos nuevos." />
       <Card>
         <CardContent className="grid gap-3">
           <Suspense fallback={<TableSkeleton rows={2} />}>

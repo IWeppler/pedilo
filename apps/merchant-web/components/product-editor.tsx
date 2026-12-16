@@ -254,7 +254,7 @@ export function ProductEditor({
   product?: MenuProduct;
   defaultSectionId?: string | undefined;
   cancelHref: string;
-  /** Solo al crear: buscar en el catálogo de Pedilo (ADR 0042). */
+  /** Solo al crear: buscar en el catálogo de Voyya (ADR 0042). */
   catalog?: { search: SearchFn; known: KnownProduct[] };
   /** Productos que puede traer un combo (ADR 0046): activos y que no son combos. */
   comboChoices?: Array<{ id: string; name: string }>;

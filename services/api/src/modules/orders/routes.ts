@@ -77,11 +77,11 @@ const orderSchema = z.object({
   ),
   subtotalMinor: z.number().int(),
   discountMinor: z.number().int().describe("Descuento de una promo del comercio (ADR 0030)"),
-  platformDiscountMinor: z.number().int().describe("Descuento de una promo de Pedilo (ADR 0047): se suma al del comercio"),
+  platformDiscountMinor: z.number().int().describe("Descuento de una promo de Voyya (ADR 0047): se suma al del comercio"),
   platformPromotion: z
     .object({ title: z.string(), label: z.string(), code: z.string().nullable() })
     .nullable()
-    .describe("Promo de Pedilo aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"),
+    .describe("Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad"),
   promotion: z
     .object({
       title: z.string(),
@@ -91,7 +91,7 @@ const orderSchema = z.object({
     })
     .nullable(),
   deliveryFeeMinor: z.number().int(),
-  serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
+  serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"),
   totalMinor: z.number().int().describe("subtotal − descuentos + envío + tarifa de servicio"),
   events: z.array(
     z.object({
@@ -128,7 +128,7 @@ const orderSchema = z.object({
   updatedAt: z.string(),
 });
 
-/** Lo que ve el comercio: el pedido más la comisión Pedilo. El cliente nunca la ve. */
+/** Lo que ve el comercio: el pedido más la comisión Voyya. El cliente nunca la ve. */
 const merchantOrderSchema = orderSchema.extend({
   customer: z.object({
     name: z.string(),
@@ -147,7 +147,7 @@ const merchantOrderSchema = orderSchema.extend({
       capApplied: z.boolean(),
     })
     .nullable()
-    .describe("Comisión Pedilo congelada al crear el pedido (ADR 0012)"),
+    .describe("Comisión Voyya congelada al crear el pedido (ADR 0012)"),
 });
 
 const courierLocationSchema = z.object({
@@ -192,7 +192,7 @@ const deliverySchema = z.object({
 });
 
 const merchantOrderWithDeliverySchema = merchantOrderSchema.extend({
-  dispatch: deliverySchema.nullable().describe("Reparto con repartidor de Pedilo (ADR 0014), si se pidió"),
+  dispatch: deliverySchema.nullable().describe("Reparto con repartidor de Voyya (ADR 0014), si se pidió"),
 });
 
 /** Calificación del comercio al repartidor (ADR 0044); null si el reparto no tuvo repartidor. */
@@ -209,7 +209,7 @@ const leakCheckSchema = z
   .nullable()
   .describe("Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido");
 
-/** Lo que ve el cliente: el pedido y, si va con repartidor de Pedilo, su PIN y quién lo lleva. */
+/** Lo que ve el cliente: el pedido y, si va con repartidor de Voyya, su PIN y quién lo lleva. */
 const chatSummarySchema = z.object({ open: z.boolean(), unread: z.number().int() });
 
 const customerOrderSchema = orderSchema.extend({
@@ -217,7 +217,7 @@ const customerOrderSchema = orderSchema.extend({
   chat: z
     .object({
       merchant: chatSummarySchema.nullable().describe("Con el comercio; null mientras espera el pago"),
-      courier: chatSummarySchema.extend({ name: z.string() }).nullable().describe("Con el repartidor de Pedilo, desde que lo toma"),
+      courier: chatSummarySchema.extend({ name: z.string() }).nullable().describe("Con el repartidor de Voyya, desde que lo toma"),
     })
     .describe("Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer"),
   branchLocation: latLngSchema.nullable().describe("Dónde está el local, para el mapa del seguimiento (ADR 0057)"),
@@ -435,9 +435,9 @@ export const orderRoutes: FastifyPluginAsyncZod<{
           200: z.object({
             subtotalMinor: z.number().int(),
             discountMinor: z.number().int(),
-            platformDiscountMinor: z.number().int().describe("Descuento de la promo de Pedilo (ADR 0047)"),
+            platformDiscountMinor: z.number().int().describe("Descuento de la promo de Voyya (ADR 0047)"),
             deliveryFeeMinor: z.number().int(),
-            serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Pedilo (ADR 0049); 0 si no se cobra"),
+            serviceFeeMinor: z.number().int().describe("Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra"),
             totalMinor: z.number().int(),
             promotion: z
               .object({ title: z.string(), label: z.string(), code: z.string().nullable(), freeDelivery: z.boolean() })
@@ -477,7 +477,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
               courierRatableUntil: z
                 .string()
                 .nullable()
-                .describe("Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Pedilo"),
+                .describe("Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Voyya"),
               status: statusSchema,
               totalMinor: z.number().int(),
               createdAt: z.string(),
@@ -625,7 +625,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         tags: ["orders"],
         summary: "Cancelar un pedido en curso a pedido del comercio",
         description:
-          "Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Pedilo (ADR 0038). Se busca por comercio y código. " +
+          "Pasados 5 minutos de aceptado, el comercio ya no cancela solo: lo hace Voyya (ADR 0038). Se busca por comercio y código. " +
           "Cuenta como cancelación del comercio. 404 sin pedido en curso con ese código; 409 AMBIGUOUS_CODE si hay más de uno.",
         security,
         body: z.object({
@@ -803,7 +803,7 @@ export const orderRoutes: FastifyPluginAsyncZod<{
       onRequest: requireAuth,
       schema: {
         tags: ["deliveries"],
-        summary: "Pedir un repartidor de Pedilo para un pedido con envío",
+        summary: "Pedir un repartidor de Voyya para un pedido con envío",
         description:
           "Crea el reparto y publica la oferta a los repartidores de la ciudad. Tarifa sugerida: el costo de envío del pedido. " +
           "409 NOT_DELIVERY, INVALID_STATUS (antes de aceptar o ya salió) o DELIVERY_EXISTS.",

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export default function ClaimsPage() {
   return (
     <>
-      <PageHeader title="Reclamos" description="Pedilo interviene en los escalados (arriba de la lista): sin respuesta del comercio, en desacuerdo o de salud y seguridad." />
+      <PageHeader title="Reclamos" description="Voyya interviene en los escalados (arriba de la lista): sin respuesta del comercio, en desacuerdo o de salud y seguridad." />
       <Suspense fallback={<TableSkeleton />}>
         <ClaimsSection />
       </Suspense>

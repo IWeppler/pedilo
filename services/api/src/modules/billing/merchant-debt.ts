@@ -23,7 +23,7 @@ import {
 import { amountForMonth, nextMonth, subscriptionMonth } from "./subscriptions";
 
 /**
- * Lo que el comercio le debe a Pedilo, el link de pago y la mora (ADR 0068).
+ * Lo que el comercio le debe a Voyya, el link de pago y la mora (ADR 0068).
  *
  * - Deuda: cuotas impagas desde el primer mes adherido hasta el actual, y liquidaciones con saldo.
  * - El link cobra todo junto. Al aprobarse, el pago se reparte de lo más viejo a lo más nuevo.
@@ -158,7 +158,7 @@ export async function createBillingCheckout(
 ): Promise<{ url: string; amountMinor: number }> {
   await getMerchantAccess(db, merchantId, userId);
   const token = ctx?.platformAccessToken;
-  if (!ctx || !token) throw serviceUnavailable("Por ahora el pago se coordina con Pedilo", { reason: "CHECKOUT_UNAVAILABLE" });
+  if (!ctx || !token) throw serviceUnavailable("Por ahora el pago se coordina con Voyya", { reason: "CHECKOUT_UNAVAILABLE" });
   const amountMinor = (await debtItems(db, merchantId, now)).reduce((n, i) => n + i.outstandingMinor, 0);
   if (amountMinor <= 0) throw conflict("No tenés nada pendiente de pago", { reason: "NOTHING_DUE" });
 
@@ -288,7 +288,7 @@ async function syncPendingCheckouts(db: Db, ctx: PaymentsContext | null, merchan
   }
 }
 
-/** Webhook de un pago de la cuenta de Pedilo. Devuelve el error a registrar, o null. */
+/** Webhook de un pago de la cuenta de Voyya. Devuelve el error a registrar, o null. */
 export async function handlePlatformPayment(db: Db, ctx: PaymentsContext, paymentId: string): Promise<string | null> {
   if (!ctx.platformAccessToken) return "Pago desconocido";
   const provider = await ctx.gateway.getPayment(ctx.platformAccessToken, paymentId);

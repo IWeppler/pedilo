@@ -24,13 +24,13 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
           <div className="flex h-14 items-center gap-3 border-b px-4 md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0">
             <Link
               href="/"
-              title="Pedilo Admin"
+              title="Voyya Admin"
               className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background"
             >
               P
             </Link>
             <div className="grid min-w-0 md:group-data-[collapsed=true]/sidebar:hidden">
-              <span className="truncate text-sm font-semibold">Pedilo</span>
+              <span className="truncate text-sm font-semibold">Voyya</span>
               <span className="text-xs text-muted-foreground">Admin</span>
             </div>
           </div>

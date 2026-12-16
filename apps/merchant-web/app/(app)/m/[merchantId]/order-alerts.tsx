@@ -2,13 +2,15 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
-import { Bell, BellRing } from "lucide-react";
+import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
+import { Bell, BellRing, CloudOff, Volume2 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
   Suspense,
+  useActionState,
   useCallback,
   useContext,
   useEffect,
@@ -34,6 +36,8 @@ import { MUTED_KEY, usePushDevice } from "./orders/push-setup";
  *   parpadea, sonido repetido (si el comercio lo activó) y una notificación del sistema por
  *   pedido (si dio permiso).
  * - «Visto» (o aceptar/rechazar) apaga la alarma para esos pedidos.
+ * - Si se corta internet o vence la sesión, lo dice: un panel que no recibe pedidos no puede
+ *   verse igual que uno que sí (ADR 0079).
  *
  * El estado vive en `OrderAlertsProvider` (en el layout del comercio) y lo muestran tres piezas:
  * `AlertBanner` arriba del contenido, `NotificationBell` en el navbar y `AlertPreferences`
@@ -65,17 +69,31 @@ interface AlertsState {
   audioBlocked: boolean;
   notifications: NotificationPermission | "unsupported";
   acking: boolean;
+  connection: Connection;
+  soundChosen: boolean;
+  runAction: RunAction;
   acknowledge: () => void;
   enableSound: () => void;
   disableSound: () => void;
 }
 
+/** Cómo está el pulso: anda, no llega al servidor, o la sesión venció. */
+type Connection = "ok" | "lost" | "expired";
+
+/**
+ * Corre una Server Action que cambia el tablero. Con la versión que devuelve, el aviso en vivo de
+ * ese mismo cambio no vuelve a pedir todo; un corte de red vuelve como mensaje.
+ */
+type RunAction = <T extends { version?: string }>(action: () => Promise<T>) => Promise<T | { message: string }>;
+
 const PULSE_MS = 5_000;
+/** Sin respuesta en este tiempo, la consulta cuenta como fallida (wifi conectado pero sin internet). */
+const PULSE_TIMEOUT_MS = 10_000;
 /** Con el canal en vivo abierto, el pulso queda de respaldo. */
 const PULSE_LIVE_MS = 60_000;
 const BEEP_EVERY_MS = 4_000;
 const SOUND_KEY = "pedilo.alerts.sound";
-const BASE_TITLE = "Pedilo Comercios";
+const BASE_TITLE = "Voyya Comercios";
 
 const AlertsContext = createContext<AlertsState | null>(null);
 
@@ -100,10 +118,12 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pulse, setPulse] = useState<Pulse | null>(null);
   const soundOn = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) === "on", () => false);
+  const soundChosen = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) !== null, () => true);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [connection, setConnection] = useState<Connection>("ok");
   const notifications = useSyncExternalStore(subscribePrefs, notificationPermission, () => "unsupported" as const);
   const [acking, startAck] = useTransition();
-  const lastVersion = useRef<string | null>(null);
+  const gate = useRef(createRefreshGate());
   const live = useRef(false);
   const notified = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
@@ -116,24 +136,38 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     if (!merchantId) return;
     let stopped = false;
     let timer: number | undefined;
+    let failures = 0;
+    gate.current = createRefreshGate();
 
+    const failed = () => {
+      failures++;
+      // Un fallo suelto no es un corte; dos seguidos, o el navegador sin red, sí.
+      if (!stopped && (failures > 1 || !navigator.onLine)) setConnection("lost");
+    };
     const check = async () => {
       window.clearTimeout(timer);
       try {
-        const res = await fetch(`/api/m/${merchantId}/orders/pulse`, { cache: "no-store" });
-        if (res.status === 401 || res.redirected) return; // sesión vencida: la próxima navegación lleva al login
-        if (res.ok) {
+        const res = await fetch(`/api/m/${merchantId}/orders/pulse`, { cache: "no-store", signal: AbortSignal.timeout(PULSE_TIMEOUT_MS) });
+        if (stopped) return;
+        if (res.status === 401 || res.redirected) {
+          // Se sigue probando: puede volver a entrar desde otra pestaña.
+          failures = 0;
+          setConnection("expired");
+        } else if (res.ok) {
           const next = (await res.json()) as Pulse;
           if (stopped) return;
-          if (lastVersion.current !== null && lastVersion.current !== next.version) router.refresh();
-          lastVersion.current = next.version;
+          failures = 0;
+          setConnection("ok");
+          if (gate.current.seen(next.version)) router.refresh();
           setPulse(next);
-        }
+        } else failed();
       } catch {
-        // Sin conexión: se reintenta en el próximo ciclo.
+        failed();
       }
-      // Con el canal en vivo abierto, el pulso es solo un respaldo.
-      if (!stopped) timer = window.setTimeout(check, live.current ? PULSE_LIVE_MS : PULSE_MS);
+      // Con el canal en vivo abierto, el pulso es solo un respaldo; si está fallando, se insiste.
+      if (stopped) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, live.current && failures === 0 ? PULSE_LIVE_MS : PULSE_MS);
     };
 
     // Canal en vivo (SSE, ADR 0059): un aviso dispara el pulso ya, con su sonido y su refresco.
@@ -176,8 +210,11 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === "visible") void check();
     };
 
+    const onOffline = () => setConnection("lost");
+
     void check();
     void connect();
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onVisible);
     return () => {
@@ -189,14 +226,46 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       live.current = false;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onVisible);
+      window.removeEventListener("offline", onOffline);
     };
   }, [merchantId, router]);
 
+  // Sin red, abrir otra sección dejaría la página de error del navegador en lugar del tablero.
+  useEffect(() => {
+    if (connection !== "lost") return;
+    const stay = (e: MouseEvent) => {
+      if (navigator.onLine || !(e.target instanceof Element)) return;
+      const link = e.target.closest<HTMLAnchorElement>("a[href]");
+      if (link && link.origin === window.location.origin && link.target !== "_blank") e.preventDefault();
+    };
+    document.addEventListener("click", stay, true);
+    return () => document.removeEventListener("click", stay, true);
+  }, [connection]);
+
+  const runAction = useCallback<RunAction>(
+    async (action) => {
+      const current = gate.current;
+      let version: string | undefined;
+      current.begin();
+      try {
+        const result = await withConnection(action);
+        if ("version" in result) version = result.version;
+        return result;
+      } finally {
+        if (current.end(version)) router.refresh();
+      }
+    },
+    [router],
+  );
+
   // Sonido: el navegador solo permite audio después de un toque del usuario.
   const ensureAudio = useCallback(() => {
-    audio.current ??= new AudioContext();
+    if (!audio.current) {
+      const ctx = new AudioContext();
+      ctx.onstatechange = () => setAudioBlocked(ctx.state !== "running");
+      audio.current = ctx;
+    }
     if (audio.current.state === "suspended") void audio.current.resume();
-    setAudioBlocked(audio.current.state !== "running");
   }, []);
 
   useEffect(() => {
@@ -204,7 +273,13 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     const unlock = () => ensureAudio();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
+    // Al abrir el panel se prueba si puede sonar: si no, se avisa ahora y no cuando ya entró un pedido.
+    const probe = window.setTimeout(() => {
+      ensureAudio();
+      setAudioBlocked(audio.current?.state !== "running");
+    }, 500);
     return () => {
+      window.clearTimeout(probe);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
@@ -212,6 +287,10 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
 
   // Alarma mientras haya pedidos sin ver.
   useEffect(() => {
+    if (connection !== "ok") {
+      document.title = connection === "expired" ? "⚠ Volvé a ingresar" : "⚠ Sin conexión";
+      return;
+    }
     if (!unseenKey) {
       document.title = pulse && pulse.activeCount > 0 ? `(${pulse.activeCount}) ${BASE_TITLE}` : BASE_TITLE;
       return;
@@ -238,7 +317,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       window.clearInterval(beepTimer);
       document.title = BASE_TITLE;
     };
-  }, [unseenKey, soundOn, pulse]);
+  }, [unseenKey, soundOn, pulse, connection]);
 
   // Una notificación del sistema por pedido nuevo.
   useEffect(() => {
@@ -248,7 +327,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     for (const w of unseen) {
       if (notified.current.has(w.id)) continue;
       notified.current.add(w.id);
-      const n = new Notification("Pedido nuevo en Pedilo", {
+      const n = new Notification("Pedido nuevo en Voyya", {
         body: `${w.code}: aceptalo o rechazalo desde el panel.`,
         tag: `order-${w.id}`,
         requireInteraction: true,
@@ -271,10 +350,9 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const acknowledge = () => {
     const ids = unseen.map((w) => w.id);
     startAck(async () => {
-      const { ok } = await acknowledgeOrders(merchantId, ids);
-      if (ok) {
+      const result = await runAction(() => acknowledgeOrders(merchantId, ids));
+      if ("ok" in result && result.ok) {
         setPulse((p) => (p ? { ...p, waiting: p.waiting.map((w) => (ids.includes(w.id) ? { ...w, acknowledged: true } : w)) } : p));
-        router.refresh();
       }
     });
   };
@@ -289,6 +367,9 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
         audioBlocked,
         notifications,
         acking,
+        connection,
+        soundChosen,
+        runAction,
         acknowledge,
         enableSound,
         disableSound,
@@ -302,39 +383,123 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Aviso grande arriba del contenido mientras haya pedidos sin ver. */
+/** Para los formularios del tablero: como `useActionState`, pasando por `runAction`. */
+export function useBoardAction(action: (prev: FormState, formData: FormData) => Promise<FormState & { version?: string }>) {
+  const { runAction } = useAlerts();
+  return useActionState<FormState, FormData>((prev, formData) => runAction(() => action(prev, formData)), initialFormState);
+}
+
+export const useRunAction = () => useAlerts().runAction;
+
+/** Arriba de todo y fijo: el panel no está recibiendo pedidos, por la conexión o por la sesión. */
+export function ConnectionNotice() {
+  const { connection } = useAlerts();
+  if (connection === "ok") return null;
+  return (
+    <div
+      role="alert"
+      className="sticky top-16 z-40 flex flex-wrap items-center gap-3 rounded-lg bg-destructive px-4 py-3 text-white"
+    >
+      <CloudOff className="size-5 shrink-0" aria-hidden />
+      {connection === "lost" ? (
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-semibold">Sin conexión</p>
+          <p className="text-sm">No están entrando pedidos a esta pantalla. Cuando vuelva internet, se actualiza sola.</p>
+        </div>
+      ) : (
+        <>
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="font-semibold">Se venció tu sesión</p>
+            <p className="text-sm">No te estamos avisando de los pedidos nuevos.</p>
+          </div>
+          <Link href="/login?reason=expired" className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-destructive">
+            Volver a ingresar
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** En Pedidos, hasta que el comercio elija: la alarma viene apagada y tiene que saberlo. */
+export function SoundPrompt() {
+  const { soundChosen, soundOn, audioBlocked, unseen, enableSound, disableSound } = useAlerts();
+  // Con pedidos sin ver, esto mismo lo dice `AlertBanner`.
+  if (soundOn && audioBlocked && unseen.length === 0) {
+    return (
+      <p role="status" className="text-sm font-medium text-destructive">
+        Tocá cualquier parte de la página para que pueda sonar la alarma.
+      </p>
+    );
+  }
+  if (soundChosen) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+      <Volume2 className="size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-semibold">La alarma está apagada en este dispositivo</p>
+        <p className="text-sm text-muted-foreground">Activala para que suene cada vez que entra un pedido.</p>
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" onClick={enableSound}>
+          Activar alarma
+        </Button>
+        <Button type="button" variant="ghost" onClick={disableSound}>
+          Dejar apagada
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Aviso arriba del contenido mientras haya pedidos sin ver. */
 export function AlertBanner() {
+  const { unseen } = useAlerts();
+  return unseen.length > 0 ? <NewOrdersBanner /> : null;
+}
+
+/** Con más de estos, los códigos no se leen: alcanza con el número. */
+const CODES_SHOWN = 3;
+
+/** Una sola línea de alto: en el celular, «Aceptar» tiene que quedar a la vista. */
+function NewOrdersBanner() {
   const { merchantId, unseen, soundOn, audioBlocked, acking, acknowledge } = useAlerts();
-  if (unseen.length === 0) return null;
+  const orders = `/m/${merchantId}/orders`;
+  const pathname = usePathname();
+  const scope = useSearchParams().get("scope");
+  const onBoard = pathname === orders && scope !== "done";
+  const count = unseen.length;
   return (
     <div className="grid gap-2">
-      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-primary px-4 py-3 text-primary-foreground">
-        <BellRing className="size-5 shrink-0 animate-pulse" aria-hidden />
-        <div className="grid flex-1 gap-0.5">
-          <p className="font-semibold">
-            {unseen.length === 1 ? "Tenés un pedido nuevo" : `Tenés ${unseen.length} pedidos nuevos`}:{" "}
-            <span className="font-mono">{unseen.map((w) => w.code).join(", ")}</span>
+      <div role="alert" className="flex items-center gap-3 rounded-lg bg-primary py-2 pr-2 pl-4 text-primary-foreground">
+        <BellRing className={cn("size-5 shrink-0 animate-pulse motion-reduce:animate-none", !onBoard && "max-sm:hidden")} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="leading-snug font-semibold">
+            {count === 1 ? "Pedido nuevo" : `${count} pedidos nuevos`}
+            {count <= CODES_SHOWN && (
+              <span className="hidden font-mono sm:inline">: {unseen.map((w) => w.code).join(", ")}</span>
+            )}
           </p>
-          <DeadlineHint deadline={unseen[0]!.acceptDeadlineAt} />
+          <DeadlineHint deadline={unseen[0]!.acceptDeadlineAt} several={count > 1} />
         </div>
-        <div className="flex gap-2">
+        {!onBoard && (
           <Link
-            href={`/m/${merchantId}/orders`}
-            className="rounded-md bg-primary-foreground px-3 py-1.5 text-sm font-semibold text-primary"
+            href={orders}
+            className="inline-flex h-9 shrink-0 items-center rounded-lg bg-primary-foreground px-3 text-sm font-semibold text-primary pointer-coarse:h-11"
           >
             Ver pedidos
           </Link>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="border-primary-foreground/50 bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
-            onClick={acknowledge}
-            disabled={acking}
-          >
-            {acking ? "…" : "Visto"}
-          </Button>
-        </div>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="border-primary-foreground/50 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+          onClick={acknowledge}
+          disabled={acking}
+          title="Apaga la alarma. El pedido sigue esperando que lo aceptes."
+        >
+          Visto
+        </Button>
       </div>
       {soundOn && audioBlocked && (
         <p className="text-sm font-medium text-destructive">Tocá cualquier parte de la página para que suene la alarma.</p>
@@ -355,7 +520,7 @@ export function NotificationBell() {
     <Popover.Root>
       <Popover.Trigger
         aria-label={label}
-        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
+        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
       >
         {count > 0 ? <BellRing className="size-5 text-foreground" aria-hidden /> : <Bell className="size-5" aria-hidden />}
         {count > 0 && (
@@ -525,7 +690,7 @@ function PreferenceRow({
         aria-describedby={`${id}-hint`}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
+          "relative mt-0.5 inline-flex h-5 w-9 shrink-0 after:absolute after:-inset-3 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
           checked ? "bg-primary" : "bg-muted-foreground/30",
         )}
       >
@@ -541,14 +706,11 @@ function PreferenceRow({
   );
 }
 
-function DeadlineHint({ deadline }: { deadline: string | null }) {
+function DeadlineHint({ deadline, several }: { deadline: string | null; several: boolean }) {
   const minutes = useMinutesLeft(deadline);
   if (minutes === null) return null;
-  return (
-    <p className="text-sm opacity-90">
-      {minutes > 0 ? `El más antiguo vence en ${minutes} min si no lo aceptás.` : "El más antiguo está por vencer."}
-    </p>
-  );
+  const when = minutes > 0 ? `vence en ${minutes} min` : "está por vencer";
+  return <p className="text-sm opacity-90">{several ? `Uno ${when}` : `${when[0]!.toUpperCase()}${when.slice(1)}`}</p>;
 }
 
 function MinutesLeft({ deadline }: { deadline: string | null }) {

@@ -1325,7 +1325,7 @@ export interface CityMerchantDto {
   schedulingEnabled: boolean;
   /** Todas las sucursales activas de esta ciudad requieren pedidos programados. */
   scheduledOnly: boolean;
-  /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Pedilo». */
+  /** Aprobado hace poco (`NEW_MERCHANT_DAYS`): «Nuevo en Voyya». */
   isNew: boolean;
   /** Su rubro es de comida (categoría de cobro gastronomía): entra en «Platos para probar» (ADR 0073). */
   food: boolean;
@@ -1333,7 +1333,7 @@ export interface CityMerchantDto {
   homemade: boolean;
 }
 
-/** Cuántos días se muestra «Nuevo en Pedilo» desde que se aprueba el comercio. */
+/** Cuántos días se muestra «Nuevo en Voyya» desde que se aprueba el comercio. */
 export const NEW_MERCHANT_DAYS = 30;
 
 /** Branches belonging to a city, for aggregating its historical orders without mixing cities. */

@@ -100,7 +100,7 @@ const workers = [
   startIntervalWorker({ name: "offer-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOffers(db) }),
   // Ubicaciones de repartidores que dejaron de mandar (ADR 0022: retención limitada).
   startIntervalWorker({ name: "courier-locations", intervalMs: 5 * 60 * 1000, log: app.log, run: () => purgeStaleCourierLocations(db) }),
-  // Reclamos sin respuesta del comercio a tiempo → Pedilo (ADR 0019).
+  // Reclamos sin respuesta del comercio a tiempo → Voyya (ADR 0019).
   startIntervalWorker({ name: "claim-escalation", intervalMs: 5 * 60 * 1000, log: app.log, run: () => escalateOverdueClaims(db) }),
   // Liquidación semanal (ADR 0013): idempotente, así que alcanza con intentarlo cada tanto.
   startIntervalWorker({

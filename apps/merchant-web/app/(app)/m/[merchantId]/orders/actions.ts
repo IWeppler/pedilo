@@ -6,6 +6,23 @@ import { revalidatePath } from "next/cache";
 
 import { merchantCall } from "@/lib/api";
 
+/** `version`: hasta qué cambio ya trae dibujado la respuesta (ver `createRefreshGate`). */
+type BoardResult = FormState & { version?: string };
+
+/**
+ * El tablero vuelve actualizado en la misma respuesta. La versión se lee antes de dibujarlo: si
+ * algo cambia en el medio, el próximo pulso trae otra y se recarga.
+ */
+async function refreshBoard(merchantId: string): Promise<{ version?: string }> {
+  const pulse = await merchantCall((api) =>
+    api.GET("/v1/merchants/{merchantId}/orders/pulse", { params: { path: { merchantId } } }),
+  ).catch(() => null); // sin versión, el tablero se recarga una vez de más y nada se pierde
+  revalidatePath(`/m/${merchantId}/orders`);
+  return pulse ? { version: pulse.version } : {};
+}
+
+const boardSaved = async (merchantId: string): Promise<BoardResult> => ({ saved: true, ...(await refreshBoard(merchantId)) });
+
 /** Cambio de estado de un pedido. Las reglas las aplica la API (merchantOrderActions). */
 export async function transitionOrder(
   merchantId: string,
@@ -13,7 +30,7 @@ export async function transitionOrder(
   to: OrderStatus,
   _prev: FormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<BoardResult> {
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/orders/{orderId}/transition", {
@@ -24,12 +41,11 @@ export async function transitionOrder(
   } catch (err) {
     return errorToFormState(err, formValues(formData));
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
 /** El comercio confirma que cobró el efectivo o que le llegó la transferencia (ADR 0011). */
-export async function confirmPayment(merchantId: string, orderId: string): Promise<FormState> {
+export async function confirmPayment(merchantId: string, orderId: string): Promise<BoardResult> {
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/orders/{orderId}/payment/confirm", { params: { path: { merchantId, orderId } } }),
@@ -37,11 +53,10 @@ export async function confirmPayment(merchantId: string, orderId: string): Promi
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
-export async function reportPaymentDifference(merchantId: string, orderId: string, _prev: FormState, data: FormData): Promise<FormState> {
+export async function reportPaymentDifference(merchantId: string, orderId: string, _prev: FormState, data: FormData): Promise<BoardResult> {
   const collectedMinor = parsePesosToMinor(text(data, "collected"));
   const reason = text(data, "reason").trim();
   if (collectedMinor == null || collectedMinor < 0 || !reason) return { message: "Completá el monto recibido y el motivo." };
@@ -56,14 +71,14 @@ export async function reportPaymentDifference(merchantId: string, orderId: strin
   return { saved: true };
 }
 
-// --- Reparto con repartidores de Pedilo (ADR 0014) ---
+// --- Reparto con repartidores de Voyya (ADR 0014) ---
 
 function feeFrom(formData: FormData): number | null {
   const fee = parsePesosToMinor(text(formData, "fee"));
   return fee === undefined || !Number.isSafeInteger(fee) || fee < 0 ? null : fee;
 }
 
-export async function requestDispatch(merchantId: string, orderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function requestDispatch(merchantId: string, orderId: string, _prev: FormState, formData: FormData): Promise<BoardResult> {
   const feeMinor = feeFrom(formData);
   if (feeMinor === null) return { message: "Monto inválido" };
   if (feeMinor === 0) return { message: "Poné cuánto le pagás al repartidor" };
@@ -77,11 +92,10 @@ export async function requestDispatch(merchantId: string, orderId: string, _prev
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
-export async function reofferDispatch(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function reofferDispatch(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<BoardResult> {
   const feeMinor = feeFrom(formData);
   if (feeMinor === null) return { message: "Monto inválido" };
   try {
@@ -91,15 +105,14 @@ export async function reofferDispatch(merchantId: string, deliveryId: string, _p
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
 /**
  * Cancelar la búsqueda de repartidor. Con `departOrderId` («Lo llevo yo» con el pedido listo),
  * además lo marca como salido: el comercio no tiene que tocar «Salió el envío» después.
  */
-export async function cancelDispatch(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function cancelDispatch(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<BoardResult> {
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/deliveries/{deliveryId}/cancel", {
@@ -124,12 +137,11 @@ export async function cancelDispatch(merchantId: string, deliveryId: string, _pr
       return { message: "Cancelamos la búsqueda, pero no pudimos marcarlo como salido. Tocá «Ya salió (lo llevo yo)»." };
     }
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
 /** Desbloquear el PIN de entrega (demasiados intentos del repartidor). */
-export async function resetDispatchPin(merchantId: string, deliveryId: string): Promise<FormState> {
+export async function resetDispatchPin(merchantId: string, deliveryId: string): Promise<BoardResult> {
   try {
     await merchantCall((api) =>
       api.POST("/v1/merchants/{merchantId}/deliveries/{deliveryId}/reset-pin", { params: { path: { merchantId, deliveryId } } }),
@@ -137,12 +149,11 @@ export async function resetDispatchPin(merchantId: string, deliveryId: string): 
   } catch (err) {
     return errorToFormState(err, {});
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
 /** Marca pedidos como vistos (apaga la alarma). Lo llama el aviso de pedidos nuevos. */
-export async function acknowledgeOrders(merchantId: string, orderIds: string[]): Promise<{ ok: boolean }> {
+export async function acknowledgeOrders(merchantId: string, orderIds: string[]): Promise<{ ok: boolean; version?: string }> {
   if (orderIds.length === 0) return { ok: true };
   try {
     await merchantCall((api) =>
@@ -151,12 +162,11 @@ export async function acknowledgeOrders(merchantId: string, orderIds: string[]):
   } catch {
     return { ok: false };
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { ok: true };
+  return { ok: true, ...(await refreshBoard(merchantId)) };
 }
 
 /** El comercio califica al repartidor de un reparto terminado (ADR 0044). */
-export async function rateCourier(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function rateCourier(merchantId: string, deliveryId: string, _prev: FormState, formData: FormData): Promise<BoardResult> {
   const stars = Number(text(formData, "stars"));
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { message: "Elegí de 1 a 5 estrellas" };
   try {
@@ -169,8 +179,7 @@ export async function rateCourier(merchantId: string, deliveryId: string, _prev:
   } catch (err) {
     return errorToFormState(err, formValues(formData));
   }
-  revalidatePath(`/m/${merchantId}/orders`);
-  return { saved: true };
+  return boardSaved(merchantId);
 }
 
 export type OrderChat = Awaited<ReturnType<typeof readChat>>;

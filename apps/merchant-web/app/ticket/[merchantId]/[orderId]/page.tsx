@@ -248,7 +248,7 @@ function BagTicket({ o, narrow }: { o: Order; narrow: boolean }) {
       </section>
 
       <footer className="border-t border-dashed border-black pt-2 text-center text-[10px]">
-        {formatDateTime(o.createdAt)} · Pedido por Pedilo
+        {formatDateTime(o.createdAt)} · Pedido por Voyya
       </footer>
     </>
   );

@@ -169,6 +169,17 @@ export function merchantOrderActions(status: OrderStatus, fulfillment: Fulfillme
 }
 
 /**
+ * En qué estado queda el pedido después de una acción del comercio: la API encadena algunos pasos
+ * (aceptar lo manda a la cocina; «listo» en un retiro avisa al cliente). El panel lo usa para
+ * mover la tarjeta sin esperar la respuesta.
+ */
+export function orderStatusAfterAction(to: OrderStatus, fulfillment: FulfillmentType, scheduled: boolean): OrderStatus {
+  if (to === S.ACCEPTED && !scheduled) return S.PREPARING;
+  if (to === S.READY && fulfillment === FulfillmentType.PICKUP) return S.READY_FOR_PICKUP;
+  return to;
+}
+
+/**
  * Traduce un evento del delivery al estado del pedido (SPEC §9.0).
  * Devuelve `null` si ese cambio del delivery no mueve el estado del pedido
  * (p. ej. ofertas o reasignaciones: siguen siendo asunto del reparto).

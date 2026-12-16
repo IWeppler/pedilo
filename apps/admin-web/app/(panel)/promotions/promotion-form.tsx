@@ -22,7 +22,7 @@ const KINDS: Array<[Kind, string, string]> = [
 ];
 
 /**
- * Promo de Pedilo (ADR 0047). La paga Pedilo: se suma a la del comercio y al comercio se le
+ * Promo de Voyya (ADR 0047). La paga Voyya: se suma a la del comercio y al comercio se le
  * acredita el descuento en la liquidación semanal.
  */
 export function PlatformPromotionForm({
@@ -75,7 +75,7 @@ export function PlatformPromotionForm({
         {promotion && <input type="hidden" name="kind" value={promotion.kind} />}
       </fieldset>
 
-      <FormField id="title" label="Nombre que ve el cliente" error={err.title} hint="Por ejemplo: «Bienvenida Pedilo» o «Finde en Tostado».">
+      <FormField id="title" label="Nombre que ve el cliente" error={err.title} hint="Por ejemplo: «Bienvenida Voyya» o «Finde en Tostado».">
         <Input {...fieldA11y("title", err.title)} defaultValue={value("title", promotion?.title ?? "")} required minLength={3} maxLength={60} />
       </FormField>
 

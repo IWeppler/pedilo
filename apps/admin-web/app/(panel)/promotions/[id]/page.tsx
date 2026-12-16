@@ -27,7 +27,7 @@ async function Editor({ params }: Params) {
   if (!promotion) notFound();
   return (
     <>
-      <PageHeader title="Editar promo de Pedilo" description={`${promotion.redemptionsCount} usos hasta ahora.`} />
+      <PageHeader title="Editar promo de Voyya" description={`${promotion.redemptionsCount} usos hasta ahora.`} />
       <PlatformPromotionForm action={savePlatformPromotion.bind(null, promotion.id)} promotion={promotion} cities={cities} merchants={merchants} />
     </>
   );

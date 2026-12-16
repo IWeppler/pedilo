@@ -14,7 +14,7 @@ const PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Pagar pedido · Pedilo</title>
+<title>Pagar pedido · Voyya</title>
 <style>
   :root { color-scheme: light; --ink: #1d1a16; --muted: #6b645a; --accent: #e4572e; --bg: #faf7f2; }
   * { box-sizing: border-box; }
@@ -40,7 +40,7 @@ const PAGE = `<!doctype html>
   <div class="box state" id="state" hidden>
     <h2 id="stateTitle"></h2>
     <p class="muted" id="stateText"></p>
-    <a class="btn" id="back" href="#">Volver a Pedilo</a>
+    <a class="btn" id="back" href="#">Volver a Voyya</a>
     <button class="btn" id="retry" type="button" hidden>Probar con otra tarjeta</button>
   </div>
 </main>
@@ -98,7 +98,7 @@ const PAGE = `<!doctype html>
       show("Pago en revisión", "Mercado Pago está procesando el pago. Te avisamos en la app cuando se confirme.");
       goBack(2500);
     } else {
-      show("El pago no se aprobó", "No se confirmó el pago. Volvé a Pedilo para probar otra vez.", { error: true, retry: allowRetry !== false });
+      show("El pago no se aprobó", "No se confirmó el pago. Volvé a Voyya para probar otra vez.", { error: true, retry: allowRetry !== false });
     }
   }
 

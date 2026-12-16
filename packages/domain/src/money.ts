@@ -38,7 +38,7 @@ const TWO = BigInt(2);
 
 /**
  * División entera con redondeo "half-up" (0,5 centavos se redondea hacia arriba).
- * Es la regla única de redondeo de Pedilo (SPEC §6.2). Solo para valores no negativos.
+ * Es la regla única de redondeo de Voyya (SPEC §6.2). Solo para valores no negativos.
  */
 export function divideRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
   if (numerator < ZERO || denominator <= ZERO) {

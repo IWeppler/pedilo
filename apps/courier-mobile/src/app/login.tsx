@@ -1,5 +1,5 @@
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text, TextInput } from "@/components/text";
@@ -42,13 +42,11 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.brand} accessible accessibilityLabel="Pedilo Repartidor">
-            <View style={[styles.mark, { backgroundColor: t.accent }]}>
-              <Text style={[styles.markText, { color: t.accentText }]}>P</Text>
-            </View>
-            <Text style={[styles.brandName, { color: t.text }]}>Pedilo Repartidor</Text>
+          <View style={styles.brand} accessible accessibilityLabel="Voyya Repartidor">
+            <Image source={require("../../assets/images/icon.png")} style={styles.mark} />
+            <Text style={[styles.brandName, { color: t.text }]}>Voyya Repartidor</Text>
           </View>
 
           <View style={styles.intro}>
@@ -348,8 +346,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.xl, gap: 40 },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  mark: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  markText: { fontFamily: font.display, fontSize: 20, fontWeight: "800", marginTop: -2 },
+  mark: { width: 36, height: 36, borderRadius: 9 },
   brandName: { fontFamily: font.display, fontSize: 18, fontWeight: "700" },
   intro: { gap: space.md, marginTop: space.xl },
   headline: { fontFamily: font.display, fontSize: 36, lineHeight: 40, fontWeight: "800", letterSpacing: -0.9, maxWidth: 320 },

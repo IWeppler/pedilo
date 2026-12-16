@@ -57,9 +57,9 @@ export async function MarketingTab({ merchantId, query, toolbar }: TabProps) {
       <Section title="Promociones" description="Sobre los pedidos entregados o retirados del período.">
         <KpiRow>
           <Kpi label="Descuentos que pusiste vos" value={formatARS(promotions.merchantDiscountMinor)} hint="Tus ofertas y cupones" />
-          <Kpi label="Descuentos que puso Pedilo" value={formatARS(promotions.platformDiscountMinor)} hint="Te los acreditamos en la liquidación" />
+          <Kpi label="Descuentos que puso Voyya" value={formatARS(promotions.platformDiscountMinor)} hint="Te los acreditamos en la liquidación" />
           <Kpi label="Ventas con cupón" value={formatARS(promotions.couponSalesMinor)} hint={`${num(promotions.couponOrders)} pedidos con cupón`} />
-          <Kpi label="Pedidos con promo" value={num(promotions.items.reduce((s, p) => s + p.uses, 0))} hint="Una promo de Pedilo y una tuya pueden sumarse en el mismo pedido" />
+          <Kpi label="Pedidos con promo" value={num(promotions.items.reduce((s, p) => s + p.uses, 0))} hint="Una promo de Voyya y una tuya pueden sumarse en el mismo pedido" />
         </KpiRow>
         <SortableTable
           rowKey="key"
@@ -75,7 +75,7 @@ export async function MarketingTab({ merchantId, query, toolbar }: TabProps) {
           rows={promotions.items.map((p) => ({
             key: `${p.paidBy}:${p.id}`,
             title: p.coupon ? `${p.title} (cupón ${p.coupon})` : p.title,
-            paidBy: p.paidBy === "PEDILO" ? "Pedilo" : "Vos",
+            paidBy: p.paidBy === "PEDILO" ? "Voyya" : "Vos",
             uses: p.uses,
             salesMinor: p.salesMinor,
             discountMinor: p.discountMinor,

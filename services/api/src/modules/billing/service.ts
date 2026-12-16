@@ -179,7 +179,7 @@ export interface OrderCommission {
 }
 
 /**
- * Comisión Pedilo de un pedido nuevo: base = subtotal de productos (sin envío; todavía no hay
+ * Comisión Voyya de un pedido nuevo: base = subtotal de productos (sin envío; todavía no hay
  * descuentos ni propinas). Plan y pricing vigentes en `now`; tope según el rubro del comercio.
  */
 export async function quoteOrderCommission(
@@ -221,7 +221,7 @@ export async function accrueOrderCommission(
 }
 
 /**
- * Promo de Pedilo (ADR 0047): el descuento que pagó Pedilo se le acredita al comercio cuando el
+ * Promo de Voyya (ADR 0047): el descuento que pagó Voyya se le acredita al comercio cuando el
  * pedido se completa, contra la comisión de la liquidación. Idempotente; también con tarjeta.
  */
 export async function creditPlatformPromotion(
@@ -236,7 +236,7 @@ export async function creditPlatformPromotion(
       orderId: order.id,
       kind: "PROMO_CREDIT",
       amountMinor: -order.platformDiscountMinor,
-      description: `Promo de Pedilo, pedido ${order.code}`,
+      description: `Promo de Voyya, pedido ${order.code}`,
     })
     .onConflictDoNothing();
 }

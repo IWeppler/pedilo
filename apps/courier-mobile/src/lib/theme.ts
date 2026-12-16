@@ -1,7 +1,7 @@
 import { color as sharedColor, type ThemeTokens } from "@pedilo/ui";
 
 /**
- * Paleta de Pedilo, la misma de la app del cliente. Base blanca y tinta.
+ * Paleta de Voyya, la misma de la app del cliente. Base blanca y tinta.
  * - `primary` es la tinta: botones principales, selección y texto fuerte.
  * - `accent` (rojo tomate) es solo para señales chicas: la marca, el contador del carrito,
  *   lo que pide atención (efectivo a cobrar, ofertas nuevas). Nunca para fondos grandes.

@@ -104,7 +104,7 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
         summary: "Calificar el comercio de un pedido",
         description:
           "Solo quien hizo el pedido, una vez, con el pedido entregado o retirado y dentro de los 14 días (ADR 0031). " +
-          "409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Pedilo.",
+          "409 ORDER_NOT_COMPLETED, RATING_EXISTS o RATING_WINDOW_CLOSED. El comentario lo ven el comercio y Voyya.",
         security,
         params: z.object({ orderId: z.uuid() }),
         body: z.object({
@@ -128,10 +128,10 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
         tags: ["ratings"],
         summary: "Calificar al repartidor de un pedido",
         description:
-          "Solo quien hizo el pedido, con el pedido entregado por un repartidor de Pedilo. " +
+          "Solo quien hizo el pedido, con el pedido entregado por un repartidor de Voyya. " +
           "409 ORDER_NOT_COMPLETED o NO_COURIER, además de " +
           deliveryRatingErrors +
-          " El comentario lo ve solo Pedilo.",
+          " El comentario lo ve solo Voyya.",
         security,
         params: z.object({ orderId: z.uuid() }),
         body: ratingBody,
@@ -149,7 +149,7 @@ export const ratingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
       schema: {
         tags: ["ratings"],
         summary: "Calificar al repartidor de un reparto del comercio",
-        description: "Con el reparto entregado o fallido. " + deliveryRatingErrors + " El comentario lo ve solo Pedilo.",
+        description: "Con el reparto entregado o fallido. " + deliveryRatingErrors + " El comentario lo ve solo Voyya.",
         security,
         params: z.object({ merchantId: z.uuid(), deliveryId: z.uuid() }),
         body: ratingBody,

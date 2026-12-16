@@ -174,7 +174,7 @@ export function BannerEditor({
           <li>la foto sea de tu comercio o tus productos, nítida y sin marcas de agua de otros;</li>
           <li>el texto se lea bien en un celular;</li>
           <li>los precios y descuentos sean reales y digan hasta cuándo valen;</li>
-          <li>no tenga teléfonos, WhatsApp ni links: los pedidos van por Pedilo;</li>
+          <li>no tenga teléfonos, WhatsApp ni links: los pedidos van por Voyya;</li>
           <li>si promociona alcohol, tenga la leyenda «Beber con moderación. Prohibida su venta a menores de 18 años».</li>
         </ul>
       </div>
