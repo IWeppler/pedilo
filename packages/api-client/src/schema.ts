@@ -29119,6 +29119,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 phone: string | null;
+                                email: string | null;
                                 answers: {
                                     [key: string]: string | string[] | number;
                                 };

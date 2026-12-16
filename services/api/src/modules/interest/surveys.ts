@@ -90,7 +90,7 @@ const MAX_RESPONSES = 100;
 export async function surveyReport(db: Db, audience: SurveyAudience) {
   const { rows, totals } = await surveyTotals(db, audience);
   const responses = await db
-    .select({ id: surveyResponses.id, phone: interestSignups.phone, answers: surveyResponses.answers, createdAt: surveyResponses.createdAt })
+    .select({ id: surveyResponses.id, phone: interestSignups.phone, email: interestSignups.email, answers: surveyResponses.answers, createdAt: surveyResponses.createdAt })
     .from(surveyResponses)
     .leftJoin(interestSignups, eq(interestSignups.id, surveyResponses.signupId))
     // Un comercio siempre dice cuál es; un cliente, solo si dejó su nombre.

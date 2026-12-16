@@ -136,7 +136,7 @@ function Respondents({ audience, responses }: { audience: SurveyAudience; respon
   const nextStep = surveyQuestions("MERCHANT").find((q) => q.key === "nextStep");
   return (
     <ul className="divide-y rounded-lg border text-sm">
-      {responses.map(({ id, phone, answers, createdAt }) => (
+      {responses.map(({ id, phone, email, answers, createdAt }) => (
         <li key={id} className="grid gap-1 p-4">
           <p className="font-medium break-words">
             {[answers.personName, answers.businessName].filter(Boolean).join(", de ")}
@@ -148,7 +148,7 @@ function Respondents({ audience, responses }: { audience: SurveyAudience; respon
                 {localArgentinePhone(phone)}
               </a>
             ) : (
-              "No dejó celular"
+              (email ?? (audience === "MERCHANT" ? "No dejó celular" : "No dejó celular ni email"))
             )}
             , {formatDateTime(createdAt)}
           </p>

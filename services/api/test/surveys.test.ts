@@ -81,6 +81,7 @@ describe("cuestionarios (ADR 0089)", () => {
     const { total, responses } = await get("/v1/admin/surveys?audience=CUSTOMER");
     expect(total).toBe(3);
     expect(responses.map((r: { answers: { personName: string } }) => r.answers.personName).sort()).toEqual(["Ana", "Beto"]);
+    expect(responses.map((r: { email: string | null }) => r.email)).toContain("beto@example.com");
   });
 
   it("el cliente puede dejar solo su celular o email", async () => {

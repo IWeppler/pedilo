@@ -78159,6 +78159,12 @@
                               "null"
                             ]
                           },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "answers": {
                             "type": "object",
                             "propertyNames": {
@@ -78192,6 +78198,7 @@
                         "required": [
                           "id",
                           "phone",
+                          "email",
                           "answers",
                           "createdAt"
                         ],
