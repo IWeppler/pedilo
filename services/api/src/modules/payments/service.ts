@@ -642,6 +642,8 @@ export async function reconcilePayments(
   batch = 20,
 ): Promise<number> {
   const ago = (ms: number) => new Date(now.getTime() - ms);
+  // Contra un max(...) la fecha no se convierte sola y postgres.js la rechaza.
+  const limit = (ms: number) => sql.param(ago(ms), payments.checkedAt);
   const lastCheck = max(payments.checkedAt);
   const due = await db
     .select({ orderId: payments.orderId, merchantId: payments.merchantId })
@@ -657,11 +659,11 @@ export async function reconcilePayments(
     .groupBy(payments.orderId, payments.merchantId, orders.status)
     .having(
       and(
-        lte(max(payments.createdAt), ago(CHECK_WAITING_MS)),
+        lte(max(payments.createdAt), limit(CHECK_WAITING_MS)),
         or(
           isNull(lastCheck),
-          lte(lastCheck, ago(CHECK_CLOSED_MS)),
-          and(eq(orders.status, OrderStatus.PENDING_PAYMENT), lte(lastCheck, ago(CHECK_WAITING_MS))),
+          lte(lastCheck, limit(CHECK_CLOSED_MS)),
+          and(eq(orders.status, OrderStatus.PENDING_PAYMENT), lte(lastCheck, limit(CHECK_WAITING_MS))),
         ),
       ),
     )
