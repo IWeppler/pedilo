@@ -11,15 +11,16 @@ import {
   type SurveyQuestion,
   surveyScreens,
 } from "@pedilo/domain";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { PRIVACY_URL } from "@/lib/config";
 import { type FieldErrors, sendSurvey, visitSource } from "@/lib/interest";
 
 import { Choices, Errors, Field, LongField, Trap } from "./form-fields";
+import { ADVANCE_MS, Route, StepActions, StepTitle } from "./step";
 
 /** Lo contestado se guarda mientras dure la visita: volver atrás en el celular no borra nada. El contacto no se guarda. */
-const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-${audience}`;
+const storageKey = (audience: SurveyAudience) => `voyya-cuestionario-2-${audience}`;
 interface Draft {
   step: number;
   answers: SurveyAnswers;
@@ -51,9 +52,11 @@ function parseWhole(text: string): number | undefined {
   return /^\d+$/.test(digits) ? Number(digits) : NaN;
 }
 
-export function SurveyForm({ audience }: { audience: SurveyAudience }) {
+/** `opening`: el título de la página, que solo va en la primera pantalla. */
+export function SurveyForm({ audience, opening }: { audience: SurveyAudience; opening: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [contact, setContact] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -90,16 +93,20 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
     clearError(key);
     change({ ...draft, step, answers: { ...answers, [key]: value } });
   };
+  /** Al tocar una opción única, pasa sola a la pregunta siguiente. */
+  const answerAndAdvance = (key: string, value: string) => {
+    answer(key, value);
+    clearTimeout(advance.current);
+    advance.current = setTimeout(() => goTo(step + 1, { ...answers, [key]: value }), ADVANCE_MS);
+  };
 
-  function goTo(next: number) {
-    change({ ...draft, step: next });
+  function goTo(next: number, given = answers) {
+    clearTimeout(advance.current);
+    change({ ...draft, answers: given, step: next });
     setErrors({});
     setFailed(null);
     // Quien usa lector de pantalla o teclado sigue desde el título nuevo.
-    requestAnimationFrame(() => {
-      title.current?.focus({ preventScroll: true });
-      title.current?.scrollIntoView({ block: "start" });
-    });
+    requestAnimationFrame(() => title.current?.focus());
   }
 
   function contactErrors(): FieldErrors {
@@ -143,97 +150,87 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
 
   if (sent) {
     return (
-      <div className="form sent">
-        <h2 className="step-title" ref={title} tabIndex={-1}>
-          {sent.name ? `Listo, ${sent.name}` : "Gracias por contestar"}
-        </h2>
-        <p>{thanks(audience, sent.contact, answers.nextStep)}</p>
+      <div className="steps">
+        <Route step={1} total={1} />
+        <div className="step-body sent">
+          <StepTitle id="pregunta" ref={title}>
+            {sent.name ? `Listo, ${sent.name}` : "Gracias por contestar"}
+          </StepTitle>
+          <p>{thanks(audience, sent.contact, answers.nextStep)}</p>
+        </div>
       </div>
     );
   }
 
+  const only = screen.title ? undefined : screen.questions[0];
   return (
     <Errors value={errors}>
       {/* method="post": si alguien envía antes de que cargue la página, los datos no quedan en la dirección. */}
-      <form ref={form} className="form" method="post" noValidate onSubmit={submit} aria-busy={sending}>
-        <div className="steps">
-          <p className="small" id="paso">
-            Paso {step + 1} de {screens.length}
-          </p>
-          <progress value={step + 1} max={screens.length} aria-labelledby="paso" />
-        </div>
-        <h2 className="step-title" ref={title} tabIndex={-1}>
-          {screen.title}
-        </h2>
-        {screen.intro && (
-          <div className="step-intro">
-            {screen.intro.map((text) => (
-              <p key={text}>{text}</p>
-            ))}
-          </div>
-        )}
-        {screen.questions.map((q) => (
-          <Question
-            key={q.key}
-            question={q}
-            value={answers[q.key]}
-            typed={numbers[q.key]}
-            onAnswer={(value) => answer(q.key, value)}
-            onType={(text, value) => {
-              clearError(q.key);
-              change({ step, answers: { ...answers, [q.key]: value }, numbers: { ...numbers, [q.key]: text } });
-            }}
-          />
-        ))}
-        {screen.id === "lost" && (
-          <div role="status">
-            {loss && (
-              <p className="loss">
-                Según lo que nos contaste, dejás de vender unos <strong>{formatARSWhole(loss).replace(/\s/g, "")} por mes</strong>
-              </p>
-            )}
-          </div>
-        )}
-
-        {last && (
-          <Field
-            name="contact"
-            label={isMerchant ? "Tu celular (opcional)" : "Tu celular o email (opcional)"}
-            hint={isMerchant ? "Con característica, sin 0 ni 15" : "Para avisarte cuando abra. El celular va con característica, sin 0 ni 15"}
-            {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
-            value={contact}
-            onChange={(e) => {
-              clearError("contact");
-              setContact(e.target.value);
-            }}
-          />
-        )}
-        <Trap />
-
-        {failed && (
-          <p className="problem" role="alert">
-            {failed}
-          </p>
-        )}
-        <div className="step-actions">
-          {step > 0 && (
-            <button className="button quiet" type="button" disabled={sending} onClick={() => goTo(step - 1)}>
-              Atrás
-            </button>
+      <form ref={form} className="steps" method="post" noValidate onSubmit={submit} aria-busy={sending}>
+        <Route step={step} total={screens.length} />
+        <div className="step-body" key={screen.id}>
+          {step === 0 && opening}
+          <StepTitle id="pregunta" ref={title}>
+            {screen.title ?? only?.label}
+            {only?.optional && <small> (opcional)</small>}
+          </StepTitle>
+          {screen.intro?.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+          {screen.questions.map((q) => (
+            <Question
+              key={q.key}
+              question={q}
+              labelledBy={q === only ? "pregunta" : undefined}
+              value={answers[q.key]}
+              typed={numbers[q.key]}
+              onAnswer={(value) => answer(q.key, value)}
+              onTap={last ? undefined : (value) => answerAndAdvance(q.key, value)}
+              onType={(text, value) => {
+                clearError(q.key);
+                change({ step, answers: { ...answers, [q.key]: value }, numbers: { ...numbers, [q.key]: text } });
+              }}
+            />
+          ))}
+          {screen.id === "lost" && (
+            <p role="status" className="loss">
+              {loss && (
+                <>
+                  Dejás de vender unos <strong>{formatARSWhole(loss).replace(/\s/g, "")} por mes</strong>
+                </>
+              )}
+            </p>
           )}
-          <button className="button" type="submit" disabled={sending}>
-            {sending ? "Enviando…" : last ? "Enviar" : "Siguiente"}
-          </button>
+          {last && (
+            <>
+              <Field
+                name="contact"
+                label={isMerchant ? "Tu celular (opcional)" : "Tu celular o email (opcional)"}
+                hint={isMerchant ? "Con característica, sin 0 ni 15" : "El celular va con característica, sin 0 ni 15"}
+                {...(isMerchant ? { type: "tel", autoComplete: "tel", maxLength: 30 } : { autoCapitalize: "none", maxLength: 254 })}
+                value={contact}
+                onChange={(e) => {
+                  clearError("contact");
+                  setContact(e.target.value);
+                }}
+              />
+              <p className="small">
+                Las respuestas se cuentan sin nombres y tus datos son solo para contactarte. Podés pedir que los borremos.{" "}
+                <a href={PRIVACY_URL}>Política de privacidad</a>
+              </p>
+            </>
+          )}
+          <Trap />
+          {failed && (
+            <p className="problem" role="alert">
+              {failed}
+            </p>
+          )}
+          <noscript>
+            <p className="problem">Para contestar, activá JavaScript en tu navegador.</p>
+          </noscript>
         </div>
-        {last && (
-          <p className="small">
-            Usamos las respuestas para saber cuánto interés hay, sin nombres, y tus datos solo para contactarte por Voyya. Podés pedir que los
-            borremos cuando quieras. <a href={PRIVACY_URL}>Política de privacidad</a>
-          </p>
-        )}
-        <noscript>
-          <p className="problem">Para contestar, activá JavaScript en tu navegador.</p>
-        </noscript>
+        <StepActions first={step === 0} busy={sending} label={sending ? "Enviando…" : last ? "Enviar" : "Siguiente"} onBack={() => goTo(step - 1)} />
       </form>
     </Errors>
   );
@@ -241,16 +238,19 @@ export function SurveyForm({ audience }: { audience: SurveyAudience }) {
 
 interface QuestionProps {
   question: SurveyQuestion;
+  labelledBy: string | undefined;
   value: SurveyAnswers[string];
   /** El número tal como lo escribió. */
   typed: string | undefined;
   onAnswer: (value: SurveyAnswers[string]) => void;
+  /** Al tocar una opción única. */
+  onTap: ((value: string) => void) | undefined;
   onType: (text: string, value: number | undefined) => void;
 }
 
-function Question({ question: q, value, typed, onAnswer, onType }: QuestionProps) {
+function Question({ question: q, value, labelledBy, typed, onAnswer, onTap, onType }: QuestionProps) {
   const label = q.optional ? `${q.label} (opcional)` : q.label;
-  const hint = q.hint && { hint: q.hint };
+  const common = { name: q.key, label, labelledBy, hint: q.hint };
   if (q.type === "choice") {
     const picked = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
     const toggle = (option: string) => {
@@ -259,17 +259,15 @@ function Question({ question: q, value, typed, onAnswer, onType }: QuestionProps
       // «Nada de esto» va sola: elegirla saca las otras, y al revés.
       onAnswer(option === "NONE" ? [option] : [...picked.filter((p) => p !== "NONE"), option]);
     };
-    return <Choices name={q.key} legend={label} {...hint} options={q.options} multiple={q.max > 1} picked={picked} onPick={toggle} />;
+    return <Choices {...common} options={q.options} multiple={q.max > 1} picked={picked} onPick={toggle} onTap={q.max === 1 ? onTap : undefined} />;
   }
   if (q.type === "text") {
-    const props = { name: q.key, label, maxLength: q.max, value: typeof value === "string" ? value : "", ...hint };
+    const props = { ...common, maxLength: q.max, value: typeof value === "string" ? value : "" };
     return q.max > 80 ? <LongField {...props} onChange={(e) => onAnswer(e.target.value)} /> : <Field {...props} onChange={(e) => onAnswer(e.target.value)} />;
   }
   return (
     <Field
-      name={q.key}
-      label={label}
-      {...hint}
+      {...common}
       inputMode="numeric"
       autoComplete="off"
       maxLength={14}

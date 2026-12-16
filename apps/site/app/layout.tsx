@@ -1,10 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
-import Image from "next/image";
-import Link from "next/link";
 
-import mark from "@/images/voyya-mark.svg";
-import { PRIVACY_URL, SITE_URL } from "@/lib/config";
+import { SITE_URL } from "@/lib/config";
 
 import "./globals.css";
 
@@ -18,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { siteName: "Voyya", locale: "es_AR", type: "website" },
 };
 
-export const viewport: Viewport = { themeColor: "#003c3b" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -27,36 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a className="skip" href="#contenido">
           Ir al contenido
         </a>
-        <header className="fascia">
-          <div className="wrap fascia-row">
-            <Link href="/" className="logo">
-              <Image src={mark} alt="" width={34} height={34} unoptimized />
-              Voyya
-            </Link>
-            <nav aria-label="Secciones">
-              <Link href="/comercios">Comercios</Link>
-              <Link href="/repartidores">Repartidores</Link>
-            </nav>
-          </div>
-        </header>
-        <div className="awning" aria-hidden />
-        <main id="contenido">{children}</main>
-        <footer className="footer">
-          <div className="wrap footer-row">
-            <p>Voyya, Tostado, Santa Fe.</p>
-            <ul>
-              <li>
-                <Link href="/comercios">Tengo un comercio</Link>
-              </li>
-              <li>
-                <Link href="/repartidores">Quiero repartir</Link>
-              </li>
-              <li>
-                <a href={PRIVACY_URL}>Política de privacidad</a>
-              </li>
-            </ul>
-          </div>
-        </footer>
+        {children}
       </body>
     </html>
   );

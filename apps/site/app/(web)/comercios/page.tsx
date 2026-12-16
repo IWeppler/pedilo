@@ -11,8 +11,8 @@ export default function MerchantsPage() {
   return (
     <AudiencePage
       audience="MERCHANT"
-      title="Que te encuentren, te pidan y no anotes nada"
-      lead="Voyya junta a los comercios de Tostado en una app. Para empezar, mandanos fotos de tu menú: lo cargamos nosotros."
+      title="Pedidos sin anotar nada"
+      lead="Mandá fotos del menú y lo cargamos."
       cta="Sumar mi comercio"
       factsTitle="Cómo trabajás con Voyya"
       facts={[

@@ -72,6 +72,22 @@ describe("cuestionarios", () => {
     }
   });
 
+  it("una pregunta por pantalla: solo entran juntos dos datos cortos", () => {
+    for (const audience of ["CUSTOMER", "MERCHANT"] as const) {
+      for (const s of surveyScreens(audience, {})) {
+        const choices = s.questions.filter((q) => q.type === "choice").length;
+        expect(choices <= 1 && s.questions.length <= 2 && (choices === 0 || s.questions.length === 1), s.id).toBe(true);
+        expect(s.title ?? (s.questions.length === 1 && s.questions[0]?.label), s.id).toBeTruthy();
+      }
+      expect(surveyScreens(audience, {}).at(-1)?.id).toBe("contact");
+    }
+  });
+
+  it("a quien pediría por Voyya no le pregunta de qué dependería", () => {
+    expect(ids("CUSTOMER", { nextOrder: "YES" })).not.toContain("depends");
+    expect(ids("CUSTOMER", { nextOrder: "MAYBE" })).toContain("depends");
+  });
+
   it("al comercio le pregunta qué le serviría antes de contarle qué es Voyya", () => {
     const order = ids("MERCHANT", {});
     expect(order.indexOf("need")).toBeGreaterThan(-1);

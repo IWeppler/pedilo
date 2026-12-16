@@ -17,8 +17,8 @@ export default function HomePage() {
     <>
       <section className="hero">
         <div className="wrap">
-          <h1>Lo que se vende en Tostado, en la puerta de tu casa</h1>
-          <p className="lead">Voyya es la app para pedirles a los comercios de la ciudad. Estamos por abrir.</p>
+          <h1>Tostado, en tu puerta</h1>
+          <p className="lead">Pedí a los comercios de la ciudad.</p>
           <a className="button" href="#avisame">
             Avisame cuando abra
           </a>
@@ -41,14 +41,12 @@ export default function HomePage() {
         </p>
       </section>
 
-      <section className="form-band" id="avisame">
-        <div className="wrap form-grid">
+      <section className="wrap section form-grid" id="avisame">
           <div>
             <h2>Te avisamos cuando abra</h2>
             <p>Contanos también qué pedirías. Con eso elegimos a qué comercios sumar primero.</p>
           </div>
           <InterestForm audience="CUSTOMER" />
-        </div>
       </section>
 
       <section className="wrap section doors">

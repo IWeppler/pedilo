@@ -11,8 +11,8 @@ export default function CouriersPage() {
   return (
     <AudiencePage
       audience="COURIER"
-      title="Sabés cuánto cobrás antes de salir"
-      lead="Los comercios de Tostado publican sus envíos en la app. Vos elegís cuáles llevar."
+      title="Repartí cuando quieras"
+      lead="Sabés cuánto cobrás antes de salir."
       cta="Anotarme para repartir"
       factsTitle="Cómo es repartir con Voyya"
       facts={[
