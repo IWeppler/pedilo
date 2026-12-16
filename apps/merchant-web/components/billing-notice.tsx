@@ -3,14 +3,14 @@ import { formatDay } from "@pedilo/web-utils";
 import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { merchantCall } from "@/lib/api";
+import { getMerchantDebt } from "@/lib/api";
 
 /**
  * Mora del comercio (ADR 0068), arriba de todas las páginas del panel: aviso desde el día 1,
  * advertencia desde el día 5 y, desde el día 10, que el comercio no aparece en la app.
  */
 export async function BillingNotice({ merchantId }: { merchantId: string }) {
-  const debt = await merchantCall((api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId } } })).catch(() => null);
+  const debt = await getMerchantDebt(merchantId).catch(() => null);
   if (!debt || debt.stage === "CURRENT") return null;
   const pay = (
     <Link href={`/m/${merchantId}/billing`} className="font-medium underline underline-offset-2">

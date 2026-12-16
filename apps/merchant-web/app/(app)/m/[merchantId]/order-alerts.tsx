@@ -5,7 +5,7 @@ import { MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
 import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
 import { Bell, BellRing, CloudOff, Volume2 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -452,39 +452,54 @@ export function SoundPrompt() {
   );
 }
 
-/** Aviso grande arriba del contenido mientras haya pedidos sin ver. */
+/** Aviso arriba del contenido mientras haya pedidos sin ver. */
 export function AlertBanner() {
+  const { unseen } = useAlerts();
+  return unseen.length > 0 ? <NewOrdersBanner /> : null;
+}
+
+/** Con más de estos, los códigos no se leen: alcanza con el número. */
+const CODES_SHOWN = 3;
+
+/** Una sola línea de alto: en el celular, «Aceptar» tiene que quedar a la vista. */
+function NewOrdersBanner() {
   const { merchantId, unseen, soundOn, audioBlocked, acking, acknowledge } = useAlerts();
-  if (unseen.length === 0) return null;
+  const orders = `/m/${merchantId}/orders`;
+  const pathname = usePathname();
+  const scope = useSearchParams().get("scope");
+  const onBoard = pathname === orders && scope !== "done";
+  const count = unseen.length;
   return (
     <div className="grid gap-2">
-      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-primary px-4 py-3 text-primary-foreground">
-        <BellRing className="size-5 shrink-0 animate-pulse" aria-hidden />
-        <div className="grid flex-1 gap-0.5">
-          <p className="font-semibold">
-            {unseen.length === 1 ? "Tenés un pedido nuevo" : `Tenés ${unseen.length} pedidos nuevos`}:{" "}
-            <span className="font-mono">{unseen.map((w) => w.code).join(", ")}</span>
+      <div role="alert" className="flex items-center gap-3 rounded-lg bg-primary py-2 pr-2 pl-4 text-primary-foreground">
+        <BellRing className={cn("size-5 shrink-0 animate-pulse motion-reduce:animate-none", !onBoard && "max-sm:hidden")} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="leading-snug font-semibold">
+            {count === 1 ? "Pedido nuevo" : `${count} pedidos nuevos`}
+            {count <= CODES_SHOWN && (
+              <span className="hidden font-mono sm:inline">: {unseen.map((w) => w.code).join(", ")}</span>
+            )}
           </p>
-          <DeadlineHint deadline={unseen[0]!.acceptDeadlineAt} />
+          <DeadlineHint deadline={unseen[0]!.acceptDeadlineAt} several={count > 1} />
         </div>
-        <div className="flex gap-2">
+        {!onBoard && (
           <Link
-            href={`/m/${merchantId}/orders`}
-            className="rounded-md bg-primary-foreground px-3 py-1.5 text-sm font-semibold text-primary"
+            href={orders}
+            className="inline-flex h-9 shrink-0 items-center rounded-lg bg-primary-foreground px-3 text-sm font-semibold text-primary pointer-coarse:h-11"
           >
             Ver pedidos
           </Link>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="border-primary-foreground/50 bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
-            onClick={acknowledge}
-            disabled={acking}
-          >
-            {acking ? "…" : "Visto"}
-          </Button>
-        </div>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="border-primary-foreground/50 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+          onClick={acknowledge}
+          disabled={acking}
+          title="Apaga la alarma. El pedido sigue esperando que lo aceptes."
+        >
+          Visto
+        </Button>
       </div>
       {soundOn && audioBlocked && (
         <p className="text-sm font-medium text-destructive">Tocá cualquier parte de la página para que suene la alarma.</p>
@@ -505,7 +520,7 @@ export function NotificationBell() {
     <Popover.Root>
       <Popover.Trigger
         aria-label={label}
-        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
+        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
       >
         {count > 0 ? <BellRing className="size-5 text-foreground" aria-hidden /> : <Bell className="size-5" aria-hidden />}
         {count > 0 && (
@@ -675,7 +690,7 @@ function PreferenceRow({
         aria-describedby={`${id}-hint`}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
+          "relative mt-0.5 inline-flex h-5 w-9 shrink-0 after:absolute after:-inset-3 items-center rounded-full transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
           checked ? "bg-primary" : "bg-muted-foreground/30",
         )}
       >
@@ -691,14 +706,11 @@ function PreferenceRow({
   );
 }
 
-function DeadlineHint({ deadline }: { deadline: string | null }) {
+function DeadlineHint({ deadline, several }: { deadline: string | null; several: boolean }) {
   const minutes = useMinutesLeft(deadline);
   if (minutes === null) return null;
-  return (
-    <p className="text-sm opacity-90">
-      {minutes > 0 ? `El más antiguo vence en ${minutes} min si no lo aceptás.` : "El más antiguo está por vencer."}
-    </p>
-  );
+  const when = minutes > 0 ? `vence en ${minutes} min` : "está por vencer";
+  return <p className="text-sm opacity-90">{several ? `Uno ${when}` : `${when[0]!.toUpperCase()}${when.slice(1)}`}</p>;
 }
 
 function MinutesLeft({ deadline }: { deadline: string | null }) {

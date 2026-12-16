@@ -52,7 +52,7 @@ export function CourierRating({
             aria-checked={stars === n}
             aria-label={`${n} ${n === 1 ? "estrella" : "estrellas"}`}
             onClick={() => setStars(n)}
-            className={cn("text-2xl leading-none", n <= stars ? "text-amber-500" : "text-muted-foreground/40")}
+            className={cn("size-9 text-2xl leading-none pointer-coarse:size-11", n <= stars ? "text-amber-500" : "text-muted-foreground/40")}
           >
             ★
           </button>

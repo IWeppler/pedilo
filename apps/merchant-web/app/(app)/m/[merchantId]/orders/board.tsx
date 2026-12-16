@@ -93,7 +93,7 @@ export function OrderBoard({ orders }: { orders: BoardOrder[] }) {
             <span className="font-normal text-muted-foreground tabular-nums">{scheduled.length}</span>
             <span className="font-normal text-muted-foreground">· te avisamos una hora antes de cada uno</span>
           </h2>
-          <div className="grid items-start gap-2.5 @3xl:grid-cols-2 @6xl:grid-cols-4 @6xl:gap-4">{scheduled}</div>
+          <div className="grid items-start gap-2.5 @3xl:grid-cols-2 @[56rem]:grid-cols-4 @[56rem]:gap-3">{scheduled}</div>
         </section>
       )}
       <BoardTabs

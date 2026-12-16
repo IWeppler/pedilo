@@ -5,6 +5,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* El panel se usa de pie y apurado: el texto más chico es de 13 px (ADR 0080). */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

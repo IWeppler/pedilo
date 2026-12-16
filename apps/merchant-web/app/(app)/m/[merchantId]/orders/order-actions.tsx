@@ -57,7 +57,7 @@ export function OrderActions({
 
   if (movingTo(orderId)) {
     return (
-      <p role="status" className="flex min-h-10 items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
+      <p role="status" className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
         Guardando…
       </p>
@@ -95,14 +95,14 @@ export function OrderActions({
   if (!primary && !hasRow) return null;
 
   return (
-    <div className="grid grid-cols-1 gap-2">
+    <div className="@container/actions grid grid-cols-1 gap-2">
       {primary && !demotePrimary && (
-        <Button type="button" size="lg" onClick={() => advance(primary)} className="h-auto min-h-10 w-full py-2 whitespace-normal">
+        <Button type="button" size="lg" onClick={() => advance(primary)} className="h-auto min-h-11 w-full py-2 whitespace-normal">
           {primary.label}
         </Button>
       )}
       {hasRow && (
-        <div className="flex flex-wrap items-start gap-2">
+        <div className="flex flex-wrap items-start gap-1.5">
           {primary && demotePrimary && (
             <Button type="button" variant="outline" size="sm" onClick={() => advance(primary)}>
               {demotePrimary}
@@ -130,7 +130,7 @@ export function OrderActions({
                       setMenuOpen(false);
                       setWithReason(a);
                     }}
-                    className="rounded-md px-2.5 py-2 text-left text-sm text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none"
+                    className="rounded-md px-2.5 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none"
                   >
                     {a.label}…
                   </button>

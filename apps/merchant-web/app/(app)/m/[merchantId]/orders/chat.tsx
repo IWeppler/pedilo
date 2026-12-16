@@ -92,14 +92,14 @@ export function OrderChatButton({ merchantId, orderId, unread }: { merchantId: s
         render={
           <Button
             type="button"
-            size="sm"
+            size={unread > 0 ? "sm" : "icon-sm"}
             variant={unread > 0 ? "default" : "outline"}
+            title="Chat con el cliente"
             aria-label={unread > 0 ? `Chat con el cliente: ${unread} ${unread === 1 ? "mensaje nuevo" : "mensajes nuevos"}` : "Chat con el cliente"}
           />
         }
       >
         <MessageCircle aria-hidden />
-        Chat
         {unread > 0 && (
           <span className="ml-0.5 rounded-full bg-background px-1.5 text-xs font-semibold text-foreground tabular-nums">{unread > 9 ? "9+" : unread}</span>
         )}

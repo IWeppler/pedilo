@@ -49,7 +49,7 @@ export function PaymentDifference({ merchantId, orderId }: { merchantId: string;
   if (state.saved) return <p role="status">Diferencia registrada.</p>;
   return (
     <details>
-      <summary className="cursor-pointer">Más opciones de cobro</summary>
+      <summary className="cursor-pointer pointer-coarse:py-2">Más opciones de cobro</summary>
       <form action={action} className="mt-2 grid gap-2">
         <label className="grid gap-1">
           Monto recibido en pesos

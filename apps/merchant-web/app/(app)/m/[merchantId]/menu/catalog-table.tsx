@@ -37,6 +37,9 @@ function matchesStatus(p: MenuProduct, status: Status) {
   return true;
 }
 
+/** «2 variantes»; vacío si no hay. */
+const plural = (n: number, one: string, many: string) => (n === 0 ? "" : `${n} ${n === 1 ? one : many}`);
+
 /** Sin tildes ni mayúsculas, para que «cafe» encuentre «Café». */
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -179,7 +182,7 @@ export function CatalogTable({
             aria-selected={status === t.id}
             onClick={() => setStatus(t.id)}
             className={cn(
-              "rounded-full border px-3 py-1 text-sm transition-colors",
+              "rounded-full border px-3 py-1 text-sm transition-colors pointer-coarse:py-2.5",
               status === t.id ? "border-foreground bg-foreground text-background" : "hover:bg-muted",
             )}
           >
@@ -214,7 +217,7 @@ export function CatalogTable({
                   if (v) bulk("move", v === NO_SECTION ? null : v);
                 }}
                 aria-label="Mover a la sección"
-                className="h-7 w-auto"
+                className="w-auto"
               >
                 <option value="">Mover a…</option>
                 {sections.map((s) => (
@@ -251,9 +254,16 @@ export function CatalogTable({
       )}
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+      <div className="rounded-lg border md:overflow-x-auto">
+        {editable && visible.length > 0 && (
+          <label className="flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground md:hidden">
+            <Checkbox checked={allChosen} indeterminate={chosen.length > 0 && !allChosen} onChange={toggleAll} label="Elegir todos" />
+            Elegir todos
+          </label>
+        )}
+        {/* En el celular cada producto es una fila de dos renglones: nombre e interruptor, precio y acciones. */}
+        <table className="block w-full text-sm md:table">
+          <thead className="hidden bg-muted/50 md:table-header-group text-left text-xs text-muted-foreground">
             <tr>
               {editable && (
                 <th className="w-10 px-3 py-2">
@@ -280,10 +290,10 @@ export function CatalogTable({
               )}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {visible.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
+              <tr className="block md:table-row">
+                <td colSpan={7} className="block px-3 py-10 md:table-cell text-center text-muted-foreground">
                   {products.length === 0
                     ? "Todavía no hay productos. Creá el primero con «Nuevo producto»."
                     : "No hay productos con estos filtros."}
@@ -293,8 +303,8 @@ export function CatalogTable({
             {groups.map((g) => (
               <Fragment key={g.key}>
                 {g.title !== null && (
-                  <tr className="border-t bg-muted/30">
-                    <td colSpan={7} className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  <tr className="block border-t bg-muted/30 md:table-row">
+                    <td colSpan={7} className="block px-3 py-1.5 md:table-cell text-xs font-medium text-muted-foreground">
                       {g.title} · {g.rows.length}
                     </td>
                   </tr>
@@ -350,14 +360,23 @@ function ProductRow({
   busy: boolean;
 }) {
   const editHref = `/m/${merchantId}/menu/products/${p.id}`;
+  const details = [plural(p.variants.length, "variante", "variantes"), plural(p.modifierGroups.length, "grupo de opciones", "grupos de opciones")]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <tr className={cn("border-t align-middle", selected && "bg-primary/5", !p.active && "opacity-60")}>
+    <tr
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-2 align-middle md:table-row",
+        selected && "bg-primary/5",
+        !p.active && "opacity-60",
+      )}
+    >
       {editable && (
-        <td className="px-3 py-2">
+        <td className="md:px-3 md:py-2">
           <Checkbox checked={selected} onChange={onSelect} label={`Elegir ${p.name}`} />
         </td>
       )}
-      <td className="px-2 py-2">
+      <td className="md:px-2 md:py-2">
         <Link href={editHref} tabIndex={-1} aria-hidden>
           {p.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- ya viene optimizada (WebP) desde la API
@@ -369,13 +388,12 @@ function ProductRow({
           )}
         </Link>
       </td>
-      <td className="max-w-72 px-2 py-2">
-        <Link href={editHref} className="font-medium hover:underline">
+      <td className="min-w-0 grow basis-[calc(100%-10rem)] md:max-w-72 md:px-2 md:py-2">
+        <Link href={editHref} className="text-base font-medium hover:underline md:text-sm">
           {p.name}
         </Link>
         <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          {p.variants.length > 0 && <span>{p.variants.length} variantes</span>}
-          {p.modifierGroups.length > 0 && <span>· {p.modifierGroups.length} grupos de opciones</span>}
+          {details && <span>{details}</span>}
           {p.ageRestricted && <Badge variant="outline">+18</Badge>}
           {!p.imageUrl && p.active && <span className="text-amber-600 dark:text-amber-500">Sin foto</span>}
         </div>
@@ -393,7 +411,7 @@ function ProductRow({
           {typeName && <Badge variant="outline">{typeName}</Badge>}
         </div>
       </td>
-      <td className="px-2 py-2">
+      <td className="max-md:order-1 md:px-2 md:py-2">
         {p.variants.length > 0 || !editable || !p.active ? (
           <span className="tabular-nums">
             {p.variants.length > 0 ? `desde ${formatARS(p.fromPriceMinor)}` : formatARS(p.priceMinor)}
@@ -408,7 +426,7 @@ function ProductRow({
         )}
       </td>
       {editable && (
-        <td className="px-2 py-2 text-center">
+        <td className={cn("text-center md:px-2 md:py-2", !p.active && "max-md:hidden")}>
           {p.active && (
             <Switch
               checked={p.available}
@@ -420,7 +438,7 @@ function ProductRow({
         </td>
       )}
       {editable && (
-        <td className="px-2 py-2">
+        <td className="max-md:order-2 max-md:ml-auto md:px-2 md:py-2">
           <div className="flex justify-end gap-0.5">
             {p.active ? (
               <>
@@ -497,7 +515,7 @@ function PriceInput({ name, priceMinor, onSave }: { name: string; priceMinor: nu
             requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
           }
         }}
-        className="h-7 pl-6 tabular-nums"
+        className="pl-6 tabular-nums"
       />
     </div>
   );
@@ -528,7 +546,7 @@ function Checkbox({
       onChange={onChange}
       aria-label={label}
       disabled={disabled}
-      className="size-4 cursor-pointer accent-foreground align-middle"
+      className="size-4 cursor-pointer accent-foreground align-middle pointer-coarse:size-6"
     />
   );
 }
@@ -554,14 +572,14 @@ function Switch({
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors after:absolute after:-inset-3 disabled:opacity-50 pointer-coarse:h-7 pointer-coarse:w-12",
         checked ? "bg-emerald-600" : "bg-muted-foreground/30",
       )}
     >
       <span
         className={cn(
-          "inline-block size-4 rounded-full bg-white shadow transition-transform",
-          checked ? "translate-x-4.5" : "translate-x-0.5",
+          "inline-block size-4 rounded-full bg-white shadow transition-transform pointer-coarse:size-6",
+          checked ? "translate-x-4.5 pointer-coarse:translate-x-5.5" : "translate-x-0.5",
         )}
       />
     </button>

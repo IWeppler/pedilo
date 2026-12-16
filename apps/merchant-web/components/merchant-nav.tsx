@@ -62,7 +62,7 @@ export function MerchantNav({
         aria-current={active ? "page" : undefined}
         title={item.label}
         className={cn(
-          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
+          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors pointer-coarse:py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
           active
             ? "bg-foreground font-medium text-background"
             : "text-muted-foreground hover:bg-muted hover:text-foreground",

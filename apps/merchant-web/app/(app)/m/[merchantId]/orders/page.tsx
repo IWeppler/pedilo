@@ -104,7 +104,7 @@ async function Orders({
               href={`/m/${merchantId}/orders?scope=${value}`}
               aria-current={scope === value ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium",
+                "rounded-md px-3 py-1 text-sm font-medium pointer-coarse:py-2.5",
                 scope === value
                   ? "bg-background shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -157,7 +157,7 @@ async function Orders({
                   order={o}
                   merchantId={merchantId}
                   prep={prep}
-                  showStatus={!waitingSchedule(o) && ["accepted", "preparing"].includes(toneOf(o.status))}
+                  showStatus={!waitingSchedule(o) && o.status === "ACCEPTED"}
                 />
               ),
             }))}
@@ -165,7 +165,7 @@ async function Orders({
         )
       ) : (
         <div className="@container">
-          <div className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+          <div className="grid gap-3 @3xl:grid-cols-2 @[56rem]:grid-cols-3">
             {/* Finalizados: primero los que falta cobrar, después del más nuevo al más viejo. */}
             {[
               ...orders.filter(awaitingMoney),
@@ -307,6 +307,8 @@ function OrderCard({
     (o.paymentMethod === "TRANSFER" || (o.paymentMethod === "CASH" && cashInHand(o)));
   const due = scheduleDue(o);
   const kitchen = tone === "accepted" || tone === "preparing";
+  // Chat con el cliente (ADR 0058): mientras el pedido sigue, o si dejó algo sin leer.
+  const hasChat = (!final || o.chatUnread > 0) && o.status !== "PENDING_PAYMENT";
 
   // Con repartidor de Voyya, salida y entrega las marca su app (ADR 0014).
   const allActions = merchantOrderActions(o.status, o.fulfillmentType).filter(
@@ -354,11 +356,14 @@ function OrderCard({
               {formatARS(o.totalMinor)}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className="tabular-nums">
-              {final ? formatDateTime(o.updatedAt) : <Elapsed {...stageClock(o, prep)} />}
-            </span>
-            <span aria-hidden>·</span>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+            {isNew && o.acceptDeadlineAt ? (
+              <span className="font-medium text-red-700 tabular-nums group-data-[moving]/order:hidden dark:text-red-300">
+                <Deadline at={o.acceptDeadlineAt} />
+              </span>
+            ) : (
+              <span className="tabular-nums">{final ? formatDateTime(o.updatedAt) : <Elapsed {...stageClock(o, prep)} />}</span>
+            )}
             <span className="inline-flex items-center gap-1">
               {o.fulfillmentType === "PICKUP" ? (
                 <ShoppingBag className="size-3.5" aria-hidden />
@@ -370,20 +375,15 @@ function OrderCard({
             <PaymentChip o={o} />
           </div>
           {o.scheduledFor && (
-            <p className={cn("text-xs font-medium", due && "text-red-700 dark:text-red-300")}>
+            <p className={cn("text-sm font-medium", due && "text-red-700 dark:text-red-300")}>
               Para las {formatSlot(o.scheduledFor)}
               {waitingSchedule(o) && <ScheduleHint scheduledFor={o.scheduledFor} />}
-            </p>
-          )}
-          {isNew && (
-            <p className="text-xs font-medium text-red-700 group-data-[moving]/order:hidden dark:text-red-300">
-              <Deadline at={o.acceptDeadlineAt} />
             </p>
           )}
         </div>
 
         {/* Qué preparar: sin precios, que en la cocina no hacen falta. */}
-        <ul className="grid gap-1">
+        <ul className="grid gap-1.5 text-base leading-snug">
           {o.items.map((item) => {
             const extras = [
               ...item.comboItems.map(
@@ -401,12 +401,12 @@ function OrderCard({
                   {item.variantName && ` (${item.variantName})`}
                 </span>
                 {extras.length > 0 && (
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {extras.join(", ")}
                   </span>
                 )}
                 {item.notes && (
-                  <span className="block text-xs text-amber-800 italic dark:text-amber-300">
+                  <span className="block text-sm font-medium text-amber-800 dark:text-amber-300">
                     «{item.notes}»
                   </span>
                 )}
@@ -417,7 +417,7 @@ function OrderCard({
 
         {/* Lo que no se puede pasar por alto. */}
         {(o.notes || o.ageConfirmed || change) && (
-          <div className="grid gap-0.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+          <div className="grid gap-0.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
             {o.notes && <p>«{o.notes}»</p>}
             {o.ageConfirmed && (
               <p className="font-medium">Tiene productos +18: pedir DNI.</p>
@@ -432,7 +432,7 @@ function OrderCard({
         )}
 
         {/* Cliente y destino: la dirección es lo que se mira al despachar. */}
-        <div className="grid gap-0.5 text-xs">
+        <div className="grid gap-0.5">
           {/* El teléfono llega solo con un envío en curso sin repartidor de Voyya (cadete propio, ADR 0077). */}
           <p>
             <span className="font-medium">{o.customer.name}</span>
@@ -456,7 +456,7 @@ function OrderCard({
           )}
           {o.delivery && (
             <p className="flex items-start gap-1">
-              <MapPin className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span>
                 {o.delivery.location ? (
                   <a
@@ -477,13 +477,6 @@ function OrderCard({
             </p>
           )}
         </div>
-
-        {/* Chat con el cliente (ADR 0058): mientras el pedido sigue, o si dejó algo sin leer. */}
-        {(!final || o.chatUnread > 0) && o.status !== "PENDING_PAYMENT" && (
-          <div>
-            <OrderChatButton merchantId={merchantId} orderId={o.id} unread={o.chatUnread} />
-          </div>
-        )}
 
         {/* En cocina se puede pedir antes, para que llegue justo; en «Listos» es lo que sigue. */}
         {!final && <DispatchPanel merchantId={merchantId} order={o} early={tone !== "ready"} />}
@@ -513,8 +506,9 @@ function OrderCard({
           cancelLockedHint={cancelLocked ? "Ya no lo podés cancelar vos: escribinos con el código del pedido." : undefined}
           printOn={o.scheduledFor ? "PREPARING" : "ACCEPTED"}
           extra={
-            (kitchen || tone === "ready" || canConfirmPayment) && (
+            (hasChat || kitchen || tone === "ready" || canConfirmPayment) && (
               <>
+                {hasChat && <OrderChatButton merchantId={merchantId} orderId={o.id} unread={o.chatUnread} />}
                 {/* En cocina, la comanda; listo para salir, el ticket de la bolsa. */}
                 {kitchen && <PrintButton merchantId={merchantId} orderId={o.id} kind="kitchen" label="Comanda" />}
                 {tone === "ready" && <PrintButton merchantId={merchantId} orderId={o.id} kind="ticket" label="Ticket" />}
@@ -561,7 +555,7 @@ function PaymentDetails({ o }: { o: Order }) {
       className="group text-xs text-muted-foreground"
       open={o.paymentMethod === "TRANSFER" && o.paymentStatus === "PENDING"}
     >
-      <summary className="cursor-pointer select-none hover:text-foreground">
+      <summary className="cursor-pointer select-none hover:text-foreground pointer-coarse:py-2">
         Detalle del cobro
       </summary>
       <div className="mt-2 grid gap-1.5">

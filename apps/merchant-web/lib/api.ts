@@ -1,7 +1,9 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { type ApiClient, ApiError, createApiClient, type Me, type MenuPhotoStatus, unwrap } from "@pedilo/api-client";
-import { fetchRetryingReads } from "@pedilo/web-utils";
+import { createMemory, fetchRetryingReads } from "@pedilo/web-utils";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -59,8 +61,28 @@ export async function merchantUpload<T>(path: string, files: File | File[], meth
   return json as T;
 }
 
+// El layout se vuelve a dibujar con cada «Aceptar»: la cuenta y la deuda no hacen falta cada vez (ADR 0080).
+const MEMORY_MS = 60_000;
+const users = createMemory<Me>(MEMORY_MS);
+const debts = createMemory<MerchantDebt>(MEMORY_MS, (debt) => debt.stage === "CURRENT");
+
+/** Clave por sesión, sin dejar el token suelto en memoria. Sin sesión, `merchantCall` manda al login. */
+async function sessionKey(): Promise<string> {
+  await connection();
+  return createHash("sha256").update((await getToken()) ?? "").digest("hex");
+}
+
 export async function getCurrentUser(): Promise<Me> {
-  return merchantCall((api) => api.GET("/v1/me"));
+  return users.get(await sessionKey(), () => merchantCall((api) => api.GET("/v1/me")));
+}
+
+type MerchantDebt = Awaited<ReturnType<typeof loadDebt>>;
+const loadDebt = (merchantId: string) =>
+  merchantCall((api) => api.GET("/v1/merchants/{merchantId}/debt", { params: { path: { merchantId } } }));
+
+/** Deuda del comercio para el aviso del layout. Solo «al día» se recuerda: al pagar, el aviso se va enseguida. */
+export async function getMerchantDebt(merchantId: string): Promise<MerchantDebt> {
+  return debts.get(`${await sessionKey()}:${merchantId}`, () => loadDebt(merchantId));
 }
 
 /** Detalle del comercio del usuario; 404 si no es miembro. */

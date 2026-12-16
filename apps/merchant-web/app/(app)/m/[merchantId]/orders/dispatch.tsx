@@ -96,7 +96,7 @@ function RequestButton({
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-sm">
             Le pagás $
-            <Input name="fee" inputMode="decimal" required className="h-8 w-24" aria-label="Pago al repartidor en pesos" />
+            <Input name="fee" inputMode="decimal" required className="w-24" aria-label="Pago al repartidor en pesos" />
           </label>
           <Button type="submit" size="sm" variant={early ? "outline" : "default"} disabled={pending}>
             {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
@@ -117,10 +117,12 @@ function RequestButton({
         size={early ? "sm" : "lg"}
         variant={early ? "outline" : "default"}
         disabled={pending}
-        className={cn("whitespace-normal", early ? "justify-self-start" : "h-auto min-h-10 w-full py-2")}
+        className={cn("whitespace-normal", early ? "justify-self-start" : "h-auto min-h-11 w-full py-2")}
       >
-        {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Bike aria-hidden />}
-        {early ? "Pedir repartidor ya" : "Pedir repartidor"} · {formatARS(feeMinor)}
+        {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : early && <Bike aria-hidden />}
+        <span>
+          {early ? "Pedir repartidor ya" : "Pedir repartidor"} <span className="whitespace-nowrap tabular-nums">{formatARS(feeMinor)}</span>
+        </span>
       </Button>
       {state.message && <p className="text-xs text-destructive">{state.message}</p>}
     </form>
@@ -133,7 +135,7 @@ function ReofferButton({ merchantId, deliveryId, feeMinor, label }: { merchantId
   return (
     <form action={formAction} className="grid grid-cols-1 gap-1" aria-busy={pending}>
       <input type="hidden" name="fee" value={minorToPesosInput(feeMinor)} />
-      <Button type="submit" size="sm" disabled={pending} className="h-auto min-h-8 w-full whitespace-normal py-1.5">
+      <Button type="submit" size="sm" disabled={pending} className="h-auto min-h-9 pointer-coarse:min-h-11 w-full whitespace-normal py-1.5">
         {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {label}
       </Button>
@@ -163,7 +165,7 @@ function OwnDeliveryButton({
   const [state, formAction, pending] = useBoardAction(cancelDispatch.bind(null, merchantId, deliveryId));
   if (!confirming) {
     return (
-      <Button type="button" size="sm" variant="outline" className="h-auto min-h-8 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
+      <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 pointer-coarse:min-h-11 w-full whitespace-normal py-1.5" onClick={() => onConfirming(true)}>
         Lo llevo yo
       </Button>
     );
@@ -178,11 +180,11 @@ function OwnDeliveryButton({
           : "Se cancela la búsqueda y el envío lo hacés vos. ¿Seguís?"}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-8 whitespace-normal py-1.5">
+        <Button type="submit" size="sm" variant="destructive" disabled={pending} className="h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal py-1.5">
           {pending && <LoaderCircle className="animate-spin" aria-hidden />}
           Sí, lo llevo yo
         </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-8 whitespace-normal py-1.5" onClick={() => onConfirming(false)}>
+        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal py-1.5" onClick={() => onConfirming(false)}>
           No
         </Button>
       </div>
