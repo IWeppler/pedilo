@@ -101,7 +101,7 @@ const envSchema = z
     CATALOGO_MAESTRO_SUPABASE_PUBLISHABLE_KEY: z.string().min(20).optional(),
     /** Lectura de la carta con IA (ADR 0075). Sin la clave, «Cargar desde la carta» no aparece. */
     OPENAI_API_KEY: z.string().min(10).optional(),
-    CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:8082"),
+    CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:8081,http://localhost:8082"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.SUPABASE_URL) {

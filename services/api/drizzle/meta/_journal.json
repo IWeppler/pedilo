@@ -491,6 +491,13 @@
       "when": 1797349930301,
       "tag": "0069_cuenta_de_repartidor_eliminada",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797396183503,
+      "tag": "0070_formularios_de_la_web",
+      "breakpoints": true
     }
   ]
 }

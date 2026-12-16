@@ -61,6 +61,8 @@ jobs:
         run: npm run build -w @pedilo/merchant-web
       - name: Build del admin
         run: npm run build -w @pedilo/admin-web
+      - name: Build de la web pública
+        run: npm run build -w @pedilo/site
 
   # La imagen que se deploya en Fly (ADR 0024). Si se rompe, se ve en el PR y no al deployar.
   api-image:

@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <Section title="Quién es responsable">
         <p>
           {controller.name}, con domicilio en {controller.address}, es responsable de los datos personales de las apps
-          Voyya (clientes) y Voyya Repartidor y del panel para comercios. Para cualquier consulta sobre tus datos,
+          Voyya (clientes) y Voyya Repartidor, del panel para comercios y de la web de Voyya. Para cualquier consulta sobre tus datos,
           escribinos a {contact}.
         </p>
       </Section>
@@ -62,7 +62,15 @@ export default function PrivacyPage() {
           <li>Datos del comercio y de contacto, CUIT, dirección, menú, ventas y datos de cobro.</li>
           <li>Si cargás el menú con una foto de tu carta, la imagen la lee un servicio de inteligencia artificial (OpenAI).</li>
         </List>
-        <h3 className="font-semibold">En todos los casos</h3>
+        <h3 className="font-semibold">Si completás un formulario en nuestra web</h3>
+        <List>
+          <li>
+            Nombre, celular o email, localidad y tus respuestas: para contactarte por lo que pediste y saber cuánto interés hay
+            en Voyya. Te mandamos novedades y promociones solo si lo aceptás en el formulario.
+          </li>
+          <li>Si mostramos esos resultados a patrocinadores o socios, van solo los totales, sin datos de personas.</li>
+        </List>
+        <h3 className="font-semibold">En las apps y el panel</h3>
         <List>
           <li>Un identificador del dispositivo para las notificaciones, si las aceptás.</li>
           <li>Información técnica de errores y rendimiento.</li>
@@ -100,7 +108,7 @@ export default function PrivacyPage() {
 
       <Section title="Cuánto tiempo los guardamos">
         <p>
-          Mientras tengas la cuenta. Después conservamos lo necesario para cumplir obligaciones legales, resolver reclamos y
+          Mientras tengas la cuenta. Lo que dejes en un formulario de la web, hasta que nos pidas borrarlo. Después conservamos lo necesario para cumplir obligaciones legales, resolver reclamos y
           llevar las cuentas con los comercios y repartidores.
         </p>
       </Section>
