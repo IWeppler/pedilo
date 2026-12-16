@@ -2,7 +2,7 @@ import { ApiError, unwrap } from "@pedilo/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { addressTitle, localArgentinePhone } from "@pedilo/domain";
@@ -65,7 +65,7 @@ export function ProfileForm({ initial, onDone }: { initial: Profile | null; onDo
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {editing && onDone && (
           <View style={styles.topBar}>
             <Pressable

@@ -23,3 +23,6 @@ export const API_URL = resolveApiUrl();
 
 /** Política de privacidad pública (ADR 0078). Las tiendas la piden también dentro de la app. Null = sin link. */
 export const privacyPolicyUrl: string | null = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null;
+
+/** A dónde escribe un repartidor (cuenta suspendida, dudas). Null = se muestra la página con los datos de contacto. */
+export const supportEmail: string | null = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || null;

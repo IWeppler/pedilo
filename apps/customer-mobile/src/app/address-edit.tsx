@@ -2,7 +2,7 @@ import { ApiError } from "@pedilo/api-client";
 import { ADDRESS_LABELS, type AddressLabel, addressTitle } from "@pedilo/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AddressFields, type AddressValue, validPinOf } from "@/components/address-fields";
@@ -87,7 +87,7 @@ function AddressEditor({
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={styles.topBar}>
           <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
             {existing ? `Editar ${addressTitle(existing).toLowerCase()}` : "Nueva dirección"}

@@ -13,7 +13,7 @@ import {
   formatARS,
   type Vehicle,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, notExists, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
@@ -1114,7 +1114,6 @@ export async function updateCourierLocation(
   now = new Date(),
 ): Promise<{ sharing: boolean }> {
   const courier = await myCourier(db, userId);
-  assertApproved(courier);
   const [active] = await db
     .select({ id: deliveries.id })
     .from(deliveries)
@@ -1122,6 +1121,8 @@ export async function updateCourierLocation(
     .limit(1);
   if (!active) {
     await db.delete(courierLocations).where(eq(courierLocations.courierId, courier.id));
+    // Con un envío en curso se acepta aunque lo hayan suspendido: lo tiene que terminar (ADR 0084).
+    assertApproved(courier);
     return { sharing: false };
   }
   const ageMs = Math.max(0, input.ageMs ?? 0);
@@ -1332,6 +1333,51 @@ export async function listCourierBalances(db: Db, userId: string): Promise<Couri
     balanceMinor: r.balance,
     entries: entries.filter((e) => e.merchantId === r.merchantId).slice(0, 20).map(toAccountEntry),
   }));
+}
+
+export interface CourierEarningsPeriod {
+  delivered: number;
+  failed: number;
+  /** Tarifas y propinas de lo entregado. Es lo generado: el pago lo hace cada comercio. */
+  earnedMinor: number;
+  tipsMinor: number;
+}
+export type CourierEarningsDto = Record<"today" | "thisWeek" | "lastWeek" | "thisMonth", CourierEarningsPeriod>;
+
+/** Lo que generó el repartidor (ADR 0084), con los días de su ciudad. La semana empieza el lunes. */
+export async function getCourierEarnings(db: Db, userId: string, now = new Date()): Promise<CourierEarningsDto> {
+  const courier = await myCourier(db, userId);
+  const [city] = await db.select({ timezone: cities.timezone }).from(cities).where(eq(cities.id, courier.cityId));
+  const at = sql`timezone(${city!.timezone}::text, coalesce(${deliveries.deliveredAt}, ${deliveries.updatedAt}))`;
+  /** Comienzo del día, la semana o el mes de ahora, en la hora de la ciudad. */
+  const start = (unit: "day" | "week" | "month") => sql`date_trunc(${sql.raw(`'${unit}'`)}, timezone(${city!.timezone}::text, ${now.toISOString()}::timestamptz))`;
+  const period = (since: SQL, until: SQL) => {
+    const inside = sql`${at} >= ${since} and ${at} < ${until}`;
+    const delivered = sql`${inside} and ${eq(deliveries.status, DeliveryStatus.DELIVERED)}`;
+    return {
+      delivered: sql<number>`(count(*) filter (where ${delivered}))::int`,
+      failed: sql<number>`(count(*) filter (where ${inside} and ${eq(deliveries.status, DeliveryStatus.DELIVERY_FAILED)}))::int`,
+      earnedMinor: sql<number>`coalesce(sum(${deliveries.courierFeeMinor} + ${deliveries.tipMinor}) filter (where ${delivered}), 0)::int`,
+      tipsMinor: sql<number>`coalesce(sum(${deliveries.tipMinor}) filter (where ${delivered}), 0)::int`,
+    };
+  };
+  const lastWeek = sql`${start("week")} - interval '7 days'`;
+  const [row] = await db
+    .select({
+      today: period(start("day"), sql`${start("day")} + interval '1 day'`),
+      thisWeek: period(start("week"), sql`${start("week")} + interval '7 days'`),
+      lastWeek: period(lastWeek, start("week")),
+      thisMonth: period(start("month"), sql`${start("month")} + interval '1 month'`),
+    })
+    .from(deliveries)
+    .where(
+      and(
+        eq(deliveries.courierId, courier.id),
+        inArray(deliveries.status, [DeliveryStatus.DELIVERED, DeliveryStatus.DELIVERY_FAILED]),
+        sql`${at} >= least(${lastWeek}, ${start("month")})`,
+      ),
+    );
+  return row!;
 }
 
 // ---------------------------------------------------------------------------

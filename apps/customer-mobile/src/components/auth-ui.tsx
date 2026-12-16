@@ -2,7 +2,6 @@ import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useSt
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   type TextInput as RNTextInput,
   ScrollView,
@@ -25,7 +24,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
   const t = useTheme();
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.column}>{children}</View>
         </ScrollView>

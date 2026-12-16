@@ -145,7 +145,7 @@ function ProductDetail({
 
   return (
     <View style={[styles.screen, { backgroundColor: t.background }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Foto del producto o, si no tiene, el ícono del rubro */}
           <View style={[styles.hero, { backgroundColor: t.surface, paddingTop: topGap }]}>

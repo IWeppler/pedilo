@@ -75,6 +75,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0081](0081-ubicacion-del-local-en-un-mapa.md) | Ubicación del local en un mapa | Aceptada |
 | [0082](0082-app-de-repartidores-sin-senal.md) | App de repartidores que funciona sin señal | Aceptada |
 | [0083](0083-un-envio-por-vez-en-la-app-de-repartidores.md) | Un envío por vez en la app de repartidores | Aceptada |
+| [0084](0084-ganancias-y-cuenta-suspendida.md) | Ganancias del repartidor y cuenta suspendida | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

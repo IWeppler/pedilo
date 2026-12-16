@@ -1,9 +1,9 @@
 import { ApiError, unwrap } from "@pedilo/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { Text } from "@/components/text";
+import { Text, TextInput } from "@/components/text";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { space, useTheme } from "@/lib/theme";
@@ -15,6 +15,7 @@ import { space, useTheme } from "@/lib/theme";
 export function PickupRating({ deliveryId, merchantName, given }: { deliveryId: string; merchantName: string; given: number | null }) {
   const t = useTheme();
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,19 @@ export function PickupRating({ deliveryId, merchantName, given }: { deliveryId: 
         Retiro: <Text style={{ color: t.accent }}>{"★".repeat(done)}</Text>
         <Text style={{ color: t.border }}>{"★".repeat(5 - done)}</Text>
       </Text>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Calificar el retiro en ${merchantName}`}
+        style={({ pressed }) => [styles.open, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Text style={{ color: t.text, fontSize: 15, fontWeight: "600", textDecorationLine: "underline" }}>Calificar el retiro</Text>
+      </Pressable>
     );
   }
 
@@ -78,6 +92,7 @@ export function PickupRating({ deliveryId, merchantName, given }: { deliveryId: 
 }
 
 const styles = StyleSheet.create({
+  open: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   box: { gap: space.xs },
   stars: { flexDirection: "row", gap: space.xs },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.sm, fontSize: 15 },

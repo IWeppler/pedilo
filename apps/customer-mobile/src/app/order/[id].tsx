@@ -12,7 +12,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -461,7 +461,8 @@ export default function OrderScreen() {
   const refresh = <RefreshControl refreshing={order.isRefetching} onRefresh={() => void order.refetch()} tintColor={t.primary} />;
 
   return (
-    <View style={[styles.screen, { backgroundColor: t.background }]}>
+    // Calificar o reclamar: el teclado no tapa el campo. Con el mapa no hay campos y la hoja maneja su alto.
+    <KeyboardAvoidingView style={[styles.screen, { backgroundColor: t.background }]} behavior="padding" enabled={!showMap}>
       {showMap ? (
         <TrackingSheet
           renderMap={(bottomInset) => (
@@ -509,7 +510,7 @@ export default function OrderScreen() {
         </>
       )}
       {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -3,13 +3,14 @@ import { formatARS } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Text } from "@/components/text";
 import { Icon } from "@/components/icon";
-import { Badge, Card, Loading } from "@/components/ui";
-import { api, type Courier, type Offer, useMe, useOffers } from "@/lib/api";
+import { ContactVoyya } from "@/components/contact-voyya";
+import { Badge, Button, Card, Loading } from "@/components/ui";
+import { api, type Courier, type Offer, useMe, useMyDeliveries, useOffers } from "@/lib/api";
 import { useOfferPush } from "@/lib/push";
 import { track } from "@/lib/analytics-client";
 import { usePullToRefresh } from "@/lib/refresh";
@@ -134,6 +135,7 @@ export default function OffersScreen() {
   }, [sendDecline]);
 
   if (me.isPending) return <Loading />;
+  if (me.data?.status === "SUSPENDED") return <Suspended reason={me.data.statusReason} />;
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.background }}>
@@ -213,6 +215,43 @@ export default function OffersScreen() {
           </Pressable>
         </View>
       )}
+    </SafeAreaView>
+  );
+}
+
+/**
+ * Suspendido (ADR 0084): no recibe ofertas, pero sigue entrando para terminar lo que lleva y ver sus
+ * cuentas. Si le levantan la suspensión, esta pantalla cambia sola.
+ */
+function Suspended({ reason }: { reason: string | null }) {
+  const t = useTheme();
+  const router = useRouter();
+  const count = useMyDeliveries("active").data?.length ?? 0;
+  return (
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.background }}>
+      <ScrollView contentContainerStyle={styles.suspended}>
+        <View style={[styles.suspendedIcon, { backgroundColor: t.dangerBg }]}>
+          <Icon name="warning" size={30} color={t.danger} />
+        </View>
+        <View style={{ gap: space.sm }}>
+          <Text style={[styles.suspendedTitle, { color: t.text }]} accessibilityRole="header">
+            Tu cuenta está suspendida
+          </Text>
+          {reason && <Text style={[styles.lede, { color: t.text }]}>Motivo: {reason}</Text>}
+          <Text style={[styles.lede, { color: t.muted }]}>
+            Por ahora no recibís ofertas. Si creés que es un error o ya lo resolviste, escribinos.
+          </Text>
+        </View>
+        {count > 0 && (
+          <View style={{ gap: space.sm }}>
+            <Text style={[styles.lede, { color: t.text }]}>
+              {count === 1 ? "Tenés un envío en curso: terminalo como siempre." : `Tenés ${count} envíos en curso: terminalos como siempre.`}
+            </Text>
+            <Button label={count === 1 ? "Ver mi envío" : "Ver mis envíos"} onPress={() => router.navigate("/active")} />
+          </View>
+        )}
+        <ContactVoyya subject="Mi cuenta de repartidor está suspendida" variant={count > 0 ? "outline" : "primary"} />
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -308,6 +347,10 @@ function Line({ icon, text, color }: { icon: "store" | "location" | "orders" | "
 }
 
 const styles = StyleSheet.create({
+  suspended: { flexGrow: 1, justifyContent: "center", gap: space.xl, padding: space.xl },
+  suspendedIcon: { width: 56, height: 56, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  suspendedTitle: { fontFamily: font.display, fontSize: 32, lineHeight: 36, fontWeight: "800", letterSpacing: -0.7 },
+  lede: { fontSize: 17, lineHeight: 24 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.md },
   title: { fontFamily: font.display, fontSize: 28, fontWeight: "800", letterSpacing: -0.4 },
   availability: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.pill, paddingLeft: space.md, paddingRight: 4 },

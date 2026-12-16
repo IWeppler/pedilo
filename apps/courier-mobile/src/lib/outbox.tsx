@@ -82,6 +82,11 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           continue;
         }
         await persist(queue.current.slice(1));
+        if (action.to === "DELIVERED") {
+          // Lo entregado cambia lo generado y la cuenta con el comercio.
+          void queryClient.invalidateQueries({ queryKey: ["courier", "earnings"] });
+          void queryClient.invalidateQueries({ queryKey: ["courier", "balances"] });
+        }
         await queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
       }
     } finally {

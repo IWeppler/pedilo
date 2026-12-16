@@ -16758,6 +16758,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/courier/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lo que generé: hoy, esta semana, la pasada y este mes
+         * @description Con los días de la ciudad del repartidor; la semana empieza el lunes (ADR 0084).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            today: {
+                                delivered: number;
+                                failed: number;
+                                /** @description Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado */
+                                earnedMinor: number;
+                                /** @description Cuánto de eso es propina */
+                                tipsMinor: number;
+                            };
+                            thisWeek: {
+                                delivered: number;
+                                failed: number;
+                                /** @description Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado */
+                                earnedMinor: number;
+                                /** @description Cuánto de eso es propina */
+                                tipsMinor: number;
+                            };
+                            lastWeek: {
+                                delivered: number;
+                                failed: number;
+                                /** @description Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado */
+                                earnedMinor: number;
+                                /** @description Cuánto de eso es propina */
+                                tipsMinor: number;
+                            };
+                            thisMonth: {
+                                delivered: number;
+                                failed: number;
+                                /** @description Tarifas y propinas de lo entregado. Es lo generado, no lo cobrado */
+                                earnedMinor: number;
+                                /** @description Cuánto de eso es propina */
+                                tipsMinor: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/couriers": {
         parameters: {
             query?: never;
