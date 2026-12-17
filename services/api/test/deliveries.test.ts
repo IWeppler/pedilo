@@ -259,6 +259,8 @@ describe("G2: aceptación atómica, estados y reconexión", () => {
   it("entregado → pedido entregado; queda en el historial del repartidor", async () => {
     expect((await courierStatus(winner, deliveryId, "DELIVERED", undefined, undefined, await pinOf(deliveryId))).json().status).toBe("DELIVERED");
     expect((await orderStatus(orderId)).status).toBe("DELIVERED");
+    const couriers = (await req("GET", "/v1/admin/couriers", { token: admin })).json() as Array<{ activity: { deliveries: number } }>;
+    expect(couriers.map((c) => c.activity).filter((a) => a.deliveries > 0)).toEqual([{ deliveries: 1, deliveries30d: 1, lastDeliveryAt: expect.any(String) }]);
     expect((await req("GET", "/v1/courier/deliveries", { token: winner })).json()).toEqual([]);
     const done = (await req("GET", "/v1/courier/deliveries?scope=done", { token: winner })).json();
     expect(done.map((d: { id: string }) => d.id)).toContain(deliveryId);

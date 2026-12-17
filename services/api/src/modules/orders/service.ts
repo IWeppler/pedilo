@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 
 import {
   canTransitionOrder,
@@ -29,7 +29,7 @@ import {
   splitMerchantDiscount,
   FREE_DELIVERY_LABEL,
 } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import type { OrderLimits } from "../../config";
@@ -76,7 +76,7 @@ import {
   resolvePlatformPromotion,
   reversePlatformPromotion,
 } from "../promotions/platform";
-import { isMerchantOffer, phoneKey, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion, samePhoneOrders } from "../promotions/service";
+import { isMerchantOffer, phoneKey, redeemPromotion, resolveOrderPromotion, reverseOrderPromotion, samePhone } from "../promotions/service";
 import {
   LeakCheckAnswer,
   type OrderActorType,
@@ -687,11 +687,10 @@ export async function createOrder(
       if (promo) await redeemPromotion(tx, promo, id, opts.customerUserId ?? null, input.customer.phone);
       if (platformPromo) await redeemPlatformPromotion(tx, platformPromo, id, opts.customerUserId ?? null, input.customer.phone);
 
-      for (const [i, line] of lines.entries()) {
-        const { options, ageRestricted: _ageRestricted, ...rest } = line;
-        const [item] = await tx.insert(orderItems).values({ orderId: id, ...rest, sortOrder: i }).returning({ id: orderItems.id });
-        if (options.length) await tx.insert(orderItemOptions).values(options.map((o) => ({ orderItemId: item!.id, ...o })));
-      }
+      const items = lines.map(({ options, ageRestricted: _ageRestricted, ...rest }, i) => ({ options, row: { id: randomUUID(), orderId: id, ...rest, sortOrder: i } }));
+      await tx.insert(orderItems).values(items.map((i) => i.row));
+      const itemOptions = items.flatMap((i) => i.options.map((o) => ({ orderItemId: i.row.id, ...o })));
+      if (itemOptions.length) await tx.insert(orderItemOptions).values(itemOptions);
       await tx.insert(orderEvents).values({
         orderId: id,
         fromStatus: null,
@@ -879,12 +878,15 @@ async function isFirstOrder(db: DbOrTx, customerUserId: string | null, customerP
     .from(orders)
     .where(
       and(
-        or(eq(orders.customerUserId, customerUserId), key ? samePhoneOrders(orders.id, key) : undefined),
+        or(eq(orders.customerUserId, customerUserId), key ? samePhone(orders.customerPhone, key) : undefined),
         notInArray(orders.status, [OrderStatus.REJECTED, OrderStatus.CANCELLED, OrderStatus.EXPIRED]),
       ),
     );
   return (row?.n ?? 0) === 0;
 }
+
+/** Estados en curso. Se listan (en vez de excluir los finales) para que la consulta use los índices por estado. */
+export const ACTIVE_ORDER_STATUSES = Object.values(OrderStatus).filter((s) => !isOrderFinal(s));
 
 /** Solo los dígitos: "3491 555-123" y "3491555123" son el mismo teléfono. */
 const phoneDigits = (phone: string) => phone.replace(/\D/g, "");
@@ -901,14 +903,14 @@ async function assertPhoneLimits(
   now: Date,
 ) {
   const digits = phoneDigits(phone);
-  const samePhone = sql`regexp_replace(${orders.customerPhone}, '[^0-9]', '', 'g') = ${digits}`;
-  const finals = Object.values(OrderStatus).filter(isOrderFinal);
+  // El final del número usa el índice; la segunda condición exige el número completo.
+  const sameNumber = and(samePhone(orders.customerPhone, digits.slice(-10)), sql`regexp_replace(${orders.customerPhone}, '[^0-9]', '', 'g') = ${digits}`);
 
   if (limits.maxActivePerPhone > 0) {
     const [row] = await db
       .select({ n: count() })
       .from(orders)
-      .where(and(eq(orders.merchantId, merchantId), notInArray(orders.status, finals), samePhone));
+      .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, ACTIVE_ORDER_STATUSES), sameNumber));
     if ((row?.n ?? 0) >= limits.maxActivePerPhone) {
       throw tooManyRequests("Ya tenés varios pedidos en curso en este comercio. Esperá a que avancen antes de hacer otro.", {
         reason: "TOO_MANY_ACTIVE_ORDERS",
@@ -921,7 +923,7 @@ async function assertPhoneLimits(
     const [row] = await db
       .select({ n: count() })
       .from(orders)
-      .where(and(gte(orders.createdAt, since), samePhone));
+      .where(and(gte(orders.createdAt, since), sameNumber));
     if ((row?.n ?? 0) >= limits.maxDailyPerPhone) {
       throw tooManyRequests("Llegaste al máximo de pedidos por día con este teléfono. Probá mañana o comunicate con el comercio.", {
         reason: "DAILY_LIMIT",
@@ -1035,6 +1037,13 @@ export async function getOrderClaimSummary(db: DbOrTx, orderId: string) {
   const [row] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!row) throw notFound("Pedido");
   return claimSummary(db, row);
+}
+
+/** Total de cada pedido, para listados de reclamos. */
+export async function orderTotals(db: DbOrTx, orderIds: string[]): Promise<Map<string, number>> {
+  if (orderIds.length === 0) return new Map();
+  const rows = await db.select({ id: orders.id, totalMinor: orders.totalMinor }).from(orders).where(inArray(orders.id, orderIds));
+  return new Map(rows.map((r) => [r.id, r.totalMinor]));
 }
 
 /** El cliente registra su celular para recibir avisos del pedido (Expo Push, ADR 0020). */
@@ -1219,7 +1228,7 @@ export async function listMerchantOrders(
       ? await db
           .select()
           .from(orders)
-          .where(and(eq(orders.merchantId, merchantId), notInArray(orders.status, finals), seen))
+          .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, ACTIVE_ORDER_STATUSES), seen))
           .orderBy(asc(orders.createdAt))
       : await db
           .select()
@@ -1805,16 +1814,13 @@ export interface MerchantOrdersPulse {
  */
 export async function getMerchantOrdersPulse(db: Db, merchantId: string, userId: string): Promise<MerchantOrdersPulse> {
   await getMerchantAccess(db, merchantId, userId);
-  const finals = Object.values(OrderStatus).filter(isOrderFinal);
-  const [[stats], waiting, deliveriesVersion] = await Promise.all([
+  // Dos consultas en vez de una: así cada una sale de un índice y no recorre todo el historial del comercio.
+  const [[last], [active], waiting, deliveriesVersion] = await Promise.all([
+    db.select({ update: max(orders.updatedAt) }).from(orders).where(eq(orders.merchantId, merchantId)),
     db
-      .select({
-        lastUpdate: max(orders.updatedAt),
-        total: count(),
-        active: sql<number>`count(*) filter (where ${notInArray(orders.status, finals)})`.mapWith(Number),
-      })
+      .select({ n: count() })
       .from(orders)
-      .where(eq(orders.merchantId, merchantId)),
+      .where(and(eq(orders.merchantId, merchantId), inArray(orders.status, ACTIVE_ORDER_STATUSES))),
     db
       .select({ id: orders.id, code: orders.code, createdAt: orders.createdAt, acceptDeadlineAt: orders.acceptDeadlineAt, acknowledgedAt: orders.acknowledgedAt })
       .from(orders)
@@ -1824,8 +1830,8 @@ export async function getMerchantOrdersPulse(db: Db, merchantId: string, userId:
     lastDeliveryChange(db, merchantId),
   ]);
   return {
-    version: `${stats?.lastUpdate?.toISOString() ?? "0"}:${stats?.total ?? 0}|${deliveriesVersion}`,
-    activeCount: stats?.active ?? 0,
+    version: `${last?.update?.toISOString() ?? "0"}:${active?.n ?? 0}|${deliveriesVersion}`,
+    activeCount: active?.n ?? 0,
     waiting: waiting.map((w) => ({
       id: w.id,
       code: w.code,
@@ -1969,20 +1975,20 @@ export async function getRatableOrder(db: DbOrTx, orderId: string, userId: strin
 export const POPULAR_PRODUCTS = { days: 14, limit: 6, minOrders: 3 } as const;
 
 /** Popularity by distinct completed orders at the requested city's branches, not by units. */
-export async function popularCityProductCounts(db: DbOrTx, branchIds: string[], productIds: string[], now = new Date()) {
-  if (!branchIds.length || !productIds.length) return [];
+export async function popularCityProductCounts(db: DbOrTx, branchIds: string[], now = new Date()) {
+  if (!branchIds.length) return [];
   const since = new Date(now.getTime() - POPULAR_PRODUCTS.days * 24 * 60 * 60 * 1000);
   const completed = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
   const orderCount = sql<number>`count(distinct ${orders.id})::int`;
   const rows = await db.select({ productId: orderItems.productId, orderCount }).from(orderItems)
     .innerJoin(orders, eq(orders.id, orderItems.orderId))
     .innerJoin(orderEvents, eq(orderEvents.orderId, orders.id))
-    .where(and(inArray(orders.branchId, branchIds), inArray(orderItems.productId, productIds),
+    .where(and(inArray(orders.branchId, branchIds), isNotNull(orderItems.productId),
       inArray(orders.status, completed), inArray(orderEvents.toStatus, completed),
       gte(orderEvents.createdAt, since), lte(orderEvents.createdAt, now)))
     .groupBy(orderItems.productId)
     .having(sql`count(distinct ${orders.id}) >= ${POPULAR_PRODUCTS.minOrders}`)
-    .orderBy(desc(orderCount), asc(orderItems.productId)).limit(POPULAR_PRODUCTS.limit);
+    .orderBy(desc(orderCount), asc(orderItems.productId));
   return rows.map((row) => ({ productId: row.productId!, orderCount: row.orderCount }));
 }
 

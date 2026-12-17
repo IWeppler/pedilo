@@ -148,7 +148,7 @@ describe("Lo más pedido por ciudad", () => {
   it("uses completion time, so an old scheduled order completed today can count", async () => {
     // Isolate this candidate to verify its time window independently of the top-six limit.
     const { popularCityProductCounts } = await import("../src/modules/orders/service");
-    expect(await popularCityProductCounts(ctx.db, [template.branchId], [recentCompletionId], now)).toEqual([{ productId: recentCompletionId, orderCount: 3 }]);
+    expect(await popularCityProductCounts(ctx.db, [template.branchId], now)).toContainEqual({ productId: recentCompletionId, orderCount: 3 });
   });
   it("includes popular products without photos", async () => {
     expect((await popular("galvez"))[0]!.imageUrl).toBeNull();

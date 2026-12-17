@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 
+import { LARGE_PHOTO_SUFFIX, thumbnailUrl } from "@pedilo/domain";
 import sharp, { type Metadata } from "sharp";
 
 import { badRequest } from "./errors";
@@ -70,11 +71,12 @@ export function createSupabaseStorage(opts: { url: string; secretKey: string; bu
       if (!res.ok) throw new Error(`Supabase Storage respondió ${res.status}: ${await res.text()}`);
     },
     async remove(path) {
-      await fetch(`${base}/${opts.bucket}`, {
+      const res = await fetch(`${base}/${opts.bucket}`, {
         method: "DELETE",
         headers: { ...headers, "content-type": "application/json" },
         body: JSON.stringify({ prefixes: [path] }),
       });
+      if (!res.ok) throw new Error(`Supabase Storage respondió ${res.status} al borrar: ${await res.text()}`);
     },
     url: (path) => `${base}/public/${opts.bucket}/${path}`,
   };
@@ -88,7 +90,21 @@ export function configureMedia(next: MediaStorage) {
 }
 export const media = {
   put: (path: string, bytes: Buffer, type: string) => storage.put(path, bytes, type),
-  remove: (path: string) => storage.remove(path),
+  /** Borra la foto y, si tiene, su versión chica. */
+  remove: async (path: string) => {
+    await Promise.all([...new Set([path, thumbnailUrl(path)])].map((p) => storage.remove(p)));
+  },
+  /** Guarda los dos tamaños; si uno falla no queda ninguno. */
+  putPhoto: async (path: string, photo: Photo) => {
+    const saved = await Promise.allSettled([
+      storage.put(path, photo.large, "image/webp"),
+      storage.put(thumbnailUrl(path), photo.small, "image/webp"),
+    ]);
+    const failed = saved.find((r) => r.status === "rejected");
+    if (!failed) return;
+    await media.remove(path).catch(() => undefined);
+    throw failed.reason;
+  },
   read: (path: string) => storage.read?.(path) ?? Promise.resolve(null),
   canServe: () => Boolean(storage.read),
 };
@@ -101,6 +117,34 @@ export const mediaUrl = (path: string | null | undefined): string | null => (pat
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
+// El servidor tiene un procesador y poca memoria: una foto de 12 MP abierta ocupa decenas de MB.
+// Sin caché de sharp y de a dos por vez, varias subidas juntas esperan su turno en vez de tirarlo.
+sharp.cache(false);
+sharp.concurrency(1);
+const MAX_PROCESSING = 2;
+/** Un archivo de pocos KB puede abrirse en cientos de MB. El JPEG se achica mientras se lee; los demás, no. */
+const MAX_PIXELS = { jpeg: 120_000_000, other: 50_000_000 };
+let processing = 0;
+const waiting: (() => void)[] = [];
+
+function assertOpenable(meta: Metadata) {
+  const limit = meta.format === "jpeg" ? MAX_PIXELS.jpeg : MAX_PIXELS.other;
+  if ((meta.width ?? 0) * (meta.height ?? 0) > limit) throw badRequest("La imagen tiene demasiada resolución: subí una más chica", { field: "file" });
+}
+
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (processing >= MAX_PROCESSING) await new Promise<void>((go) => waiting.push(go));
+  else processing++;
+  try {
+    return await work();
+  } finally {
+    // El lugar pasa directo al que sigue; si no hay nadie, se libera.
+    const next = waiting.shift();
+    if (next) next();
+    else processing--;
+  }
+}
+
 export type ImageKind = "product" | "logo" | "cover" | "receipt";
 
 const SIZES: Record<ImageKind, { width: number; height: number; fit: "inside" | "cover" }> = {
@@ -111,8 +155,31 @@ const SIZES: Record<ImageKind, { width: number; height: number; fit: "inside" | 
   cover: { width: 1600, height: 640, fit: "cover" },
 };
 
+/** La versión chica de cada foto que se ve en listas (ADR 0095): a 3x alcanza para cómo las muestra la app. */
+const SMALL_SIZES = {
+  product: { width: 480, height: 480, fit: "inside" },
+  logo: { width: 192, height: 192, fit: "cover" },
+  cover: { width: 640, height: 256, fit: "cover" },
+} as const;
+
+export interface Photo {
+  large: Buffer;
+  small: Buffer;
+}
+
+/** Foto de producto, logo o portada: la grande y la chica. */
+export async function processPhoto(input: Buffer, kind: keyof typeof SMALL_SIZES): Promise<Photo> {
+  const large = await processImage(input, kind);
+  const small = await inTurn(() => sharp(large).resize({ ...SMALL_SIZES[kind], withoutEnlargement: true }).webp({ quality: 75 }).toBuffer());
+  return { large, small };
+}
+
 /** Valida que sea una imagen de verdad (no por la extensión) y la normaliza a WebP. */
-export async function processImage(input: Buffer, kind: ImageKind): Promise<Buffer> {
+export function processImage(input: Buffer, kind: ImageKind): Promise<Buffer> {
+  return inTurn(() => toWebp(input, kind));
+}
+
+async function toWebp(input: Buffer, kind: ImageKind): Promise<Buffer> {
   let meta: Metadata;
   try {
     meta = await sharp(input).metadata();
@@ -122,6 +189,7 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<Buff
   if (!meta.format || !["jpeg", "png", "webp", "heif", "avif"].includes(meta.format)) {
     throw badRequest("Formato no soportado: usá JPG, PNG o WebP", { field: "file" });
   }
+  assertOpenable(meta);
   if ((meta.width ?? 0) < 200 || (meta.height ?? 0) < 200) {
     throw badRequest("La imagen es muy chica (mínimo 200 × 200)", { field: "file" });
   }
@@ -140,7 +208,11 @@ export const BANNER = { minWidth: 720, minHeight: 360, width: 1080, height: 540,
  * Banner: JPG, PNG o WebP de hasta 2 MB. Se recorta a 2:1 alrededor del punto que eligió el
  * comercio (`focus`, de 0 a 100 en cada eje) y el recorte tiene que medir al menos 720 × 360.
  */
-export async function processBanner(input: Buffer, focus: { x: number; y: number }): Promise<Buffer> {
+export function processBanner(input: Buffer, focus: { x: number; y: number }): Promise<Buffer> {
+  return inTurn(() => cropBanner(input, focus));
+}
+
+async function cropBanner(input: Buffer, focus: { x: number; y: number }): Promise<Buffer> {
   if (input.length > BANNER.maxBytes) throw badRequest("La imagen pesa más de 2 MB", { field: "file" });
   let meta: Metadata;
   try {
@@ -151,6 +223,7 @@ export async function processBanner(input: Buffer, focus: { x: number; y: number
   if (!meta.format || !["jpeg", "png", "webp"].includes(meta.format)) {
     throw badRequest("Formato no soportado: usá JPG, PNG o WebP", { field: "file" });
   }
+  assertOpenable(meta);
   // Con orientación EXIF de costado, ancho y alto se intercambian.
   const sideways = (meta.orientation ?? 1) >= 5;
   const w = (sideways ? meta.height : meta.width) ?? 0;
@@ -175,6 +248,9 @@ export async function processBanner(input: Buffer, focus: { x: number; y: number
 }
 
 /** Ruta nueva por cada subida: así las cachés (CDN, Expo Image) nunca muestran la foto vieja. */
-export function mediaPath(merchantId: string, name: string): string {
-  return join("merchants", merchantId, `${name}-${randomBytes(6).toString("hex")}.webp`).split(sep).join("/");
+export function mediaPath(merchantId: string, name: string, suffix = ".webp"): string {
+  return join("merchants", merchantId, `${name}-${randomBytes(6).toString("hex")}${suffix}`).split(sep).join("/");
 }
+
+/** Ruta de una foto guardada en dos tamaños (`media.putPhoto`). */
+export const photoPath = (merchantId: string, name: string) => mediaPath(merchantId, name, LARGE_PHOTO_SUFFIX);

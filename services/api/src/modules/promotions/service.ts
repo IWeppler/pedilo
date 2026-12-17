@@ -392,6 +392,10 @@ export const phoneKey = (phone: string | null | undefined) => {
 export const samePhoneOrders = (orderId: AnyColumn, phone: string) =>
   sql`${orderId} in (select o.id from orders o where right(regexp_replace(o.customer_phone, '[^0-9]', '', 'g'), 10) = ${phone})`;
 
+/** Lo mismo sobre la columna del pedido. La expresión es la del índice `orders_customer_phone_idx`: si cambia una, cambia la otra. */
+export const samePhone = (customerPhone: AnyColumn, phone: string) =>
+  sql`right(regexp_replace(${customerPhone}, '[^0-9]', '', 'g'), 10) = ${phone}`;
+
 async function customerUses(db: DbOrTx, promotionId: string, userId: string | null, phone?: string | null): Promise<number> {
   const key = phoneKey(phone);
   if (!userId && !key) return 0;

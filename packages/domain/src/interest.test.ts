@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cityKey, cleanSource, interestLink, lastWeeks, parseContact, weekStart } from "./interest";
+import { cityKey, cleanSource, lastWeeks, parseContact, weekStart } from "./interest";
 
 describe("formularios de la web", () => {
   it("la semana empieza el lunes, con la hora de Argentina", () => {
@@ -11,13 +11,6 @@ describe("formularios de la web", () => {
 
   it("las últimas semanas van de la más vieja a la actual, aunque cambie el año", () => {
     expect(lastWeeks(3, new Date("2027-01-06T15:00:00Z"))).toEqual(["2026-12-21", "2026-12-28", "2027-01-04"]);
-  });
-
-  it("arma el link de una campaña", () => {
-    expect(interestLink("https://voyya.vercel.app/", "ANY", "QR Plaza")).toBe("https://voyya.vercel.app/encuesta?origen=qr-plaza");
-    expect(interestLink("https://voyya.vercel.app", "CUSTOMER", "")).toBe("https://voyya.vercel.app/encuesta/clientes");
-    expect(interestLink("https://voyya.vercel.app", "MERCHANT", "")).toBe("https://voyya.vercel.app/encuesta/comercios");
-    expect(interestLink("https://voyya.vercel.app", "COURIER", "wsp")).toBe("https://voyya.vercel.app/encuesta/repartidores?origen=wsp");
   });
 
   it.each([

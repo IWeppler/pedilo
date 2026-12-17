@@ -12,6 +12,7 @@ import { createExpoPushSender } from "./modules/notifications/expo-push-sender";
 import { createWebPushSender } from "./modules/notifications/web-push-sender";
 import { enforceBillingPauses } from "./modules/billing/merchant-debt";
 import { closeSettlementWeek } from "./modules/billing/settlements";
+import { purgeOldPrivatePhotos } from "./modules/claims/photo-retention";
 import { escalateOverdueClaims } from "./modules/claims/service";
 import { expireOffers, purgeStaleCourierLocations } from "./modules/deliveries/service";
 import { expireOverdueOrders, expireUnpaidOrders } from "./modules/orders/service";
@@ -85,7 +86,7 @@ const workers = [
     name: "push-outbox",
     intervalMs: config.push.outboxSweepMs,
     log: app.log,
-    run: () => processOutbox(db, pushSender, new Date(), 20, expoPushSender),
+    run: () => processOutbox(db, pushSender, new Date(), 50, expoPushSender),
   }),
   startIntervalWorker({
     name: "email-outbox",
@@ -111,6 +112,8 @@ const workers = [
   startIntervalWorker({ name: "courier-locations", intervalMs: 5 * 60 * 1000, log: app.log, run: () => purgeStaleCourierLocations(db) }),
   // Reclamos sin respuesta del comercio a tiempo → Voyya (ADR 0019).
   startIntervalWorker({ name: "claim-escalation", intervalMs: 5 * 60 * 1000, log: app.log, run: () => escalateOverdueClaims(db) }),
+  // Comprobantes de transferencia y fotos de reclamos: se guardan 60 días (ADR 0095).
+  startIntervalWorker({ name: "private-photos", intervalMs: 6 * 60 * 60 * 1000, log: app.log, run: () => purgeOldPrivatePhotos(db) }),
   // Liquidación semanal (ADR 0013): idempotente, así que alcanza con intentarlo cada tanto.
   startIntervalWorker({
     name: "settlement-close",

@@ -2,8 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { thumbnailUrl } from "@pedilo/domain";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { processPhoto } from "../src/lib/media";
 
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
@@ -80,7 +83,7 @@ describe("fotos de producto (ADR 0017)", () => {
     const res = await upload(url(), owner, original);
     expect(res.statusCode).toBe(200);
     firstUrl = res.json().imageUrl;
-    expect(firstUrl).toMatch(new RegExp(`^/media/merchants/${merchantId}/product-${productId}-[0-9a-f]{12}\\.webp$`));
+    expect(firstUrl).toMatch(new RegExp(`^/media/merchants/${merchantId}/product-${productId}-[0-9a-f]{12}\\.l\\.webp$`));
 
     const file = await mediaGet(firstUrl);
     expect(file.statusCode).toBe(200);
@@ -91,11 +94,24 @@ describe("fotos de producto (ADR 0017)", () => {
     expect(meta.exif).toBeUndefined();
   });
 
+  it("guarda también una versión chica para las listas", async () => {
+    const small = await mediaGet(thumbnailUrl(firstUrl));
+    expect(small.statusCode).toBe(200);
+    expect(await sharp(small.rawPayload).metadata()).toMatchObject({ format: "webp", width: 480, height: 360 });
+  });
+
+  it("varias subidas a la vez terminan todas", async () => {
+    const photo = await phonePhoto();
+    const done = await Promise.all(Array.from({ length: 6 }, () => processPhoto(photo, "product")));
+    expect(done.every((p) => p.small.length > 0 && p.small.length < p.large.length)).toBe(true);
+  });
+
   it("reemplazar borra la anterior; el menú del comercio la muestra", async () => {
     const res = await upload(url(), owner, await phonePhoto());
     const secondUrl = res.json().imageUrl;
     expect(secondUrl).not.toBe(firstUrl);
     expect((await mediaGet(firstUrl)).statusCode).toBe(404);
+    expect((await mediaGet(thumbnailUrl(firstUrl))).statusCode).toBe(404);
     const menu = (await req("GET", `/v1/merchants/${merchantId}/menu`, { token: owner })).json();
     expect(menu.products[0].imageUrl).toBe(secondUrl);
   });
@@ -104,6 +120,9 @@ describe("fotos de producto (ADR 0017)", () => {
     expect((await upload(url(), owner, Buffer.from("no soy una imagen"), "x.jpg")).json().error.message).toBe("El archivo no es una imagen válida");
     const tiny = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#fff" } }).png().toBuffer();
     expect((await upload(url(), owner, tiny, "x.png", "image/png")).statusCode).toBe(400);
+    // Pesa pocos KB pero abierta ocuparía cientos de MB.
+    const bomb = await sharp({ create: { width: 10_000, height: 6_000, channels: 3, background: "#fff" } }).png().toBuffer();
+    expect((await upload(url(), owner, bomb, "x.png", "image/png")).json().error.message).toMatch(/demasiada resolución/);
     expect((await ctx.app.inject({ method: "PUT", url: url(), headers: bearer(owner), payload: { a: 1 } })).statusCode).toBe(400);
     expect((await upload(url(), stranger, await phonePhoto())).statusCode).not.toBe(200);
   });

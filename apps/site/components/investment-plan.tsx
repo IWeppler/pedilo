@@ -1,7 +1,7 @@
 "use client";
 
 import type { SponsorReport } from "@pedilo/api-client";
-import { GOAL_METRIC_LABELS, type GoalMetric, PLAN_CATEGORIES, PLAN_CATEGORY_LABELS } from "@pedilo/domain";
+import { GOAL_METRIC_LABELS, type GoalMetric, goalStatusLabel, goalUnit, lowerIsBetter, PLAN_CATEGORIES, PLAN_CATEGORY_LABELS, STAGE_DECISION_LABELS } from "@pedilo/domain";
 import { createContext, useContext, useState } from "react";
 
 type Plan = NonNullable<SponsorReport["plan"]>;
@@ -15,15 +15,11 @@ const inPesos: Money = (minor) => `${sign(minor)}$${number.format(Math.round(Mat
 const MoneyContext = createContext<Money>(inPesos);
 const percent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 0 });
 const goalValue = (money: Money, metric: GoalMetric, value: number) =>
-  metric === "REPEAT_RATE" ? percent.format(value) : metric === "COST_PER_BUYER" ? money(value) : number.format(value);
+  ({ percent: () => percent.format(value), money: () => money(value), number: () => number.format(value) })[goalUnit(metric)]();
 const day = (iso: string) => `${Number(iso.slice(8))}/${Number(iso.slice(5, 7))}`;
 const weeks = (n: number) => `${n} ${n === 1 ? "semana" : "semanas"}`;
 const recovery = (n: number | null) =>
   n === null ? "No vuelve" : n === 0 ? "Durante el plan" : `${n} ${n === 1 ? "mes" : "meses"} después`;
-
-const RESULT = { NO_DATA: "Sin datos", MET: "Se cumplió", CLOSE: "Quedó cerca", ALERT: "No se cumplió" } as const;
-/** Con la etapa en curso todavía no hay resultado. */
-const SO_FAR = { NO_DATA: "Sin datos", MET: "Se cumple", CLOSE: "Cerca", ALERT: "Todavía lejos" } as const;
 
 /** Cuánta plata hace falta, cuándo, para qué y si se cumple lo prometido (ADR 0088). */
 export function InvestmentPlan({ plan }: { plan: Plan }) {
@@ -286,20 +282,20 @@ function StagePlan({ stage: s }: { stage: Stage }) {
             </thead>
             <tbody>
               {s.goals.map((g) => {
-                const lowerIsBetter = g.metric === "COST_PER_BUYER";
+                const lower = lowerIsBetter(g.metric);
                 return (
                   <tr key={g.metric}>
                     <th scope="row">{GOAL_METRIC_LABELS[g.metric]}</th>
                     <td className="num">
-                      {goalValue(money, g.metric, g.goal)} {lowerIsBetter ? "o menos" : "o más"}
+                      {goalValue(money, g.metric, g.goal)} {lower ? "o menos" : "o más"}
                     </td>
                     <td className="num">
-                      {lowerIsBetter ? "Más de" : "Menos de"} {goalValue(money, g.metric, g.alert)}
+                      {lower ? "Más de" : "Menos de"} {goalValue(money, g.metric, g.alert)}
                     </td>
                     {started && (
                       <>
                         <td className="num">{g.value === null ? "" : goalValue(money, g.metric, g.value)}</td>
-                        <td>{(s.state === "DONE" ? RESULT : SO_FAR)[g.status]}</td>
+                        <td>{goalStatusLabel(g.status, s.state === "DONE")}</td>
                       </>
                     )}
                   </tr>
@@ -314,6 +310,14 @@ function StagePlan({ stage: s }: { stage: Stage }) {
           <strong>Al terminar:</strong> {s.decision}
         </p>
       )}
+      {s.decisions.map((d, i) => (
+        <p key={i}>
+          <strong>
+            Decisión del {day(d.decidedOn)}, {STAGE_DECISION_LABELS[d.decision].toLowerCase()}:
+          </strong>{" "}
+          {d.reason}
+        </p>
+      ))}
     </div>
   );
 }

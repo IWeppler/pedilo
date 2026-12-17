@@ -8,6 +8,7 @@ import { branches, merchants } from "../merchants/schema";
 import { orderEvents, orders } from "../orders/schema";
 import { payments } from "../payments/schema";
 import { platformPromotionRedemptions, platformPromotions, promotionRedemptions, promotions } from "../promotions/schema";
+import { localDayBetween } from "./range";
 import { addDays } from "./sales";
 
 /**
@@ -95,7 +96,7 @@ const normalizeAddress = (line: string) =>
 
 export async function trustReport(db: DbOrTx, { from, to, cityId, timeZone }: Range): Promise<TrustReport> {
   const between = (column: SQL | AnyColumn, a: string, b: string) =>
-    sql`(${column} at time zone ${timeZone})::date between ${a}::date and ${b}::date`;
+    localDayBetween(column, a, b, timeZone);
   const city = cityId ? eq(branches.cityId, cityId) : undefined;
 
   // ------------------------------------------------------------ chat

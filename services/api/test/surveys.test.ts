@@ -70,22 +70,10 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(1);
   });
 
-  it("el nombre del cliente es opcional; si lo deja, se ve quién contestó", async () => {
-    await post(customer);
-    await post({ ...customer, answers: { ...customer.answers, personName: "Ana" } });
-    await post({ ...customer, answers: { ...customer.answers, personName: "Beto" }, contact: "beto@example.com" });
-    expect((await get("/v1/admin/interest?audience=CUSTOMER")).items).toMatchObject([{ name: "Beto", email: "beto@example.com" }]);
-    const { total, responses } = await get("/v1/admin/surveys?audience=CUSTOMER");
-    expect(total).toBe(3);
-    expect(responses.map((r: { answers: { personName: string } }) => r.answers.personName).sort()).toEqual(["Ana", "Beto"]);
-    expect(responses.map((r: { email: string | null }) => r.email)).toContain("beto@example.com");
-  });
-
   it("el cliente puede dejar solo su celular o email", async () => {
     expect((await post({ ...customer, contact: "ana@example.com" })).statusCode).toBe(201);
     const report = await get("/v1/admin/interest?audience=CUSTOMER");
     expect(report.items[0]).toMatchObject({ name: null, city: null, email: "ana@example.com", promoOptIn: false });
-    expect(report.cities).toEqual([]);
   });
 
   it("no pisa las respuestas de quien ya se había anotado", async () => {
@@ -114,14 +102,13 @@ describe("cuestionarios (ADR 0089)", () => {
     expect(await ctx.db.select().from(surveyResponses)).toHaveLength(0);
   });
 
-  it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y quién contestó", async () => {
+  it("el admin ve el conteo de cada pregunta, lo que pierden los comercios y lo que escribieron, sin decir quién", async () => {
     await post(merchant);
     await post({ ...merchant, answers: { ...merchant.answers, lostOrders: 0, priceStyle: "FIXED" } });
     await post(customer);
-
-    const merchants = await get("/v1/admin/surveys?audience=MERCHANT");
-    expect(merchants.total).toBe(2);
-    expect(merchants.questions.find((q: { key: string }) => q.key === "priceStyle")).toEqual({
+    const { CUSTOMER, MERCHANT } = await get("/v1/admin/interest/results");
+    expect(MERCHANT).toMatchObject({ total: 2, lostPerMonthMinor: 15_500_000, merchantsLosing: 1 });
+    expect(MERCHANT.questions.find((q: { key: string }) => q.key === "priceStyle")).toEqual({
       key: "priceStyle",
       answered: 2,
       counts: [
@@ -131,18 +118,26 @@ describe("cuestionarios (ADR 0089)", () => {
         { option: "UNSURE", count: 0 },
       ],
     });
-    expect(merchants).toMatchObject({ lostPerMonthMinor: 15_500_000, merchantsLosing: 1 });
-    expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "doubts", text: "Los repartidores", businessName: "Pizzería Luis" }));
-    expect(merchants.comments).toContainEqual(expect.objectContaining({ question: "fairPrice", text: "El 5 por ciento" }));
-    // Sin celular no entra a «Interesados»: se ve acá quién fue y qué quiere hacer.
-    expect(merchants.responses).toHaveLength(2);
-    expect(merchants.responses[0]).toMatchObject({ phone: null, answers: { businessName: "Pizzería Luis", personName: "Luis", nextStep: "DEMO" } });
-
-    const customers = await get("/v1/admin/surveys?audience=CUSTOMER");
-    expect(customers.responses).toEqual([]);
-    expect(customers.comments[0]).toMatchObject({ question: "fairPrice", text: "Lo que sale un alfajor" });
+    expect(MERCHANT.comments).toEqual([
+      { question: "fairPrice", texts: ["El 5 por ciento", "El 5 por ciento"] },
+      { question: "doubts", texts: ["Los repartidores", "Los repartidores"] },
+    ]);
+    expect(CUSTOMER.comments).toEqual([{ question: "fairPrice", texts: ["Lo que sale un alfajor"] }]);
+    expect(JSON.stringify(MERCHANT)).not.toContain("Luis");
     const { token } = await ctx.tokenFor();
-    expect((await ctx.app.inject({ method: "GET", url: "/v1/admin/surveys?audience=CUSTOMER", headers: bearer(token) })).statusCode).toBe(403);
+    expect((await ctx.app.inject({ method: "GET", url: "/v1/admin/interest/results", headers: bearer(token) })).statusCode).toBe(403);
+  });
+
+  it("quien completa el formulario corto y el cuestionario cuenta una sola vez", async () => {
+    const answers = { wouldUse: "NO", orderFrequency: "WEEKLY", categories: ["FOOD"] };
+    await ctx.app.inject({ method: "POST", url: "/v1/public/interest", payload: { audience: "CUSTOMER", name: "Ana", contact, city: "Tostado", promoOptIn: false, answers }, remoteAddress: "10.1.1.2" });
+    await post({ ...customer, contact });
+    await post(customer);
+    const { CUSTOMER } = await get("/v1/admin/interest/results");
+    const counts = (key: string) => CUSTOMER.questions.find((q: { key: string }) => q.key === key);
+    expect(CUSTOMER.total).toBe(2);
+    expect(counts("nextOrder")).toMatchObject({ answered: 2, counts: [{ option: "YES", count: 2 }, { option: "MAYBE", count: 0 }, { option: "NO", count: 0 }] });
+    expect(counts("categories").answered).toBe(1);
   });
 
   it("el informe las muestra recién con 5 respuestas, sin nombres ni comentarios", async () => {
@@ -151,10 +146,10 @@ describe("cuestionarios (ADR 0089)", () => {
     ).json();
     const read = () => ctx.app.inject({ method: "GET", url: "/v1/public/sponsor-report", headers: { "x-report-token": token } });
     for (let i = 0; i < 4; i++) await post(merchant);
-    expect((await read()).json().declared.surveys).toEqual({ CUSTOMER: null, MERCHANT: null });
+    expect((await read()).json().declared.results.MERCHANT).toEqual({ total: 4, questions: [], merchantsLosing: 0, lostPerMonthMinor: null });
     await post(merchant);
     const report = await read();
-    expect(report.json().declared.surveys.MERCHANT).toMatchObject({ total: 5, lostPerMonthMinor: 15_500_000, merchantsLosing: 5 });
-    expect(report.body).not.toMatch(/Luis|Los repartidores|5 por ciento|comments|responses/);
+    expect(report.json().declared.results.MERCHANT).toMatchObject({ total: 5, lostPerMonthMinor: 15_500_000, merchantsLosing: 5 });
+    expect(report.body).not.toMatch(/Luis|Los repartidores|5 por ciento|comments/);
   });
 });

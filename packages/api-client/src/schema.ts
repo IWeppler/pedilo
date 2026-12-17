@@ -1373,6 +1373,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/customer-directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clientes con cuenta, con sus pedidos, y los anotados en la web
+         * @description Los que más piden primero. El resumen cuenta a todos, sin los filtros.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Nombre, celular o email */
+                    q?: string;
+                    /** @description Según sus pedidos completados: 0, 1, 2 a 4 (FEW) o 5 y más (MANY). WEB = anotado, sin cuenta */
+                    segment?: "WEB" | "NO_ORDERS" | "ONE" | "FEW" | "MANY";
+                    /** @description true: pidió en los últimos 30 días. false: pidió, pero antes */
+                    active?: string;
+                    page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            summary: {
+                                registered: number;
+                                /** @description Anotados en la web que todavía no tienen cuenta */
+                                signedUp: number;
+                                /** @description Pidieron en los últimos 30 días */
+                                active: number;
+                                /** @description Hicieron dos pedidos o más */
+                                repeat: number;
+                                withoutOrders: number;
+                            };
+                            total: number;
+                            page: number;
+                            pageSize: number;
+                            items: {
+                                /** @description null = todavía no tiene cuenta */
+                                userId: string | null;
+                                contact: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    audience: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                    /** @description Null si vino de un cuestionario sin nombre */
+                                    name: string | null;
+                                    phone: string | null;
+                                    email: string | null;
+                                    city: string | null;
+                                    source: string | null;
+                                    answers: {
+                                        /** @enum {string} */
+                                        wouldUse: "YES" | "MAYBE" | "NO";
+                                        /** @enum {string} */
+                                        orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
+                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                                    } | {
+                                        businessName: string;
+                                        /** @enum {string} */
+                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                        /** @enum {string} */
+                                        delivery: "OWN" | "HIRED" | "NONE";
+                                        /** @enum {string} */
+                                        weeklyOrders: "NONE" | "UP_TO_20" | "UP_TO_50" | "OVER_50";
+                                    } | {
+                                        /** @enum {string} */
+                                        vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
+                                        availability: ("LUNCH" | "DINNER" | "WEEKEND")[];
+                                    };
+                                    /** @description Lo que contestó en el cuestionario */
+                                    survey: {
+                                        [key: string]: string | string[] | number;
+                                    } | null;
+                                    promoOptIn: boolean;
+                                    createdAt: string;
+                                } | null;
+                                name: string;
+                                /** @description E.164. null = no es un celular válido */
+                                phone: string | null;
+                                /** @description Como lo escribió */
+                                contactPhone: string;
+                                email: string | null;
+                                /** @enum {string} */
+                                segment: "WEB" | "NO_ORDERS" | "ONE" | "FEW" | "MANY";
+                                orders: number;
+                                lastOrderAt: string | null;
+                                active: boolean;
+                                since: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customer/favorites": {
         parameters: {
             query?: never;
@@ -16963,6 +17167,13 @@ export interface paths {
                             /** Format: uuid */
                             userId: string;
                             lastSeenAt: string | null;
+                            activity: {
+                                /** @description Entregas hechas */
+                                deliveries: number;
+                                /** @description Entregas de los últimos 30 días */
+                                deliveries30d: number;
+                                lastDeliveryAt: string | null;
+                            };
                             /** @description Cómo lo califican clientes y comercios (ADR 0044): todas, con los últimos comentarios */
                             rating: {
                                 summary: {
@@ -17850,18 +18061,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/subscriptions": {
+    "/v1/admin/merchant-directory": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /**
+         * Todos los comercios, con su cuota y su deuda, y los interesados de la web
+         * @description Primero los que esperan revisión, después los que deben (la mora más larga arriba). Los interesados van al final.
+         */
         get: {
             parameters: {
-                query?: {
-                    month?: string;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -17875,31 +18088,74 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            month: string;
-                            currentMonth: string;
-                            defaultAmountMinor: number;
-                            merchants: {
-                                amountMinor: number | null;
-                                paidMinor: number;
-                                outstandingMinor: number;
-                                /** @enum {string} */
-                                status: "NOT_ENROLLED" | "PENDING" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
-                                payments: {
+                            requireCardPayment: boolean;
+                            /** @description Lo que deben entre todos */
+                            receivableMinor: number;
+                            /** @description Cargos que todavía no entraron en una liquidación */
+                            unsettledMinor: number;
+                            items: {
+                                /** @description null = interesado que todavía no se registró */
+                                merchantId: string | null;
+                                /** @description Los datos que dejó en la web, si todavía no se registró */
+                                contact: {
                                     /** Format: uuid */
                                     id: string;
-                                    amountMinor: number;
-                                    reference: string | null;
+                                    /** @enum {string} */
+                                    audience: "CUSTOMER" | "MERCHANT" | "COURIER";
+                                    /** @description Null si vino de un cuestionario sin nombre */
+                                    name: string | null;
+                                    phone: string | null;
+                                    email: string | null;
+                                    city: string | null;
+                                    source: string | null;
+                                    answers: {
+                                        /** @enum {string} */
+                                        wouldUse: "YES" | "MAYBE" | "NO";
+                                        /** @enum {string} */
+                                        orderFrequency: "WEEKLY" | "MONTHLY" | "RARELY";
+                                        categories: ("FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER")[];
+                                    } | {
+                                        businessName: string;
+                                        /** @enum {string} */
+                                        category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
+                                        /** @enum {string} */
+                                        delivery: "OWN" | "HIRED" | "NONE";
+                                        /** @enum {string} */
+                                        weeklyOrders: "NONE" | "UP_TO_20" | "UP_TO_50" | "OVER_50";
+                                    } | {
+                                        /** @enum {string} */
+                                        vehicle: "WALK" | "BIKE" | "MOTO" | "CAR";
+                                        availability: ("LUNCH" | "DINNER" | "WEEKEND")[];
+                                    };
+                                    /** @description Lo que contestó en el cuestionario */
+                                    survey: {
+                                        [key: string]: string | string[] | number;
+                                    } | null;
+                                    promoOptIn: boolean;
                                     createdAt: string;
-                                }[];
-                                /** Format: uuid */
-                                id: string;
+                                } | null;
                                 name: string;
-                                /** Format: uuid */
-                                categoryId: string;
-                                categoryName: string;
-                                overdueMinor: number;
-                                enrolled: boolean;
-                                nextAmountMinor: number | null;
+                                category: string | null;
+                                /** @description En formato internacional; null si no es un celular válido */
+                                phone: string | null;
+                                contactPhone: string;
+                                /** @enum {string} */
+                                situation: "INTERESTED" | "DRAFT" | "PENDING_REVIEW" | "LISTED" | "DEBT_PAUSED" | "NO_CARD" | "SUSPENDED" | "REJECTED";
+                                /** @description Aprobado, sin Mercado Pago ni excepción */
+                                missingCard: boolean;
+                                /** @description Cuota de este mes; null = sin acuerdo */
+                                fee: {
+                                    /** @enum {string} */
+                                    status: "NOT_ENROLLED" | "PENDING" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                                    amountMinor: number;
+                                } | null;
+                                /** @description Pedidos completados de los últimos 30 días */
+                                orders30d: number;
+                                debtMinor: number;
+                                /** @description Días de mora; 0 = al día */
+                                lateDays: number;
+                                /** @description Cuándo se envió a revisión, se creó o se anotó */
+                                since: string;
                             }[];
                         };
                     };
@@ -18011,7 +18267,138 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Acuerdo y cuotas de un comercio, mes por mes */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            defaultAmountMinor: number;
+                            enrolled: boolean;
+                            nextAmountMinor: number | null;
+                            months: {
+                                amountMinor: number | null;
+                                paidMinor: number;
+                                outstandingMinor: number;
+                                /** @enum {string} */
+                                status: "NOT_ENROLLED" | "PENDING" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                                payments: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    amountMinor: number;
+                                    reference: string | null;
+                                    createdAt: string;
+                                }[];
+                                month: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         put: {
             parameters: {
                 query?: never;
@@ -18845,153 +19232,6 @@ export interface paths {
                 };
             };
         };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/settlements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Liquidaciones de todos los comercios (vencidas primero) */
-        get: {
-            parameters: {
-                query?: {
-                    status?: "PENDING" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            merchant: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                            };
-                            periodStart: string;
-                            /** @description Corte: entran los asientos anteriores a este instante */
-                            periodEnd: string;
-                            totalMinor: number;
-                            paidMinor: number;
-                            outstandingMinor: number;
-                            entryCount: number;
-                            dueAt: string;
-                            /** @enum {string} */
-                            status: "PENDING" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
-                            createdAt: string;
-                        }[];
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -29073,19 +29313,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/surveys": {
+    "/v1/admin/interest/results": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Resultados de un cuestionario */
+        /**
+         * Resultados de los formularios y cuestionarios
+         * @description Junta el formulario corto y el cuestionario. Cada persona que dejó su contacto cuenta una vez.
+         */
         get: {
             parameters: {
-                query: {
-                    audience: "CUSTOMER" | "MERCHANT";
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -29099,37 +29340,72 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            total: number;
-                            questions: {
-                                key: string;
-                                answered: number;
-                                counts: {
-                                    option: string;
-                                    count: number;
+                            CUSTOMER: {
+                                /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
+                                total: number;
+                                questions: {
+                                    key: string;
+                                    answered: number;
+                                    counts: {
+                                        option: string;
+                                        count: number;
+                                    }[];
                                 }[];
-                            }[];
-                            /** @description Comercios que dijeron que se les caen pedidos */
-                            merchantsLosing: number;
-                            /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
-                            lostPerMonthMinor: number | null;
-                            /** @description Los comercios, y los clientes que dejaron su nombre. El último primero */
-                            responses: {
-                                /** Format: uuid */
-                                id: string;
-                                phone: string | null;
-                                email: string | null;
-                                answers: {
-                                    [key: string]: string | string[] | number;
-                                };
-                                createdAt: string;
-                            }[];
-                            comments: {
-                                /** @enum {string} */
-                                question: "fairPrice" | "dependsOn" | "doubts";
-                                text: string;
-                                businessName: string | null;
-                                createdAt: string;
-                            }[];
+                                /** @description Comercios que dijeron que se les caen pedidos */
+                                merchantsLosing: number;
+                                /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
+                                lostPerMonthMinor: number | null;
+                                /** @description Sin decir quién los escribió */
+                                comments: {
+                                    /** @enum {string} */
+                                    question: "fairPrice" | "dependsOn" | "doubts";
+                                    texts: string[];
+                                }[];
+                            };
+                            MERCHANT: {
+                                /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
+                                total: number;
+                                questions: {
+                                    key: string;
+                                    answered: number;
+                                    counts: {
+                                        option: string;
+                                        count: number;
+                                    }[];
+                                }[];
+                                /** @description Comercios que dijeron que se les caen pedidos */
+                                merchantsLosing: number;
+                                /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
+                                lostPerMonthMinor: number | null;
+                                /** @description Sin decir quién los escribió */
+                                comments: {
+                                    /** @enum {string} */
+                                    question: "fairPrice" | "dependsOn" | "doubts";
+                                    texts: string[];
+                                }[];
+                            };
+                            COURIER: {
+                                /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
+                                total: number;
+                                questions: {
+                                    key: string;
+                                    answered: number;
+                                    counts: {
+                                        option: string;
+                                        count: number;
+                                    }[];
+                                }[];
+                                /** @description Comercios que dijeron que se les caen pedidos */
+                                merchantsLosing: number;
+                                /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
+                                lostPerMonthMinor: number | null;
+                                /** @description Sin decir quién los escribió */
+                                comments: {
+                                    /** @enum {string} */
+                                    question: "fairPrice" | "dependsOn" | "doubts";
+                                    texts: string[];
+                                }[];
+                            };
                         };
                     };
                 };
@@ -29240,12 +29516,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resumen y lista de los formularios de la web */
+        /** Contactos que dejó la web */
         get: {
             parameters: {
                 query?: {
                     audience?: "CUSTOMER" | "MERCHANT" | "COURIER";
-                    stage?: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
+                    /** @description Nombre, comercio, celular o email */
+                    q?: string;
                     page?: number;
                 };
                 header?: never;
@@ -29261,70 +29538,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            totals: {
-                                CUSTOMER: number;
-                                MERCHANT: number;
-                                COURIER: number;
-                            };
-                            weeks: {
-                                /** @description Lunes de la semana */
-                                week: string;
-                                CUSTOMER: number;
-                                MERCHANT: number;
-                                COURIER: number;
-                            }[];
-                            /** @description Solo clientes */
-                            wouldUse: {
-                                YES: number;
-                                MAYBE: number;
-                                NO: number;
-                            };
-                            /** @description Qué pedirían los clientes */
-                            categories: {
-                                /** @enum {string} */
-                                category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
-                                count: number;
-                            }[];
-                            /** @description Rubros de los comercios anotados */
-                            merchantCategories: {
-                                /** @enum {string} */
-                                category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
-                                count: number;
-                            }[];
-                            cities: {
-                                city: string;
-                                count: number;
-                            }[];
-                            stages: {
-                                CUSTOMER: {
-                                    NEW: number;
-                                    CONTACTED: number;
-                                    MEETING: number;
-                                    JOINED: number;
-                                    DISCARDED: number;
-                                };
-                                MERCHANT: {
-                                    NEW: number;
-                                    CONTACTED: number;
-                                    MEETING: number;
-                                    JOINED: number;
-                                    DISCARDED: number;
-                                };
-                                COURIER: {
-                                    NEW: number;
-                                    CONTACTED: number;
-                                    MEETING: number;
-                                    JOINED: number;
-                                    DISCARDED: number;
-                                };
-                            };
-                            sources: {
-                                source: string | null;
-                                count: number;
-                                /** @description Cuántos terminaron sumados */
-                                joined: number;
-                            }[];
-                            /** @description Registros del filtro */
+                            /** @description Contactos del filtro */
                             total: number;
                             page: number;
                             pageSize: number;
@@ -29339,8 +29553,6 @@ export interface paths {
                                 email: string | null;
                                 city: string | null;
                                 source: string | null;
-                                /** @enum {string} */
-                                stage: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
                                 answers: {
                                     /** @enum {string} */
                                     wouldUse: "YES" | "MAYBE" | "NO";
@@ -29468,249 +29680,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/interest/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Eliminar los datos de una persona */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Cambiar la etapa de una persona */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        stage: "NEW" | "CONTACTED" | "MEETING" | "JOINED" | "DISCARDED";
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-                /** @description Error con forma estable (ADR 0005) */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: {
-                                code: string;
-                                message: string;
-                                details?: unknown;
-                            };
-                        };
-                    };
-                };
-            };
-        };
         trace?: never;
     };
     "/v1/admin/sponsor-links": {
@@ -30154,9 +30123,16 @@ export interface paths {
                                     };
                                     goals: {
                                         /** @enum {string} */
-                                        metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                        metric: "CUSTOMERS_SURVEYED" | "CUSTOMER_CONTACTS" | "MERCHANTS_INTERESTED" | "MERCHANTS_JOINED" | "MERCHANTS_READY" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PROBLEM_RATE" | "PAYING_MERCHANTS";
                                         goal: number;
                                         alert: number;
+                                    }[];
+                                    decisions?: {
+                                        /** @enum {string} */
+                                        decision: "ADVANCE" | "EXTEND" | "STOP";
+                                        /** Format: date */
+                                        decidedOn: string;
+                                        reason: string;
                                     }[];
                                 }[];
                                 decisionAfterStage: number;
@@ -30322,9 +30298,16 @@ export interface paths {
                             };
                             goals: {
                                 /** @enum {string} */
-                                metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                metric: "CUSTOMERS_SURVEYED" | "CUSTOMER_CONTACTS" | "MERCHANTS_INTERESTED" | "MERCHANTS_JOINED" | "MERCHANTS_READY" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PROBLEM_RATE" | "PAYING_MERCHANTS";
                                 goal: number;
                                 alert: number;
+                            }[];
+                            decisions?: {
+                                /** @enum {string} */
+                                decision: "ADVANCE" | "EXTEND" | "STOP";
+                                /** Format: date */
+                                decidedOn: string;
+                                reason: string;
                             }[];
                         }[];
                         decisionAfterStage: number;
@@ -30450,6 +30433,378 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/launch-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metas, gastos e ingresos de cada etapa */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plan: {
+                                /** @description Lo que no se le pide al inversor */
+                                ownCategories: ("CONTENT" | "ADS" | "PROMOS" | "PRINT" | "INFRA" | "TAX")[];
+                                /** @description Pesos por dólar, en centavos */
+                                usdRateMinor: number;
+                                /** @description Lo que se pide, con la reserva */
+                                totalMinor: number;
+                                /** @description Lo que se pide, sin la reserva */
+                                investedMinor: number;
+                                ownMinor: number;
+                                /** @description Lo que se gasta antes de decidir si se sigue */
+                                untilDecisionMinor: number;
+                                decisionAfterStage: number;
+                                /** @description Posición de la etapa actual, desde 0 */
+                                currentStage: number;
+                                reserveMinor: number;
+                                stages: {
+                                    name: string;
+                                    weeks: number;
+                                    startsOn: string | null;
+                                    endsOn: string | null;
+                                    work: string;
+                                    expected: string;
+                                    requestedWhen: string;
+                                    decision: string;
+                                    chargesServiceFee: boolean;
+                                    chargesSubscription: boolean;
+                                    amounts: {
+                                        CONTENT: number;
+                                        ADS: number;
+                                        PROMOS: number;
+                                        PRINT: number;
+                                        INFRA: number;
+                                        TAX: number;
+                                    };
+                                    budgetMinor: number;
+                                    ownMinor: number;
+                                    cumulativeMinor: number;
+                                    /** @enum {string} */
+                                    state: "PLANNED" | "RUNNING" | "DONE";
+                                    /** @description De la más vieja a la más nueva */
+                                    decisions: {
+                                        /** @enum {string} */
+                                        decision: "ADVANCE" | "EXTEND" | "STOP";
+                                        /** Format: date */
+                                        decidedOn: string;
+                                        reason: string;
+                                    }[];
+                                    /** @description Es la etapa actual, terminó y nadie decidió qué sigue */
+                                    needsDecision: boolean;
+                                    /** @description Pedidos completados durante la etapa */
+                                    sales: {
+                                        orders: number;
+                                        buyers: number;
+                                        newBuyers: number;
+                                        weeks: {
+                                            /** @description Lunes de la semana */
+                                            week: string;
+                                            total: number;
+                                        }[];
+                                    };
+                                    spentMinor: number;
+                                    ownSpentMinor: number;
+                                    incomeMinor: number;
+                                    goals: {
+                                        /** @enum {string} */
+                                        metric: "CUSTOMERS_SURVEYED" | "CUSTOMER_CONTACTS" | "MERCHANTS_INTERESTED" | "MERCHANTS_JOINED" | "MERCHANTS_READY" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PROBLEM_RATE" | "PAYING_MERCHANTS";
+                                        goal: number;
+                                        alert: number;
+                                        value: number | null;
+                                        /** @enum {string} */
+                                        status: "NO_DATA" | "MET" | "CLOSE" | "ALERT";
+                                    }[];
+                                }[];
+                                scenarios: {
+                                    name: string;
+                                    incomeMinor: number;
+                                    monthlyMinor: number;
+                                    recoveryMonths: number | null;
+                                    recoveryAllMonths: number | null;
+                                }[];
+                                charges: {
+                                    what: string;
+                                    detail: string;
+                                }[];
+                                pending: {
+                                    title: string;
+                                    detail: string;
+                                }[];
+                                assumptions: string[];
+                            } | null;
+                            /** @description Encuestados por semana */
+                            weeks: {
+                                /** @description Lunes de la semana */
+                                week: string;
+                                total: number;
+                            }[];
+                            /** @description Qué les falta a los comercios aprobados para vender */
+                            merchants: {
+                                approved: number;
+                                ready: number;
+                                withoutMenu: number;
+                                withoutHours: number;
+                                /** @description No aparecen en la app: deben o les falta Mercado Pago */
+                                hidden: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/launch-plan/stages/{index}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Avanzar, extender o frenar la etapa actual
+         * @description Acomoda las fechas del plan. Solo se decide sobre la etapa actual, una vez que empezó.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    index: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "ADVANCE" | "EXTEND" | "STOP";
+                        reason: string;
+                        /** @description Avanzar: cuándo empieza la etapa siguiente. Extender: hasta cuándo sigue esta */
+                        date: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -30769,6 +31124,8 @@ export interface paths {
                                 /** @description Lo que se gasta antes de decidir si se sigue */
                                 untilDecisionMinor: number;
                                 decisionAfterStage: number;
+                                /** @description Posición de la etapa actual, desde 0 */
+                                currentStage: number;
                                 reserveMinor: number;
                                 stages: {
                                     name: string;
@@ -30794,12 +31151,33 @@ export interface paths {
                                     cumulativeMinor: number;
                                     /** @enum {string} */
                                     state: "PLANNED" | "RUNNING" | "DONE";
+                                    /** @description De la más vieja a la más nueva */
+                                    decisions: {
+                                        /** @enum {string} */
+                                        decision: "ADVANCE" | "EXTEND" | "STOP";
+                                        /** Format: date */
+                                        decidedOn: string;
+                                        reason: string;
+                                    }[];
+                                    /** @description Es la etapa actual, terminó y nadie decidió qué sigue */
+                                    needsDecision: boolean;
+                                    /** @description Pedidos completados durante la etapa */
+                                    sales: {
+                                        orders: number;
+                                        buyers: number;
+                                        newBuyers: number;
+                                        weeks: {
+                                            /** @description Lunes de la semana */
+                                            week: string;
+                                            total: number;
+                                        }[];
+                                    };
                                     spentMinor: number;
                                     ownSpentMinor: number;
                                     incomeMinor: number;
                                     goals: {
                                         /** @enum {string} */
-                                        metric: "MERCHANTS_JOINED" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PAYING_MERCHANTS";
+                                        metric: "CUSTOMERS_SURVEYED" | "CUSTOMER_CONTACTS" | "MERCHANTS_INTERESTED" | "MERCHANTS_JOINED" | "MERCHANTS_READY" | "COURIERS_JOINED" | "ORDERS_PER_DAY" | "ACTIVE_MERCHANTS" | "REPEAT_RATE" | "COST_PER_BUYER" | "PROBLEM_RATE" | "PAYING_MERCHANTS";
                                         goal: number;
                                         alert: number;
                                         value: number | null;
@@ -30825,45 +31203,15 @@ export interface paths {
                                 assumptions: string[];
                             } | null;
                             declared: {
-                                totals: {
-                                    CUSTOMER: number;
-                                    MERCHANT: number;
-                                    COURIER: number;
-                                };
                                 weeks: {
                                     /** @description Lunes de la semana */
                                     week: string;
-                                    CUSTOMER: number;
-                                    MERCHANT: number;
-                                    COURIER: number;
+                                    total: number;
                                 }[];
-                                /** @description Solo clientes */
-                                wouldUse: {
-                                    YES: number;
-                                    MAYBE: number;
-                                    NO: number;
-                                };
-                                /** @description Qué pedirían los clientes */
-                                categories: {
-                                    /** @enum {string} */
-                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
-                                    count: number;
-                                }[];
-                                /** @description Rubros de los comercios anotados */
-                                merchantCategories: {
-                                    /** @enum {string} */
-                                    category: "FOOD" | "ICE_CREAM" | "BAKERY" | "KIOSK" | "GROCERY" | "PHARMACY" | "OTHER";
-                                    count: number;
-                                }[];
-                                cities: {
-                                    city: string;
-                                    count: number;
-                                }[];
-                                /** @description Respuestas de localidades con menos de 5 */
-                                otherCities: number;
-                                /** @description Null con menos de 5 respuestas */
-                                surveys: {
+                                results: {
+                                    /** @description Sin preguntas con menos de 5 respuestas */
                                     CUSTOMER: {
+                                        /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
                                         total: number;
                                         questions: {
                                             key: string;
@@ -30877,37 +31225,47 @@ export interface paths {
                                         merchantsLosing: number;
                                         /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
                                         lostPerMonthMinor: number | null;
-                                    } | null;
-                                    MERCHANT: {
-                                        total: number;
-                                        questions: {
-                                            key: string;
-                                            answered: number;
-                                            counts: {
-                                                option: string;
-                                                count: number;
-                                            }[];
-                                        }[];
-                                        /** @description Comercios que dijeron que se les caen pedidos */
-                                        merchantsLosing: number;
-                                        /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
-                                        lostPerMonthMinor: number | null;
-                                    } | null;
-                                };
-                                progress: {
-                                    MERCHANT: {
-                                        signups: number;
-                                        contacted: number;
-                                        meeting: number;
-                                        joined: number;
                                     };
+                                    /** @description Sin preguntas con menos de 5 respuestas */
+                                    MERCHANT: {
+                                        /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
+                                        total: number;
+                                        questions: {
+                                            key: string;
+                                            answered: number;
+                                            counts: {
+                                                option: string;
+                                                count: number;
+                                            }[];
+                                        }[];
+                                        /** @description Comercios que dijeron que se les caen pedidos */
+                                        merchantsLosing: number;
+                                        /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
+                                        lostPerMonthMinor: number | null;
+                                    };
+                                    /** @description Sin preguntas con menos de 5 respuestas */
                                     COURIER: {
-                                        signups: number;
-                                        contacted: number;
-                                        meeting: number;
-                                        joined: number;
+                                        /** @description Personas que contestaron. Quien no dejó su contacto puede estar repetido */
+                                        total: number;
+                                        questions: {
+                                            key: string;
+                                            answered: number;
+                                            counts: {
+                                                option: string;
+                                                count: number;
+                                            }[];
+                                        }[];
+                                        /** @description Comercios que dijeron que se les caen pedidos */
+                                        merchantsLosing: number;
+                                        /** @description Lo que deja de vender por mes el comercio del medio, según sus números */
+                                        lostPerMonthMinor: number | null;
                                     };
                                 };
+                            };
+                            /** @description Los que ya pueden trabajar con Voyya */
+                            approved: {
+                                merchants: number;
+                                couriers: number;
                             };
                             /** @description Pedidos reales, si el link los incluye */
                             actual: {
@@ -31019,6 +31377,132 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/interest/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Eliminar los datos de una persona */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;

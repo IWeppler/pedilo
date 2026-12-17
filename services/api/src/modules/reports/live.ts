@@ -1,5 +1,5 @@
 import { isOrderFinal, OrderStatus, PaymentStatus } from "@pedilo/domain";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
 import { merchants } from "../merchants/schema";
@@ -74,14 +74,14 @@ const BLOCKED_PAYMENT_STATUSES: PaymentStatus[] = [PaymentStatus.REFUND_BLOCKED,
 const lastRefundFailed = sql`(select ${refunds.status} from ${refunds} where ${refunds.paymentId} = ${payments.id} order by ${refunds.createdAt} desc limit 1) = 'FAILED'`;
 
 export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<AdminLiveBoard> {
-  const finals = Object.values(OrderStatus).filter(isOrderFinal);
+  const inCourse = Object.values(OrderStatus).filter((s) => !isOrderFinal(s) && s !== OrderStatus.DRAFT && s !== OrderStatus.QUOTED);
   const merchantRef = { id: merchants.id, name: merchants.displayName, phone: merchants.contactPhone };
 
   const [active, waitingRows, blocked, webhooks] = await Promise.all([
     db
       .select({ status: orders.status, count: count() })
       .from(orders)
-      .where(notInArray(orders.status, [...finals, OrderStatus.DRAFT, OrderStatus.QUOTED]))
+      .where(inArray(orders.status, inCourse))
       .groupBy(orders.status),
     db
       .select({
@@ -113,7 +113,13 @@ export async function adminLiveBoard(db: DbOrTx, now = new Date()): Promise<Admi
       .from(payments)
       .innerJoin(orders, eq(orders.id, payments.orderId))
       .innerJoin(merchants, eq(merchants.id, payments.merchantId))
-      .where(or(inArray(payments.status, BLOCKED_PAYMENT_STATUSES), lastRefundFailed))
+      .where(
+        or(
+          inArray(payments.status, BLOCKED_PAYMENT_STATUSES),
+          // Primero los que tuvieron alguna devolución fallida: solo a esos se les busca cuál fue la última.
+          and(inArray(payments.id, db.select({ id: refunds.paymentId }).from(refunds).where(eq(refunds.status, "FAILED"))), lastRefundFailed),
+        ),
+      )
       .orderBy(desc(payments.updatedAt))
       .limit(MAX_ROWS),
     db

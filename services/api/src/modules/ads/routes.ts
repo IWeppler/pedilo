@@ -351,6 +351,7 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
   app.get(
     "/public/cities/:citySlug/banners",
     {
+      config: { cacheSeconds: 30 },
       schema: {
         tags: ["ads"],
         summary: "Banners vigentes de la ciudad",

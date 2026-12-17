@@ -20,7 +20,7 @@ import {
   subscriptionPayments,
   subscriptionTerms,
 } from "./schema";
-import { amountForMonth, nextMonth, subscriptionMonth } from "./subscriptions";
+import { amountForMonth, byMerchant, nextMonth, subscriptionMonth } from "./subscriptions";
 
 /**
  * Lo que el comercio le debe a Voyya, el link de pago y la mora (ADR 0068).
@@ -47,30 +47,36 @@ type DebtItem =
   | { kind: "SUBSCRIPTION"; month: string; settlementId: null; startsAt: Date; outstandingMinor: number }
   | { kind: "SETTLEMENT"; month: null; settlementId: string; startsAt: Date; outstandingMinor: number };
 
-/** Lo pendiente, lo más viejo primero. Bajo el lock del comercio si se va a imputar un pago. */
-async function debtItems(db: DbOrTx, merchantId: string, now: Date): Promise<DebtItem[]> {
+/** Lo pendiente de un comercio. Bajo su lock si se va a imputar un pago. */
+const debtItems = async (db: DbOrTx, merchantId: string, now: Date) => (await debtItemsOf(db, [merchantId], now)).get(merchantId)!;
+
+/** Lo pendiente de cada comercio, lo más viejo primero. */
+async function debtItemsOf(db: DbOrTx, merchantIds: string[], now: Date): Promise<Map<string, DebtItem[]>> {
+  if (merchantIds.length === 0) return new Map();
   const currentMonth = subscriptionMonth(now);
   const [terms, monthPaid, own, settlementPaid] = await Promise.all([
-    db.select().from(subscriptionTerms).where(eq(subscriptionTerms.merchantId, merchantId)).orderBy(asc(subscriptionTerms.fromMonth)),
+    db.select().from(subscriptionTerms).where(inArray(subscriptionTerms.merchantId, merchantIds)).orderBy(asc(subscriptionTerms.fromMonth)),
     db
-      .select({ month: subscriptionPayments.month, n: sum(subscriptionPayments.amountMinor).mapWith(Number) })
+      .select({ merchantId: subscriptionPayments.merchantId, month: subscriptionPayments.month, n: sum(subscriptionPayments.amountMinor).mapWith(Number) })
       .from(subscriptionPayments)
-      .where(eq(subscriptionPayments.merchantId, merchantId))
-      .groupBy(subscriptionPayments.month),
-    db.select().from(settlements).where(eq(settlements.merchantId, merchantId)),
+      .where(inArray(subscriptionPayments.merchantId, merchantIds))
+      .groupBy(subscriptionPayments.merchantId, subscriptionPayments.month),
+    db.select().from(settlements).where(inArray(settlements.merchantId, merchantIds)),
     db
       .select({ id: settlementPayments.settlementId, n: sum(settlementPayments.amountMinor).mapWith(Number) })
       .from(settlementPayments)
       .innerJoin(settlements, eq(settlements.id, settlementPayments.settlementId))
-      .where(eq(settlements.merchantId, merchantId))
+      .where(inArray(settlements.merchantId, merchantIds))
       .groupBy(settlementPayments.settlementId),
   ]);
-  const items: DebtItem[] = [];
-  if (terms.length > 0) {
-    const paid = new Map(monthPaid.map((p) => [p.month, p.n]));
-    const enrolledAt = new Date(Math.min(...terms.map((t) => t.createdAt.getTime())));
-    for (let month = terms[0]!.fromMonth; month <= currentMonth; month = nextMonth(month)) {
-      const outstandingMinor = (amountForMonth(terms, month) ?? 0) - (paid.get(month) ?? 0);
+  const result = new Map<string, DebtItem[]>(merchantIds.map((id) => [id, []]));
+  const termsOf = byMerchant(terms);
+  const paid = new Map(monthPaid.map((p) => [`${p.merchantId} ${p.month}`, p.n]));
+  for (const [merchantId, own] of termsOf) {
+    const items = result.get(merchantId)!;
+    const enrolledAt = new Date(Math.min(...own.map((t) => t.createdAt.getTime())));
+    for (let month = own[0]!.fromMonth; month <= currentMonth; month = nextMonth(month)) {
+      const outstandingMinor = (amountForMonth(own, month) ?? 0) - (paid.get(`${merchantId} ${month}`) ?? 0);
       if (outstandingMinor <= 0) continue;
       const start = monthStart(month);
       items.push({ kind: "SUBSCRIPTION", month, settlementId: null, startsAt: start < enrolledAt ? enrolledAt : start, outstandingMinor });
@@ -79,9 +85,18 @@ async function debtItems(db: DbOrTx, merchantId: string, now: Date): Promise<Deb
   const paidBySettlement = new Map(settlementPaid.map((p) => [p.id, p.n]));
   for (const s of own) {
     const outstandingMinor = s.totalMinor - (paidBySettlement.get(s.id) ?? 0);
-    if (outstandingMinor > 0) items.push({ kind: "SETTLEMENT", month: null, settlementId: s.id, startsAt: s.dueAt, outstandingMinor });
+    if (outstandingMinor > 0) result.get(s.merchantId)!.push({ kind: "SETTLEMENT", month: null, settlementId: s.id, startsAt: s.dueAt, outstandingMinor });
   }
-  return items.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  for (const items of result.values()) items.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  return result;
+}
+
+const totalOf = (items: DebtItem[]) => items.reduce((n, i) => n + i.outstandingMinor, 0);
+
+/** Cuánto debe cada comercio y desde hace cuántos días. */
+export async function merchantDebts(db: Db, merchantIds: string[], now = new Date()) {
+  const items = await debtItemsOf(db, merchantIds, now);
+  return new Map([...items].map(([id, own]) => [id, { totalMinor: totalOf(own), ...latenessOf(own, now) }]));
 }
 
 const latenessOf = (items: DebtItem[], now: Date) => billingLateness(items[0]?.startsAt ?? null, now);
@@ -112,7 +127,7 @@ async function debtDto(db: DbOrTx, merchantId: string, ctx: PaymentsContext | nu
   const items = await debtItems(db, merchantId, now);
   const lateness = latenessOf(items, now);
   return {
-    totalMinor: items.reduce((n, i) => n + i.outstandingMinor, 0),
+    totalMinor: totalOf(items),
     items: items.map((i) => ({ ...i, startsAt: i.startsAt.toISOString() })),
     stage: lateness.stage,
     day: lateness.day,
@@ -159,7 +174,7 @@ export async function createBillingCheckout(
   await getMerchantAccess(db, merchantId, userId);
   const token = ctx?.platformAccessToken;
   if (!ctx || !token) throw serviceUnavailable("Por ahora el pago se coordina con Voyya", { reason: "CHECKOUT_UNAVAILABLE" });
-  const amountMinor = (await debtItems(db, merchantId, now)).reduce((n, i) => n + i.outstandingMinor, 0);
+  const amountMinor = totalOf(await debtItems(db, merchantId, now));
   if (amountMinor <= 0) throw conflict("No tenés nada pendiente de pago", { reason: "NOTHING_DUE" });
 
   const [recent] = await db
@@ -320,7 +335,7 @@ async function reconcilePause(tx: DbOrTx, merchantId: string, now: Date): Promis
     after: { at: now.toISOString() },
   });
   if (shouldPause) {
-    const totalMinor = items.reduce((n, i) => n + i.outstandingMinor, 0);
+    const totalMinor = totalOf(items);
     await tx.insert(notificationOutbox).values({
       kind: "BILLING_PAUSED",
       audience: "MERCHANT",

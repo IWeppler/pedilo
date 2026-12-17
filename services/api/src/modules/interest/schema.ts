@@ -3,7 +3,6 @@ import type {
   ExpenseCategory,
   InterestAudience,
   InterestCategory,
-  InterestStage,
   LaunchPlan,
   MerchantDelivery,
   OrderFrequency,
@@ -57,7 +56,8 @@ export const interestSignups = pgTable(
     source: text("source"),
     /** Cuándo aceptó recibir novedades y promociones; null = solo se la contacta por lo que pidió. */
     promoOptInAt: timestamp("promo_opt_in_at", { withTimezone: true }),
-    stage: text("stage").$type<InterestStage>().notNull().default("NEW"),
+    /** Ya no se usa (ADR 0090). Se borra en otra migración, con la API nueva publicada. */
+    stage: text("stage").notNull().default("NEW"),
     ...timestamps,
   },
   (t) => [

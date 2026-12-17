@@ -24,6 +24,7 @@ import { installAnalyticsHealth } from "./lib/analytics-health";
 import { AppError, ErrorCode, tooManyRequests } from "./lib/errors";
 import multipart from "@fastify/multipart";
 
+import { publicCache } from "./lib/public-cache";
 import { configureMedia, createLocalStorage, createSupabaseStorage, MAX_UPLOAD_BYTES, media } from "./lib/media";
 import { billingRoutes } from "./modules/billing/routes";
 import { catalogRoutes } from "./modules/catalog/routes";
@@ -66,7 +67,7 @@ import type { TokenVerifier } from "./modules/identity/token-verifier";
 export interface AppDeps {
   /** `limits` ausente = sin límites anti-abuso (tests); `server.ts` siempre los pasa. */
   config: Pick<Config, "env" | "logLevel" | "corsOrigins" | "orderTokenSecret"> &
-    Partial<Pick<Config, "orders" | "push" | "trustProxyHops" | "limits" | "settlement" | "media">>;
+    Partial<Pick<Config, "orders" | "push" | "trustProxyHops" | "limits" | "settlement" | "media" | "shortCache">>;
   db: Db;
   tokenVerifier: TokenVerifier;
   /** Pagos con tarjeta (ADR 0021). Ausente = apagados. Los tests pasan un proveedor falso. */
@@ -155,7 +156,8 @@ export async function buildApp({ config, db, tokenVerifier, payments = null, acc
 
   setErrorHandling(app);
 
-  await app.register(authPlugin, { db, tokenVerifier });
+  await app.register(authPlugin, { db, tokenVerifier, remember: config.shortCache ?? false });
+  if (config.shortCache) await app.register(publicCache);
 
   app.get(
     "/health",

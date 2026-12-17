@@ -9,7 +9,7 @@ import { idParamsSchema, nameSchema, nonEmptyPatch } from "../../lib/schemas";
 import { listPublicCategories } from "../catalog/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { listCityDishes, listCityOrderableProducts, merchantIdsSellingCategory, merchantPriceLevels } from "../menu/service";
-import { popularCityProductCounts } from "../orders/service";
+import { POPULAR_PRODUCTS, popularCityProductCounts } from "../orders/service";
 import { publicOfferSchema } from "../promotions/routes";
 import { featuredMerchantIdsInCity } from "../ads/featured";
 import { headlineOffers, merchantsWithFreeDelivery } from "../promotions/service";
@@ -547,6 +547,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   app.get(
     "/public/cities/:citySlug/merchants",
     {
+      config: { cacheSeconds: 10 },
       schema: {
         tags: ["merchants"],
         summary: "Comercios aprobados con sucursal activa en la ciudad (abiertos primero)",
@@ -652,6 +653,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   app.get(
     "/public/cities/:citySlug/offers",
     {
+      config: { cacheSeconds: 10 },
       schema: {
         tags: ["merchants"],
         summary: "Ofertas vigentes de los comercios de la ciudad (banner del inicio)",
@@ -686,6 +688,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   app.get(
     "/public/cities/:citySlug/dishes",
     {
+      config: { cacheSeconds: 30 },
       schema: {
         tags: ["merchants"],
         summary: "Platos para probar: productos con foto de los comercios de la ciudad",
@@ -716,6 +719,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.get("/public/cities/:citySlug/popular-products", {
+    config: { cacheSeconds: 30 },
     schema: {
       tags: ["merchants"], summary: "Lo más pedido por ciudad: productos en pedidos completados en los últimos 14 días",
       description: "Hasta 6 productos con al menos 3 pedidos distintos entregados o retirados en sucursales de esta ciudad. Solo productos públicos disponibles de comercios de comida aprobados con sucursal activa local. Una compra de muchas unidades cuenta una vez. 404 para ciudades inexistentes o inactivas.",
@@ -729,13 +733,14 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     if (!all) throw notFound("Ciudad");
     // Solo comercios de comida (ADR 0073): un producto del súper no va al lado de una pizza.
     const merchants = all.filter((m) => m.food);
-    const [branchIds, candidates] = await Promise.all([
-      listBranchIdsInCity(db, request.params.citySlug, merchants.map((merchant) => merchant.id)),
-      listCityOrderableProducts(db, merchants),
-    ]);
-    const ranking = await popularCityProductCounts(db, branchIds, candidates.map((product) => product.productId));
+    const branchIds = await listBranchIdsInCity(db, request.params.citySlug, merchants.map((merchant) => merchant.id));
+    // Primero el ranking y después el catálogo: solo se leen los productos que se vendieron, no todos los de la ciudad.
+    const ranking = await popularCityProductCounts(db, branchIds);
+    const candidates = await listCityOrderableProducts(db, merchants, ranking.map((r) => r.productId));
     const byId = new Map(candidates.map((product) => [product.productId, product]));
-    return ranking.map(({ productId, orderCount }) => ({ ...byId.get(productId)!, orderCount }));
+    return ranking
+      .flatMap(({ productId, orderCount }) => (byId.has(productId) ? [{ ...byId.get(productId)!, orderCount }] : []))
+      .slice(0, POPULAR_PRODUCTS.limit);
   });
 
   // --- Administración ---

@@ -132,6 +132,7 @@ export const refunds = pgTable(
   },
   (t) => [
     uniqueIndex("refunds_idempotency_unique").on(t.idempotencyKey),
+    index("refunds_payment_idx").on(t.paymentId, t.createdAt),
     index("refunds_pending_idx").on(t.nextAttemptAt).where(sql`${t.status} = 'PENDING'`),
     check("refunds_status_check", sql`${t.status} IN ('PENDING', 'APPROVED', 'FAILED')`),
     check("refunds_amount_check", sql`${t.amountMinor} IS NULL OR ${t.amountMinor} > 0`),
@@ -151,7 +152,7 @@ export const mpWebhookEvents = pgTable(
     error: text("error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("mp_webhook_events_request_unique").on(t.requestId)],
+  (t) => [uniqueIndex("mp_webhook_events_request_unique").on(t.requestId), index("mp_webhook_events_created_idx").on(t.createdAt)],
 );
 
 export type MerchantMpAccountRow = typeof merchantMpAccounts.$inferSelect;

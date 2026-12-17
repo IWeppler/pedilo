@@ -23,7 +23,7 @@ import { enqueueClaimEmail } from "../notifications/email";
 import { enqueueNotification } from "../notifications/service";
 import { type RefundSettledEvent, requestRefund } from "../payments/service";
 import { getMerchantAccess, getMerchantNames } from "../merchants/service";
-import { countCompletedOrders, getOrderClaimSummary, getOrderClaimSummaryForCustomer, type OrderClaimSummary } from "../orders/service";
+import { countCompletedOrders, getOrderClaimSummary, getOrderClaimSummaryForCustomer, type OrderClaimSummary, orderTotals } from "../orders/service";
 import { type ClaimActor, claimEvents, type ClaimEventKind, claimEvidence, type ClaimRow, claims } from "./schema";
 
 /**
@@ -337,9 +337,7 @@ export async function listMerchantClaims(db: Db, merchantId: string, userId: str
   await getMerchantAccess(db, merchantId, userId);
   const rows = await db.select().from(claims).where(eq(claims.merchantId, merchantId)).orderBy(desc(claims.createdAt)).limit(100);
   const filtered = scope === "open" ? rows.filter((r) => isClaimOpen(r.status)) : rows;
-  const totals = new Map<string, number>();
-  for (const r of filtered) totals.set(r.orderId, (await getOrderClaimSummary(db, r.orderId)).totalMinor);
-  return loadClaims(db, filtered, totals);
+  return loadClaims(db, filtered, await orderTotals(db, filtered.map((r) => r.orderId)));
 }
 
 export async function getMerchantClaim(db: Db, merchantId: string, claimId: string, userId: string): Promise<ClaimDto> {
@@ -498,9 +496,7 @@ export async function listClaimsForAdmin(db: Db, status?: ClaimStatus): Promise<
       desc(claims.createdAt),
     )
     .limit(200);
-  const totals = new Map<string, number>();
-  for (const r of rows) totals.set(r.orderId, (await getOrderClaimSummary(db, r.orderId)).totalMinor);
-  return loadClaims(db, rows, totals);
+  return loadClaims(db, rows, await orderTotals(db, rows.map((r) => r.orderId)));
 }
 
 export async function getClaimForAdmin(db: Db, claimId: string): Promise<ClaimDto> {

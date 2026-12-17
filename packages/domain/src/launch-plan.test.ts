@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { goalStatus, type LaunchPlan, planTotals, scenarioResults } from "./launch-plan";
+import { currentStageIndex, decideStage, goalStatus, type LaunchPlan, planTotals, scenarioResults, type StageDecisionInput, withValidation } from "./launch-plan";
 
 const stage = (amounts: Partial<LaunchPlan["stages"][number]["amounts"]>, extra: Partial<LaunchPlan["stages"][number]> = {}) => ({
   name: "Etapa",
@@ -74,5 +74,83 @@ describe("plan de inversión", () => {
     expect(goalStatus("COST_PER_BUYER", 7000, 7500, 12000)).toBe("MET");
     expect(goalStatus("COST_PER_BUYER", 12001, 7500, 12000)).toBe("ALERT");
     expect(goalStatus("REPEAT_RATE", null, 0.25, 0.1)).toBe("NO_DATA");
+  });
+});
+
+describe("decidir una etapa", () => {
+  const dated: LaunchPlan = {
+    ...plan,
+    stages: [
+      stage({}, { name: "A", startsOn: "2026-11-01", endsOn: "2026-11-28", decisions: [{ decision: "ADVANCE", decidedOn: "2026-11-28", reason: "" }] }),
+      stage({}, { name: "B", startsOn: "2026-11-29", endsOn: "2026-12-26" }),
+      stage({}, { name: "C", startsOn: "2026-12-27", endsOn: "2027-01-23" }),
+    ],
+  };
+  const decide = (input: Partial<StageDecisionInput>, today: string, index = 1, from = dated) => {
+    const result = decideStage(from, index, { decision: "ADVANCE", reason: "Motivo", date: null, ...input }, today);
+    return "error" in result ? result.error : result.plan.stages.map((s) => [s.startsOn, s.endsOn, s.decisions?.map((d) => d.decision).join() ?? ""]);
+  };
+
+  it("avanzar cierra la etapa el día antes de que empiece la siguiente", () => {
+    expect(decide({ date: "2027-02-01" }, "2027-01-20", 2)).toBe("Esa no es la etapa actual.");
+    expect(decide({ date: "2026-12-21" }, "2026-12-20")).toEqual([
+      ["2026-11-01", "2026-11-28", "ADVANCE"],
+      ["2026-11-29", "2026-12-20", "ADVANCE"],
+      ["2026-12-21", "2027-01-23", ""],
+    ]);
+    expect(decide({ date: null }, "2026-12-20")).toMatch(/Elegí cuándo/);
+  });
+
+  it("extender corre las etapas que se pisan, y se puede volver a decidir", () => {
+    const stages = decide({ decision: "EXTEND", date: "2027-01-09" }, "2026-12-20");
+    expect(stages).toEqual([
+      ["2026-11-01", "2026-11-28", "ADVANCE"],
+      ["2026-11-29", "2027-01-09", "EXTEND"],
+      ["2027-01-10", "2027-02-06", ""],
+    ]);
+    expect(decide({ decision: "EXTEND", date: "2026-12-22" }, "2026-12-20")).toMatch(/Elegí una fecha/);
+    const extended = decideStage(dated, 1, { decision: "EXTEND", reason: "x", date: "2027-01-09" }, "2026-12-20");
+    expect("plan" in extended && decide({ date: "2027-01-12" }, "2027-01-11", 1, extended.plan)).toContainEqual(["2026-11-29", "2027-01-11", "EXTEND,ADVANCE"]);
+  });
+
+  it("frenar la termina hoy y no deja decidir de nuevo", () => {
+    const stopped = decideStage(dated, 1, { decision: "STOP", reason: "x", date: null }, "2026-12-20");
+    if ("error" in stopped) throw new Error(stopped.error);
+    expect(stopped.plan.stages[1]!.endsOn).toBe("2026-12-20");
+    expect(decide({ date: "2026-12-22" }, "2026-12-21", 1, stopped.plan)).toMatch(/Ya se decidió/);
+  });
+
+  it("sin empezar no se decide, y la fecha sola no pasa de etapa", () => {
+    expect(decide({ date: "2026-12-01" }, "2026-11-01", 0, plan)).toMatch(/no empezó/);
+    expect(currentStageIndex(plan.stages)).toBe(0);
+    expect(currentStageIndex(dated.stages)).toBe(1);
+    expect(currentStageIndex([dated.stages[0]!])).toBe(0);
+  });
+});
+
+describe("sumar la etapa de Validación", () => {
+  it("no cambia la plata, corre lo que se cuenta por etapa y mide comercios listos", () => {
+    const before: LaunchPlan = {
+      ...plan,
+      stages: [
+        { ...plan.stages[0]!, goals: [{ metric: "MERCHANTS_JOINED", goal: 8, alert: 5 }] },
+        { ...plan.stages[1]!, goals: [{ metric: "ORDERS_PER_DAY", goal: 8, alert: 4 }] },
+        { ...plan.stages[2]!, goals: [{ metric: "ORDERS_PER_DAY", goal: 18, alert: 10 }] },
+      ],
+      scenarios: [{ name: "Medio", ordersPerDay: [0, 1, 2], payingMerchants: 2 }],
+    };
+    const after = withValidation(before);
+    expect(planTotals(after)).toMatchObject({ totalMinor: 1600, untilDecisionMinor: 500, ownMinor: 1300 });
+    expect(scenarioResults(after)).toEqual(scenarioResults(before));
+    expect(after.stages.map((s) => s.goals.map((g) => g.metric))).toEqual([
+      ["CUSTOMERS_SURVEYED", "CUSTOMER_CONTACTS", "MERCHANTS_INTERESTED"],
+      ["MERCHANTS_READY"],
+      ["ORDERS_PER_DAY", "PROBLEM_RATE"],
+      ["ORDERS_PER_DAY"],
+    ]);
+  });
+
+  it("en los pedidos con problemas, menos es mejor", () => {
+    expect([0.05, 0.08, 0.2].map((v) => goalStatus("PROBLEM_RATE", v, 0.05, 0.1))).toEqual(["MET", "CLOSE", "ALERT"]);
   });
 });

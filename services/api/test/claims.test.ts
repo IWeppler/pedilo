@@ -7,7 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { and, eq } from "drizzle-orm";
 
-import { customerPushTokens, emailOutbox, notificationOutbox } from "../src/db/schema";
+import { claimEvidence, claims, customerPushTokens, emailOutbox, notificationOutbox, orders } from "../src/db/schema";
+import { purgeOldPrivatePhotos } from "../src/modules/claims/photo-retention";
 import { escalateOverdueClaims, openClaim } from "../src/modules/claims/service";
 import { type ExpoPushSender, processOutbox } from "../src/modules/notifications/service";
 import { bearer, createTestContext, type TestContext } from "./helpers";
@@ -218,6 +219,23 @@ describe("evidencia", () => {
     await upload();
     await upload();
     expect((await upload()).json().error.details.reason).toBe("TOO_MANY_PHOTOS");
+
+    // Se borran a los 60 días de cerrado el reclamo; abierto, nunca (ADR 0095).
+    const [claim] = await ctx.db.select().from(claims).where(eq(claims.orderId, o.orderId));
+    const left = async () => (await ctx.db.select().from(claimEvidence).where(eq(claimEvidence.claimId, claim!.id))).length;
+    const inDays = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
+    await ctx.db.update(orders).set({ transferReceiptPath: "merchants/x/receipt-a.webp", transferReceiptAt: new Date() }).where(eq(orders.id, o.orderId));
+    const receipt = async () => (await ctx.db.select({ path: orders.transferReceiptPath }).from(orders).where(eq(orders.id, o.orderId)))[0]!.path;
+    await purgeOldPrivatePhotos(ctx.db, inDays(400));
+    expect([await left(), await receipt()]).toEqual([3, "merchants/x/receipt-a.webp"]);
+    await ctx.db.update(claims).set({ status: "RESOLVED", resolvedAt: new Date() }).where(eq(claims.id, claim!.id));
+    await purgeOldPrivatePhotos(ctx.db, inDays(59));
+    expect([await left(), await receipt()]).toEqual([3, "merchants/x/receipt-a.webp"]);
+    const photoUrl = first.json().evidence[0];
+    expect((await ctx.app.inject({ method: "GET", url: photoUrl })).statusCode).toBe(200);
+    await purgeOldPrivatePhotos(ctx.db, inDays(61));
+    expect([await left(), await receipt()]).toEqual([0, null]);
+    expect((await ctx.app.inject({ method: "GET", url: photoUrl })).statusCode).toBe(404);
   });
 });
 

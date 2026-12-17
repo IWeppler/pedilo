@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { adminCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+import { AiTab } from "./ai-tab";
 import { CouriersTab } from "./couriers-tab";
 import { CustomersTab } from "./customers-tab";
 import { MetricsFilters } from "./filters";
@@ -15,7 +16,7 @@ import type { TabProps } from "./parts";
 import { SalesTab } from "./sales-tab";
 import { TrustTab } from "./trust-tab";
 
-const TABS = { sales: "Ventas", customers: "Clientes", operations: "Operación", couriers: "Repartidores", trust: "Confianza" } as const;
+const TABS = { sales: "Ventas", customers: "Clientes", operations: "Operación", couriers: "Repartidores", trust: "Confianza", ai: "Uso de IA" } as const;
 type Tab = keyof typeof TABS;
 const TAB_CONTENT: Record<Tab, (props: TabProps) => Promise<React.JSX.Element>> = {
   sales: SalesTab,
@@ -23,9 +24,11 @@ const TAB_CONTENT: Record<Tab, (props: TabProps) => Promise<React.JSX.Element>> 
   operations: OperationsTab,
   couriers: CouriersTab,
   trust: TrustTab,
+  ai: AiTab,
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 const AR_TZ = "America/Argentina/Buenos_Aires";
 
@@ -81,6 +84,7 @@ async function MetricsSection({ searchParams }: { searchParams: PageProps<"/metr
       </nav>
       <Content
         query={query}
+        month={pick("month", MONTH)}
         toolbar={(range) => <MetricsFilters tab={tab} from={range.from} to={range.to} today={today} cityId={query.cityId ?? null} cities={cities} />}
       />
     </div>

@@ -120,6 +120,10 @@ export async function salesReport(
   };
 }
 
+/** Solo los eventos de pedidos de este comercio: así no se agrupan los de todos para descartarlos después. */
+export const ofMerchant = (db: DbOrTx, merchantId: string | undefined) =>
+  merchantId ? inArray(orderEvents.orderId, db.select({ id: orders.id }).from(orders).where(eq(orders.merchantId, merchantId))) : undefined;
+
 /**
  * Pedidos completados y ventas por comercio y por origen, con la fecha local de cuando se
  * completaron. Una sola consulta para las tablas por comercio y la atribución de banners y ofertas.
@@ -135,7 +139,7 @@ export async function completedSales(
   const completed = db
     .select({ orderId: orderEvents.orderId, at: min(orderEvents.createdAt).as("completed_at") })
     .from(orderEvents)
-    .where(and(inArray(orderEvents.toStatus, COMPLETED), gte(orderEvents.createdAt, since), lt(orderEvents.createdAt, until)))
+    .where(and(inArray(orderEvents.toStatus, COMPLETED), gte(orderEvents.createdAt, since), lt(orderEvents.createdAt, until), ofMerchant(db, merchantId)))
     .groupBy(orderEvents.orderId)
     .as("completed");
 

@@ -1,9 +1,8 @@
-import { and, asc, eq, lte, or } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
-import { categories } from "../catalog/schema";
 import { merchants } from "../merchants/schema";
 import { getMerchantAccess } from "../merchants/service";
 import { subscriptionPayments, subscriptionTerms } from "./schema";
@@ -31,7 +30,7 @@ export function amountForMonth(terms: Terms[], month: string): number | null {
   return amount;
 }
 
-function byMerchant<T extends { merchantId: string }>(rows: T[]) {
+export function byMerchant<T extends { merchantId: string }>(rows: T[]) {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
     const group = groups.get(row.merchantId);
@@ -79,38 +78,36 @@ async function lockMerchant(db: DbOrTx, merchantId: string) {
   return merchant;
 }
 
-export async function listSubscriptions(db: Db, month: string, now = new Date()) {
-  const currentMonth = subscriptionMonth(now);
-  if (month > currentMonth) throw badRequest("Elegí el mes actual o uno anterior.");
-  const [shops, terms, payments] = await Promise.all([
-    db.select({ id: merchants.id, name: merchants.displayName, categoryId: categories.id, categoryName: categories.name })
-      .from(merchants).innerJoin(categories, eq(categories.id, merchants.categoryId))
-      .where(or(eq(merchants.status, "APPROVED"), eq(merchants.status, "SUSPENDED")))
-      .orderBy(asc(merchants.displayName)),
+/** La cuota de este mes de cada comercio adherido. */
+export async function currentFees(db: Db, now = new Date()) {
+  const month = subscriptionMonth(now);
+  const [terms, payments] = await Promise.all([
     db.select().from(subscriptionTerms).orderBy(asc(subscriptionTerms.fromMonth)),
-    db.select().from(subscriptionPayments).where(lte(subscriptionPayments.month, currentMonth)).orderBy(asc(subscriptionPayments.createdAt)),
+    db.select().from(subscriptionPayments).where(eq(subscriptionPayments.month, month)),
   ]);
-  const termsByMerchant = byMerchant(terms);
   const paymentsByMerchant = byMerchant(payments);
-  return {
-    month, currentMonth, defaultAmountMinor: DEFAULT_MONTHLY_MINOR,
-    merchants: shops.map((shop) => {
-      const terms = termsByMerchant.get(shop.id) ?? [];
-      const payments = paymentsByMerchant.get(shop.id) ?? [];
-      const first = terms[0]?.fromMonth ?? currentMonth;
-      const paidByMonth = new Map<string, number>();
-      for (const payment of payments) paidByMonth.set(payment.month, (paidByMonth.get(payment.month) ?? 0) + payment.amountMinor);
-      let overdueMinor = 0;
-      for (let period = first; period < currentMonth; period = nextMonth(period)) {
-        overdueMinor += Math.max(0, (amountForMonth(terms, period) ?? 0) - (paidByMonth.get(period) ?? 0));
-      }
-      return {
-        ...shop, ...monthSummary(terms, payments, month, currentMonth), overdueMinor,
-        enrolled: terms.length > 0,
-        nextAmountMinor: amountForMonth(terms, nextMonth(currentMonth)),
-      };
+  return new Map(
+    [...byMerchant(terms)].flatMap(([id, own]) => {
+      const { amountMinor, status } = monthSummary(own, paymentsByMerchant.get(id) ?? [], month, month);
+      return amountMinor === null ? [] : [[id, { amountMinor, status }] as const];
     }),
-  };
+  );
+}
+
+/** El acuerdo de un comercio y todos sus meses, el último primero. */
+export async function getSubscriptionForAdmin(db: Db, merchantId: string, now = new Date()) {
+  const currentMonth = subscriptionMonth(now);
+  const [[merchant], terms, payments] = await Promise.all([
+    db.select({ id: merchants.id }).from(merchants).where(eq(merchants.id, merchantId)),
+    merchantTerms(db, merchantId),
+    db.select().from(subscriptionPayments).where(eq(subscriptionPayments.merchantId, merchantId)).orderBy(asc(subscriptionPayments.createdAt)),
+  ]);
+  if (!merchant) throw notFound("Comercio");
+  const months = [];
+  for (let month = terms[0]?.fromMonth; month && month <= currentMonth; month = nextMonth(month)) {
+    months.unshift({ month, ...monthSummary(terms, payments, month, currentMonth) });
+  }
+  return { defaultAmountMinor: DEFAULT_MONTHLY_MINOR, enrolled: terms.length > 0, nextAmountMinor: amountForMonth(terms, nextMonth(currentMonth)), months };
 }
 
 export async function saveSubscription(db: Db, merchantId: string, amountMinor: number | null, actor: Actor, now = new Date()) {

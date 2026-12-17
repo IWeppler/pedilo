@@ -314,12 +314,15 @@ export async function listSettlementsOf(db: DbOrTx, merchantId: string, now = ne
   return toDtos(db, rows, now);
 }
 
-/** Todas las liquidaciones para el admin, filtrables por estado. Vencidas primero. */
-export async function listSettlementsForAdmin(db: Db, status: SettlementStatus | undefined, now = new Date()): Promise<SettlementDto[]> {
-  const rows = await db.select().from(settlements).orderBy(desc(settlements.periodEnd), asc(settlements.dueAt)).limit(500);
-  const dtos = await toDtos(db, rows, now);
-  const order: Record<SettlementStatus, number> = { OVERDUE: 0, PARTIALLY_PAID: 1, PENDING: 2, PAID: 3 };
-  return dtos.filter((d) => !status || d.status === status).sort((a, b) => order[a.status] - order[b.status]);
+/** Lo que los comercios deben y todavía no entró en ninguna liquidación. Los saldos a favor no restan. */
+export async function unsettledTotal(db: Db): Promise<number> {
+  const rows = await db
+    .select({ n: sum(commissionEntries.amountMinor).mapWith(Number) })
+    .from(commissionEntries)
+    .leftJoin(settlementAllocations, eq(settlementAllocations.entryId, commissionEntries.id))
+    .where(isNull(settlementAllocations.entryId))
+    .groupBy(commissionEntries.merchantId);
+  return rows.reduce((total, r) => total + Math.max(0, r.n), 0);
 }
 
 /** Totales de la cuenta del comercio: adeudado (asientos − pagos) y lo que todavía no se liquidó. */

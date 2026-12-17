@@ -114,7 +114,10 @@ export const deliveries = pgTable(
     uniqueIndex("deliveries_order_active_unique").on(t.orderId).where(sql`${t.orderId} IS NOT NULL AND ${t.status} <> 'CANCELLED'`),
     index("deliveries_offers_idx").on(t.cityId, t.offerExpiresAt).where(sql`${t.status} = 'OFFERED'`),
     index("deliveries_courier_idx").on(t.courierId, t.updatedAt),
+    index("deliveries_courier_status_idx").on(t.courierId, t.status),
     index("deliveries_merchant_idx").on(t.merchantId, t.createdAt),
+    index("deliveries_merchant_updated_idx").on(t.merchantId, t.updatedAt),
+    index("deliveries_delivered_idx").on(t.deliveredAt),
     check("deliveries_source_check", sql`${t.source} IN ('ORDER', 'MERCHANT_REQUEST')`),
     check("deliveries_order_check", sql`${t.source} <> 'ORDER' OR ${t.orderId} IS NOT NULL`),
     check(
@@ -168,6 +171,7 @@ export const deliveryEvents = pgTable(
   },
   (t) => [
     index("delivery_events_delivery_idx").on(t.deliveryId, t.createdAt),
+    index("delivery_events_status_idx").on(t.toStatus, t.createdAt),
     uniqueIndex("delivery_events_event_unique").on(t.eventId).where(sql`${t.eventId} IS NOT NULL`),
   ],
 );

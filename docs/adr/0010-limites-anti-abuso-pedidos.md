@@ -15,7 +15,7 @@ Los pedidos se hacen como invitado y sin pago (ADR 0007): cualquiera puede manda
 ## Decisión
 Dos capas, configurables por variables de entorno (0 desactiva cada una):
 
-1. **Por IP, en memoria:** `ORDER_RATE_LIMIT_PER_IP` pedidos cada 10 minutos (6 por defecto) en `POST /v1/public/orders`, y 120 por minuto en el seguimiento. Corre antes de validar el body. Responde `429 RATE_LIMITED` con `details.reason = IP_RATE_LIMIT`, `retryAfterSeconds` y el header `Retry-After`.
+1. **Por cuenta, en memoria** (antes por IP; cambió en el ADR 0095 porque con datos móviles muchos clientes comparten la misma): `ORDER_RATE_LIMIT_PER_CUSTOMER` pedidos cada 10 minutos (6 por defecto) en `POST /v1/public/orders`, y 120 por minuto en el seguimiento. Corre antes de validar el body. Responde `429 RATE_LIMITED` con `details.reason = IP_RATE_LIMIT`, `retryAfterSeconds` y el header `Retry-After`.
 2. **Por teléfono, en la base** (solo dígitos, así «3491 555-123» y «3491555123» cuentan igual):
    - `ORDER_MAX_ACTIVE_PER_PHONE` pedidos en curso a la vez en el mismo comercio (3) → `TOO_MANY_ACTIVE_ORDERS`.
    - `ORDER_MAX_DAILY_PER_PHONE` pedidos en 24 h en todos los comercios (12) → `DAILY_LIMIT`.

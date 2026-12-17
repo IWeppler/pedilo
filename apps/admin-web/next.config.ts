@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => [
     { source: "/media/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/media/:path*` },
   ],
+  // «Resultados» ahora es parte de Etapas (ADR 0093).
+  redirects: async () => [{ source: "/interest", destination: "/stages", permanent: false }],
   partialPrefetching: true,
   turbopack: {
     rules: {

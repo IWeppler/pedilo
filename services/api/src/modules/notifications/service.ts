@@ -2,6 +2,8 @@ import { formatARS, type MerchantAlertTopic, merchantAlertTopic, OrderStatus } f
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
+import { forEachConcurrent } from "../../lib/for-each-concurrent";
+import { groupBy } from "../../lib/group-by";
 import { publishLive } from "../../lib/live-events";
 import { getMerchantAccess } from "../merchants/service";
 import { orders } from "../orders/schema";
@@ -311,6 +313,8 @@ export async function enqueueTest(db: Db, merchantId: string, userId: string) {
 export const MAX_ATTEMPTS = 5;
 /** Mientras se envía, la fila queda "tomada" este tiempo (si el proceso muere, se reintenta después). */
 const LEASE_MS = 2 * 60 * 1000;
+/** Avisos que se mandan a la vez. */
+const SEND_CONCURRENCY = 10;
 const backoffMs = (attempts: number) => Math.min(30_000 * 2 ** (attempts - 1), 15 * 60 * 1000);
 
 /**
@@ -324,7 +328,7 @@ export async function processOutbox(
   db: Db,
   sender: PushSender | null,
   now = new Date(),
-  batchSize = 20,
+  batchSize = 50,
   expoSender: ExpoPushSender | null = null,
 ): Promise<number> {
   const claimed: NotificationOutboxRow[] = await db.transaction(async (tx) => {
@@ -344,21 +348,29 @@ export async function processOutbox(
     return rows;
   });
 
-  for (const row of claimed) {
+  const couriers = claimed.flatMap((r) => (r.audience === NotificationAudience.COURIER && r.courierId ? [r.courierId] : []));
+  const courierTokens = groupBy(
+    couriers.length ? await db.select().from(courierPushTokens).where(inArray(courierPushTokens.courierId, couriers)) : [],
+    (t) => t.courierId,
+  );
+  const reachedCouriers: string[] = [];
+
+  // De a varios a la vez: una oferta avisa a todos los repartidores y el último no puede esperar a que salgan los demás.
+  await forEachConcurrent(claimed, SEND_CONCURRENCY, async (row) => {
     const attempts = row.attempts + 1;
     const audience = row.audience;
     const viaExpo = audience === NotificationAudience.CUSTOMER || audience === NotificationAudience.COURIER;
     if (row.payload.expiresAt && new Date(row.payload.expiresAt) <= now) {
       await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: "Venció antes de mandarse" });
-      continue;
+      return;
     }
     if (row.kind === NotificationKind.ORDER_UNSEEN && !(await stillUnseen(db, row.orderId!))) {
       await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: "El comercio ya lo vio o el pedido avanzó" });
-      continue;
+      return;
     }
     if (viaExpo ? !expoSender : !sender) {
       await finish(db, row.id, { status: OutboxStatus.SKIPPED, lastError: viaExpo ? "Expo Push no configurado" : "Web Push no configurado (VAPID)" });
-      continue;
+      return;
     }
 
     // Destinos: navegadores del comercio, o celulares del cliente que sigue el pedido o del repartidor.
@@ -368,7 +380,7 @@ export async function processOutbox(
       audience === NotificationAudience.CUSTOMER
         ? expoTargets(await db.select().from(customerPushTokens).where(eq(customerPushTokens.orderId, row.orderId!)))
         : audience === NotificationAudience.COURIER
-          ? expoTargets(await db.select().from(courierPushTokens).where(eq(courierPushTokens.courierId, row.courierId!)))
+          ? expoTargets(courierTokens.get(row.courierId!) ?? [])
           : audience === NotificationAudience.ADMIN
             ? (await db.select().from(adminPushSubscriptions)).map((s) => ({ id: s.id, send: () => sender!.send(s, row.payload) }))
             : (await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.merchantId, row.merchantId!)))
@@ -390,20 +402,20 @@ export async function processOutbox(
                 ? "Ningún admin activó los avisos"
                 : "Ningún dispositivo del comercio recibe este aviso (sin registrar o con el tema apagado)",
       });
-      continue;
+      return;
     }
 
     let delivered = 0;
     const gone: string[] = [];
     const errors: string[] = [];
-    for (const target of targets) {
-      const result = await target.send();
+    const results = await Promise.all(targets.map(async (target) => ({ target, result: await target.send() })));
+    for (const { target, result } of results) {
       if (result.ok) {
         delivered++;
         if (audience === NotificationAudience.MERCHANT) {
           await db.update(pushSubscriptions).set({ lastSuccessAt: now }).where(eq(pushSubscriptions.id, target.id));
         } else if (audience === NotificationAudience.COURIER) {
-          await db.update(courierPushTokens).set({ lastSuccessAt: now }).where(eq(courierPushTokens.id, target.id));
+          reachedCouriers.push(target.id);
         } else if (audience === NotificationAudience.ADMIN) {
           await db.update(adminPushSubscriptions).set({ lastSuccessAt: now }).where(eq(adminPushSubscriptions.id, target.id));
         }
@@ -432,7 +444,8 @@ export async function processOutbox(
         .set({ nextAttemptAt: new Date(now.getTime() + backoffMs(attempts)), lastError: errors[0]! })
         .where(eq(notificationOutbox.id, row.id));
     }
-  }
+  });
+  if (reachedCouriers.length) await db.update(courierPushTokens).set({ lastSuccessAt: now }).where(inArray(courierPushTokens.id, reachedCouriers));
   return claimed.length;
 }
 

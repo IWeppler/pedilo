@@ -22,7 +22,8 @@ import { and, asc, desc, eq, gte, inArray, isNull, like, or, type SQL, sql } fro
 
 import type { Db, DbOrTx } from "../../db/client";
 import { AppError, badRequest, conflict, ErrorCode, forbidden, notFound } from "../../lib/errors";
-import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
+import { media, mediaUrl, photoPath, processPhoto } from "../../lib/media";
+import { shareInFlight } from "../../lib/share-in-flight";
 import { slugify } from "../../lib/slug";
 import { type Actor, recordAudit } from "../audit/service";
 import { categories } from "../catalog/schema";
@@ -418,11 +419,13 @@ async function loadBranchOf(db: DbOrTx, merchantId: string, branchId: string): P
 // Lecturas
 // ---------------------------------------------------------------------------
 
-async function loadDetail(db: DbOrTx, merchant: MerchantRow): Promise<MerchantDetailDto> {
+/** Sucursales de varios comercios con una consulta por tabla, no por comercio: la usa la home de la app. */
+async function loadBranches(db: DbOrTx, merchantIds: string[]): Promise<Map<string, BranchDto[]>> {
+  if (merchantIds.length === 0) return new Map();
   const branchRows = await db
     .select()
     .from(branches)
-    .where(eq(branches.merchantId, merchant.id))
+    .where(inArray(branches.merchantId, merchantIds))
     .orderBy(asc(branches.createdAt));
   const ids = branchRows.map((b) => b.id);
   const [hours, zones, closures] = ids.length
@@ -433,7 +436,17 @@ async function loadDetail(db: DbOrTx, merchant: MerchantRow): Promise<MerchantDe
       ])
     : [[], [], []];
 
-  const branchDtos = branchRows.map((b) => toBranchDto(b, hours, zones, closures));
+  const byMerchant = new Map<string, BranchDto[]>();
+  for (const b of branchRows) {
+    const list = byMerchant.get(b.merchantId) ?? [];
+    list.push(toBranchDto(b, hours, zones, closures));
+    byMerchant.set(b.merchantId, list);
+  }
+  return byMerchant;
+}
+
+async function loadDetail(db: DbOrTx, merchant: MerchantRow): Promise<MerchantDetailDto> {
+  const branchDtos = (await loadBranches(db, [merchant.id])).get(merchant.id) ?? [];
   const problems = onboardingProblems(
     branchDtos.map((b) => ({
       id: b.id,
@@ -648,9 +661,9 @@ export async function setMerchantImage(
   bytes: Buffer | null,
   actor: Actor,
 ): Promise<MerchantDetailDto> {
-  const image = bytes ? await processImage(bytes, kind) : null;
-  const path = image ? mediaPath(merchantId, kind) : null;
-  if (image && path) await media.put(path, image, "image/webp");
+  const image = bytes ? await processPhoto(bytes, kind) : null;
+  const path = image ? photoPath(merchantId, kind) : null;
+  if (image && path) await media.putPhoto(path, image);
   const column = kind === "logo" ? "logoPath" : "coverPath";
 
   let previous: string | null = null;
@@ -1350,16 +1363,21 @@ export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchant
  * Comercios aprobados con al menos una sucursal activa en la ciudad. Abiertos primero,
  * después por nombre. `null` si la ciudad no existe o está inactiva.
  */
-export async function listApprovedMerchantsInCity(
-  db: Db,
-  citySlug: string,
-  opts: {
-    categoryId?: string | undefined;
-    merchantIds?: string[] | undefined;
-    dessertSellers?: { heladeriaId?: string | undefined; merchantIds: string[] } | undefined;
-    now?: Date;
-  } = {},
-): Promise<CityMerchantDto[] | null> {
+export function listApprovedMerchantsInCity(db: Db, citySlug: string, opts: CityMerchantFilter = {}): Promise<CityMerchantDto[] | null> {
+  // El inicio de la app la pide cuatro veces juntas (comercios, ofertas, platos y lo más pedido).
+  return shareCityList(db, JSON.stringify([citySlug, opts]), () => loadCityMerchants(db, citySlug, opts));
+}
+
+interface CityMerchantFilter {
+  categoryId?: string | undefined;
+  merchantIds?: string[] | undefined;
+  dessertSellers?: { heladeriaId?: string | undefined; merchantIds: string[] } | undefined;
+  now?: Date;
+}
+
+const shareCityList = shareInFlight<Db, CityMerchantDto[] | null>();
+
+async function loadCityMerchants(db: Db, citySlug: string, opts: CityMerchantFilter): Promise<CityMerchantDto[] | null> {
   const city = await findActiveCityBySlug(db, citySlug);
   if (!city) return null;
   const now = opts.now ?? new Date();
@@ -1382,27 +1400,28 @@ export async function listApprovedMerchantsInCity(
       ),
     );
 
-  const surcharges = await activeSurcharges(db, [city.id], now);
-  const foodRubros = new Set(
-    (
-      await db
-        .select({ id: categories.id })
-        .from(categories)
-        .where(and(eq(categories.kind, "MERCHANT"), eq(categories.commissionCategory, MerchantCategory.GASTRONOMY)))
-    ).map((c) => c.id),
-  );
+  const ids = rows.map((r) => r.merchant.id);
+  const [surcharges, foodCategories, branchesOf, strikes] = await Promise.all([
+    activeSurcharges(db, [city.id], now),
+    db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.kind, "MERCHANT"), eq(categories.commissionCategory, MerchantCategory.GASTRONOMY))),
+    loadBranches(db, ids),
+    activeStrikes(db, ids, now),
+  ]);
+  const foodRubros = new Set(foodCategories.map((c) => c.id));
   const result: CityMerchantDto[] = [];
   for (const { merchant } of rows) {
-    const detail = await loadDetail(db, merchant);
-    const here = detail.branches.filter((b) => b.active && b.cityId === city.id).map((b) => toPublicBranch(b, now, surcharges, merchant.pausedAt !== null));
+    const cityBranches = (branchesOf.get(merchant.id) ?? []).filter((b) => b.active && b.cityId === city.id);
+    const here = cityBranches.map((b) => toPublicBranch(b, now, surcharges, merchant.pausedAt !== null));
     const fees = here.filter((b) => b.acceptsDelivery).flatMap((b) => b.zones.map((z) => z.feeMinor));
     const openNow = here.some((b) => b.openNow);
     // La apertura más próxima entre sus sucursales de la ciudad.
     // Pausado: no se sabe cuándo vuelve (la pausa es manual).
     const opensNext = openNow || merchant.pausedAt !== null
       ? null
-      : (detail.branches
-          .filter((b) => b.active && b.cityId === city.id)
+      : (cityBranches
           .map((b) => branchNextOpening(b, now))
           .filter((o): o is NextOpening => o !== null)
           .sort((a, b) => a.inDays - b.inDays || a.time.localeCompare(b.time))[0] ?? null);
@@ -1428,7 +1447,6 @@ export async function listApprovedMerchantsInCity(
     });
   }
   // Con dos advertencias por cancelaciones o más, el comercio baja en la lista (ADR 0038).
-  const strikes = await activeStrikes(db, result.map((m) => m.id), now);
   const demoted = (id: string) => Number((strikes.get(id)?.length ?? 0) >= 2);
   return result.sort(
     (a, b) => Number(b.openNow) - Number(a.openNow) || demoted(a.id) - demoted(b.id) || a.displayName.localeCompare(b.displayName, "es"),

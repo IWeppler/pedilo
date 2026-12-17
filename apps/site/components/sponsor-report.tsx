@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError, createApiClient, type SponsorReport as Report, unwrap } from "@pedilo/api-client";
-import { formatARSWhole, INTEREST_CATEGORY_LABELS, type SurveyAudience, surveyQuestions, WOULD_USE_LABELS } from "@pedilo/domain";
+import { formatARSWhole, type InterestAudience, RESULT_QUESTIONS } from "@pedilo/domain";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { API_URL, LAUNCH_CITY } from "@/lib/config";
@@ -62,10 +62,8 @@ export function SponsorReport() {
   );
 }
 
-function Content({ report: { label, generatedAt, plan, declared, actual } }: { report: Report }) {
-  const { CUSTOMER: customers, MERCHANT: merchants, COURIER: couriers } = declared.totals;
-  const cities = declared.cities.map((c) => [c.city, c.count] as Row);
-  if (declared.otherCities > 0) cities.push(["Otras localidades", declared.otherCities]);
+function Content({ report: { label, generatedAt, plan, declared, approved, actual } }: { report: Report }) {
+  const { CUSTOMER: customers, MERCHANT: merchants, COURIER: couriers } = declared.results;
   return (
     <article className="report wrap">
       <header>
@@ -83,32 +81,25 @@ function Content({ report: { label, generatedAt, plan, declared, actual } }: { r
       <section>
         <h2>Qué dice la gente</h2>
         <p className="report-key">
-          Se anotaron {plural(customers, "persona", "personas")}, {plural(merchants, "comercio", "comercios")} y{" "}
-          {plural(couriers, "repartidor", "repartidores")}.
+          Contestaron {plural(customers.total, "persona", "personas")}, {plural(merchants.total, "comercio", "comercios")} y{" "}
+          {plural(couriers.total, "repartidor", "repartidores")}.
         </p>
-        <p className="small">Son respuestas a nuestros formularios: muestran interés, no son pedidos ni contratos. Cada persona cuenta una sola vez.</p>
+        <p className="small">Muestra interés: no son pedidos ni contratos. Quien no dejó sus datos puede haber contestado más de una vez.</p>
         <div className="report-grid">
-          <Weeks title="Anotados por semana" rows={declared.weeks.map((w) => [w.week, w.CUSTOMER + w.MERCHANT + w.COURIER])} unit={["anotado", "anotados"]} wide />
-          <Bars
-            title="¿Pedirían por Voyya?"
-            rows={(["YES", "MAYBE", "NO"] as const).map((k) => [WOULD_USE_LABELS[k], declared.wouldUse[k]])}
-            of={customers}
-          />
-          <Bars title="Qué pedirían" note="Cada persona pudo elegir varias opciones." rows={declared.categories.map((c) => [INTEREST_CATEGORY_LABELS[c.category], c.count])} of={customers} />
-          <Bars title="De dónde son" rows={cities} of={customers + merchants + couriers} />
-          <Bars title="Rubros de los comercios anotados" rows={declared.merchantCategories.map((c) => [INTEREST_CATEGORY_LABELS[c.category], c.count])} of={merchants} />
+          <Weeks title="Encuestados por semana" rows={declared.weeks.map((w) => [w.week, w.total])} unit={["encuestado", "encuestados"]} wide />
         </div>
       </section>
 
-      <Survey audience="CUSTOMER" title="Cómo piden los clientes" totals={declared.surveys.CUSTOMER} keys={["orders30d", "problems", "nextOrder", "feeStyle"]} />
-      <Survey audience="MERCHANT" title="Cómo venden los comercios" totals={declared.surveys.MERCHANT} keys={["menuPlace", "peakDelivery", "value", "priceStyle"]} />
+      <Results audience="CUSTOMER" title="Qué quieren los clientes" results={customers} />
+      <Results audience="MERCHANT" title="Cómo venden los comercios" results={merchants} />
+      <Results audience="COURIER" title="Quiénes quieren repartir" results={couriers} />
 
       <section>
-        <h2>Cuánto avanzamos</h2>
-        <div className="report-grid">
-          <Progress title="Comercios" p={declared.progress.MERCHANT} />
-          <Progress title="Repartidores" p={declared.progress.COURIER} />
-        </div>
+        <h2>Quiénes ya están en Voyya</h2>
+        <dl className="report-facts">
+          <Fact name="Comercios aprobados" value={number.format(approved.merchants)} />
+          <Fact name="Repartidores aprobados" value={number.format(approved.couriers)} />
+        </dl>
       </section>
 
       {actual && (
@@ -133,28 +124,25 @@ function Content({ report: { label, generatedAt, plan, declared, actual } }: { r
 
 type Row = [label: string, count: number];
 
-function Survey({ audience, title, totals, keys }: { audience: SurveyAudience; title: string; totals: Report["declared"]["surveys"][SurveyAudience]; keys: string[] }) {
-  if (!totals) return null;
-  const questions = surveyQuestions(audience);
+/** La API no manda las preguntas con menos de 5 respuestas. */
+function Results({ audience, title, results }: { audience: InterestAudience; title: string; results: Report["declared"]["results"]["CUSTOMER"] }) {
+  if (results.questions.length === 0) return null;
   return (
     <section>
       <h2>{title}</h2>
-      <p className="small">
-        {plural(totals.total, "respuesta", "respuestas")} al cuestionario. Quien no dejó sus datos puede haber contestado más de una vez.
-      </p>
-      {totals.lostPerMonthMinor !== null && (
+      {results.lostPerMonthMinor !== null && (
         <p className="report-key">
-          A {number.format(totals.merchantsLosing)} de {number.format(totals.total)} se les caen pedidos. La mitad de ellos calcula que deja de vender{" "}
-          {formatARSWhole(totals.lostPerMonthMinor).replace(/\s/g, "")} o más por mes.
+          A {number.format(results.merchantsLosing)} de {number.format(results.total)} se les caen pedidos. La mitad de ellos calcula que deja de vender{" "}
+          {formatARSWhole(results.lostPerMonthMinor).replace(/\s/g, "")} o más por mes.
         </p>
       )}
       <div className="report-grid">
-        {keys.map((key) => {
-          const q = questions.find((x) => x.key === key);
-          const result = totals.questions.find((x) => x.key === key);
-          if (q?.type !== "choice" || !result) return null;
-          const rows = result.counts.map((c): Row => [q.options[c.option] ?? c.option, c.count]);
-          return <Bars key={key} title={q.title ?? q.label} {...(q.max > 1 && { note: "Podían elegir más de una." })} rows={rows} of={result.answered} />;
+        {RESULT_QUESTIONS[audience].map((q) => {
+          const result = results.questions.find((r) => r.key === q.key);
+          if (!result) return null;
+          const counts = q.scale ? result.counts : [...result.counts].sort((a, b) => b.count - a.count);
+          const rows = counts.map((c): Row => [q.options[c.option] ?? c.option, c.count]);
+          return <Bars key={q.key} title={q.title} {...(q.multiple && { note: "Podían elegir más de una." })} rows={rows} of={result.answered} />;
         })}
       </div>
     </section>
@@ -175,37 +163,18 @@ function Block({ title, note, wide, children }: { title: string; note?: string; 
 function Bars({ title, note, rows, of }: { title: string; note?: string; rows: Row[]; of: number }) {
   return (
     <Block title={title} {...(note && { note })}>
-      {of === 0 || rows.length === 0 ? (
-        <p>Sin respuestas todavía.</p>
-      ) : (
-        <dl className="bars">
-          {rows.map(([name, count]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>
-                {number.format(count)} <span>({Math.round((count / of) * 100)} %)</span>
-              </dd>
-              <i aria-hidden style={{ width: `${(count / of) * 100}%` }} />
-            </div>
-          ))}
-        </dl>
-      )}
+      <dl className="bars">
+        {rows.map(([name, count]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              {number.format(count)} <span>({Math.round((count / of) * 100)} %)</span>
+            </dd>
+            <i aria-hidden style={{ width: `${(count / of) * 100}%` }} />
+          </div>
+        ))}
+      </dl>
     </Block>
-  );
-}
-
-function Progress({ title, p }: { title: string; p: Report["declared"]["progress"]["MERCHANT"] }) {
-  return (
-    <Bars
-      title={title}
-      rows={[
-        ["Se anotaron", p.signups],
-        ["Los contactamos", p.contacted],
-        ["Tuvimos una reunión o demo", p.meeting],
-        ["Se sumaron", p.joined],
-      ]}
-      of={p.signups}
-    />
   );
 }
 

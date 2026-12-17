@@ -13,7 +13,7 @@ import {
   formatARS,
   type Vehicle,
 } from "@pedilo/domain";
-import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, max, notExists, notInArray, or, type SQL, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, forbidden, isUniqueViolation, notFound } from "../../lib/errors";
@@ -606,10 +606,10 @@ export async function getDeliveriesForOrders(db: DbOrTx, orderIds: string[]): Pr
 /** Último cambio en los repartos del comercio (para el pulso del tablero). */
 export async function lastDeliveryChange(db: DbOrTx, merchantId: string): Promise<string> {
   const [row] = await db
-    .select({ at: sql<string | null>`max(${deliveries.updatedAt})::text`, n: sql<number>`count(*)::int` })
+    .select({ at: sql<string | null>`max(${deliveries.updatedAt})::text` })
     .from(deliveries)
     .where(eq(deliveries.merchantId, merchantId));
-  return `${row?.at ?? "0"}:${row?.n ?? 0}`;
+  return row?.at ?? "0";
 }
 
 // ---------------------------------------------------------------------------
@@ -778,6 +778,13 @@ export async function unregisterCourierPushToken(db: Db, userId: string, expoTok
   await removeCourierPushToken(db, courier.id, expoToken);
 }
 
+/** La app consulta cada pocos segundos: alcanza con anotar la última vez una vez por minuto. */
+const LAST_SEEN_EVERY_MS = 60_000;
+async function touchLastSeen(db: Db, courier: CourierProfileRow, now: Date): Promise<void> {
+  if (courier.lastSeenAt && now.getTime() - courier.lastSeenAt.getTime() < LAST_SEEN_EVERY_MS) return;
+  await db.update(courierProfiles).set({ lastSeenAt: now }).where(eq(courierProfiles.id, courier.id));
+}
+
 /**
  * Ofertas abiertas para el repartidor: su ciudad, que no vencieron, que pagan al menos su mínimo
  * y que no rechazó. Hora del servidor: el reloj del teléfono no cuenta (SPEC §9.3).
@@ -785,7 +792,7 @@ export async function unregisterCourierPushToken(db: Db, userId: string, expoTok
 export async function listOffers(db: Db, userId: string, now = new Date()): Promise<OfferDto[]> {
   const courier = await myCourier(db, userId);
   assertApproved(courier);
-  await db.update(courierProfiles).set({ lastSeenAt: now }).where(eq(courierProfiles.id, courier.id));
+  await touchLastSeen(db, courier, now);
   if (!courier.available) return [];
   const rows = await db
     .select()
@@ -1142,7 +1149,7 @@ export async function updateCourierLocation(
       set: point,
       setWhere: sql`excluded.recorded_at > ${courierLocations.recordedAt}`,
     });
-  await db.update(courierProfiles).set({ lastSeenAt: now }).where(eq(courierProfiles.id, courier.id));
+  await touchLastSeen(db, courier, now);
   // El mapa del cliente se mueve en vivo (ADR 0059): solo con el pedido ya en camino.
   const following = await db
     .select({ orderId: deliveries.orderId })
@@ -1417,6 +1424,22 @@ export async function listCouriersForAdmin(db: Db, status?: CourierStatus): Prom
       desc(courierProfiles.createdAt),
     );
   return rows.map((c) => ({ ...toCourierDto(c), userId: c.userId!, lastSeenAt: c.lastSeenAt?.toISOString() ?? null }));
+}
+
+/** Entregas de cada repartidor: en total, en los últimos 30 días y la última. */
+export async function courierActivityForAdmin(db: Db, now = new Date()) {
+  const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  const rows = await db
+    .select({
+      courierId: deliveries.courierId,
+      total: sql<number>`count(*)`.mapWith(Number),
+      recent: sql<number>`count(*) filter (where ${deliveries.deliveredAt} >= ${since}::timestamptz)`.mapWith(Number),
+      last: max(deliveries.deliveredAt),
+    })
+    .from(deliveries)
+    .where(and(eq(deliveries.status, "DELIVERED"), isNotNull(deliveries.courierId)))
+    .groupBy(deliveries.courierId);
+  return new Map(rows.map((r) => [r.courierId, { deliveries: r.total, deliveries30d: r.recent, lastDeliveryAt: r.last?.toISOString() ?? null }]));
 }
 
 /** Aprobar, rechazar o suspender (con motivo). Suspender lo saca de disponible. */

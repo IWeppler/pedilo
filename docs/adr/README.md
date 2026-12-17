@@ -78,9 +78,15 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0084](0084-ganancias-y-cuenta-suspendida.md) | Ganancias del repartidor y cuenta suspendida | Aceptada |
 | [0085](0085-web-publica-y-formularios-de-interes.md) | Web pública y formularios de interés | Aceptada |
 | [0086](0086-pagos-listos-para-la-prueba-real.md) | Pagos listos para la prueba real | Aceptada |
-| [0087](0087-etapas-campanas-e-informe-para-patrocinadores.md) | Etapas, campañas e informe para patrocinadores | Aceptada |
+| [0087](0087-etapas-campanas-e-informe-para-patrocinadores.md) | Etapas, campañas e informe para patrocinadores | Reemplazada en parte por 0090 |
 | [0088](0088-plan-de-inversion-en-el-informe.md) | Plan de inversión en el informe privado | Aceptada |
 | [0089](0089-cuestionarios-de-clientes-y-comercios.md) | Cuestionarios de clientes y comercios | Aceptada |
+| [0090](0090-resultados-y-etapas-en-el-admin.md) | Resultados y etapas en el admin | Aceptada |
+| [0091](0091-una-sola-lista-de-comercios.md) | Una sola lista de comercios | Aceptada |
+| [0092](0092-contactos-y-uso.md) | Contactos mide cuántos hay y cuántos usan Voyya | Aceptada |
+| [0093](0093-un-solo-modulo-de-etapas.md) | Un solo módulo de Etapas, con Validación y decisiones | Aceptada |
+| [0094](0094-consultas-de-la-api.md) | Consultas de la API medidas a escala | Aceptada |
+| [0095](0095-muchos-usuarios-a-la-vez.md) | Muchos usuarios a la vez y fotos livianas | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

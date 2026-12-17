@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 
 import { addAdjustment, changePlan } from "./billing-actions";
 
-/** Saldo del comercio con Voyya y ajustes (ADR 0012, ADR 0066). La cuota mensual está en Suscripciones. */
+/** Saldo del comercio con Voyya y ajustes (ADR 0012, ADR 0066), sin la cuota mensual. */
 export function BillingCard({ merchantId, billing: b }: { merchantId: string; billing: MerchantBilling }) {
   const [planState, planAction] = useActionState(changePlan.bind(null, merchantId), initialFormState);
   const [adjState, adjAction] = useActionState(addAdjustment.bind(null, merchantId), initialFormState);
@@ -25,15 +25,16 @@ export function BillingCard({ merchantId, billing: b }: { merchantId: string; bi
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Cuenta con Voyya</CardTitle>
+        <CardTitle>
+          <h2>Movimientos y ajustes</h2>
+        </CardTitle>
         <CardDescription>
-          Tarifas de servicio cobradas en efectivo o transferencia, banners, ajustes y comisiones de pedidos anteriores.
-          La cuota mensual se gestiona en Suscripciones.
+          Lo que va entrando en las liquidaciones: tarifas de servicio que cobró en efectivo o transferencia, publicidad y ajustes. No incluye la cuota mensual.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
         <p className="text-sm">
-          Saldo adeudado: <span className="text-lg font-semibold tabular-nums">{formatARS(b.balanceMinor)}</span>
+          Debe, incluido lo que todavía no se liquidó: <span className="text-lg font-semibold tabular-nums">{formatARS(b.balanceMinor)}</span>
         </p>
 
         <div className="grid gap-6 md:grid-cols-2">

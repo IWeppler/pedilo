@@ -1,22 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { type InterestAudience, type InterestStage, lastWeeks, OrderStatus } from "@pedilo/domain";
+import { lastWeeks, OrderStatus } from "@pedilo/domain";
 import { and, count, countDistinct, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Db } from "../../db/client";
 import { notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
 import { orders } from "../orders/schema";
-import { launchPlanReport } from "./launch-plan";
+import { approvedCounts, launchPlanReport } from "./launch-plan";
+import { resultTotals } from "./results";
 import { sponsorLinks } from "./schema";
-import { interestSummary } from "./service";
-import { surveyTotals } from "./surveys";
 
 /** Informe para patrocinadores (ADR 0087): un link privado con totales, nunca con datos de personas. */
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** Con menos respuestas, una localidad podría señalar a una persona: se cuentan juntas, sin nombre. */
+/** Con menos respuestas, un total podría señalar a una persona. */
 const MIN_GROUP = 5;
 
 export async function createSponsorLink(
@@ -76,34 +75,18 @@ export async function sponsorReport(db: Db, token: string, now = new Date()) {
     .where(and(eq(sponsorLinks.tokenHash, hash(token)), isNull(sponsorLinks.revokedAt), gt(sponsorLinks.expiresAt, now)))
     .returning();
   if (!link) throw notFound("Informe");
-  const { totals, stages, weeks, wouldUse, categories, merchantCategories, cities } = await interestSummary(db, now);
-  const [customerSurvey, merchantSurvey] = await Promise.all([surveyTotals(db, "CUSTOMER"), surveyTotals(db, "MERCHANT")]);
-  const enough = ({ totals: t }: typeof customerSurvey) => (t.total >= MIN_GROUP ? t : null);
-  const shown = cities.filter((c) => c.count >= MIN_GROUP);
-  const progress = (audience: InterestAudience) => {
-    const from = (...list: InterestStage[]) => list.reduce((n, s) => n + stages[audience][s], 0);
-    return {
-      signups: totals[audience],
-      contacted: from("CONTACTED", "MEETING", "JOINED"),
-      meeting: from("MEETING", "JOINED"),
-      joined: from("JOINED"),
-    };
-  };
+  const { weeks, results } = await resultTotals(db, now);
+  const shown = (r: (typeof results)["CUSTOMER"]) => ({
+    ...r,
+    questions: r.questions.filter((q) => q.answered >= MIN_GROUP),
+    ...(r.total < MIN_GROUP && { merchantsLosing: 0, lostPerMonthMinor: null }),
+  });
   return {
     label: link.label,
     generatedAt: now.toISOString(),
     plan: link.includesPlan ? await launchPlanReport(db, now) : null,
-    declared: {
-      totals,
-      weeks,
-      wouldUse,
-      categories,
-      merchantCategories,
-      cities: shown,
-      otherCities: cities.reduce((n, c) => n + c.count, 0) - shown.reduce((n, c) => n + c.count, 0),
-      surveys: { CUSTOMER: enough(customerSurvey), MERCHANT: enough(merchantSurvey) },
-      progress: { MERCHANT: progress("MERCHANT"), COURIER: progress("COURIER") },
-    },
+    declared: { weeks, results: { CUSTOMER: shown(results.CUSTOMER), MERCHANT: shown(results.MERCHANT), COURIER: shown(results.COURIER) } },
+    approved: await approvedCounts(db),
     actual: link.ordersSince ? await actualUse(db, link.ordersSince, now) : null,
   };
 }

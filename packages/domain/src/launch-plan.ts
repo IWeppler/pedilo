@@ -29,16 +29,41 @@ export const PAID_BY_LABELS = { INVESTOR: "La inversión", OWN: "Yo" } as const;
 export type PaidBy = keyof typeof PAID_BY_LABELS;
 
 export const GOAL_METRIC_LABELS = {
-  MERCHANTS_JOINED: "Comercios sumados",
-  COURIERS_JOINED: "Repartidores sumados",
+  CUSTOMERS_SURVEYED: "Clientes encuestados",
+  CUSTOMER_CONTACTS: "Clientes que dejaron su contacto",
+  MERCHANTS_INTERESTED: "Comercios interesados",
+  MERCHANTS_JOINED: "Comercios aprobados",
+  MERCHANTS_READY: "Comercios listos para vender",
+  COURIERS_JOINED: "Repartidores aprobados",
   ORDERS_PER_DAY: "Pedidos completados por día",
   ACTIVE_MERCHANTS: "Comercios con 10 pedidos o más en dos semanas",
   REPEAT_RATE: "Volvieron a pedir sin cupón en 14 días",
   COST_PER_BUYER: "Costo de conseguir un comprador",
+  PROBLEM_RATE: "Pedidos cancelados o con reclamo",
   PAYING_MERCHANTS: "Comercios que pagaron la cuota",
 } as const;
 export type GoalMetric = keyof typeof GOAL_METRIC_LABELS;
+const LOWER_IS_BETTER: readonly GoalMetric[] = ["COST_PER_BUYER", "PROBLEM_RATE"];
+/** En estas metas, menos es mejor. */
+export const lowerIsBetter = (metric: GoalMetric): boolean => LOWER_IS_BETTER.includes(metric);
+const PERCENT: readonly GoalMetric[] = ["REPEAT_RATE", "PROBLEM_RATE"];
+/** Cómo se guarda y se muestra: los porcentajes van de 0 a 1 y la plata, en centavos. */
+export const goalUnit = (metric: GoalMetric): "percent" | "money" | "number" =>
+  metric === "COST_PER_BUYER" ? "money" : PERCENT.includes(metric) ? "percent" : "number";
 export type GoalStatus = "NO_DATA" | "MET" | "CLOSE" | "ALERT";
+
+const GOAL_RESULT: Record<GoalStatus, string> = { NO_DATA: "Sin datos", MET: "Se cumplió", CLOSE: "Quedó cerca", ALERT: "No se cumplió" };
+/** Con la etapa en curso todavía no hay resultado. */
+const GOAL_SO_FAR: Record<GoalStatus, string> = { NO_DATA: "Sin datos", MET: "Se cumple", CLOSE: "Cerca", ALERT: "Todavía lejos" };
+export const goalStatusLabel = (status: GoalStatus, stageDone: boolean): string => (stageDone ? GOAL_RESULT : GOAL_SO_FAR)[status];
+
+export const STAGE_DECISION_LABELS = { ADVANCE: "Avanzar", EXTEND: "Extender", STOP: "Frenar" } as const;
+export type StageDecisionKind = keyof typeof STAGE_DECISION_LABELS;
+export interface StageDecision {
+  decision: StageDecisionKind;
+  decidedOn: string;
+  reason: string;
+}
 
 export interface PlanStage {
   name: string;
@@ -52,8 +77,10 @@ export interface PlanStage {
   chargesServiceFee: boolean;
   chargesSubscription: boolean;
   amounts: Record<PlanCategory, number>;
-  /** REPEAT_RATE va de 0 a 1; COST_PER_BUYER, en centavos. */
+  /** La unidad de cada una sale de `goalUnit`. */
   goals: { metric: GoalMetric; goal: number; alert: number }[];
+  /** Lo que se decidió, de lo más viejo a lo más nuevo. Extender no cierra la etapa. */
+  decisions?: StageDecision[] | undefined;
 }
 
 export interface LaunchPlan {
@@ -124,7 +151,109 @@ export function scenarioResults(plan: LaunchPlan) {
 
 export function goalStatus(metric: GoalMetric, value: number | null, goal: number, alert: number): GoalStatus {
   if (value === null) return "NO_DATA";
-  const lowerIsBetter = metric === "COST_PER_BUYER";
-  if (lowerIsBetter ? value <= goal : value >= goal) return "MET";
-  return (lowerIsBetter ? value > alert : value < alert) ? "ALERT" : "CLOSE";
+  const lower = lowerIsBetter(metric);
+  if (lower ? value <= goal : value >= goal) return "MET";
+  return (lower ? value > alert : value < alert) ? "ALERT" : "CLOSE";
+}
+
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
+const lastDecision = (stage: PlanStage) => stage.decisions?.at(-1)?.decision;
+/** Ya se decidió avanzar o frenar. Extender deja la decisión para más adelante. */
+export const isStageClosed = (stage: PlanStage): boolean => lastDecision(stage) === "ADVANCE" || lastDecision(stage) === "STOP";
+
+/** La primera que todavía no se decidió avanzar: la fecha sola no pasa a la siguiente. */
+export function currentStageIndex(stages: PlanStage[]): number {
+  const open = stages.findIndex((s) => lastDecision(s) !== "ADVANCE");
+  return open === -1 ? stages.length - 1 : open;
+}
+
+/** Corre las etapas que se pisan con la anterior. Las que no tienen fecha quedan como están. */
+function withoutOverlap(stages: PlanStage[], from: number): PlanStage[] {
+  const next = [...stages];
+  for (let i = from; i < next.length; i++) {
+    const [before, stage] = [next[i - 1]!, next[i]!];
+    if (!before.endsOn || !stage.startsOn || stage.startsOn > before.endsOn) break;
+    const startsOn = addDays(before.endsOn, 1);
+    next[i] = { ...stage, startsOn, endsOn: addDays(startsOn, stage.weeks * 7 - 1) };
+  }
+  return next;
+}
+
+export interface StageDecisionInput {
+  decision: StageDecisionKind;
+  reason: string;
+  /** Avanzar: cuándo empieza la etapa siguiente. Extender: hasta cuándo sigue esta. */
+  date: string | null;
+}
+
+/** Anota la decisión y acomoda las fechas, para que no queden días sin etapa. */
+export function decideStage(plan: LaunchPlan, index: number, input: StageDecisionInput, today: string): { plan: LaunchPlan } | { error: string } {
+  const stage = plan.stages[index];
+  if (!stage || index !== currentStageIndex(plan.stages)) return { error: "Esa no es la etapa actual." };
+  if (!stage.startsOn || stage.startsOn > today) return { error: "Esa etapa todavía no empezó." };
+  if (isStageClosed(stage)) return { error: "Ya se decidió qué pasa con esta etapa." };
+  const { decision, reason, date } = input;
+  const following = plan.stages[index + 1];
+  const stages = [...plan.stages];
+  const decided = (endsOn: string) => ({ ...stage, endsOn, decisions: [...(stage.decisions ?? []), { decision, decidedOn: today, reason }] });
+
+  if (decision === "EXTEND") {
+    if (!date || date < today || (stage.endsOn !== null && date <= stage.endsOn)) return { error: "Elegí una fecha posterior a la de hoy y a la que tenía." };
+    stages[index] = decided(date);
+  } else if (decision === "ADVANCE" && following) {
+    if (!date || date <= stage.startsOn) return { error: "Elegí cuándo empieza la etapa siguiente, después de que empezó esta." };
+    stages[index] = decided(addDays(date, -1));
+    const keepsEnd = following.endsOn !== null && following.endsOn > date;
+    stages[index + 1] = { ...following, startsOn: date, endsOn: keepsEnd ? following.endsOn : addDays(date, following.weeks * 7 - 1) };
+    return { plan: { ...plan, stages: withoutOverlap(stages, index + 2) } };
+  } else {
+    stages[index] = decided(stage.endsOn !== null && stage.endsOn < today ? stage.endsOn : today);
+    return { plan: { ...plan, stages } };
+  }
+  return { plan: { ...plan, stages: withoutOverlap(stages, index + 1) } };
+}
+
+/** La etapa donde van las encuestas: la que las mide o, si ninguna lo hace, la primera. */
+export const surveyStageIndex = (stages: Pick<PlanStage, "goals">[]): number =>
+  Math.max(0, stages.findIndex((s) => s.goals.some((g) => g.metric === "CUSTOMERS_SURVEYED")));
+
+export const hasValidation = (plan: LaunchPlan): boolean => plan.stages.some((s) => s.goals.some((g) => g.metric === "CUSTOMERS_SURVEYED"));
+
+/**
+ * Suma la etapa de Validación al principio (ADR 0093), sin presupuesto propio. De paso, los
+ * comercios se cuentan cuando están listos para vender y la primera etapa con pedidos mide problemas.
+ */
+export function withValidation(plan: LaunchPlan): LaunchPlan {
+  const opening = plan.stages.findIndex((s) => s.goals.some((g) => g.metric === "ORDERS_PER_DAY"));
+  const validation: PlanStage = {
+    name: "Validación",
+    weeks: 3,
+    startsOn: null,
+    endsOn: null,
+    work: "Compartimos los cuestionarios y visitamos comercios para saber si hay interés.",
+    expected: "saber si hay una oportunidad real antes de gastar: quiénes pedirían, qué rubros y qué comercios se sumarían.",
+    requestedWhen: "No se pide nada",
+    decision: "con menos de 8 comercios interesados no se empieza a gastar en la etapa siguiente.",
+    chargesServiceFee: false,
+    chargesSubscription: false,
+    amounts: { CONTENT: 0, ADS: 0, PROMOS: 0, PRINT: 0, INFRA: 0, TAX: 0 },
+    goals: [
+      { metric: "CUSTOMERS_SURVEYED", goal: 200, alert: 100 },
+      { metric: "CUSTOMER_CONTACTS", goal: 100, alert: 50 },
+      { metric: "MERCHANTS_INTERESTED", goal: 15, alert: 8 },
+    ],
+  };
+  const rest = plan.stages.map((s, i) => {
+    const measuresReady = s.goals.some((g) => g.metric === "MERCHANTS_READY");
+    const goals = s.goals.map((g) => (g.metric === "MERCHANTS_JOINED" && !measuresReady ? { ...g, metric: "MERCHANTS_READY" as const } : g));
+    const addsProblems = i === opening && !goals.some((g) => g.metric === "PROBLEM_RATE");
+    return { ...s, goals: addsProblems ? [...goals, { metric: "PROBLEM_RATE" as const, goal: 0.05, alert: 0.1 }] : goals };
+  });
+  return {
+    ...plan,
+    stages: [validation, ...rest],
+    decisionAfterStage: plan.decisionAfterStage + 1,
+    scenarios: plan.scenarios.map((s) => ({ ...s, ordersPerDay: [0, ...s.ordersPerDay] })),
+  };
 }

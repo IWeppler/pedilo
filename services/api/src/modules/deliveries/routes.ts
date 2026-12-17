@@ -22,6 +22,7 @@ import {
   listMerchantCourierBalances,
   recordCourierPayment,
   resetPinAttempts,
+  courierActivityForAdmin,
   listCouriersForAdmin,
   listMerchantCouriers,
   listMerchantDeliveries,
@@ -68,6 +69,11 @@ const merchantCourierSchema = z.object({
   addedAt: z.string(),
 });
 const adminCourierSchema = courierSchema.extend({ userId: z.uuid(), lastSeenAt: z.string().nullable() });
+const courierActivity = z.object({
+  deliveries: z.number().int().describe("Entregas hechas"),
+  deliveries30d: z.number().int().describe("Entregas de los últimos 30 días"),
+  lastDeliveryAt: z.string().nullable(),
+});
 
 const offerSchema = z.object({
   id: z.uuid(),
@@ -666,6 +672,7 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
         response: {
           200: z.array(
             adminCourierSchema.extend({
+              activity: courierActivity,
               rating: z
                 .object({
                   summary: z
@@ -690,8 +697,8 @@ export const deliveryRoutes: FastifyPluginAsyncZod<{ db: Db; accountDeletion: Ac
     },
     async (request) => {
       const list = await listCouriersForAdmin(db, request.query.status);
-      const ratings = await courierRatingsForAdmin(db, list.map((c) => c.id));
-      return list.map((c) => ({ ...c, rating: ratings.get(c.id) ?? { summary: null, recent: [] } }));
+      const [ratings, activity] = await Promise.all([courierRatingsForAdmin(db, list.map((c) => c.id)), courierActivityForAdmin(db)]);
+      return list.map((c) => ({ ...c, activity: activity.get(c.id) ?? { deliveries: 0, deliveries30d: 0, lastDeliveryAt: null }, rating: ratings.get(c.id) ?? { summary: null, recent: [] } }));
     },
   );
 

@@ -33,17 +33,6 @@ export type WeeklyOrders = keyof typeof WEEKLY_ORDERS_LABELS;
 export const AVAILABILITY_LABELS = { LUNCH: "Mediodía", DINNER: "Noche", WEEKEND: "Fin de semana" } as const;
 export type CourierAvailability = keyof typeof AVAILABILITY_LABELS;
 
-/** En qué anda cada persona que se anotó. La cambia el equipo desde el admin. */
-export const INTEREST_STAGE_LABELS = {
-  NEW: "Nuevo",
-  CONTACTED: "Contactado",
-  MEETING: "Reunión o demo",
-  JOINED: "Sumado",
-  DISCARDED: "Descartado",
-} as const;
-export type InterestStage = keyof typeof INTEREST_STAGE_LABELS;
-export const INTEREST_STAGES = Object.keys(INTEREST_STAGE_LABELS) as InterestStage[];
-
 const DAY_MS = 86_400_000;
 const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -58,15 +47,6 @@ export function weekStart(date: Date): string {
 export function lastWeeks(n: number, now: Date): string[] {
   const current = Date.parse(weekStart(now));
   return Array.from({ length: n }, (_, i) => isoDay(current - (n - 1 - i) * 7 * DAY_MS));
-}
-
-/** `ANY`: una pantalla para elegir si es cliente o comercio. */
-const SURVEY_PATH: Record<InterestAudience | "ANY", string> = { ANY: "/encuesta", CUSTOMER: "/encuesta/clientes", MERCHANT: "/encuesta/comercios", COURIER: "/encuesta/repartidores" };
-
-/** Link de un formulario para una campaña: el origen dice después cuál funcionó. */
-export function interestLink(siteUrl: string, audience: keyof typeof SURVEY_PATH, campaign: string): string {
-  const source = cleanSource(campaign);
-  return `${siteUrl.replace(/\/+$/, "")}${SURVEY_PATH[audience]}${source ? `?origen=${source}` : ""}`;
 }
 
 /** Un solo campo «celular o email». null = no es ninguno de los dos. */
