@@ -14,6 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PHOTO_TOO_HEAVY, shrinkPhoto } from "@/lib/shrink-photo";
 
 // Estado editable: precios como texto (lo que tipea el comercio, en pesos) y una `key` local por fila.
 interface VariantRow {
@@ -372,14 +373,13 @@ export function ProductEditor({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    if (file.size > 8 * 1024 * 1024) {
-                      setClientError("La foto supera los 8 MB.");
-                      e.target.value = "";
-                      return;
-                    }
+                  onChange={async (e) => {
+                    const chosen = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!chosen) return;
+                    const file = await shrinkPhoto(chosen).catch(() => null);
+                    if (!file) return setClientError(PHOTO_TOO_HEAVY);
+                    setClientError(null);
                     if (photo) URL.revokeObjectURL(photo.url);
                     setPhoto({ file, url: URL.createObjectURL(file) });
                   }}

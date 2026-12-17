@@ -49,6 +49,7 @@ export function MerchantRow({
       >
         <View style={[styles.logo, { backgroundColor: t.surface }]}>
           <Photo
+            small
             url={m.logoUrl}
             style={[StyleSheet.absoluteFill, { opacity: m.openNow ? 1 : 0.5 }]}
             fallback={<RubroArt slug={categorySlug} size={44} dim={!m.openNow} />}

@@ -161,6 +161,8 @@ export default function MerchantScreen() {
     if (next !== compact) setCompact(next);
   };
 
+  const productCount = sections.reduce((n, s) => n + s.data.length, 0);
+
   const jumpTo = (key: string) => {
     const sectionIndex = sections.findIndex((s) => s.key === key);
     if (sectionIndex < 0) return;
@@ -202,11 +204,19 @@ export default function MerchantScreen() {
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={32}
+        // Si la persona baja con el dedo, el salto a una sección queda cancelado.
+        onScrollBeginDrag={() => (jumpingTo.current = null)}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-        // Los menús del piloto son chicos: renderizar todo hace que saltar a una sección sea exacto.
-        initialNumToRender={500}
-        onScrollToIndexFailed={() => {}}
+        // Con un menú chico se dibuja todo y saltar a una sección es exacto. Uno de súper, con
+        // cientos de productos, trabaría el teléfono al abrir: se dibuja a medida que se baja.
+        initialNumToRender={productCount > 80 ? 20 : 500}
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          // La sección todavía no se dibujó: ir cerca y, ya dibujada, terminar el salto.
+          const target = jumpingTo.current;
+          listRef.current?.getScrollResponder()?.scrollTo({ y: headerHeight + averageItemLength * index, animated: false });
+          setTimeout(() => target && jumpingTo.current === target && jumpTo(target), 150);
+        }}
         ListHeaderComponent={
           <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
             {/* Portada: la foto del comercio o, si no tiene, la ilustración de su tipo de local */}
@@ -226,7 +236,7 @@ export default function MerchantScreen() {
             <View style={styles.info}>
               {merchant.logoUrl && (
                 <View style={[styles.logo, { backgroundColor: t.surface, borderColor: t.background }]}>
-                  <Photo url={merchant.logoUrl} style={StyleSheet.absoluteFill} accessibilityLabel={`Logo de ${merchant.displayName}`} />
+                  <Photo small url={merchant.logoUrl} style={StyleSheet.absoluteFill} accessibilityLabel={`Logo de ${merchant.displayName}`} />
                 </View>
               )}
               <Text style={[styles.title, { color: t.text }]}>{merchant.displayName}</Text>
@@ -547,6 +557,7 @@ function ProductCard({
       </View>
       <View style={[styles.thumb, { backgroundColor: t.surface }]}>
         <Photo
+          small
           url={p.imageUrl}
           style={[StyleSheet.absoluteFill, { borderRadius: radius.md, opacity: p.available ? 1 : 0.5 }]}
           fallback={<Icon name={icon} size={34} color={t.muted} />}

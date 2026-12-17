@@ -38,16 +38,22 @@ export function useMe(enabled = true) {
   });
 }
 
+/** Con el canal en vivo abierto los cambios llegan solos: la consulta periódica queda de respaldo (ADR 0095). */
+let liveConnected = false;
+export function setLiveConnected(connected: boolean) {
+  liveConnected = connected;
+}
+
 /**
- * Ofertas abiertas. Se consultan cada 8 s con la app en primer plano: el push no garantiza
- * entrega inmediata (SPEC §9.3), así que la consulta periódica es la red de seguridad.
+ * Ofertas abiertas. Sin canal en vivo se consultan cada 8 s con la app en primer plano: el push no
+ * garantiza entrega inmediata (SPEC §9.3), así que la consulta periódica es la red de seguridad.
  */
 export function useOffers(enabled: boolean) {
   return useQuery({
     queryKey: ["courier", "offers"],
     enabled,
     queryFn: () => unwrap(api.GET("/v1/courier/offers")),
-    refetchInterval: 8_000,
+    refetchInterval: () => (liveConnected ? 30_000 : 8_000),
   });
 }
 
@@ -56,7 +62,7 @@ export function useMyDeliveries(scope: "active" | "done", enabled = true) {
     queryKey: ["courier", "deliveries", scope],
     enabled,
     queryFn: () => unwrap(api.GET("/v1/courier/deliveries", { params: { query: { scope } } })),
-    refetchInterval: scope === "active" ? 15_000 : false,
+    refetchInterval: () => (scope !== "active" ? false : liveConnected ? 60_000 : 15_000),
   });
 }
 

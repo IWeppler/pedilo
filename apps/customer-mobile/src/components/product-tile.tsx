@@ -54,7 +54,7 @@ export function ProductTile({
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${p.name}, ${price}`} style={[styles.tile, { width: size }]}>
       <View style={[styles.photo, { width: size, height: size, backgroundColor: t.surface }]}>
-        <Photo url={p.imageUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
+        <Photo small url={p.imageUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
         {offer !== null && (
           <Text style={[styles.offerTag, { backgroundColor: t.accent, color: t.accentText }]}>
             −{Math.round((1 - offer / base) * 100)}%

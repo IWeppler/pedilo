@@ -2,16 +2,15 @@
 
 import { type FormState, initialFormState } from "@pedilo/web-utils";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { PHOTO_TOO_HEAVY, shrinkPhoto } from "@/lib/shrink-photo";
 import { cn } from "@/lib/utils";
 
-const MAX_BYTES = 8 * 1024 * 1024;
-
 /**
- * Subir, reemplazar o quitar una foto (ADR 0017). La API la achica y la pasa a WebP, así que se
- * puede subir directo la foto del celular. `aspect` solo cambia la vista previa.
+ * Subir, reemplazar o quitar una foto (ADR 0017). Se achica acá y la API la pasa a WebP, así que
+ * se puede elegir directo la foto del celular. `aspect` solo cambia la vista previa.
  */
 export function ImageUpload({
   label,
@@ -31,7 +30,8 @@ export function ImageUpload({
   const [state, uploadAction, uploading] = useActionState(upload, initialFormState);
   const [removeState, removeAction, removing] = useActionState(remove, initialFormState);
   const [localError, setLocalError] = useState<string | null>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const [preparing, setPreparing] = useState(false);
+  const busy = uploading || preparing;
   const error = localError ?? state.message ?? removeState.message;
 
   return (
@@ -52,31 +52,32 @@ export function ImageUpload({
           )}
         </div>
         <div className="grid gap-2">
-          <form ref={form} action={uploadAction}>
-            <label className={cn("inline-flex cursor-pointer", uploading && "pointer-events-none opacity-60")}>
-              <input
-                type="file"
-                name="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  setLocalError(null);
-                  if (!file) return;
-                  if (file.size > MAX_BYTES) {
-                    setLocalError("La imagen supera los 8 MB.");
-                    e.target.value = "";
-                    return;
-                  }
-                  form.current?.requestSubmit();
-                }}
-              />
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted">
-                <ImagePlus className="size-4" aria-hidden />
-                {uploading ? "Subiendo…" : currentUrl ? "Cambiar foto" : "Subir foto"}
-              </span>
-            </label>
-          </form>
+          <label className={cn("inline-flex cursor-pointer", busy && "pointer-events-none opacity-60")}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={busy}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                // Para poder elegir la misma foto otra vez si algo falla.
+                e.target.value = "";
+                setLocalError(null);
+                if (!file) return;
+                setPreparing(true);
+                const light = await shrinkPhoto(file).catch(() => null);
+                setPreparing(false);
+                if (!light) return setLocalError(PHOTO_TOO_HEAVY);
+                const data = new FormData();
+                data.set("file", light);
+                startTransition(() => uploadAction(data));
+              }}
+            />
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted">
+              <ImagePlus className="size-4" aria-hidden />
+              {busy ? "Subiendo…" : currentUrl ? "Cambiar foto" : "Subir foto"}
+            </span>
+          </label>
           {currentUrl && (
             <form action={removeAction}>
               <Button type="submit" size="sm" variant="ghost" disabled={removing}>

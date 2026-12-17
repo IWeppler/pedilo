@@ -1,4 +1,4 @@
-import { COURIER_LOCATION_MAX_AGE_MS } from "@pedilo/domain";
+import { COURIER_LOCATION_MAX_AGE_MS, PRIVATE_PHOTO_RETENTION_DAYS } from "@pedilo/domain";
 import { privacyController } from "@pedilo/web-utils";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /** Cambiarla cada vez que cambie el texto. */
-const UPDATED = "15 de diciembre de 2026";
+const UPDATED = "17 de diciembre de 2026";
 
 /**
  * Política de privacidad de las apps y los paneles (ADR 0078). Describe lo que hace el código: si
@@ -111,6 +111,10 @@ export default function PrivacyPage() {
           Mientras tengas la cuenta. Lo que dejes en un formulario de la web, hasta que nos pidas borrarlo. Después conservamos lo necesario para cumplir obligaciones legales, resolver reclamos y
           llevar las cuentas con los comercios y repartidores.
         </p>
+        <p>
+          Los comprobantes de transferencia se borran a los {PRIVATE_PHOTO_RETENTION_DAYS} días de subidos y las fotos de
+          reclamos, a los {PRIVATE_PHOTO_RETENTION_DAYS} días de cerrado el reclamo. Si el pedido tiene un reclamo abierto, esperamos a que se cierre.
+        </p>
       </Section>
 
       <Section title="Cómo eliminar tu cuenta" id="eliminar-cuenta">
@@ -118,7 +122,7 @@ export default function PrivacyPage() {
           <li>
             Clientes: en la app Voyya, «Cuenta» → «Eliminar cuenta». Se borran tu usuario, tus datos, tus direcciones y tus
             chats. Los pedidos quedan sin tu nombre, teléfono ni dirección. Las fotos de reclamos cerrados se conservan como
-            prueba del reclamo.
+            prueba del reclamo hasta {PRIVATE_PHOTO_RETENTION_DAYS} días después del cierre.
           </li>
           <li>
             Repartidores: en la app Voyya Repartidor, «Perfil» → «Eliminar mi cuenta». Se borran tu usuario, tus datos, tu

@@ -45,7 +45,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.brand} accessible accessibilityLabel="Voyya Repartidor">
-            <Image source={require("../../assets/images/icon.png")} style={styles.mark} />
+            <Image source={require("../../assets/images/icon-small.webp")} style={styles.mark} />
             <Text style={[styles.brandName, { color: t.text }]}>Voyya Repartidor</Text>
           </View>
 

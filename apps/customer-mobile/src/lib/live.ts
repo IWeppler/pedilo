@@ -7,6 +7,9 @@ import { AppState } from "react-native";
  * EventSource del navegador no). Cada evento es un «algo cambió»: quien lo usa vuelve a pedir el
  * dato. Se corta en segundo plano y se reconecta al volver, con espera creciente si falla.
  */
+/** La API manda un latido cada 25 s. Sin nada en este tiempo, la conexión está muerta aunque el teléfono no lo sepa. */
+const SILENCE_MS = 70_000;
+
 export function useLiveChannel(
   url: string | null,
   headers: () => Promise<Record<string, string>> | Record<string, string>,
@@ -24,9 +27,16 @@ export function useLiveChannel(
     let backoff = 3_000;
 
     const run = async () => {
-      abort = new AbortController();
+      const controller = new AbortController();
+      abort = controller;
+      let silence: ReturnType<typeof setTimeout> | undefined;
+      const alive = () => {
+        clearTimeout(silence);
+        silence = setTimeout(() => controller.abort(), SILENCE_MS);
+      };
+      alive();
       try {
-        const res = await streamingFetch(url, { headers: { accept: "text/event-stream", ...(await headers()) }, signal: abort.signal });
+        const res = await streamingFetch(url, { headers: { accept: "text/event-stream", ...(await headers()) }, signal: controller.signal });
         // 404/503: sin canal (o sin permiso). Se reintenta de a poco; mientras, la app consulta sola.
         if (!res.ok || !res.body) throw new Error(`live ${res.status}`);
         const reader = res.body.getReader();
@@ -35,6 +45,7 @@ export function useLiveChannel(
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          alive();
           buffer += decoder.decode(value, { stream: true });
           let cut: number;
           while ((cut = buffer.indexOf("\n\n")) >= 0) {
@@ -62,6 +73,7 @@ export function useLiveChannel(
       } catch {
         // Sin señal, cortado o rechazado: se reintenta abajo.
       }
+      clearTimeout(silence);
       setConnected(false);
       if (!stopped && !paused) {
         retry = setTimeout(() => void run(), backoff);

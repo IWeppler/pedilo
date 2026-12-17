@@ -701,7 +701,7 @@ function DishCard({
       style={({ pressed }) => [styles.dish, { opacity: pressed ? 0.85 : 1 }]}
     >
       <View style={[styles.dishPhoto, { backgroundColor: t.surface }]}>
-        <Photo url={imageUrl} style={StyleSheet.absoluteFill} />
+        <Photo small url={imageUrl} style={StyleSheet.absoluteFill} />
         {!open && (
           <View style={[styles.dishTag, { backgroundColor: t.background }]}>
             <Text style={[styles.dishTagText, { color: t.text }]}>Cerrado</Text>
@@ -846,6 +846,7 @@ function MerchantRow({
       >
       <View style={[styles.merchantLogo, { backgroundColor: t.surface }]}>
         <Photo
+          small
           url={m.logoUrl}
           style={[StyleSheet.absoluteFill, { opacity: m.openNow ? 1 : 0.5 }]}
           fallback={<RubroArt slug={categorySlug} size={44} dim={!m.openNow} />}

@@ -112,7 +112,7 @@ function OfferCard({
     >
       {logoUrl && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Photo url={logoUrl} style={StyleSheet.absoluteFill} />
+          <Photo small url={logoUrl} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, styles.offerShade]} />
         </View>
       )}

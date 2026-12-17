@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { formatARSWhole, offerUnitPrice } from "@pedilo/domain";
+import { formatARSWhole, offerUnitPrice, thumbnailUrl } from "@pedilo/domain";
 import { ArrowDown, Bike, Clock3, MapPin, Store } from "lucide-react";
 
 import { ShareStore } from "./share-store";
@@ -110,7 +110,7 @@ async function PublicStore({ params }: { params: PageProps<"/comercio/[slug]">["
               <div className="absolute inset-0 grid place-items-center bg-[var(--pedilo-accent-soft)]">
                 {store.merchant.logoUrl ? (
                   <div className="relative size-32 overflow-hidden rounded-[28px] border-4 border-white bg-white shadow-xl sm:size-40">
-                    <Image src={store.merchant.logoUrl} alt={`Logo de ${store.merchant.displayName}`} fill unoptimized sizes="160px" className="object-cover" />
+                    <Image src={thumbnailUrl(store.merchant.logoUrl)} alt={`Logo de ${store.merchant.displayName}`} fill unoptimized sizes="160px" className="object-cover" />
                   </div>
                 ) : (
                   <span className="text-8xl font-black tracking-tighter text-[var(--pedilo-accent)]" aria-hidden="true">
@@ -124,7 +124,7 @@ async function PublicStore({ params }: { params: PageProps<"/comercio/[slug]">["
           <div className="flex flex-col justify-center p-6 sm:p-9">
             {store.merchant.logoUrl && store.merchant.coverUrl && (
               <div className="relative mb-5 size-[68px] overflow-hidden rounded-2xl border border-[var(--pedilo-border)] bg-white">
-                <Image src={store.merchant.logoUrl} alt={`Logo de ${store.merchant.displayName}`} fill unoptimized sizes="68px" className="object-cover" />
+                <Image src={thumbnailUrl(store.merchant.logoUrl)} alt={`Logo de ${store.merchant.displayName}`} fill unoptimized sizes="68px" className="object-cover" />
               </div>
             )}
             <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -275,7 +275,7 @@ function ProductRow({ product, offers }: { product: StoreProduct; offers: StoreO
         </p>
       </div>
       <div className="relative min-h-[116px] overflow-hidden rounded-xl bg-[var(--pedilo-surface)]">
-        {product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill unoptimized sizes="132px" className="object-cover" /> : <div className="absolute inset-0 grid place-items-center text-4xl font-black text-[var(--pedilo-accent)]" aria-hidden="true">{product.name.slice(0, 1).toLocaleUpperCase("es-AR")}</div>}
+        {product.imageUrl ? <Image src={thumbnailUrl(product.imageUrl)} alt={product.name} fill unoptimized sizes="132px" className="object-cover" /> : <div className="absolute inset-0 grid place-items-center text-4xl font-black text-[var(--pedilo-accent)]" aria-hidden="true">{product.name.slice(0, 1).toLocaleUpperCase("es-AR")}</div>}
       </div>
     </article>
   );
