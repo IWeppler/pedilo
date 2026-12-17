@@ -7,7 +7,7 @@ import helmet from "@fastify/helmet";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { sql } from "drizzle-orm";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import {
   hasZodFastifySchemaValidationErrors,
   isResponseSerializationError,
@@ -87,12 +87,23 @@ export interface AppDeps {
 export const API_VERSION = "0.1.0";
 
 /**
+ * Lo que se registra de cada pedido. La dirección va sin los parámetros: ahí viajan el token de un
+ * pedido, el pase del tablero, el código de Mercado Pago y la dirección que busca el cliente.
+ */
+export const loggedRequest = (request: FastifyRequest) => ({
+  method: request.method,
+  url: request.url.split("?")[0],
+  host: request.host,
+  remoteAddress: request.ip,
+});
+
+/**
  * Construye la app sin abrir puertos. `server.ts` la pone a escuchar;
  * los tests la usan con `app.inject()`.
  */
 export async function buildApp({ config, db, tokenVerifier, payments = null, accountDeletion, masterCatalog = null, places = null, menuReader = null, live = null }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.logLevel === "silent" ? false : { level: config.logLevel },
+    logger: config.logLevel === "silent" ? false : { level: config.logLevel, serializers: { req: loggedRequest } },
     // Correlation ID: se respeta el x-request-id entrante o se genera uno (SPEC §16).
     requestIdHeader: "x-request-id",
     genReqId: () => randomUUID(),

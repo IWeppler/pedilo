@@ -273,6 +273,11 @@ export interface CardPaymentInput {
 }
 
 /** Crea una preferencia segura de Wallet para habilitar pagos con saldo de Mercado Pago. */
+/** La clave del intento la elige el cliente: con la de otro pedido no puede ver cómo salió ese pago. */
+function assertAttemptOfOrder(row: PaymentRow, orderId: string) {
+  if (row.orderId !== orderId) throw conflict("Esa clave ya se usó en otro pago", { reason: "PAYMENT_MISMATCH" });
+}
+
 export async function createWalletPreference(
   db: Db,
   ctx: PaymentsContext,
@@ -288,6 +293,7 @@ export async function createWalletPreference(
   const paymentKey = `wallet:${idempotencyKey}`;
   const [sameAttempt] = await db.select().from(payments).where(eq(payments.idempotencyKey, paymentKey));
   if (sameAttempt) {
+    assertAttemptOfOrder(sameAttempt, orderId);
     if (sameAttempt.providerPreferenceId && sameAttempt.status === PaymentStatus.PENDING) return { preferenceId: sameAttempt.providerPreferenceId };
     throw conflict("Este intento de pago ya terminó. Volvé a iniciar el pago.", { reason: "PAYMENT_FAILED" });
   }
@@ -373,7 +379,10 @@ export async function payOrder(
 ): Promise<PaymentResultDto> {
   const order = await getOrderClaimSummaryForCustomer(db, orderId, trackingToken, secret);
   const [existing] = await db.select().from(payments).where(eq(payments.idempotencyKey, idempotencyKey));
-  if (existing) return resultOf(db, existing);
+  if (existing) {
+    assertAttemptOfOrder(existing, orderId);
+    return resultOf(db, existing);
+  }
 
   if (order.paymentMethod !== PaymentMethod.MERCADO_PAGO) throw conflict("Este pedido no se paga con tarjeta", { reason: "NOT_CARD_ORDER" });
   if (order.status !== OrderStatus.PENDING_PAYMENT) {
@@ -393,7 +402,10 @@ export async function payOrder(
   const opened = await db.transaction(async (tx) => {
     await lockOrder(tx, orderId);
     const [replayed] = await tx.select().from(payments).where(eq(payments.idempotencyKey, idempotencyKey));
-    if (replayed) return { row: replayed, replayed: true };
+    if (replayed) {
+      assertAttemptOfOrder(replayed, orderId);
+      return { row: replayed, replayed: true };
+    }
     await assertAwaitingPayment(tx, orderId);
     const [inFlight] = await inFlightPayments(tx, orderId);
     if (inFlight?.providerPreferenceId && !inFlight.providerPaymentId && inFlight.status === PaymentStatus.PENDING) {

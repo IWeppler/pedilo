@@ -29,6 +29,8 @@ if (dsn) {
       userInfo: false,
       cookies: false,
       httpBodies: [],
+      // Traen tokens de pedidos y direcciones buscadas (ver `loggedRequest`).
+      urlQueryParams: false,
       httpHeaders: { request: { deny: ["authorization", "cookie", "x-order-token", "idempotency-key"] }, response: false },
     },
   });

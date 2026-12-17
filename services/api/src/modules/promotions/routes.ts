@@ -177,6 +177,8 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
   app.post(
     "/public/offers/:promotionId/events",
     {
+      // Alto: con datos móviles muchas personas salen por la misma IP. Frena a quien infla el contador.
+      config: { rateLimit: { max: 600, timeWindow: "1 minute" } },
       schema: {
         tags: ["promotions"],
         summary: "Registrar una impresión o un clic de una oferta de la home",

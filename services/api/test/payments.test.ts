@@ -229,6 +229,16 @@ describe("cobro con split", () => {
     expect(status.json().payment).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
   });
 
+  it("con la clave de pago de otro pedido no se ve cómo salió ese pago", async () => {
+    fake.state.nextStatus = "approved";
+    const mine = (await cardOrder()).json();
+    const other = (await cardOrder()).json();
+    expect((await pay(mine.order.id, mine.trackingToken, "clave-repetida")).statusCode).toBe(200);
+    const res = await pay(other.order.id, other.trackingToken, "clave-repetida");
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.reason).toBe("PAYMENT_MISMATCH");
+  });
+
   it("con tarjeta la comisión no es deuda del comercio", async () => {
     const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
     const o = await paidOrder();

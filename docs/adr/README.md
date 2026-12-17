@@ -87,6 +87,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0093](0093-un-solo-modulo-de-etapas.md) | Un solo módulo de Etapas, con Validación y decisiones | Aceptada |
 | [0094](0094-consultas-de-la-api.md) | Consultas de la API medidas a escala | Aceptada |
 | [0095](0095-muchos-usuarios-a-la-vez.md) | Muchos usuarios a la vez y fotos livianas | Aceptada |
+| [0096](0096-permisos-probados-ruta-por-ruta.md) | Permisos probados ruta por ruta | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

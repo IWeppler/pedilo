@@ -373,6 +373,8 @@ export const adsRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
   app.post(
     "/public/banners/:bannerId/events",
     {
+      // Alto: con datos móviles muchas personas salen por la misma IP. Frena a quien infla el contador.
+      config: { rateLimit: { max: 600, timeWindow: "1 minute" } },
       schema: {
         tags: ["ads"],
         summary: "Registrar una impresión o un clic",
