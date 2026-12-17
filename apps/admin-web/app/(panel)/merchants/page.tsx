@@ -1,112 +1,105 @@
-import { formatDateTime } from "@pedilo/web-utils";
-import Link from "next/link";
+import type { DirectoryMerchant } from "@pedilo/api-client";
+import { cityKey, formatARS } from "@pedilo/domain";
 import { Suspense } from "react";
 
-import { MerchantStatusBadge } from "@/components/merchant-status-badge";
+import { Kpi, KpiRow, num } from "@/components/kpi";
+import { ListFilters } from "@/components/list-filters";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adminCall } from "@/lib/api";
 
-import { ListingRule } from "./listing-rule";
+import { CloseWeekButton } from "./close-week-button";
+import { MerchantsTable } from "./merchants-table";
+import { OptionsPanel } from "./options-panel";
+import { type Situation, SITUATIONS } from "./situation";
 
-export default function MerchantsPage() {
+// La página queda síncrona: los datos se leen dentro de <Suspense> (cacheComponents).
+export default function MerchantsPage({ searchParams }: PageProps<"/merchants">) {
+  return (
+    <div data-wide className="grid min-w-0 gap-6">
+      <PageHeader title="Comercios" />
+      <Suspense fallback={<TableSkeleton rows={8} />}>
+        <Merchants searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+const DEBT: Record<string, { label: string; matches: (m: DirectoryMerchant) => boolean }> = {
+  OWES: { label: "Deben", matches: (m) => m.debtMinor > 0 },
+  LATE: { label: "Deben y ya venció", matches: (m) => m.lateDays > 0 },
+  NONE: { label: "No deben", matches: (m) => m.merchantId !== null && m.debtMinor === 0 },
+};
+
+async function Merchants({ searchParams }: { searchParams: PageProps<"/merchants">["searchParams"] }) {
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
+  const status = typeof params.status === "string" && params.status in SITUATIONS ? params.status : "";
+  const debt = typeof params.debt === "string" && params.debt in DEBT ? params.debt : "";
+  const { items, receivableMinor, unsettledMinor, requireCardPayment } = await adminCall((api) => api.GET("/v1/admin/merchant-directory"));
+  const shown = items.filter((m) => (!status || m.situation === status) && (!debt || DEBT[debt]!.matches(m)) && (!q || matches(m, q)));
+
+  const registered = items.filter((m) => m.merchantId !== null);
+  const interested = items.length - registered.length;
+  const toReview = items.filter((m) => m.situation === "PENDING_REVIEW").length;
+  const owing = items.filter((m) => m.debtMinor > 0).length;
+  const orders = items.reduce((n, m) => n + m.orders30d, 0);
+
   return (
     <>
-      <PageHeader
-        title="Comercios"
-        description="Todos los comercios. Arriba los que esperan revisión, del más antiguo al más nuevo."
-      />
-      <Suspense fallback={<TableSkeleton />}>
-        <MerchantsSection />
-      </Suspense>
+      <KpiRow className="xl:grid-cols-5">
+        <Kpi label="Comercios" value={num(registered.length)} hint={`Más ${interested} ${interested === 1 ? "interesado" : "interesados"} de la web`} />
+        <Kpi
+          label="En la app"
+          value={num(items.filter((m) => m.situation === "LISTED").length)}
+          hint={toReview > 0 ? `${toReview} para revisar` : "Los clientes les pueden pedir"}
+        />
+        <Kpi
+          label="Vendieron en 30 días"
+          value={num(items.filter((m) => m.orders30d > 0).length)}
+          hint={`${num(orders)} ${orders === 1 ? "pedido completado" : "pedidos completados"}`}
+        />
+        <Kpi label="Deuda total" value={formatARS(receivableMinor)} hint={owing === 0 ? "Nadie debe" : owing === 1 ? "Debe 1 comercio" : `Deben ${owing} comercios`} />
+        <Kpi label="Sin liquidar" value={formatARS(unsettledMinor)} hint="Todavía no es deuda. La semana se cierra sola los lunes a las 8" action={<CloseWeekButton />} />
+      </KpiRow>
+
+      <div className="grid min-w-0 gap-4">
+        <ListFilters
+          path="/merchants"
+          q={q}
+          label="Buscar comercios"
+          placeholder="Nombre, rubro o celular"
+          selects={[
+            {
+              name: "status",
+              label: "Estado",
+              all: "Todos los estados",
+              value: status,
+              options: (Object.keys(SITUATIONS) as Situation[]).map((s) => [s, SITUATIONS[s].label]),
+            },
+            { name: "debt", label: "Deuda", all: "Con y sin deuda", value: debt, options: Object.entries(DEBT).map(([key, { label }]) => [key, label]) },
+          ]}
+        >
+          <OptionsPanel required={requireCardPayment} hidden={items.filter((m) => m.missingCard).length} />
+        </ListFilters>
+        <p role="status" className="text-sm text-muted-foreground tabular-nums">
+          {shown.length} en la lista
+        </p>
+        {shown.length > 0 ? (
+          <MerchantsTable items={shown} />
+        ) : (
+          <p className="rounded-xl border py-12 text-center text-sm text-muted-foreground">
+            {q || status || debt ? "Ningún comercio coincide con la búsqueda." : "Todavía no hay comercios."}
+          </p>
+        )}
+      </div>
     </>
   );
 }
 
-async function MerchantsSection() {
-  const [merchants, rubros, listing] = await Promise.all([
-    adminCall((api) => api.GET("/v1/admin/merchants")),
-    adminCall((api) => api.GET("/v1/admin/categories", { params: { query: { kind: "MERCHANT" } } })),
-    // Con una API anterior a la regla (ADR 0071), se toma como no exigida.
-    adminCall((api) => api.GET("/v1/merchant-listing-settings")).catch(() => ({ requireCardPayment: false, updatedAt: null })),
-  ]);
-  // Sin Mercado Pago ni excepción: con el requisito activo no aparecen en la app (ADR 0071).
-  const withoutCard = (m: (typeof merchants)[number]) => !m.payment.acceptsCard && !m.payment.cardExempt;
-  const hidden = merchants.filter((m) => m.status === "APPROVED" && withoutCard(m)).length;
-  const rubroName = new Map(rubros.map((r) => [r.id, r.name]));
-  const pending = merchants.filter((m) => m.status === "PENDING_REVIEW").length;
-
-  return (
-    <div className="grid gap-4">
-      <ListingRule required={listing.requireCardPayment} hidden={hidden} />
-      <Card>
-        <CardContent>
-          {merchants.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Todavía no hay comercios.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Comercio</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="hidden md:table-cell">Rubro</TableHead>
-                  <TableHead className="hidden lg:table-cell">Dueño</TableHead>
-                  <TableHead className="hidden sm:table-cell">Sucursales</TableHead>
-                  <TableHead className="hidden sm:table-cell">Fecha</TableHead>
-                  <TableHead className="w-0">
-                    <span className="sr-only">Acciones</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {merchants.map((m) => {
-                  const inReview = m.status === "PENDING_REVIEW";
-                  return (
-                    <TableRow key={m.id}>
-                      <TableCell>
-                        <div className="grid">
-                          <span className="font-medium">{m.displayName}</span>
-                          <span className="text-xs text-muted-foreground">{m.legalName}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <MerchantStatusBadge status={m.status} />
-                          {m.status === "APPROVED" && withoutCard(m) && (
-                            <Badge variant={listing.requireCardPayment ? "destructive" : "outline"}>Sin Mercado Pago</Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">{rubroName.get(m.categoryId) ?? "—"}</TableCell>
-                      <TableCell className="hidden text-sm lg:table-cell">{m.owner?.email ?? "—"}</TableCell>
-                      <TableCell className="hidden tabular-nums sm:table-cell">{m.branchCount}</TableCell>
-                      <TableCell className="hidden text-sm tabular-nums sm:table-cell">
-                        <span className="text-muted-foreground">{inReview ? "Enviado " : "Actualizado "}</span>
-                        {formatDateTime(inReview ? m.submittedAt : m.updatedAt)}
-                      </TableCell>
-                      <TableCell>
-                        <Link href={`/merchants/${m.id}`} className={buttonVariants({ variant: inReview ? "default" : "ghost", size: "sm" })}>
-                          {inReview ? "Revisar" : "Ver"}
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-      {merchants.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {merchants.length} comercio{merchants.length === 1 ? "" : "s"}
-          {pending > 0 && ` · ${pending} en revisión`}.
-        </p>
-      )}
-    </div>
-  );
+/** Por nombre, dueño, rubro o parte del celular, con o sin tildes y espacios. */
+function matches(m: DirectoryMerchant, q: string): boolean {
+  const digits = /^[\d\s+()-]+$/.test(q) ? q.replace(/\D/g, "") : "";
+  if (digits && (m.phone ?? m.contactPhone).replace(/\D/g, "").includes(digits)) return true;
+  return [m.name, m.category, m.contact?.name].some((text) => text && cityKey(text).includes(cityKey(q)));
 }

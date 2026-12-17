@@ -1,10 +1,11 @@
 import { DeliveryStatus } from "@pedilo/domain";
-import { and, eq, inArray, isNotNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, count as countRows, eq, inArray, isNotNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
 import { courierProfiles, deliveries, deliveryDeclines, deliveryEvents } from "../deliveries/schema";
 import { deliveryRatings } from "../ratings/schema";
 import { durations, median, nullableNumber, ratio, type Durations } from "./insights";
+import { localDayBetween } from "./range";
 
 /**
  * Métricas de los repartidores para el admin (ADR 0076). Salen de los envíos, su historial y sus
@@ -57,15 +58,14 @@ export interface CouriersReport {
 }
 
 export async function couriersReport(db: DbOrTx, { from, to, cityId, timeZone }: Range): Promise<CouriersReport> {
-  const inPeriod = (column: SQL | AnyColumn) =>
-    sql`(${column} at time zone ${timeZone})::date between ${from}::date and ${to}::date`;
+  const inPeriod = (column: SQL.Aliased | AnyColumn) => localDayBetween(column, from, to, timeZone);
   const city = cityId ? eq(deliveries.cityId, cityId) : undefined;
-  const minutes = (a: SQL | AnyColumn, b: SQL | AnyColumn) =>
+  const minutes = (a: SQL.Aliased | AnyColumn, b: SQL.Aliased | AnyColumn) =>
     sql<number | null>`extract(epoch from (${b} - ${a})) / 60`.mapWith(nullableNumber);
 
   // Aceptaciones, cancelaciones del repartidor y resultados de la entrega, por quién los hizo.
   const events = await db
-    .select({ courierId: deliveryEvents.courierId, toStatus: deliveryEvents.toStatus })
+    .select({ courierId: deliveryEvents.courierId, toStatus: deliveryEvents.toStatus, n: countRows() })
     .from(deliveryEvents)
     .innerJoin(deliveries, eq(deliveries.id, deliveryEvents.deliveryId))
     .where(
@@ -75,7 +75,8 @@ export async function couriersReport(db: DbOrTx, { from, to, cityId, timeZone }:
         inPeriod(deliveryEvents.createdAt),
         city,
       ),
-    );
+    )
+    .groupBy(deliveryEvents.courierId, deliveryEvents.toStatus);
 
   const declines = await db
     .select({ courierId: deliveryDeclines.courierId })
@@ -94,12 +95,26 @@ export async function couriersReport(db: DbOrTx, { from, to, cityId, timeZone }:
     .where(and(eq(deliveries.status, DeliveryStatus.DELIVERED), inPeriod(deliveries.deliveredAt), city));
 
   // De la primera publicación a la primera aceptación, de los envíos aceptados en el período.
-  const firstEvent = (status: DeliveryStatus) =>
-    sql`(select min(${deliveryEvents.createdAt}) from ${deliveryEvents} where ${deliveryEvents.deliveryId} = ${deliveries.id} and ${deliveryEvents.toStatus} = ${status})`;
+  const firstEvent = (status: DeliveryStatus) => sql<Date | null>`min(${deliveryEvents.createdAt}) filter (where ${deliveryEvents.toStatus} = ${status})`;
+  const assigned = db
+    .select({ id: deliveryEvents.deliveryId })
+    .from(deliveryEvents)
+    .where(and(eq(deliveryEvents.toStatus, DeliveryStatus.ASSIGNED), inPeriod(deliveryEvents.createdAt)));
+  const firsts = db
+    .select({
+      deliveryId: deliveryEvents.deliveryId,
+      offered: firstEvent(DeliveryStatus.OFFERED).as("offered_at"),
+      assigned: firstEvent(DeliveryStatus.ASSIGNED).as("first_assigned_at"),
+    })
+    .from(deliveryEvents)
+    .where(inArray(deliveryEvents.deliveryId, assigned))
+    .groupBy(deliveryEvents.deliveryId)
+    .as("firsts");
   const offers = await db
-    .select({ wait: minutes(firstEvent(DeliveryStatus.OFFERED), firstEvent(DeliveryStatus.ASSIGNED)) })
-    .from(deliveries)
-    .where(and(inPeriod(firstEvent(DeliveryStatus.ASSIGNED)), city));
+    .select({ wait: minutes(firsts.offered, firsts.assigned) })
+    .from(firsts)
+    .innerJoin(deliveries, eq(deliveries.id, firsts.deliveryId))
+    .where(and(inPeriod(firsts.assigned), city));
 
   const ratings = await db
     .select({ courierId: deliveryRatings.courierId, stars: deliveryRatings.stars })
@@ -123,7 +138,7 @@ export async function couriersReport(db: DbOrTx, { from, to, cityId, timeZone }:
   }
 
   const count = (courierId: string | null, status: DeliveryStatus) =>
-    events.filter((e) => (courierId === null || e.courierId === courierId) && e.toStatus === status).length;
+    events.reduce((sum, e) => sum + ((courierId === null || e.courierId === courierId) && e.toStatus === status ? e.n : 0), 0);
   const average = (stars: number[]) => (stars.length > 0 ? stars.reduce((a, b) => a + b, 0) / stars.length : null);
   const positive = (values: (number | null)[]) => values.filter((v): v is number => v !== null && v >= 0);
 
@@ -147,7 +162,7 @@ export async function couriersReport(db: DbOrTx, { from, to, cityId, timeZone }:
         rating: { count: stars.length, average: average(stars) },
       };
     })
-    .sort((a, b) => b.delivered - a.delivered || b.accepted - a.accepted);
+    .sort((a, b) => b.delivered - a.delivered || b.accepted - a.accepted || a.name.localeCompare(b.name, "es"));
 
   const allStars = ratings.map((r) => r.stars);
   return {

@@ -1,32 +1,47 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, HandCoins, MapPin, Megaphone, MessageSquare, MessageSquareWarning, ReceiptText, Sparkles, Store, Tags, UserPlus, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, MessageSquare, MessageSquareWarning, Settings, Store, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { isInSection, SETTINGS_SECTIONS } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
-export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/live", label: "En vivo", icon: Activity },
-  { href: "/metrics", label: "Métricas", icon: ChartColumn },
-  { href: "/interest", label: "Interesados", icon: UserPlus },
-  { href: "/merchants", label: "Comercios", icon: Store },
-  { href: "/settlements", label: "Liquidaciones", icon: ReceiptText },
-  { href: "/subscriptions", label: "Suscripciones", icon: ReceiptText },
-  { href: "/fees", label: "Tarifas", icon: HandCoins },
-  { href: "/couriers", label: "Repartidores", icon: Bike },
-  { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
-  { href: "/cancellations", label: "Cancelaciones", icon: Ban },
-  { href: "/promotions", label: "Promos de Voyya", icon: BadgePercent },
-  { href: "/ads", label: "Moderación publicitaria", icon: Megaphone },
-  { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
-  { href: "/ai", label: "Uso de IA", icon: Sparkles },
-  { href: "/cities", label: "Ciudades", icon: MapPin },
-  { href: "/categories", label: "Categorías", icon: Tags },
+const NAV_GROUPS: { label: string | null; items: { href: string; label: string; icon: LucideIcon; sections?: string[] }[] }[] = [
+  {
+    label: "Decidir",
+    items: [
+      { href: "/stages", label: "Etapas", icon: Flag },
+      { href: "/metrics", label: "Métricas", icon: ChartColumn },
+    ],
+  },
+  {
+    label: "Operación",
+    items: [
+      { href: "/live", label: "En vivo", icon: Activity },
+      { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
+      { href: "/cancellations", label: "Cancelaciones", icon: Ban },
+      { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
+      { href: "/promotions", label: "Promos de Voyya", icon: BadgePercent },
+    ],
+  },
+  {
+    label: "Contactos",
+    items: [
+      { href: "/merchants", label: "Comercios", icon: Store },
+      { href: "/couriers", label: "Repartidores", icon: Bike },
+      { href: "/customers", label: "Clientes", icon: Users },
+    ],
+  },
+  {
+    label: null,
+    // Abre la primera sección; queda marcado en todas.
+    items: [{ href: SETTINGS_SECTIONS[0].href, label: "Configuración", icon: Settings, sections: SETTINGS_SECTIONS.map((s) => s.href) }],
+  },
 ];
 
 const linkClass =
-  "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0";
+  "flex items-center gap-3 rounded-md px-3 py-1.5 text-sm max-md:py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0";
 const idleClass = "text-muted-foreground hover:bg-muted hover:text-foreground";
 
 /**
@@ -36,7 +51,7 @@ const idleClass = "text-muted-foreground hover:bg-muted hover:text-foreground";
  */
 export function MainNav() {
   const pathname = usePathname();
-  return <NavList isActive={(href) => pathname === href || pathname.startsWith(`${href}/`)} />;
+  return <NavList isActive={(href) => isInSection(pathname, href)} />;
 }
 
 /** Misma navegación sin estado activo, para el shell estático. */
@@ -46,22 +61,31 @@ export function MainNavFallback() {
 
 function NavList({ isActive }: { isActive: (href: string) => boolean }) {
   return (
-    <nav aria-label="Secciones" className="grid gap-0.5">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = isActive(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            title={label}
-            className={cn(linkClass, active ? "bg-foreground font-medium text-background" : idleClass)}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden />
-            <span className="md:group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
-          </Link>
-        );
-      })}
+    <nav aria-label="Secciones" className="grid gap-4">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label ?? "more"} role="group" aria-label={group.label ?? "Más"} className="grid gap-0.5">
+          {group.label && (
+            <p aria-hidden className="px-3 pb-1 text-xs text-muted-foreground md:group-data-[collapsed=true]/sidebar:hidden">
+              {group.label}
+            </p>
+          )}
+          {group.items.map(({ href, label, icon: Icon, sections = [href] }) => {
+            const active = sections.some(isActive);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                title={label}
+                className={cn(linkClass, active ? "bg-foreground font-medium text-background" : idleClass)}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                <span className="md:group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

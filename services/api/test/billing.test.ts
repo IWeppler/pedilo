@@ -5,8 +5,8 @@ import { LAUNCH_PRICING_HYPOTHESIS } from "@pedilo/domain";
 
 import { commissionEntries, merchants, orders, pricingVersions } from "../src/db/schema";
 import { accrueOrderCommission, accrueServiceFee, getActivePricing, quoteOrderCommission } from "../src/modules/billing/service";
-import { closeSettlementWeek, listSettlementsForAdmin } from "../src/modules/billing/settlements";
-import { listSubscriptions, subscriptionMonth } from "../src/modules/billing/subscriptions";
+import { closeSettlementWeek, listSettlementsOf } from "../src/modules/billing/settlements";
+import { getSubscriptionForAdmin, subscriptionMonth } from "../src/modules/billing/subscriptions";
 import { bearer, createTestContext, type TestContext } from "./helpers";
 
 let ctx: TestContext;
@@ -330,9 +330,8 @@ describe("liquidación semanal (ADR 0013)", () => {
     expect(s).toMatchObject({ totalMinor: 20000, entryCount: 2, status: "PENDING" });
 
     // Pasado el vencimiento sin pagar: vencida.
-    const later = await listSettlementsForAdmin(ctx.db, "OVERDUE", at(40));
-    expect(later.map((x) => x.id)).toContain(s.id);
-    expect(later.find((x) => x.id === s.id)!.merchant.name).toBe("La Esquina");
+    const later = await listSettlementsOf(ctx.db, merchantId, at(40));
+    expect(later.find((x) => x.id === s.id)).toMatchObject({ status: "OVERDUE", merchant: { name: "La Esquina" } });
   });
 
   it("detalle: el comercio ve sus liquidaciones con asientos y pagos; otros no", async () => {
@@ -342,7 +341,6 @@ describe("liquidación semanal (ADR 0013)", () => {
     expect(mine.json().entries.reduce((n: number, e: { amountMinor: number }) => n + e.amountMinor, 0)).toBe(owed);
     expect((await req("GET", `/v1/merchants/${merchantId}/settlements/${firstId}`, { token: stranger })).statusCode).not.toBe(200);
     expect((await req("GET", `/v1/admin/settlements/${firstId}`, { token: admin })).statusCode).toBe(200);
-    expect((await req("GET", "/v1/admin/settlements?status=PAID", { token: admin })).json().map((x: { id: string }) => x.id)).toContain(firstId);
   });
 
   it("cierre manual del admin y append-only", async () => {
@@ -360,11 +358,9 @@ describe("suscripciones", () => {
     const month = subscriptionMonth();
     const agreement = (amountMinor: number | null, token = admin) =>
       req("PUT", `/v1/admin/merchants/${merchantId}/subscription`, { token, payload: { amountMinor } });
-    const subscriptions = (token = admin) => req("GET", `/v1/admin/subscriptions?month=${month}`, { token });
-    expect((await subscriptions(owner)).statusCode).toBe(403);
-    expect((await subscriptions()).json().merchants).toEqual([
-      expect.objectContaining({ id: merchantId, status: "NOT_ENROLLED", amountMinor: null }),
-    ]);
+    const subscription = (token = admin) => req("GET", `/v1/admin/merchants/${merchantId}/subscription`, { token });
+    expect((await subscription(owner)).statusCode).toBe(403);
+    expect((await subscription()).json()).toEqual({ defaultAmountMinor: 2_500_000, enrolled: false, nextAmountMinor: null, months: [] });
     expect((await agreement(null, owner)).statusCode).toBe(403);
     expect((await agreement(null)).json()).toEqual({ fromMonth: month });
 
@@ -372,17 +368,17 @@ describe("suscripciones", () => {
     const pay = (payload: Body) => req("POST", `/v1/admin/merchants/${merchantId}/subscription/payments`, { token: admin, payload });
     expect((await pay(firstPayment)).statusCode).toBe(200);
     expect((await pay(firstPayment)).statusCode).toBe(200);
-    expect((await subscriptions()).json().merchants[0]).toMatchObject({ amountMinor: 2_500_000, paidMinor: 1_000_000, status: "PARTIALLY_PAID" });
+    expect((await subscription()).json().months[0]).toMatchObject({ month, amountMinor: 2_500_000, paidMinor: 1_000_000, status: "PARTIALLY_PAID" });
     expect((await pay({ ...firstPayment, id: "f3ecde60-c9fa-46b0-bcfb-f9c0046d82e4", amountMinor: 1_600_000 })).statusCode).toBe(409);
 
     const next = await agreement(2_000_000);
     expect(next.statusCode).toBe(200);
     const nextMonth = next.json().fromMonth;
     const then = new Date(`${nextMonth}-15T12:00:00Z`);
-    const following = await listSubscriptions(ctx.db, nextMonth, then);
-    expect(following.merchants[0]).toMatchObject({ amountMinor: 2_000_000, status: "PENDING", overdueMinor: 1_500_000 });
-    const overdue = await listSubscriptions(ctx.db, month, then);
-    expect(overdue.merchants[0]).toMatchObject({ amountMinor: 2_500_000, status: "OVERDUE", outstandingMinor: 1_500_000 });
+    expect((await getSubscriptionForAdmin(ctx.db, merchantId, then)).months).toMatchObject([
+      { month: nextMonth, amountMinor: 2_000_000, status: "PENDING" },
+      { month, amountMinor: 2_500_000, status: "OVERDUE", outstandingMinor: 1_500_000 },
+    ]);
 
     expect((await pay({ ...firstPayment, id: "f3ecde60-c9fa-46b0-bcfb-f9c0046d82e5", amountMinor: 1_500_000 })).statusCode).toBe(200);
     const merchant = await req("GET", `/v1/merchants/${merchantId}/subscription`, { token: owner });

@@ -1,10 +1,10 @@
-import { cityKey, cleanSource, type InterestAudience, type InterestCategory, parseContact, type WouldUse } from "@pedilo/domain";
-import { count, desc, eq } from "drizzle-orm";
+import { cityKey, cleanSource, type InterestAudience, parseContact } from "@pedilo/domain";
+import { and, count, desc, eq, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 
-import type { Db } from "../../db/client";
+import type { Db, DbOrTx } from "../../db/client";
 import { badRequest, notFound } from "../../lib/errors";
 import { type Actor, recordAudit } from "../audit/service";
-import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers } from "./schema";
+import { type CourierAnswers, type CustomerAnswers, interestSignups, type InterestSignupRow, type MerchantAnswers, surveyResponses } from "./schema";
 
 export type InterestInput = {
   name: string;
@@ -21,7 +21,23 @@ export type InterestInput = {
 );
 
 export async function saveInterest(db: Db, input: InterestInput, now = new Date()): Promise<void> {
-  if (input.trap) return;
+  if (!input.trap) await upsertSignup(db, input, { now });
+}
+
+/** Desde un cuestionario (`keepAnswers`): si ya estaba anotada, no toca lo que dejó en el formulario corto. */
+export async function upsertSignup(
+  db: DbOrTx,
+  input: {
+    audience: InterestAudience;
+    answers: InterestSignupRow["answers"];
+    contact: string;
+    name?: string | undefined;
+    city?: string | undefined;
+    promoOptIn?: boolean;
+    source?: string | null | undefined;
+  },
+  { keepAnswers = false, now }: { keepAnswers?: boolean; now: Date },
+): Promise<string> {
   const contact = parseContact(input.contact);
   // A un comercio o un repartidor se lo llama: hace falta el celular.
   if (!contact || (input.audience !== "CUSTOMER" && !contact.phone)) {
@@ -33,78 +49,64 @@ export async function saveInterest(db: Db, input: InterestInput, now = new Date(
     );
   }
   const values = {
-    name: input.name,
     ...contact,
-    city: input.city,
-    cityKey: cityKey(input.city),
-    answers: input.answers,
-    promoOptInAt: input.promoOptIn ? now : null,
+    // Lo que no se preguntó no pisa lo que ya había.
+    ...(input.name && { name: input.name }),
+    ...(input.city && { city: input.city, cityKey: cityKey(input.city) }),
+    ...(input.promoOptIn !== undefined && { promoOptInAt: input.promoOptIn ? now : null }),
   };
   // Si vuelve a completarlo vale lo último, salvo el origen: cuenta el que la trajo.
-  await db
+  const [row] = await db
     .insert(interestSignups)
-    .values({ ...values, audience: input.audience, contactKey: contact.phone ?? contact.email, source: cleanSource(input.source) })
-    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, updatedAt: now } });
+    .values({ ...values, answers: input.answers, audience: input.audience, contactKey: contact.phone ?? contact.email, source: cleanSource(input.source) })
+    .onConflictDoUpdate({ target: [interestSignups.audience, interestSignups.contactKey], set: { ...values, ...(!keepAnswers && { answers: input.answers }), updatedAt: now } })
+    .returning({ id: interestSignups.id });
+  return row!.id;
 }
 
-export const INTEREST_PAGE_SIZE = 50;
+const CONTACTS_PAGE_SIZE = 50;
 
-function tally<T>(values: T[]): { value: T; count: number }[] {
-  const counts = new Map<T, number>();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  return [...counts].map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
-}
+/** Para buscar «jose» y encontrar «José». */
+const plain = (column: SQLWrapper) => sql`translate(lower(${column}), 'áéíóúüñ', 'aeiouun')`;
 
-/** Resumen de todas las respuestas y una página de la lista, la más nueva primero. */
-export async function interestReport(db: Db, { audience, page }: { audience?: InterestAudience | undefined; page: number }) {
-  const where = audience ? eq(interestSignups.audience, audience) : undefined;
-  const [all, items, [filtered]] = await Promise.all([
-    db
-      .select({
-        audience: interestSignups.audience,
-        city: interestSignups.city,
-        cityKey: interestSignups.cityKey,
-        source: interestSignups.source,
-        answers: interestSignups.answers,
-      })
-      .from(interestSignups)
-      .orderBy(interestSignups.createdAt),
-    db
-      .select()
-      .from(interestSignups)
-      .where(where)
-      .orderBy(desc(interestSignups.createdAt), desc(interestSignups.id))
-      .limit(INTEREST_PAGE_SIZE)
-      .offset((page - 1) * INTEREST_PAGE_SIZE),
+/** Quienes dejaron un celular o un email en la web, el último primero. */
+export async function listContacts(db: Db, { audience, q, page }: { audience?: InterestAudience | undefined; q?: string | undefined; page: number }) {
+  const where = and(audience && eq(interestSignups.audience, audience), q ? matches(q) : undefined);
+  const [items, [found]] = await Promise.all([
+    contactRows(db, where)
+      .limit(CONTACTS_PAGE_SIZE)
+      .offset((page - 1) * CONTACTS_PAGE_SIZE),
     db.select({ n: count() }).from(interestSignups).where(where),
   ]);
-
-  const totals: Record<InterestAudience, number> = { CUSTOMER: 0, MERCHANT: 0, COURIER: 0 };
-  const wouldUse: Record<WouldUse, number> = { YES: 0, MAYBE: 0, NO: 0 };
-  const categories: InterestCategory[] = [];
-  const cityNames = new Map<string, string>();
-  for (const row of all) {
-    totals[row.audience]++;
-    if (!cityNames.has(row.cityKey)) cityNames.set(row.cityKey, row.city);
-    if (row.audience !== "CUSTOMER") continue;
-    const answers = row.answers as CustomerAnswers;
-    wouldUse[answers.wouldUse]++;
-    categories.push(...new Set(answers.categories));
-  }
-  return {
-    totals,
-    wouldUse,
-    categories: tally(categories).map(({ value, count: n }) => ({ category: value, count: n })),
-    cities: tally(all.map((r) => r.cityKey)).map(({ value, count: n }) => ({ city: cityNames.get(value)!, count: n })),
-    sources: tally(all.map((r) => r.source)).map(({ value, count: n }) => ({ source: value, count: n })),
-    total: filtered?.n ?? 0,
-    page,
-    pageSize: INTEREST_PAGE_SIZE,
-    items: items.map(toDto),
-  };
+  return { total: found!.n, page, pageSize: CONTACTS_PAGE_SIZE, items: items.map(toContact) };
 }
 
-const toDto = (r: InterestSignupRow) => ({
+/** Todos los que dejaron sus datos, para las listas de comercios y de clientes (ADR 0091, ADR 0092). */
+export const listContactsOf = async (db: Db, audience: InterestAudience) => (await contactRows(db, eq(interestSignups.audience, audience))).map(toContact);
+
+const contactRows = (db: Db, where: SQL | undefined) =>
+  db
+    .select({ signup: interestSignups, survey: surveyResponses.answers })
+    .from(interestSignups)
+    .leftJoin(surveyResponses, eq(surveyResponses.signupId, interestSignups.id))
+    .where(where)
+    .orderBy(desc(interestSignups.createdAt), desc(interestSignups.id))
+    .$dynamic();
+
+/** Por nombre, comercio, email o parte del celular, escrito con o sin espacios y guiones. */
+function matches(q: string) {
+  const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  const text = contains(cityKey(q));
+  const digits = /^[\d\s+()-]+$/.test(q) ? q.replace(/\D/g, "") : "";
+  return or(
+    sql`${plain(interestSignups.name)} LIKE ${text}`,
+    sql`${plain(sql`${interestSignups.answers}->>'businessName'`)} LIKE ${text}`,
+    sql`${interestSignups.email} LIKE ${text}`,
+    digits ? sql`${interestSignups.phone} LIKE ${contains(digits)}` : undefined,
+  );
+}
+
+const toContact = ({ signup: r, survey }: { signup: InterestSignupRow; survey: typeof surveyResponses.$inferSelect["answers"] | null }) => ({
   id: r.id,
   audience: r.audience,
   name: r.name,
@@ -114,6 +116,7 @@ const toDto = (r: InterestSignupRow) => ({
   source: r.source,
   answers: r.answers,
   promoOptIn: r.promoOptInAt !== null,
+  survey,
   createdAt: r.createdAt.toISOString(),
 });
 

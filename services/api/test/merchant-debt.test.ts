@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   merchantBillingCheckouts,
+  merchants,
   notificationOutbox,
   settlementPayments,
   settlements,
@@ -45,6 +46,7 @@ let ownerId: string;
 let buyer: string;
 let merchantId: string;
 let branchId: string;
+let rubroId: string;
 let settlementId: string;
 
 type Body = Record<string, unknown>;
@@ -81,6 +83,7 @@ beforeAll(async () => {
   const rubro = (
     await req("POST", "/v1/admin/categories", { token: admin, payload: { kind: "MERCHANT", name: "Gastronomía", commissionCategory: "GASTRONOMY" } })
   ).json().id;
+  rubroId = rubro;
   merchantId = (
     await req("POST", "/v1/merchants", {
       token: owner,
@@ -163,6 +166,39 @@ describe("deuda y mora", () => {
     expect(await enforceBillingPauses(ctx.db)).toBe(0);
     expect((await put(false)).json()).toMatchObject({ exempt: false, pausedAt: expect.any(String) });
     expect(await visible()).toBe(false);
+  });
+});
+
+describe("lista de comercios (ADR 0091)", () => {
+  type Item = { merchantId: string | null; name: string; situation: string };
+  const directory = async () => (await req("GET", "/v1/admin/merchant-directory", { token: admin })).json() as { items: Item[]; receivableMinor: number };
+  const signUp = (businessName: string, contact: string) =>
+    req("POST", "/v1/public/interest", {
+      payload: { audience: "MERCHANT", name: "Ana", contact, city: "Tostado", promoOptIn: false, answers: { businessName, category: "FOOD", delivery: "OWN", weeklyOrders: "UP_TO_20" } },
+    });
+
+  it("junta situación, cuota y deuda; solo para el admin", async () => {
+    expect((await req("GET", "/v1/admin/merchant-directory", { token: owner })).statusCode).toBe(403);
+    const { items, receivableMinor } = await directory();
+    expect(receivableMinor).toBe(6_200_000);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      merchantId, name: "La Esquina", category: "Gastronomía", situation: "DEBT_PAUSED", phone: "+5493491123456",
+      fee: { amountMinor: 2_500_000, status: "PENDING" }, debtMinor: 6_200_000, contact: null,
+    });
+  });
+
+  it("suma a los interesados, y quien ya se registró con el mismo celular no se repite", async () => {
+    expect((await signUp("La Esquina", "03491 123456")).statusCode).toBe(201);
+    expect((await signUp("Kiosco Sol", "3491 555001")).statusCode).toBe(201);
+    expect((await directory()).items.map((i) => [i.name, i.situation])).toEqual([["La Esquina", "DEBT_PAUSED"], ["Kiosco Sol", "INTERESTED"]]);
+  });
+
+  it("lo que espera revisión va primero", async () => {
+    await ctx.db.insert(merchants).values({ displayName: "Zeta", legalName: "Zeta", taxId: "20111111112", slug: "zeta", categoryId: rubroId, contactPhone: "123", status: "PENDING_REVIEW", submittedAt: new Date() });
+    const { items } = await directory();
+    expect(items.map((i) => i.name)).toEqual(["Zeta", "La Esquina", "Kiosco Sol"]);
+    expect(items[0]).toMatchObject({ phone: null, contactPhone: "123", fee: null, debtMinor: 0 });
   });
 });
 

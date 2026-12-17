@@ -17,7 +17,17 @@ declare module "fastify" {
 interface AuthPluginOptions {
   db: Db;
   tokenVerifier: TokenVerifier;
+  /** Recordar al usuario unos segundos (ADR 0095). Apagado en los tests. */
+  remember?: boolean;
 }
+
+/**
+ * Al abrir la app salen diez pedidos juntos con el mismo token, y las apps consultan cada pocos
+ * segundos: sin esto, buscar al usuario era más de la mitad de las consultas a la base. Una
+ * suspensión o un cambio de rol tarda como mucho esto en notarse.
+ */
+const REMEMBER_MS = 10_000;
+const MAX_REMEMBERED = 5_000;
 
 /**
  * Lee `Authorization: Bearer <token>`, lo verifica y carga el usuario y sus roles.
@@ -25,8 +35,23 @@ interface AuthPluginOptions {
  * Token inválido o vencido: 401 siempre, aunque la ruta sea pública.
  */
 export const authPlugin = fp<AuthPluginOptions>(
-  async (app, { db, tokenVerifier }) => {
+  async (app, { db, tokenVerifier, remember = false }) => {
     app.decorateRequest("auth", null);
+
+    const resolve = async (token: string) => resolveUser(db, await tokenVerifier.verify(token));
+    const known = new Map<string, { at: number; auth: Promise<AuthContext> }>();
+    const resolveShared = (token: string): Promise<AuthContext> => {
+      const hit = known.get(token);
+      if (hit && Date.now() - hit.at < REMEMBER_MS) return hit.auth;
+      known.delete(token);
+      // El más viejo primero: los tokens que ya no se usan salen solos.
+      if (known.size >= MAX_REMEMBERED) known.delete(known.keys().next().value!);
+      const auth = resolve(token);
+      known.set(token, { at: Date.now(), auth });
+      // Un token rechazado o un corte de la base no se recuerdan.
+      auth.catch(() => known.delete(token));
+      return auth;
+    };
 
     app.addHook("onRequest", async (request) => {
       const header = request.headers.authorization;
@@ -35,9 +60,9 @@ export const authPlugin = fp<AuthPluginOptions>(
       const match = /^Bearer\s+(.+)$/i.exec(header);
       if (!match?.[1]) throw unauthorized("Formato de Authorization inválido");
 
-      let identity;
+      let auth: AuthContext;
       try {
-        identity = await tokenVerifier.verify(match[1]);
+        auth = await (remember ? resolveShared(match[1]) : resolve(match[1]));
       } catch (err) {
         if (err instanceof InvalidTokenError) {
           // El motivo (firma, emisor, audiencia, vencido) sirve para diagnosticar; el token nunca se registra.
@@ -47,7 +72,6 @@ export const authPlugin = fp<AuthPluginOptions>(
         throw err;
       }
 
-      const auth = await resolveUser(db, identity);
       if (auth.status === UserStatus.SUSPENDED) throw forbidden("Usuario suspendido");
       request.auth = auth;
     });

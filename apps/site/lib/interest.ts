@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, type InterestBody, unwrap } from "@pedilo/api-client";
+import { ApiError, createApiClient, type InterestBody, type SurveyBody, unwrap } from "@pedilo/api-client";
 import { type InterestAudience, parseContact } from "@pedilo/domain";
 
 import { API_URL } from "./config";
@@ -53,9 +53,12 @@ export function readForm(audience: InterestAudience, data: FormData, source: str
 const api = createApiClient({ baseUrl: API_URL });
 
 /** null = se guardó; si no, el mensaje para mostrar. */
-export async function sendInterest(body: InterestBody): Promise<string | null> {
+export const sendInterest = (body: InterestBody) => send(() => unwrap(api.POST("/v1/public/interest", { body })));
+export const sendSurvey = (body: SurveyBody) => send(() => unwrap(api.POST("/v1/public/surveys", { body })));
+
+async function send(call: () => Promise<unknown>): Promise<string | null> {
   try {
-    await unwrap(api.POST("/v1/public/interest", { body }));
+    await call();
     return null;
   } catch (err) {
     if (err instanceof ApiError && err.status === 429) return "Se mandaron muchos formularios desde esta conexión. Esperá unos minutos y probá de nuevo.";

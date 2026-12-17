@@ -32,9 +32,10 @@ export interface LiveMessage {
 
 /** Avisa al confirmarse la transacción (o ya, fuera de una). */
 export async function publishLive(tx: DbOrTx, ...messages: LiveMessage[]): Promise<void> {
-  for (const m of messages) {
-    await tx.execute(sql`select pg_notify(${LIVE_CHANNEL}, ${JSON.stringify(m)})`);
-  }
+  if (messages.length === 0) return;
+  // Todos en una consulta: una oferta avisa a cada repartidor de la ciudad.
+  const payloads = JSON.stringify(messages.map((m) => JSON.stringify(m)));
+  await tx.execute(sql`select pg_notify(${LIVE_CHANNEL}, payload) from jsonb_array_elements_text(${payloads}::jsonb) as payload`);
 }
 
 /** Cómo escucha cada driver: postgres.js en dev y prod, PGlite en los tests. */

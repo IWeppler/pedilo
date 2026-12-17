@@ -4,12 +4,14 @@ import {
   DeliveryStatus,
   publicRating,
   type RatingSummary,
+  summarizeRatingCounts,
   summarizeRatings,
 } from "@pedilo/domain";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
 import { conflict, isUniqueViolation, notFound } from "../../lib/errors";
+import { groupBy } from "../../lib/group-by";
 import { type Actor, recordAudit } from "../audit/service";
 import { type DeliveryRatingFacts, deliveryRatingFacts, getMyCourierId } from "../deliveries/service";
 import { courierProfiles } from "../deliveries/schema";
@@ -73,12 +75,13 @@ export async function ratingsForOrders(db: DbOrTx, orderIds: string[]): Promise<
 export async function publicRatings(db: DbOrTx, merchantIds: string[]): Promise<Map<string, { average: number; count: number }>> {
   if (merchantIds.length === 0) return new Map();
   const rows = await db
-    .select({ merchantId: merchantRatings.merchantId, stars: merchantRatings.stars })
+    .select({ merchantId: merchantRatings.merchantId, stars: merchantRatings.stars, count: count() })
     .from(merchantRatings)
-    .where(inArray(merchantRatings.merchantId, merchantIds));
+    .where(inArray(merchantRatings.merchantId, merchantIds))
+    .groupBy(merchantRatings.merchantId, merchantRatings.stars);
   const out = new Map<string, { average: number; count: number }>();
-  for (const id of merchantIds) {
-    const pub = publicRating(summarizeRatings(rows.filter((r) => r.merchantId === id).map((r) => r.stars)));
+  for (const [id, counts] of groupBy(rows, (r) => r.merchantId)) {
+    const pub = publicRating(summarizeRatingCounts(counts));
     if (pub) out.set(id, pub);
   }
   return out;
@@ -385,21 +388,37 @@ export interface AdminCourierRatingDto {
 /** Para el admin: resumen de cada repartidor (todas, sin mínimo) y sus últimos comentarios. */
 export async function courierRatingsForAdmin(db: DbOrTx, courierIds: string[]): Promise<Map<string, AdminCourierRatingDto>> {
   if (courierIds.length === 0) return new Map();
-  const rows = await db
-    .select()
+  const theirs = and(inArray(deliveryRatings.courierId, courierIds), inArray(deliveryRatings.kind, COURIER_KINDS));
+  const ranked = db
+    .select({
+      courierId: deliveryRatings.courierId,
+      kind: deliveryRatings.kind,
+      reference: deliveryRatings.reference,
+      stars: deliveryRatings.stars,
+      comment: deliveryRatings.comment,
+      createdAt: deliveryRatings.createdAt,
+      position: sql<number>`row_number() over (partition by ${deliveryRatings.courierId} order by ${deliveryRatings.createdAt} desc)`.as("position"),
+    })
     .from(deliveryRatings)
-    .where(and(inArray(deliveryRatings.courierId, courierIds), inArray(deliveryRatings.kind, COURIER_KINDS)))
-    .orderBy(desc(deliveryRatings.createdAt));
+    .where(and(theirs, ne(deliveryRatings.comment, ""), isNull(deliveryRatings.commentHiddenAt)))
+    .as("ranked");
+  const [counts, comments] = await Promise.all([
+    db
+      .select({ courierId: deliveryRatings.courierId, stars: deliveryRatings.stars, count: count() })
+      .from(deliveryRatings)
+      .where(theirs)
+      .groupBy(deliveryRatings.courierId, deliveryRatings.stars),
+    db.select().from(ranked).where(lte(ranked.position, 5)).orderBy(desc(ranked.createdAt)),
+  ]);
+  const countsOf = groupBy(counts, (r) => r.courierId);
+  const commentsOf = groupBy(comments, (r) => r.courierId);
   return new Map(
     courierIds.map((id) => {
-      const mine = rows.filter((r) => r.courierId === id);
       return [
         id,
         {
-          summary: summarizeRatings(mine.map((r) => r.stars)),
-          recent: mine
-            .filter((r) => r.comment && !r.commentHiddenAt)
-            .slice(0, 5)
+          summary: summarizeRatingCounts(countsOf.get(id) ?? []),
+          recent: (commentsOf.get(id) ?? [])
             .map((r) => ({ kind: r.kind, reference: r.reference, stars: r.stars, comment: r.comment!, createdAt: r.createdAt.toISOString() })),
         },
       ];

@@ -66,6 +66,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   app.get(
     "/categories",
     {
+      config: { cacheSeconds: 30 },
       schema: {
         tags: ["catalog"],
         summary: "Categorías visibles (activas y con ancestros activos)",

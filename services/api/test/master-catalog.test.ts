@@ -113,7 +113,7 @@ describe("catálogo maestro (ADR 0042)", () => {
     expect(res.statusCode).toBe(200);
     const imageUrl: string = res.json().imageUrl;
     // Nunca el link de la cadena: una foto propia, servida por Voyya.
-    expect(imageUrl).toMatch(new RegExp(`^/media/merchants/${merchantId}/product-${productId}-[0-9a-f]{12}\\.webp$`));
+    expect(imageUrl).toMatch(new RegExp(`^/media/merchants/${merchantId}/product-${productId}-[0-9a-f]{12}\\.l\\.webp$`));
     expect(fake.calls).toContain(`image:${COCA.imageUrl}`);
     const file = await ctx.app.inject({ method: "GET", url: imageUrl });
     expect((await sharp(file.rawPayload).metadata()).format).toBe("webp");

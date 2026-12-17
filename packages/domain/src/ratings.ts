@@ -24,16 +24,23 @@ export interface RatingSummary {
 
 /** Resumen de una lista de estrellas (1–5). `null` si no hay ninguna. */
 export function summarizeRatings(stars: readonly number[]): RatingSummary | null {
-  if (stars.length === 0) return null;
+  return summarizeRatingCounts(stars.map((s) => ({ stars: s, count: 1 })));
+}
+
+/** Lo mismo, con las estrellas ya contadas (por ejemplo, agrupadas en la base). */
+export function summarizeRatingCounts(rows: readonly { stars: number; count: number }[]): RatingSummary | null {
   const distribution: RatingSummary["distribution"] = [0, 0, 0, 0, 0];
   let total = 0;
-  for (const s of stars) {
-    distribution[s - 1]!++;
-    total += s;
+  let count = 0;
+  for (const r of rows) {
+    distribution[r.stars - 1]! += r.count;
+    total += r.stars * r.count;
+    count += r.count;
   }
+  if (count === 0) return null;
   // Promedio × 10 con redondeo half-up, para un decimal exacto.
-  const average = Number(divideRoundHalfUp(BigInt(total * 10), BigInt(stars.length))) / 10;
-  return { average, count: stars.length, distribution };
+  const average = Number(divideRoundHalfUp(BigInt(total * 10), BigInt(count))) / 10;
+  return { average, count, distribution };
 }
 
 /** El promedio que se puede mostrar al público, o `null` si todavía son pocas. */

@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { cityKey, cleanSource, parseContact } from "./interest";
+import { cityKey, cleanSource, lastWeeks, parseContact, weekStart } from "./interest";
 
 describe("formularios de la web", () => {
+  it("la semana empieza el lunes, con la hora de Argentina", () => {
+    expect(weekStart(new Date("2026-12-16T15:00:00Z"))).toBe("2026-12-14"); // miércoles
+    expect(weekStart(new Date("2026-12-14T02:59:00Z"))).toBe("2026-12-07"); // en Argentina todavía es domingo
+    expect(weekStart(new Date("2026-12-14T03:00:00Z"))).toBe("2026-12-14");
+  });
+
+  it("las últimas semanas van de la más vieja a la actual, aunque cambie el año", () => {
+    expect(lastWeeks(3, new Date("2027-01-06T15:00:00Z"))).toEqual(["2026-12-21", "2026-12-28", "2027-01-04"]);
+  });
+
   it.each([
     ["3491 555-123", { phone: "+5493491555123", email: null }],
     [" Ana@Example.com ", { phone: null, email: "ana@example.com" }],
@@ -18,6 +28,7 @@ describe("formularios de la web", () => {
 
   it("el origen del link queda corto y sin caracteres raros", () => {
     expect(cleanSource("QR Plaza")).toBe("qr-plaza");
+    expect(cleanSource("Cámara de Comercio, Año 1")).toBe("camara-de-comercio-ano-1");
     expect(cleanSource("<script>")).toBe("script");
     expect(cleanSource("a".repeat(90))).toHaveLength(40);
     expect(cleanSource("  ")).toBeNull();

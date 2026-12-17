@@ -52,6 +52,7 @@ export const geographyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
   app.get(
     "/cities",
     {
+      config: { cacheSeconds: 30 },
       schema: {
         tags: ["geography"],
         summary: "Ciudades activas",

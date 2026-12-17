@@ -2,6 +2,7 @@
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-11-26
+- **Actualizada por:** ADR 0095 (dos tamaños por foto y achicado en el panel)
 
 ## Contexto
 El menú, la lista de comercios y la página de cada comercio usaban íconos del rubro. Los comercios necesitan subir fotos de productos, logo y portada desde el panel, muchas veces directo desde el celular (fotos de varios MB, con orientación EXIF y ubicación GPS en los metadatos). El hosting de la API todavía no está decidido; la base y el auth ya están en Supabase.

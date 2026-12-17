@@ -6,6 +6,7 @@ import type { OrderLimits } from "../../config";
 import type { Db } from "../../db/client";
 import { customerChatSummary, lastMerchantChatMessage, merchantUnreadByOrder } from "../chat/service";
 import { AppError, badRequest, ErrorCode, errorResponses } from "../../lib/errors";
+import { perAccount, perOrder } from "../../lib/rate-key";
 import { readUpload, uploadDescription } from "../../lib/uploads";
 import { deliveryRatingStates, ratingsForOrders } from "../ratings/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
@@ -333,8 +334,8 @@ export const orderRoutes: FastifyPluginAsyncZod<{
   limits?: OrderLimits | undefined;
 }> = async (app, { db, orderTokenSecret, acceptTimeoutMs, limits }) => {
   // Límites anti-abuso (ADR 0010). Sin `limits` (tests) no se aplican.
-  const createLimit = limits?.perIpPer10Min ? { max: limits.perIpPer10Min, timeWindow: "10 minutes" } : false;
-  const trackLimit = limits ? { max: 120, timeWindow: "1 minute" } : false;
+  const createLimit = limits?.perCustomerPer10Min ? { max: limits.perCustomerPer10Min, timeWindow: "10 minutes", keyGenerator: perAccount } : false;
+  const trackLimit = limits ? { max: 120, timeWindow: "1 minute", keyGenerator: perOrder } : false;
 
   // --- Cliente (con cuenta registrada, ADR 0026; el seguimiento sigue con token, ADR 0007) ---
 

@@ -113,7 +113,20 @@ export type PricingVersionDoc = MerchantBilling["pricing"];
 export type PlanCode = MerchantBilling["plan"]["code"];
 /** Lo pendiente de pago y la mora del comercio (ADR 0068). */
 export type InterestBody = JsonOf<NonNullable<paths["/v1/public/interest"]["post"]["requestBody"]>>;
-export type InterestReport = JsonOf<paths["/v1/admin/interest"]["get"]["responses"][200]>;
+export type SurveyBody = JsonOf<NonNullable<paths["/v1/public/surveys"]["post"]["requestBody"]>>;
+export type InterestResults = JsonOf<paths["/v1/admin/interest/results"]["get"]["responses"][200]>;
+export type InterestContact = JsonOf<paths["/v1/admin/interest"]["get"]["responses"][200]>["items"][number];
+export type LaunchProgress = JsonOf<paths["/v1/admin/launch-progress"]["get"]["responses"][200]>;
+export type SponsorReport = JsonOf<paths["/v1/public/sponsor-report"]["get"]["responses"][200]>;
+export type SponsorLink = JsonOf<paths["/v1/admin/sponsor-links"]["get"]["responses"][200]>[number];
+export type LaunchPlanAdmin = JsonOf<paths["/v1/admin/launch-plan"]["get"]["responses"][200]>;
+/** Todos los comercios y los interesados, con su cuota y su deuda (ADR 0091). */
+export type MerchantDirectory = JsonOf<paths["/v1/admin/merchant-directory"]["get"]["responses"][200]>;
+export type DirectoryMerchant = MerchantDirectory["items"][number];
+export type CustomerDirectory = JsonOf<paths["/v1/admin/customer-directory"]["get"]["responses"][200]>;
+export type DirectoryCustomer = CustomerDirectory["items"][number];
+export type AdminCourier = JsonOf<paths["/v1/admin/couriers"]["get"]["responses"][200]>[number];
+export type MerchantSubscription = JsonOf<paths["/v1/admin/merchants/{merchantId}/subscription"]["get"]["responses"][200]>;
 export type MerchantDebt = JsonOf<paths["/v1/merchants/{merchantId}/debt"]["get"]["responses"][200]>;
 export type Settlement = MerchantBilling["settlements"][number];
 export type Claim = JsonOf<paths["/v1/merchants/{merchantId}/claims/{claimId}"]["get"]["responses"][200]>;

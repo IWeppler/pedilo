@@ -109,7 +109,7 @@ export async function CustomersTab({ query, toolbar }: TabProps) {
           />
         </Section>
 
-        <Section title="Con cuenta e invitados" description="Desde ADR 0026 solo se pide con cuenta; los invitados son pedidos anteriores.">
+        <Section title="Con cuenta e invitados" description="Hoy solo se pide con cuenta; los invitados son pedidos anteriores.">
           <SortableTable
             rowKey="kind"
             empty="Sin pedidos en el período."

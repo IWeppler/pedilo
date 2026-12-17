@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
-import { and, asc, desc, eq, inArray, isNull, lte, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { AppError, badRequest, conflict } from "../../lib/errors";
@@ -17,6 +17,7 @@ import {
   type OrderClaimSummary,
   setOrderPaymentStatus,
 } from "../orders/service";
+import { orders } from "../orders/schema";
 import { GatewayError, type PaymentGateway, type ProviderPayment } from "./gateway";
 import {
   merchantMpAccounts,
@@ -201,8 +202,9 @@ export async function disconnect(db: Db, merchantId: string, actor: Actor): Prom
 
 /**
  * Token vigente del comercio. Si vence pronto se renueva y se guardan los DOS tokens nuevos
- * (la renovación puede rotar el refresh token). Si falla, la conexión queda para reautorizar:
- * nunca se usa el token de Voyya en su lugar.
+ * (la renovación puede rotar el refresh token). Si el comercio quitó el permiso, la conexión queda
+ * para reautorizar; si Mercado Pago falla, se sigue con el token vigente y se reintenta en el
+ * próximo uso. Nunca se usa el token de Voyya en su lugar.
  */
 async function sellerToken(db: Db, ctx: PaymentsContext, merchantId: string, now = new Date()): Promise<{ token: string; account: MerchantMpAccountRow }> {
   const [account] = await db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId));
@@ -227,13 +229,36 @@ async function sellerToken(db: Db, ctx: PaymentsContext, merchantId: string, now
     if (!updated) return sellerToken(db, ctx, merchantId, now); // otra instancia lo renovó primero
     return { token: tokens.accessToken, account: updated };
   } catch (err) {
-    await db
-      .update(merchantMpAccounts)
-      .set({ status: "NEEDS_REAUTH", lastError: err instanceof Error ? err.message.slice(0, 300) : "refresh" })
-      .where(eq(merchantMpAccounts.id, account.id));
+    const lastError = err instanceof Error ? err.message.slice(0, 300) : "refresh";
+    if (!isPermissionRevoked(err)) {
+      await db.update(merchantMpAccounts).set({ lastError }).where(eq(merchantMpAccounts.id, account.id));
+      if (account.expiresAt.getTime() > now.getTime()) return { token: ctx.box.open(account.accessTokenEnc), account };
+      throw conflict("Mercado Pago no responde. Probá de nuevo en unos minutos.", { reason: "MP_UNAVAILABLE" });
+    }
+    await db.update(merchantMpAccounts).set({ status: "NEEDS_REAUTH", lastError }).where(eq(merchantMpAccounts.id, account.id));
     await setAcceptsMercadoPago(db, merchantId, false);
     throw conflict("La conexión del comercio con Mercado Pago venció: tiene que volver a conectarla", { reason: "MP_NEEDS_REAUTH" });
   }
+}
+
+/**
+ * Solo un 400 por el permiso (`invalid_grant`) obliga al comercio a reconectarse. Un corte, un límite
+ * de pedidos o credenciales mal cargadas de Voyya no son culpa suya: no se lo desconecta.
+ */
+const isPermissionRevoked = (err: unknown) => err instanceof GatewayError && err.status === 400 && !/invalid[_ ]client/i.test(err.message);
+
+/** Renueva los permisos por vencer, también de los comercios que hace rato no venden con tarjeta. */
+export async function renewSellerTokens(db: Db, ctx: PaymentsContext, now = new Date()): Promise<number> {
+  const due = await db
+    .select({ merchantId: merchantMpAccounts.merchantId, expiresAt: merchantMpAccounts.expiresAt })
+    .from(merchantMpAccounts)
+    .where(and(eq(merchantMpAccounts.status, "CONNECTED"), lte(merchantMpAccounts.expiresAt, new Date(now.getTime() + REFRESH_MARGIN_MS))));
+  let renewed = 0;
+  for (const { merchantId, expiresAt } of due) {
+    const result = await sellerToken(db, ctx, merchantId, now).catch(() => null); // queda en `last_error`
+    if (result && result.account.expiresAt.getTime() > expiresAt.getTime()) renewed++;
+  }
+  return renewed;
 }
 
 // ---------------------------------------------------------------------------
@@ -593,6 +618,70 @@ async function refreshPayment(db: Db, ctx: PaymentsContext, row: PaymentRow): Pr
 /** Para las pantallas: si Mercado Pago no contesta, vale lo último que se sabe. */
 async function syncPayment(db: Db, ctx: PaymentsContext, row: PaymentRow): Promise<PaymentResultDto> {
   return refreshPayment(db, ctx, row).catch(() => resultOf(db, row));
+}
+
+// ---------------------------------------------------------------------------
+// Pagos que nadie avisó
+// ---------------------------------------------------------------------------
+
+/** Mientras el pedido espera el pago se pregunta cada minuto; ya cerrado, cada 15 y durante un día. */
+const CHECK_WAITING_MS = 60_000;
+const CHECK_CLOSED_MS = 15 * 60_000;
+const CHECK_UNTIL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Busca en Mercado Pago los pedidos con un pago empezado y sin confirmar: el aviso pudo perderse y
+ * el cliente, cerrar la app. Un pago aprobado confirma el pedido o, si ya cerró, se devuelve.
+ * Devuelve cuántos pedidos revisó.
+ */
+export async function reconcilePayments(
+  db: Db,
+  ctx: PaymentsContext,
+  now = new Date(),
+  onError: (err: unknown, orderId: string) => void = () => {},
+  batch = 20,
+): Promise<number> {
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  // Contra un max(...) la fecha no se convierte sola y postgres.js la rechaza.
+  const limit = (ms: number) => sql.param(ago(ms), payments.checkedAt);
+  const lastCheck = max(payments.checkedAt);
+  const due = await db
+    .select({ orderId: payments.orderId, merchantId: payments.merchantId })
+    .from(payments)
+    .innerJoin(orders, eq(orders.id, payments.orderId))
+    .where(
+      and(
+        inArray(payments.status, NOT_CHARGED),
+        inArray(orders.status, [OrderStatus.PENDING_PAYMENT, OrderStatus.EXPIRED, OrderStatus.CANCELLED]),
+        gte(payments.createdAt, ago(CHECK_UNTIL_MS)),
+      ),
+    )
+    .groupBy(payments.orderId, payments.merchantId, orders.status)
+    .having(
+      and(
+        lte(max(payments.createdAt), limit(CHECK_WAITING_MS)),
+        or(
+          isNull(lastCheck),
+          lte(lastCheck, limit(CHECK_CLOSED_MS)),
+          and(eq(orders.status, OrderStatus.PENDING_PAYMENT), lte(lastCheck, limit(CHECK_WAITING_MS))),
+        ),
+      ),
+    )
+    .orderBy(sql`${lastCheck} ASC NULLS FIRST`)
+    .limit(batch);
+
+  for (const { orderId, merchantId } of due) {
+    // Antes de preguntar: si Mercado Pago no contesta, este pedido no frena a los demás.
+    await db.update(payments).set({ checkedAt: now }).where(eq(payments.orderId, orderId));
+    try {
+      const { token } = await sellerToken(db, ctx, merchantId, now);
+      const found = (await ctx.gateway.searchPayments(token, orderId)).filter((p) => p.externalReference === orderId);
+      for (const provider of found.reverse()) await recordProviderPayment(db, ctx, orderId, provider);
+    } catch (err) {
+      onError(err, orderId); // se vuelve a preguntar en la próxima vuelta
+    }
+  }
+  return due.length;
 }
 
 // ---------------------------------------------------------------------------

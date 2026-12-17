@@ -143,6 +143,12 @@ export const orders = pgTable(
     index("orders_branch_idx").on(t.branchId, t.createdAt),
     // «Mis pedidos» del cliente con cuenta (ADR 0026).
     index("orders_customer_user_idx").on(t.customerUserId, t.createdAt).where(sql`${t.customerUserId} IS NOT NULL`),
+    // Pedidos por estado y fecha: tablero en vivo, pagos que vencen, ventas del mes.
+    index("orders_status_idx").on(t.status, t.createdAt),
+    // Último cambio del comercio: el tablero lo consulta cada pocos segundos.
+    index("orders_merchant_updated_idx").on(t.merchantId, t.updatedAt),
+    // Mismo teléfono desde otra cuenta (ADR 0077) y límites por teléfono (ADR 0010), en cada pedido.
+    index("orders_customer_phone_idx").on(sql`right(regexp_replace(${t.customerPhone}, '[^0-9]', '', 'g'), 10)`),
     // Barrido de vencimientos: solo pedidos esperando confirmación.
     index("orders_accept_deadline_idx").on(t.acceptDeadlineAt).where(sql`${t.status} = 'PLACED'`),
     // Cupos por franja de los pedidos programados.
@@ -244,7 +250,11 @@ export const orderEvents = pgTable(
     reason: text("reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("order_events_order_idx").on(t.orderId, t.createdAt)],
+  (t) => [
+    index("order_events_order_idx").on(t.orderId, t.createdAt),
+    // Reportes: qué pedidos llegaron o se completaron en un período.
+    index("order_events_status_idx").on(t.toStatus, t.createdAt),
+  ],
 );
 
 export type OrderRow = typeof orders.$inferSelect;

@@ -30,7 +30,7 @@ const envSchema = z
      */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     /** Pedidos nuevos por IP cada 10 minutos (ADR 0010). 0 lo desactiva. */
-    ORDER_RATE_LIMIT_PER_IP: z.coerce.number().int().min(0).max(1000).default(6),
+    ORDER_RATE_LIMIT_PER_CUSTOMER: z.coerce.number().int().min(0).max(1000).default(6),
     /** Pedidos en curso a la vez por teléfono en un mismo comercio. 0 lo desactiva. */
     ORDER_MAX_ACTIVE_PER_PHONE: z.coerce.number().int().min(0).max(100).default(3),
     /** Pedidos por teléfono en 24 h, en todos los comercios. 0 lo desactiva. */
@@ -145,6 +145,8 @@ export interface Config {
   push: { vapid: { publicKey: string; privateKey: string; subject: string } | null; outboxSweepMs: number };
   trustProxyHops: number;
   limits: OrderLimits;
+  /** Recordar unos segundos las respuestas públicas y al usuario (ADR 0095). Apagado en desarrollo: los cambios se ven al momento. */
+  shortCache: boolean;
   settlement: { timeZone: string; dueDays: number; sweepMs: number };
   expoPush: { enabled: boolean; accessToken?: string | undefined };
   email: { resend: { apiKey: string; from: string; replyTo?: string | undefined } | null; customerAppUrl: string | null };
@@ -176,7 +178,7 @@ export interface Config {
 
 /** Límites anti-abuso de pedidos anónimos (ADR 0010). 0 = desactivado. */
 export interface OrderLimits {
-  perIpPer10Min: number;
+  perCustomerPer10Min: number;
   maxActivePerPhone: number;
   maxDailyPerPhone: number;
 }
@@ -213,8 +215,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       outboxSweepMs: env.PUSH_OUTBOX_SWEEP_SECONDS * 1000,
     },
     trustProxyHops: env.TRUST_PROXY_HOPS,
+    shortCache: env.NODE_ENV === "production",
     limits: {
-      perIpPer10Min: env.ORDER_RATE_LIMIT_PER_IP,
+      perCustomerPer10Min: env.ORDER_RATE_LIMIT_PER_CUSTOMER,
       maxActivePerPhone: env.ORDER_MAX_ACTIVE_PER_PHONE,
       maxDailyPerPhone: env.ORDER_MAX_DAILY_PER_PHONE,
     },

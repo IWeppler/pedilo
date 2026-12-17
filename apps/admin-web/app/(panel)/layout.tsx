@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -7,6 +8,7 @@ import { NAVBAR_TITLE_ID } from "@/components/page-header";
 import { SidebarFrame, SidebarProvider, SidebarToggle } from "@/components/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
+import arrow from "@/images/voyya-flecha.svg";
 import { getCurrentAdmin } from "@/lib/api";
 
 import { logout } from "../login/actions";
@@ -25,16 +27,16 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
             <Link
               href="/"
               title="Voyya Admin"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              P
+              <Image src={arrow} alt="Voyya Admin, inicio" width={25} height={26} unoptimized />
             </Link>
             <div className="grid min-w-0 md:group-data-[collapsed=true]/sidebar:hidden">
               <span className="truncate text-sm font-semibold">Voyya</span>
               <span className="text-xs text-muted-foreground">Admin</span>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-3 py-3 md:group-data-[collapsed=true]/sidebar:px-2">
+          <div className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:thin] md:group-data-[collapsed=true]/sidebar:px-2">
             <Suspense fallback={<MainNavFallback />}>
               <MainNav />
             </Suspense>
@@ -52,7 +54,7 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
             <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
             <LiveAlerts />
           </header>
-          <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 md:px-8">
+          <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl has-data-wide:max-w-[100rem] content-start gap-6 px-4 py-6 md:px-8">
             {children}
           </main>
         </div>

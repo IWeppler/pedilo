@@ -6,13 +6,15 @@ import type { Db } from "../../db/client";
 import type { PaymentsContext } from "../payments/service";
 import { errorResponses } from "../../lib/errors";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { contactSchema } from "../interest/routes";
+import { listMerchantDirectory, MERCHANT_SITUATIONS } from "./merchant-directory";
 import {
   createBillingCheckout,
   getMerchantDebt,
   getMerchantDebtForAdmin,
   setBillingPauseExempt,
 } from "./merchant-debt";
-import { getMerchantSubscription, listSubscriptions, recordSubscriptionPayment, saveSubscription, subscriptionMonth } from "./subscriptions";
+import { getMerchantSubscription, getSubscriptionForAdmin, recordSubscriptionPayment, saveSubscription } from "./subscriptions";
 import {
   assignMerchantPlan,
   createAdjustment,
@@ -29,7 +31,6 @@ import {
   DEFAULT_SETTLEMENT_CONFIG,
   getSettlementForAdmin,
   getSettlementForMerchant,
-  listSettlementsForAdmin,
   recordSettlementPayment,
   type SettlementConfig,
 } from "./settlements";
@@ -221,25 +222,46 @@ export const billingRoutes: FastifyPluginAsyncZod<{
     },
   }, (request) => setBillingPauseExempt(db, payments, request.params.merchantId, request.body.exempt, actorOf(request)));
 
-  app.get("/admin/subscriptions", {
+  app.get("/admin/merchant-directory", {
     onRequest: requireAdmin,
     schema: {
-      tags: ["billing"], security,
-      querystring: z.object({ month: monthSchema.optional() }),
+      tags: ["billing"],
+      summary: "Todos los comercios, con su cuota y su deuda, y los interesados de la web",
+      description: "Primero los que esperan revisión, después los que deben (la mora más larga arriba). Los interesados van al final.",
+      security,
       response: { 200: z.object({
-        month: monthSchema, currentMonth: monthSchema, defaultAmountMinor: minor,
-        merchants: z.array(subscriptionSummary.extend({
-          id: z.uuid(), name: z.string(), categoryId: z.uuid(), categoryName: z.string(),
-          overdueMinor: z.number().int(), enrolled: z.boolean(), nextAmountMinor: minor.nullable(),
+        requireCardPayment: z.boolean(),
+        receivableMinor: z.number().int().describe("Lo que deben entre todos"),
+        unsettledMinor: z.number().int().describe("Cargos que todavía no entraron en una liquidación"),
+        items: z.array(z.object({
+          merchantId: z.uuid().nullable().describe("null = interesado que todavía no se registró"),
+          contact: contactSchema.nullable().describe("Los datos que dejó en la web, si todavía no se registró"),
+          name: z.string(),
+          category: z.string().nullable(),
+          phone: z.string().nullable().describe("En formato internacional; null si no es un celular válido"),
+          contactPhone: z.string(),
+          situation: z.enum(MERCHANT_SITUATIONS),
+          missingCard: z.boolean().describe("Aprobado, sin Mercado Pago ni excepción"),
+          fee: subscriptionSummary.pick({ status: true }).extend({ amountMinor: z.number().int() }).nullable().describe("Cuota de este mes; null = sin acuerdo"),
+          orders30d: z.number().int().describe("Pedidos completados de los últimos 30 días"),
+          debtMinor: z.number().int(),
+          lateDays: z.number().int().describe("Días de mora; 0 = al día"),
+          since: z.string().describe("Cuándo se envió a revisión, se creó o se anotó"),
         })),
       }), ...errorResponses },
     },
-  }, (request) => {
-    const now = new Date();
-    const current = subscriptionMonth(now);
-    const month = request.query.month;
-    return listSubscriptions(db, month && month <= current ? month : current, now);
-  });
+  }, () => listMerchantDirectory(db));
+
+  app.get("/admin/merchants/:merchantId/subscription", {
+    onRequest: requireAdmin,
+    schema: {
+      tags: ["billing"], summary: "Acuerdo y cuotas de un comercio, mes por mes", security, params: merchantParams,
+      response: { 200: z.object({
+        defaultAmountMinor: minor, enrolled: z.boolean(), nextAmountMinor: minor.nullable(),
+        months: z.array(subscriptionSummary.extend({ month: monthSchema })),
+      }), ...errorResponses },
+    },
+  }, (request) => getSubscriptionForAdmin(db, request.params.merchantId));
 
   app.put("/admin/merchants/:merchantId/subscription", {
     onRequest: requireAdmin,
@@ -322,21 +344,6 @@ export const billingRoutes: FastifyPluginAsyncZod<{
       },
     },
     (request) => updateServiceFeeSettings(db, request.body, actorOf(request)),
-  );
-
-  app.get(
-    "/admin/settlements",
-    {
-      onRequest: requireAdmin,
-      schema: {
-        tags: ["billing"],
-        summary: "Liquidaciones de todos los comercios (vencidas primero)",
-        security,
-        querystring: z.object({ status: settlementStatusSchema.optional() }),
-        response: { 200: z.array(settlementSchema), ...errorResponses },
-      },
-    },
-    (request) => listSettlementsForAdmin(db, request.query.status),
   );
 
   app.get(

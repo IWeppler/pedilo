@@ -1,14 +1,16 @@
 import { OrderStatus } from "@pedilo/domain";
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { type AnyColumn, and, eq, exists, inArray, min, ne, sql, type SQL } from "drizzle-orm";
 
 import type { DbOrTx } from "../../db/client";
+import { groupBy } from "../../lib/group-by";
 import { categories } from "../catalog/schema";
 import { claims } from "../claims/schema";
 import { deliveries } from "../deliveries/schema";
 import { branches, merchants } from "../merchants/schema";
 import { orderEvents, orders } from "../orders/schema";
 import { merchantRatings } from "../ratings/schema";
-import { addDays, daysBetween, localToday } from "./sales";
+import { localDayBetween } from "./range";
+import { addDays, daysBetween, localToday, ofMerchant } from "./sales";
 
 /**
  * Métricas de clientes y de operación para el admin. Como las de ventas, salen de los pedidos y
@@ -25,6 +27,9 @@ import { addDays, daysBetween, localToday } from "./sales";
 const COMPLETED: OrderStatus[] = [OrderStatus.DELIVERED, OrderStatus.PICKED_UP];
 const READY: OrderStatus[] = [OrderStatus.READY, OrderStatus.READY_FOR_PICKUP];
 const RETENTION_DAYS = [30, 60, 90] as const;
+
+/** Marca del cliente que ya había comprado antes del primer mes del período: alcanza con saber que fue antes. */
+const EARLIER = "0000-00-00";
 
 interface Range {
   from: string;
@@ -70,11 +75,18 @@ export interface CustomersReport {
 }
 
 export async function customersReport(db: DbOrTx, { from, to, cityId, merchantId, timeZone }: Range): Promise<CustomersReport> {
-  const completedAt = sql<Date>`(select min(${orderEvents.createdAt}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${orderEvents.toStatus} in ('DELIVERED', 'PICKED_UP'))`;
-  const completedDay = sql<string>`to_char((${completedAt} at time zone ${timeZone})::date, 'YYYY-MM-DD')`;
+  // Desde el primer día del mes: los nuevos por mes cuentan el mes entero aunque el período empiece después.
+  const start = sql`(${`${from.slice(0, 7)}-01`}::date::timestamp at time zone ${timeZone})`;
+  const completed = db
+    .select({ orderId: orderEvents.orderId, at: min(orderEvents.createdAt).as("completed_at") })
+    .from(orderEvents)
+    .where(and(inArray(orderEvents.toStatus, COMPLETED), sql`${orderEvents.createdAt} >= ${start}`, ofMerchant(db, merchantId)))
+    .groupBy(orderEvents.orderId)
+    .as("completed");
+  const completedDay = sql<string>`to_char((${completed.at} at time zone ${timeZone})::date, 'YYYY-MM-DD')`;
   const placedLocal = sql`(${orders.createdAt} at time zone ${timeZone})`;
 
-  // Toda la historia: hace falta para saber quién es nuevo, quién vuelve y quién volvió después.
+  // Hasta hoy, no hasta el fin del período: hace falta para saber quién volvió después.
   const rows = await db
     .select({
       customer: sql<string>`coalesce(${orders.customerUserId}::text, 'tel:' || ${orders.customerPhone})`,
@@ -84,7 +96,8 @@ export async function customersReport(db: DbOrTx, { from, to, cityId, merchantId
       hour: sql<number>`extract(hour from ${placedLocal})::int`.mapWith(Number),
       categoryName: categories.name,
     })
-    .from(orders)
+    .from(completed)
+    .innerJoin(orders, eq(orders.id, completed.orderId))
     .innerJoin(branches, eq(branches.id, orders.branchId))
     .innerJoin(merchants, eq(merchants.id, orders.merchantId))
     .innerJoin(categories, eq(categories.id, merchants.categoryId))
@@ -96,13 +109,18 @@ export async function customersReport(db: DbOrTx, { from, to, cityId, merchantId
       ),
     );
 
-  const all = rows.filter((r) => r.day !== null).sort((a, b) => a.day.localeCompare(b.day));
+  const all = rows.sort((a, b) => a.day.localeCompare(b.day));
   const inPeriod = all.filter((r) => r.day >= from && r.day <= to);
 
   // Días de compra de cada cliente, en orden. Incluye los posteriores al período: la retención mira
   // si los clientes nuevos del período volvieron después.
   const daysByCustomer = new Map<string, string[]>();
-  for (const r of all) daysByCustomer.set(r.customer, [...(daysByCustomer.get(r.customer) ?? []), r.day]);
+  for (const c of await boughtBefore(db, [...new Set(all.map((r) => r.customer))], start, { cityId, merchantId })) daysByCustomer.set(c, [EARLIER]);
+  for (const r of all) {
+    const days = daysByCustomer.get(r.customer);
+    if (days) days.push(r.day);
+    else daysByCustomer.set(r.customer, [r.day]);
+  }
   const firstDay = (c: string) => daysByCustomer.get(c)![0]!;
 
   const perCustomer = new Map<string, { registered: boolean; orders: number; days: string[] }>();
@@ -195,6 +213,39 @@ export async function customersReport(db: DbOrTx, { from, to, cityId, merchantId
   };
 }
 
+const GUEST = "tel:";
+
+/** De estos clientes, los que ya tenían un pedido completado antes de `start`. Busca de a un cliente, sin recorrer toda la historia. */
+async function boughtBefore(db: DbOrTx, customers: string[], start: SQL, { cityId, merchantId }: Pick<Range, "cityId" | "merchantId">): Promise<string[]> {
+  const guests = customers.filter((c) => c.startsWith(GUEST)).map((c) => c.slice(GUEST.length));
+  const registered = customers.filter((c) => !c.startsWith(GUEST));
+  const find = async (values: string[], sameCustomer: SQL) => {
+    if (values.length === 0) return [];
+    const candidates = sql`jsonb_array_elements_text(${JSON.stringify(values)}::jsonb) as candidate(value)`;
+    const earlier = db
+      .select({ one: sql`1` })
+      .from(orders)
+      .innerJoin(orderEvents, eq(orderEvents.orderId, orders.id))
+      .innerJoin(branches, eq(branches.id, orders.branchId))
+      .where(
+        and(
+          sameCustomer,
+          inArray(orders.status, COMPLETED),
+          inArray(orderEvents.toStatus, COMPLETED),
+          sql`${orderEvents.createdAt} < ${start}`,
+          cityId ? eq(branches.cityId, cityId) : undefined,
+          merchantId ? eq(orders.merchantId, merchantId) : undefined,
+        ),
+      );
+    return (await db.select({ value: sql<string>`candidate.value` }).from(candidates).where(exists(earlier))).map((r) => r.value);
+  };
+  const [users, phones] = await Promise.all([
+    find(registered, sql`${orders.customerUserId} = candidate.value::uuid`),
+    find(guests, sql`${orders.customerUserId} is null and ${orders.customerPhone} = candidate.value`),
+  ]);
+  return [...users, ...phones.map((p) => GUEST + p)];
+}
+
 // ---------------------------------------------------------------- operación
 
 export interface Durations {
@@ -249,17 +300,30 @@ export interface OperationsReport {
 }
 
 export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantId, timeZone }: Range): Promise<OperationsReport> {
-  const first = (statuses: OrderStatus[]) =>
-    sql`(select min(${orderEvents.createdAt}) from ${orderEvents} where ${orderEvents.orderId} = ${orders.id} and ${inArray(orderEvents.toStatus, statuses)})`;
-  const placedAt = first([OrderStatus.PLACED]);
-  const minutes = (a: SQL, b: SQL) => sql<number | null>`extract(epoch from (${b} - ${a})) / 60`.mapWith(nullableNumber);
-  // El envío con repartidor del pedido: a lo sumo uno que no esté cancelado (índice único).
-  const courierDelivery = (column: SQL) =>
-    sql`(select ${column} from ${deliveries} where ${deliveries.orderId} = ${orders.id} and ${deliveries.status} <> 'CANCELLED' limit 1)`;
-  const pickedUpAt = courierDelivery(sql`picked_up_at`);
+  // La primera vez que cada pedido pasó por cada estado, en una sola pasada por sus eventos y solo
+  // de los pedidos que llegaron en el período.
+  const first = (statuses: OrderStatus[]) => sql<Date | null>`min(${orderEvents.createdAt}) filter (where ${inArray(orderEvents.toStatus, statuses)})`;
+  const arrived = db
+    .select({ orderId: orderEvents.orderId })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.toStatus, OrderStatus.PLACED), localDayBetween(orderEvents.createdAt, from, to, timeZone), ofMerchant(db, merchantId)));
+  const steps = db
+    .select({
+      orderId: orderEvents.orderId,
+      placed: first([OrderStatus.PLACED]).as("placed_at"),
+      accepted: first([OrderStatus.ACCEPTED]).as("accepted_at"),
+      ready: first(READY).as("ready_at"),
+      delivered: first([OrderStatus.DELIVERED]).as("delivered_event_at"),
+      completed: first(COMPLETED).as("completed_at"),
+    })
+    .from(orderEvents)
+    .where(inArray(orderEvents.orderId, arrived))
+    .groupBy(orderEvents.orderId)
+    .as("steps");
+  const minutes = (a: SQL.Aliased | AnyColumn, b: SQL.Aliased | AnyColumn) => sql<number | null>`extract(epoch from (${b} - ${a})) / 60`.mapWith(nullableNumber);
 
   const filters: (SQL | undefined)[] = [
-    sql`(${placedAt} at time zone ${timeZone})::date between ${from}::date and ${to}::date`,
+    localDayBetween(steps.placed, from, to, timeZone),
     cityId ? eq(branches.cityId, cityId) : undefined,
     merchantId ? eq(orders.merchantId, merchantId) : undefined,
   ];
@@ -272,19 +336,23 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
       delivery: sql<boolean>`${orders.fulfillmentType} = 'DELIVERY'`,
       scheduled: sql<boolean>`${orders.scheduledFor} is not null`,
       subtotalMinor: orders.subtotalMinor,
-      accepted: sql<boolean>`${first([OrderStatus.ACCEPTED])} is not null`,
-      acceptance: minutes(placedAt, first([OrderStatus.ACCEPTED])),
-      preparation: minutes(first([OrderStatus.ACCEPTED]), first(READY)),
-      delivery_: minutes(first(READY), first([OrderStatus.DELIVERED])),
-      waitForCourier: minutes(first(READY), pickedUpAt),
-      trip: minutes(pickedUpAt, courierDelivery(sql`delivered_at`)),
-      total: minutes(placedAt, first(COMPLETED)),
-      hasClaim: sql<boolean>`exists (select 1 from ${claims} where ${claims.orderId} = ${orders.id})`,
+      accepted: sql<boolean>`${steps.accepted} is not null`,
+      acceptance: minutes(steps.placed, steps.accepted),
+      preparation: minutes(steps.accepted, steps.ready),
+      delivery_: minutes(steps.ready, steps.delivered),
+      waitForCourier: minutes(steps.ready, deliveries.pickedUpAt),
+      trip: minutes(deliveries.pickedUpAt, deliveries.deliveredAt),
+      total: minutes(steps.placed, steps.completed),
+      hasClaim: sql<boolean>`${claims.id} is not null`,
       stars: merchantRatings.stars,
     })
-    .from(orders)
+    .from(steps)
+    .innerJoin(orders, eq(orders.id, steps.orderId))
     .innerJoin(branches, eq(branches.id, orders.branchId))
     .innerJoin(merchants, eq(merchants.id, orders.merchantId))
+    // Una fila por pedido como mucho: hay un solo reclamo, una sola calificación y un solo envío sin cancelar (índices únicos).
+    .leftJoin(claims, eq(claims.orderId, orders.id))
+    .leftJoin(deliveries, and(eq(deliveries.orderId, orders.id), ne(deliveries.status, "CANCELLED")))
     .leftJoin(merchantRatings, eq(merchantRatings.orderId, orders.id))
     .where(and(...filters));
 
@@ -306,8 +374,7 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
     };
   });
 
-  const merchantMap = new Map<string, typeof rows>();
-  for (const r of rows) merchantMap.set(r.merchantId, [...(merchantMap.get(r.merchantId) ?? []), r]);
+  const merchantMap = groupBy(rows, (r) => r.merchantId);
   const byMerchant = [...merchantMap.values()]
     .map((list) => {
       const o = countOutcomes(list);
@@ -329,7 +396,7 @@ export async function operationsReport(db: DbOrTx, { from, to, cityId, merchantI
         averageRating: s.length > 0 ? s.reduce((a, b) => a + b, 0) / s.length : null,
       };
     })
-    .sort((a, b) => b.placed - a.placed);
+    .sort((a, b) => b.placed - a.placed || a.name.localeCompare(b.name, "es"));
 
   return {
     from,

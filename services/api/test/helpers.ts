@@ -31,12 +31,22 @@ export interface TestContext {
  * Postgres real en memoria (PGlite) con las migraciones del repo aplicadas,
  * y la app construida con un verificador de tokens local.
  */
+/**
+ * PGlite acepta un `Date` suelto como parámetro y postgres.js, el driver de producción, no. Pasa al
+ * comparar contra una expresión (`max(...)`, `sql`): ahí va `sql.param(fecha, columna)`.
+ */
+const rejectRawDates = {
+  logQuery(query: string, params: unknown[]) {
+    if (params.some((p) => p instanceof Date)) throw new Error(`Fecha sin convertir: en producción esta consulta falla. ${query}`);
+  },
+};
+
 export async function createTestContext(
   configOverrides: Partial<AppDeps["config"]> = {},
   extra: Pick<AppDeps, "payments" | "accountDeletion" | "masterCatalog" | "places" | "menuReader"> = {},
 ): Promise<TestContext> {
   const client = new PGlite();
-  const db = drizzle(client, { schema }) as unknown as Db;
+  const db = drizzle(client, { schema, logger: rejectRawDates }) as unknown as Db;
   await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER });
 
   const keys = await generateDevKeyPair();

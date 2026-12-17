@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import { fromPriceMinor, MenuLimits, MerchantStatus, validateMenuProduct } from "@pedilo/domain";
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
+import { groupBy } from "../../lib/group-by";
 import { AppError, badRequest, conflict, ErrorCode, notFound } from "../../lib/errors";
-import { media, mediaPath, mediaUrl, processImage } from "../../lib/media";
+import { media, mediaUrl, photoPath, processPhoto } from "../../lib/media";
 import { type Actor, recordAudit } from "../audit/service";
 import { categoryBranchIds, getCategory } from "../catalog/service";
 import { findApprovedMerchantBySlug, getMerchantAccess, type PublicMerchantDto } from "../merchants/service";
@@ -644,9 +645,9 @@ export async function setProductImage(
   bytes: Buffer | null,
   actor: Actor,
 ): Promise<ProductDto> {
-  const image = bytes ? await processImage(bytes, "product") : null;
-  const path = image ? mediaPath(merchantId, `product-${productId}`) : null;
-  if (image && path) await media.put(path, image, "image/webp");
+  const image = bytes ? await processPhoto(bytes, "product") : null;
+  const path = image ? photoPath(merchantId, `product-${productId}`) : null;
+  if (image && path) await media.putPhoto(path, image);
 
   let previous: string | null = null;
   try {
@@ -732,16 +733,17 @@ export interface CityDishDto {
 
 export interface CityProductDto extends Omit<CityDishDto, "imageUrl"> { imageUrl: string | null }
 
-/** Current public, orderable products, including products without a photo. */
+/** De esos productos, los que hoy se pueden pedir en la ciudad, tengan o no foto. */
 export async function listCityOrderableProducts(
   db: DbOrTx,
   cityMerchants: Array<{ id: string; slug: string; displayName: string; openNow: boolean }>,
+  productIds: string[],
 ): Promise<CityProductDto[]> {
-  if (!cityMerchants.length) return [];
+  if (!cityMerchants.length || !productIds.length) return [];
   const rows = await db.select({ product: products }).from(products)
     .leftJoin(menuSections, eq(menuSections.id, products.sectionId))
-    .where(and(inArray(products.merchantId, cityMerchants.map((merchant) => merchant.id)), eq(products.active, true),
-      eq(products.available, true), or(isNull(products.sectionId), eq(menuSections.active, true))));
+    .where(and(inArray(products.id, productIds), inArray(products.merchantId, cityMerchants.map((merchant) => merchant.id)),
+      eq(products.active, true), eq(products.available, true), or(isNull(products.sectionId), eq(menuSections.active, true))));
   if (!rows.length) return [];
   const variants = await db.select({ productId: productVariants.productId, name: productVariants.name,
     priceMinor: productVariants.priceMinor, available: productVariants.available }).from(productVariants)
@@ -770,9 +772,8 @@ async function listPrices(db: DbOrTx, rows: Array<{ id: string; priceMinor: numb
     .select({ productId: productVariants.productId, name: productVariants.name, priceMinor: productVariants.priceMinor, available: productVariants.available })
     .from(productVariants)
     .where(inArray(productVariants.productId, rows.map((r) => r.id)));
-  return new Map(
-    rows.map((r) => [r.id, fromPriceMinor({ priceMinor: r.priceMinor, variants: vs.filter((v) => v.productId === r.id) })]),
-  );
+  const byProduct = groupBy(vs, (v) => v.productId);
+  return new Map(rows.map((r) => [r.id, fromPriceMinor({ priceMinor: r.priceMinor, variants: byProduct.get(r.id) ?? [] })]));
 }
 
 /**
@@ -785,8 +786,16 @@ export async function listCityDishes(
   limit = 12,
 ): Promise<CityDishDto[]> {
   if (cityMerchants.length === 0) return [];
-  const rows = await db
-    .select()
+  // Como mucho `limit` por comercio: con uno solo en la ciudad alcanzan para llenar la lista.
+  const ranked = db
+    .select({
+      id: products.id,
+      merchantId: products.merchantId,
+      name: products.name,
+      imagePath: products.imagePath,
+      priceMinor: products.priceMinor,
+      position: sql<number>`row_number() over (partition by ${products.merchantId} order by ${products.sortOrder}, ${products.name})`.mapWith(Number).as("position"),
+    })
     .from(products)
     .where(
       and(
@@ -796,32 +805,31 @@ export async function listCityDishes(
         isNotNull(products.imagePath),
       ),
     )
-    .orderBy(asc(products.sortOrder), asc(products.name));
-  const prices = await listPrices(db, rows);
-
-  const byMerchant = new Map<string, ProductRow[]>();
-  for (const r of rows) byMerchant.set(r.merchantId, [...(byMerchant.get(r.merchantId) ?? []), r]);
+    .as("ranked");
+  const rows = await db.select().from(ranked).where(lte(ranked.position, limit)).orderBy(asc(ranked.position));
+  const byMerchant = groupBy(rows, (r) => r.merchantId);
   const ordered = [...cityMerchants].sort((a, b) => Number(b.openNow) - Number(a.openNow));
 
   // Una vuelta por comercio por ronda: el primero de cada uno, después el segundo…
-  const out: CityDishDto[] = [];
-  for (let round = 0; out.length < limit; round++) {
+  const picked: Array<{ p: (typeof rows)[number]; m: (typeof ordered)[number] }> = [];
+  for (let round = 0; picked.length < limit; round++) {
     let added = false;
     for (const m of ordered) {
       const p = byMerchant.get(m.id)?.[round];
-      if (!p || out.length >= limit) continue;
+      if (!p || picked.length >= limit) continue;
       added = true;
-      out.push({
-        productId: p.id,
-        name: p.name,
-        imageUrl: mediaUrl(p.imagePath)!,
-        fromPriceMinor: prices.get(p.id) ?? p.priceMinor,
-        merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow },
-      });
+      picked.push({ p, m });
     }
     if (!added) break;
   }
-  return out;
+  const prices = await listPrices(db, picked.map(({ p }) => p));
+  return picked.map(({ p, m }) => ({
+    productId: p.id,
+    name: p.name,
+    imageUrl: mediaUrl(p.imagePath)!,
+    fromPriceMinor: prices.get(p.id) ?? p.priceMinor,
+    merchant: { slug: m.slug, name: m.displayName, openNow: m.openNow },
+  }));
 }
 
 /**
@@ -832,20 +840,18 @@ export const PRICE_LEVEL_LIMITS_MINOR = [800_000, 1_500_000] as const;
 
 export async function merchantPriceLevels(db: DbOrTx, merchantIds: string[]): Promise<Map<string, 1 | 2 | 3>> {
   if (merchantIds.length === 0) return new Map();
+  // La mediana la calcula la base: se pide en cada carga del inicio y traer todos los productos es lo más pesado.
+  // El precio de lista es el mismo que en `fromPriceMinor`: la variante disponible más barata o, sin variantes, el suyo.
+  // Nombres explícitos: en un select de una sola tabla, Drizzle les saca la tabla a las columnas y `id` sería el de la variante.
+  const listPrice = sql`coalesce((select min(v.price_minor) from ${productVariants} v where v.product_id = "products"."id" and v.available), "products"."price_minor")`;
   const rows = await db
-    .select({ id: products.id, merchantId: products.merchantId, priceMinor: products.priceMinor })
+    .select({ merchantId: products.merchantId, median: sql<number>`percentile_disc(0.5) within group (order by ${listPrice})`.mapWith(Number) })
     .from(products)
-    .where(and(inArray(products.merchantId, merchantIds), eq(products.active, true)));
-  const prices = await listPrices(db, rows);
+    .where(and(inArray(products.merchantId, merchantIds), eq(products.active, true)))
+    .groupBy(products.merchantId);
   const levels = new Map<string, 1 | 2 | 3>();
-  for (const id of merchantIds) {
-    const list = rows
-      .filter((r) => r.merchantId === id)
-      .map((r) => prices.get(r.id) ?? r.priceMinor)
-      .sort((a, b) => a - b);
-    if (list.length === 0) continue;
-    const median = list[Math.floor((list.length - 1) / 2)]!;
-    levels.set(id, median <= PRICE_LEVEL_LIMITS_MINOR[0] ? 1 : median <= PRICE_LEVEL_LIMITS_MINOR[1] ? 2 : 3);
+  for (const { merchantId, median } of rows) {
+    levels.set(merchantId, median <= PRICE_LEVEL_LIMITS_MINOR[0] ? 1 : median <= PRICE_LEVEL_LIMITS_MINOR[1] ? 2 : 3);
   }
   return levels;
 }

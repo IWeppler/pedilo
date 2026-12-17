@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
+import { perAccount, perOrder } from "../../lib/rate-key";
 import { authOf, requireAuth } from "../identity/auth-plugin";
 import {
   getCourierChat,
@@ -38,7 +39,8 @@ const description =
   "Chat del pedido (ADR 0058). Leer marca la conversación como leída. Los teléfonos, mails y links se reemplazan por «[dato oculto]». " +
   "Escribir con la conversación cerrada: 409 CHAT_CLOSED.";
 // Escribir es barato pero no gratis: alcanza para charlar, no para inundar.
-const sendLimit = { max: 20, timeWindow: "1 minute" };
+const sendLimit = { max: 20, timeWindow: "1 minute", keyGenerator: perAccount };
+const customerSendLimit = { ...sendLimit, keyGenerator: perOrder };
 
 export const chatRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: string }> = async (app, { db, orderTokenSecret: secret }) => {
   const customerParams = z.object({ orderId: z.uuid(), thread: threadSchema });
@@ -54,7 +56,7 @@ export const chatRoutes: FastifyPluginAsyncZod<{ db: Db; orderTokenSecret: strin
   app.post(
     "/public/orders/:orderId/chat/:thread",
     {
-      config: { rateLimit: sendLimit },
+      config: { rateLimit: customerSendLimit },
       schema: {
         tags: ["chat"],
         summary: "Escribir en una conversación del pedido (cliente)",

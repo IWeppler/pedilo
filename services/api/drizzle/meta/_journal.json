@@ -498,6 +498,55 @@
       "when": 1797396183503,
       "tag": "0070_formularios_de_la_web",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797429357891,
+      "tag": "0071_revision_de_pagos",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797430292974,
+      "tag": "0072_etapas_e_informe",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797436696432,
+      "tag": "0073_plan_de_inversion",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797438523769,
+      "tag": "0074_quien_paga_los_gastos",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797439250188,
+      "tag": "0075_cuestionarios",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797453414135,
+      "tag": "0076_cuestionarios_sin_nombre_ni_localidad",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797522403022,
+      "tag": "0077_indices_de_consultas",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { formatARS, ORDER_STATUS_LABELS, type OrderStatus } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -23,7 +24,7 @@ export default function LivePage() {
     <>
       <PageHeader
         title="En vivo"
-        description="Pedidos esperando al comercio, reembolsos bloqueados y webhooks de Mercado Pago con error. Se actualiza sola cada 15 segundos."
+        description="Lo que hay que atender ahora. Se actualiza sola cada 15 segundos."
       />
       <LiveRefresh />
       <PushSetup />
@@ -39,6 +40,7 @@ const minutesSince = (iso: string, now: number) => Math.max(0, Math.floor((now -
 async function LiveSection() {
   const board = await adminCall((api) => api.GET("/v1/admin/live"));
   const now = new Date(board.generatedAt).getTime();
+  const calm = board.waiting.length + board.blockedRefunds.length + board.webhookErrors.length === 0;
   const active = board.activeByStatus.reduce((n, s) => n + s.count, 0);
 
   return (
@@ -54,17 +56,21 @@ async function LiveSection() {
         ))}
       </div>
 
-      <Card className={cn(board.alertCount > 0 && "border-destructive")}>
-        <CardHeader>
-          <CardTitle>Pedidos sin aceptar</CardTitle>
-          <CardDescription>
-            Esperan que el comercio los acepte. «Sin ver» en rojo: nadie del comercio lo vio en 3 minutos. Llamá al comercio.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {board.waiting.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ningún pedido esperando al comercio.</p>
-          ) : (
+      {calm && (
+        <p className="flex items-center justify-center gap-2 rounded-xl border py-12 text-sm">
+          <Check className="size-4 text-(--pedilo-success)" aria-hidden /> Todo en orden
+        </p>
+      )}
+
+      {board.waiting.length > 0 && (
+        <Card className={cn(board.alertCount > 0 && "border-destructive")}>
+          <CardHeader>
+            <CardTitle>Pedidos sin aceptar</CardTitle>
+            <CardDescription>
+              Esperan que el comercio los acepte. «Sin ver» en rojo: nadie del comercio lo vio en 3 minutos. Llamá al comercio.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -112,21 +118,19 @@ async function LiveSection() {
                 ))}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
-      <Card className={cn(board.blockedRefunds.length > 0 && "border-destructive")}>
-        <CardHeader>
-          <CardTitle>Reembolsos bloqueados</CardTitle>
-          <CardDescription>
-            Mercado Pago no pudo devolverle la plata al cliente (casi siempre por falta de saldo del comercio) o quedó para revisión manual.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {board.blockedRefunds.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ningún reembolso trabado.</p>
-          ) : (
+      {board.blockedRefunds.length > 0 && (
+        <Card className="border-destructive">
+          <CardHeader>
+            <CardTitle>Reembolsos bloqueados</CardTitle>
+            <CardDescription>
+              Mercado Pago no pudo devolverle la plata al cliente (casi siempre por falta de saldo del comercio) o quedó para revisión manual.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -164,19 +168,17 @@ async function LiveSection() {
                 ))}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Webhooks de Mercado Pago con error</CardTitle>
-          <CardDescription>Últimos 7 días: avisos que fallaron o que llevan más de 5 minutos sin procesarse.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {board.webhookErrors.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ningún webhook con error.</p>
-          ) : (
+      {board.webhookErrors.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Avisos de Mercado Pago con error</CardTitle>
+            <CardDescription>De los últimos 7 días. Fallaron o llevan más de 5 minutos sin procesarse: puede haber un pago sin registrar.</CardDescription>
+          </CardHeader>
+          <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -199,9 +201,9 @@ async function LiveSection() {
                 ))}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

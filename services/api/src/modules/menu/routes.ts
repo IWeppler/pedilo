@@ -257,6 +257,7 @@ export const menuRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
   app.get(
     "/public/merchants/:slug",
     {
+      config: { cacheSeconds: 5 },
       schema: {
         tags: ["menu"],
         summary: "Comercio aprobado con sus sucursales y su menú (público)",

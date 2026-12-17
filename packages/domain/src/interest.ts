@@ -33,6 +33,22 @@ export type WeeklyOrders = keyof typeof WEEKLY_ORDERS_LABELS;
 export const AVAILABILITY_LABELS = { LUNCH: "Mediodía", DINNER: "Noche", WEEKEND: "Fin de semana" } as const;
 export type CourierAvailability = keyof typeof AVAILABILITY_LABELS;
 
+const DAY_MS = 86_400_000;
+const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** El lunes de la semana, en hora de Argentina («2026-12-14»). */
+export function weekStart(date: Date): string {
+  const local = new Date(date.getTime() - ARGENTINA_OFFSET_MS);
+  return isoDay(local.getTime() - ((local.getUTCDay() + 6) % 7) * DAY_MS);
+}
+
+/** Las últimas `n` semanas, la actual al final. */
+export function lastWeeks(n: number, now: Date): string[] {
+  const current = Date.parse(weekStart(now));
+  return Array.from({ length: n }, (_, i) => isoDay(current - (n - 1 - i) * 7 * DAY_MS));
+}
+
 /** Un solo campo «celular o email». null = no es ninguno de los dos. */
 export function parseContact(input: string): { phone: string; email: null } | { phone: null; email: string } | null {
   const value = input.trim();
@@ -55,6 +71,8 @@ export const cityKey = (city: string): string =>
 /** De dónde vino («?origen=qr-plaza»): minúsculas, números y guiones, hasta 40 caracteres. */
 export function cleanSource(source: string | null | undefined): string | null {
   const clean = (source ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+/, "")

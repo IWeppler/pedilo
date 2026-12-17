@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 
 /**
- * Pantalla de pago con tarjeta (ADR 0021, etapa 2): Card Payment Brick de Mercado Pago.
+ * Pantalla de pago (ADR 0021, etapa 2): Payment Brick de Mercado Pago, con tarjeta o con el saldo de
+ * la cuenta. El Card Payment Brick no sirve: solo acepta tarjetas.
  *
  * La sirve la API en `/pay/{orderId}#t={token de seguimiento}`: el token va en el fragmento (no
  * llega a logs ni a proxies). La app la abre con expo-web-browser y, al terminar, la página vuelve
@@ -104,21 +105,26 @@ const PAGE = `<!doctype html>
 
   function mountBrick(publicKey, amountMinor, preferenceId) {
     var mp = new MercadoPago(publicKey, { locale: "es-AR" });
-    return mp.bricks().create("cardPayment", "brick", {
+    return mp.bricks().create("payment", "brick", {
       initialization: {
         amount: amountMinor / 100,
         ...(preferenceId && { preferenceId: preferenceId, marketplace: true })
       },
       customization: {
-        paymentMethods: preferenceId
-          ? { maxInstallments: 1, creditCard: "all", debitCard: "all", mercadoPago: "all" }
-          : { maxInstallments: 1 },
+        // Solo el saldo de la cuenta: las cuotas sin tarjeta no van con un pedido de comida.
+        paymentMethods: Object.assign(
+          { maxInstallments: 1, creditCard: "all", debitCard: "all", prepaidCard: "all" },
+          preferenceId ? { mercadoPago: ["wallet_purchase"] } : {}
+        ),
         visual: { style: { theme: "default" } }
       },
       callbacks: {
         onReady: function () {},
         onError: function (error) { console.error("brick", error); },
-        onSubmit: function (formData) {
+        onSubmit: function (submitted) {
+          // Con saldo no hay nada que cobrar acá: el Brick lleva a Mercado Pago con la preferencia.
+          if (submitted.selectedPaymentMethod === "wallet_purchase") return Promise.resolve();
+          var formData = submitted.formData;
           // Una clave por intento: un doble toque o un reintento de red no cobra dos veces.
           return api("/v1/public/orders/" + orderId + "/payments", {
             method: "POST",
