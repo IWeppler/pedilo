@@ -22156,6 +22156,12 @@ export interface paths {
                             courierRatableUntil: string | null;
                             /** @enum {string} */
                             status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                            /** @description Cómo terminó si no llegó a destino (quién lo canceló, no respondieron…); null si sigue en curso o se entregó */
+                            outcome: ("CANCELLED_BY_CUSTOMER" | "CANCELLED_BY_MERCHANT" | "CANCELLED" | "REJECTED" | "NOT_ANSWERED" | "NOT_PAID" | "DELIVERY_FAILED") | null;
+                            /** @description Lo que escribió el comercio al rechazarlo o cancelarlo */
+                            outcomeReason: string | null;
+                            /** @enum {string} */
+                            fulfillmentType: "PICKUP" | "DELIVERY";
                             totalMinor: number;
                             createdAt: string;
                             trackingToken: string;
@@ -23331,7 +23337,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancelar un pedido antes de que el comercio lo acepte */
+        /**
+         * Cancelar un pedido antes de que el comercio lo acepte
+         * @description Devuelve lo mismo que el seguimiento: la app reemplaza con esto el pedido en pantalla.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -23493,6 +23502,56 @@ export interface paths {
                             ageConfirmed: boolean;
                             createdAt: string;
                             updatedAt: string;
+                            /** @description Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido */
+                            leakCheck: {
+                                answer: ("DELIVERED" | "NOT_DELIVERED") | null;
+                                /** @description Hasta cuándo puede contestar; null si ya contestó o pasó el plazo */
+                                askableUntil: string | null;
+                            } | null;
+                            /** @description Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer */
+                            chat: {
+                                /** @description Con el comercio; null mientras espera el pago */
+                                merchant: {
+                                    open: boolean;
+                                    unread: number;
+                                } | null;
+                                /** @description Con el repartidor de Voyya, desde que lo toma */
+                                courier: {
+                                    open: boolean;
+                                    unread: number;
+                                    name: string;
+                                } | null;
+                            };
+                            /** @description Dónde está el local, para el mapa del seguimiento (ADR 0057) */
+                            branchLocation: {
+                                lat: number;
+                                lng: number;
+                            } | null;
+                            tracking: {
+                                status: string;
+                                /** @description Dáselo al repartidor al recibir el pedido */
+                                pin: string | null;
+                                courier: {
+                                    name: string;
+                                    vehicle: string;
+                                    /** @description Promedio de los clientes; null hasta tener el mínimo para mostrarlo */
+                                    rating: {
+                                        average: number;
+                                        count: number;
+                                    } | null;
+                                    /** @description Envíos que entregó */
+                                    deliveries: number;
+                                } | null;
+                                /** @description Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022) */
+                                courierLocation: {
+                                    lat: number;
+                                    lng: number;
+                                    /** @description Precisión del GPS en metros */
+                                    accuracyM: number | null;
+                                    /** @description Cuándo se tomó el punto (hora del servidor) */
+                                    recordedAt: string;
+                                } | null;
+                            } | null;
                         };
                     };
                 };

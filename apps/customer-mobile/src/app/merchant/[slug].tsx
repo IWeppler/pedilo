@@ -7,9 +7,11 @@ import {
   type NativeScrollEvent,
   TextInput as RNTextInput,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   SectionList,
+  Share,
   StyleSheet,
   View,
 } from "react-native";
@@ -24,7 +26,9 @@ import { ProductTile, productPrices } from "@/components/product-tile";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, Centered, ErrorState } from "@/components/ui";
 import { onAnalyticsReady, track } from "@/lib/analytics";
-import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
+import { useAccount, useRequireAccount } from "@/lib/account";
+import { useCustomerFavorites, useMerchantCategories, useMerchantMenu, useToggleCustomerFavorite } from "@/lib/api";
+import { storeUrl } from "@/lib/config";
 import { offerScope, offerTitleAddsInfo } from "@/lib/offers";
 import { etaLabel } from "@/lib/merchant-labels";
 import { useQuickAdd } from "@/lib/quick-add";
@@ -52,6 +56,10 @@ export default function MerchantScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const menu = useMerchantMenu(slug);
   const categories = useMerchantCategories();
+  const { registered } = useAccount();
+  const requireAccount = useRequireAccount();
+  const favorites = useCustomerFavorites(registered);
+  const toggleFavorite = useToggleCustomerFavorite();
   const [query, setQuery] = useState("");
   const [headerHeight, setHeaderHeight] = useState(0);
   const [compact, setCompact] = useState(false);
@@ -177,6 +185,26 @@ export default function MerchantScreen() {
   };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const favorite = favorites.data?.merchantIds.includes(merchant.id) ?? false;
+  const onFavorite = () => {
+    if (requireAccount("favorite") && !toggleFavorite.isPending) toggleFavorite.mutate({ merchantId: merchant.id, favorite: !favorite });
+  };
+  const onShare = () => {
+    const url = storeUrl(merchant.slug);
+    const text = `Mirá la carta de ${merchant.displayName} en Voyya`;
+    // Android solo manda el mensaje; en iOS el enlace va aparte y se ve con su vista previa.
+    void Share.share(Platform.OS === "ios" ? { message: text, url } : { message: `${text}: ${url}` }, { dialogTitle: `Compartir ${merchant.displayName}` }).catch(() => {});
+  };
+  const actions = [
+    {
+      icon: favorite ? "heartFilled" : "heart",
+      color: favorite ? t.accent : t.text,
+      label: favorite ? `Quitar ${merchant.displayName} de favoritos` : `Agregar ${merchant.displayName} a favoritos`,
+      selected: favorite,
+      onPress: onFavorite,
+    },
+    { icon: "share", color: t.text, label: `Compartir ${merchant.displayName}`, selected: undefined, onPress: onShare },
+  ] as const;
   const openProduct = (p: PublicProduct) => router.push({ pathname: "/product/[slug]/[productId]", params: { slug, productId: p.id } });
   // El «+»: agrega directo si se puede; si no (pide elegir opciones, está cerrado, hay otro pedido), abre la ficha.
   const addOrOpen = (p: PublicProduct) => {
@@ -240,6 +268,9 @@ export default function MerchantScreen() {
                 </View>
               )}
               <Text style={[styles.title, { color: t.text }]}>{merchant.displayName}</Text>
+              {toggleFavorite.isError && (
+                <Text accessibilityRole="alert" style={{ color: t.danger }}>No pudimos actualizar tus favoritos. Probá de nuevo.</Text>
+              )}
               <View style={styles.badges}>
                 {branch && (
                   <Badge
@@ -415,6 +446,24 @@ export default function MerchantScreen() {
         </Pressable>
       )}
 
+      {!compact && (
+        <View style={[styles.floatingActions, { top: insets.top + space.sm }]}>
+          {actions.map((a) => (
+            <Pressable
+              key={a.icon === "share" ? "share" : "favorite"}
+              accessibilityRole="button"
+              accessibilityLabel={a.label}
+              accessibilityState={{ selected: a.selected }}
+              onPress={a.onPress}
+              hitSlop={4}
+              style={({ pressed }) => [styles.floatingAction, { backgroundColor: t.card, opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Icon name={a.icon} size={21} color={a.color} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       {/* Barra compacta al pasar la portada */}
       {compact && (
         <View style={[styles.compact, { paddingTop: insets.top, backgroundColor: t.background, borderBottomColor: t.border }]}>
@@ -425,6 +474,19 @@ export default function MerchantScreen() {
             <Text style={[styles.compactTitle, { color: t.text }]} numberOfLines={1}>
               {merchant.displayName}
             </Text>
+            {actions.map((a) => (
+              <Pressable
+                key={a.icon === "share" ? "share" : "favorite"}
+                accessibilityRole="button"
+                accessibilityLabel={a.label}
+                accessibilityState={{ selected: a.selected }}
+                onPress={a.onPress}
+                hitSlop={4}
+                style={styles.compactBack}
+              >
+                <Icon name={a.icon} size={21} color={a.color} />
+              </Pressable>
+            ))}
             <Pressable accessibilityRole="button" accessibilityLabel="Buscar en el menú" onPress={openSearch} hitSlop={12} style={styles.compactBack}>
               <Icon name="search" size={22} color={t.text} />
             </Pressable>
@@ -594,6 +656,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   floatingBack: { position: "absolute", left: space.lg, width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  floatingActions: { position: "absolute", right: space.lg, flexDirection: "row", gap: space.sm },
+  floatingAction: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
 
   info: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.sm },
   // El logo se apoya sobre el borde de la portada; el borde del color del fondo lo recorta.

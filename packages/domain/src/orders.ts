@@ -114,10 +114,46 @@ export const CUSTOMER_ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   EXPIRED: "No se pudo tomar",
 };
 
+/** Cómo terminó un pedido que no llegó a destino, para «Mis pedidos». */
+export const ORDER_OUTCOME_LABELS = {
+  CANCELLED_BY_CUSTOMER: "Lo cancelaste vos",
+  CANCELLED_BY_MERCHANT: "Lo canceló el comercio",
+  CANCELLED: "Se canceló",
+  REJECTED: "El comercio no lo pudo tomar",
+  NOT_ANSWERED: "El comercio no llegó a responder",
+  NOT_PAID: "No se completó el pago",
+  DELIVERY_FAILED: "No se pudo entregar",
+} as const;
+export type OrderOutcome = keyof typeof ORDER_OUTCOME_LABELS;
+
+/** `closing`: el evento que dejó al pedido en su estado actual. null = sigue en curso o se entregó bien. */
+export function orderOutcome(
+  status: OrderStatus,
+  closing: { actorType: "CUSTOMER" | "MERCHANT" | "SYSTEM"; fromStatus: OrderStatus | null } | undefined,
+): OrderOutcome | null {
+  switch (status) {
+    case S.REJECTED:
+      return "REJECTED";
+    case S.DELIVERY_FAILED:
+      return "DELIVERY_FAILED";
+    case S.EXPIRED:
+      return closing?.fromStatus === S.PENDING_PAYMENT ? "NOT_PAID" : "NOT_ANSWERED";
+    case S.CANCELLED:
+      if (closing?.actorType === "CUSTOMER") return "CANCELLED_BY_CUSTOMER";
+      if (closing?.actorType === "MERCHANT") return "CANCELLED_BY_MERCHANT";
+      return closing?.fromStatus === S.PENDING_PAYMENT ? "NOT_PAID" : "CANCELLED";
+    default:
+      return null;
+  }
+}
+
 /** Para el seguimiento del cliente, «recibido» y «aceptado» son el mismo paso. */
 export const customerOrderStep = (status: OrderStatus): OrderStatus => (status === "ACCEPTED" ? "PLACED" : status);
 
 export const isOrderFinal = (status: OrderStatus) => orderStateMachine.isTerminal(status);
+
+/** Terminó bien: retirado o entregado. */
+export const COMPLETED_ORDER_STATUSES: readonly OrderStatus[] = [S.PICKED_UP, S.DELIVERED];
 
 /** El cliente solo puede cancelar mientras el comercio no lo aceptó (ADR 0007). */
 export const customerCanCancel = (status: OrderStatus) => status === S.PLACED;

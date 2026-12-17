@@ -1,4 +1,4 @@
-import { canRateUntil, DeliveryRatingKind, OrderStatus } from "@pedilo/domain";
+import { canRateUntil, DeliveryRatingKind, ORDER_OUTCOME_LABELS, type OrderOutcome, OrderStatus } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -480,6 +480,12 @@ export const orderRoutes: FastifyPluginAsyncZod<{
                 .nullable()
                 .describe("Hasta cuándo podés calificar al repartidor; null si ya lo calificaste o no hubo repartidor de Voyya"),
               status: statusSchema,
+              outcome: z
+                .enum(Object.keys(ORDER_OUTCOME_LABELS) as [OrderOutcome, ...OrderOutcome[]])
+                .nullable()
+                .describe("Cómo terminó si no llegó a destino (quién lo canceló, no respondieron…); null si sigue en curso o se entregó"),
+              outcomeReason: z.string().nullable().describe("Lo que escribió el comercio al rechazarlo o cancelarlo"),
+              fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
               totalMinor: z.number().int(),
               createdAt: z.string(),
               trackingToken: z.string(),
@@ -667,20 +673,18 @@ export const orderRoutes: FastifyPluginAsyncZod<{
         summary: "Cancelar un pedido antes de que el comercio lo acepte",
         headers: tokenHeaders,
         params: orderParams,
+        description: "Devuelve lo mismo que el seguimiento: la app reemplaza con esto el pedido en pantalla.",
         body: z.object({ reason: z.string().trim().max(200).nullable().optional() }).optional(),
-        response: { 200: orderSchema, ...errorResponses },
+        response: { 200: customerOrderSchema, ...errorResponses },
       },
     },
-    async (request) =>
-      forCustomer(
-        await cancelOrderByCustomer(
-          db,
-          request.params.orderId,
-          request.headers["x-order-token"],
-          orderTokenSecret,
-          request.body?.reason?.trim() || null,
-        ),
-      ),
+    async (request) => {
+      const { orderId } = request.params;
+      const token = request.headers["x-order-token"];
+      await cancelOrderByCustomer(db, orderId, token, orderTokenSecret, request.body?.reason?.trim() || null);
+      const order = forCustomer(await getOrderForCustomer(db, orderId, token, orderTokenSecret));
+      return { ...order, chat: await customerChatSummary(db, orderId) };
+    },
   );
 
   // --- Comercio ---

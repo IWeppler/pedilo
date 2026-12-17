@@ -58988,6 +58988,40 @@
                           "EXPIRED"
                         ]
                       },
+                      "outcome": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "CANCELLED_BY_CUSTOMER",
+                              "CANCELLED_BY_MERCHANT",
+                              "CANCELLED",
+                              "REJECTED",
+                              "NOT_ANSWERED",
+                              "NOT_PAID",
+                              "DELIVERY_FAILED"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Cómo terminó si no llegó a destino (quién lo canceló, no respondieron…); null si sigue en curso o se entregó"
+                      },
+                      "outcomeReason": {
+                        "description": "Lo que escribió el comercio al rechazarlo o cancelarlo",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fulfillmentType": {
+                        "type": "string",
+                        "enum": [
+                          "PICKUP",
+                          "DELIVERY"
+                        ]
+                      },
                       "totalMinor": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -59011,6 +59045,9 @@
                       "courierRating",
                       "courierRatableUntil",
                       "status",
+                      "outcome",
+                      "outcomeReason",
+                      "fulfillmentType",
                       "totalMinor",
                       "createdAt",
                       "trackingToken"
@@ -62450,6 +62487,7 @@
         "tags": [
           "orders"
         ],
+        "description": "Devuelve lo mismo que el seguimiento: la app reemplaza con esto el pedido en pantalla.",
         "requestBody": {
           "required": true,
           "content": {
@@ -63172,6 +63210,269 @@
                     },
                     "updatedAt": {
                       "type": "string"
+                    },
+                    "leakCheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "answer": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "DELIVERED",
+                                    "NOT_DELIVERED"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "askableUntil": {
+                              "description": "Hasta cuándo puede contestar; null si ya contestó o pasó el plazo",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "answer",
+                            "askableUntil"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Control de fugas (ADR 0038): solo si el comercio canceló o rechazó el pedido"
+                    },
+                    "chat": {
+                      "type": "object",
+                      "properties": {
+                        "merchant": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "unread": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "open",
+                                "unread"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Con el comercio; null mientras espera el pago"
+                        },
+                        "courier": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "unread": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "open",
+                                "unread",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Con el repartidor de Voyya, desde que lo toma"
+                        }
+                      },
+                      "required": [
+                        "merchant",
+                        "courier"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Chat del pedido (ADR 0058): si se puede escribir y cuántos mensajes sin leer"
+                    },
+                    "branchLocation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "lng": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Dónde está el local, para el mapa del seguimiento (ADR 0057)"
+                    },
+                    "tracking": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "pin": {
+                              "description": "Dáselo al repartidor al recibir el pedido",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "courier": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "vehicle": {
+                                      "type": "string"
+                                    },
+                                    "rating": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "average": {
+                                              "type": "number"
+                                            },
+                                            "count": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "average",
+                                            "count"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Promedio de los clientes; null hasta tener el mínimo para mostrarlo"
+                                    },
+                                    "deliveries": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "Envíos que entregó"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "vehicle",
+                                    "rating",
+                                    "deliveries"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "courierLocation": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "lat": {
+                                      "type": "number"
+                                    },
+                                    "lng": {
+                                      "type": "number"
+                                    },
+                                    "accuracyM": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "Precisión del GPS en metros"
+                                    },
+                                    "recordedAt": {
+                                      "type": "string",
+                                      "description": "Cuándo se tomó el punto (hora del servidor)"
+                                    }
+                                  },
+                                  "required": [
+                                    "lat",
+                                    "lng",
+                                    "accuracyM",
+                                    "recordedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Dónde está el repartidor: solo con el pedido ya retirado y un punto de los últimos minutos (ADR 0022)"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "pin",
+                            "courier",
+                            "courierLocation"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -63208,7 +63509,11 @@
                     "cashPaysWithMinor",
                     "ageConfirmed",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "leakCheck",
+                    "chat",
+                    "branchLocation",
+                    "tracking"
                   ],
                   "additionalProperties": false
                 }

@@ -33,3 +33,10 @@ La app usaba el ícono y el splash de la plantilla de Expo (azul `#208AEF`). Su 
   - El aqua va solo en sellos, «Nuevo» y «Hecho en casa», con texto petróleo.
   - Se aplica solo en la app de clientes (`src/lib/theme.ts`). La del repartidor sigue con la paleta de `@pedilo/ui`.
 - **Lo que se ve dice Voyya**, no Pedilo. El login muestra el ícono en lugar del nombre escrito.
+
+## Actualización (17/12/2026): la entrada espera al contenido
+
+La entrada duraba 0,75 s fijos y corría mientras la app cargaba: se trababa y después quedaba un spinner a la vista.
+
+- **Arranque.** La marca queda quieta hasta que el inicio tiene comercios y categorías (`lib/launch.ts`), con un máximo de 6 s; recién ahí sale la flecha. Lo que todavía falte se ve como esqueleto, no como spinner.
+- **Pedido confirmado.** Con efectivo o transferencia, la celebración es lo primero que aparece y no se cierra hasta que el seguimiento cargó debajo. Con tarjeta sigue apareciendo cuando el pago se aprueba.

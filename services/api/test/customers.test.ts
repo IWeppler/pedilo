@@ -134,6 +134,25 @@ describe("cuentas de clientes (ADR 0026)", () => {
     expect(JSON.stringify(stranger.json())).not.toContain(created.json().trackingToken);
   });
 
+  it("«mis pedidos» dice cómo terminó cada uno: quién lo canceló y por qué", async () => {
+    const token = await ctx.customerToken();
+    const mine = (await placeOrder(token)).json();
+    const rejected = (await placeOrder(token)).json();
+    const active = (await placeOrder(token)).json();
+    await req("POST", `/v1/public/orders/${mine.order.id}/cancel`, { headers: { "x-order-token": mine.trackingToken }, payload: {} });
+    const reject = await req("POST", `/v1/merchants/${merchantId}/orders/${rejected.order.id}/transition`, {
+      token: merchantOwner,
+      payload: { to: "REJECTED", reason: "Nos quedamos sin pan" },
+    });
+    expect(reject.statusCode).toBe(200);
+
+    const list = (await req("GET", "/v1/customer/orders", { token })).json() as Array<{ id: string }>;
+    const of = (id: string) => list.find((o) => o.id === id);
+    expect(of(mine.order.id)).toMatchObject({ outcome: "CANCELLED_BY_CUSTOMER", outcomeReason: null, fulfillmentType: "PICKUP" });
+    expect(of(rejected.order.id)).toMatchObject({ outcome: "REJECTED", outcomeReason: "Nos quedamos sin pan" });
+    expect(of(active.order.id)).toMatchObject({ outcome: null, outcomeReason: null });
+  });
+
   it("el pedido usa nombre y teléfono del perfil, aunque el request mande otros", async () => {
     const token = await ctx.customerToken({ displayName: "Lucía Paz", phone: "3491 444-555" });
     const res = await req("POST", "/v1/public/orders", {

@@ -7,7 +7,7 @@ import {
   type LatLng,
   zonesForDropoff,
 } from "@pedilo/domain";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, LayoutAnimation, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -91,7 +91,12 @@ const paymentDetail = (m: PayMethod, mode: "PICKUP" | "DELIVERY") =>
 export default function CartScreen() {
   const t = useTheme();
   const router = useRouter();
-  const { cart, itemCount, subtotalMinor, setQuantity, remove, clear } = useCart();
+  const queryClient = useQueryClient();
+  const live = useCart();
+  const { setQuantity, remove, clear } = live;
+  // Lo que se acaba de pedir: el carrito ya se vació, pero la pantalla sigue igual hasta que entra la confirmación.
+  const [placed, setPlaced] = useState<Pick<typeof live, "cart" | "itemCount" | "subtotalMinor"> | null>(null);
+  const { cart, itemCount, subtotalMinor } = placed ?? live;
   const { save } = useMyOrders();
   const menu = useMerchantMenu(cart?.merchantSlug ?? "");
   const categories = useMerchantCategories();
@@ -250,8 +255,10 @@ export default function CartScreen() {
     },
     onSuccess: ({ order, trackingToken }) => {
       forgetSource();
+      setPlaced({ cart, itemCount, subtotalMinor });
       save({ id: order.id, token: trackingToken, code: order.code, merchantName: order.merchant.name, createdAt: order.createdAt });
       clear();
+      void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
       // Con efectivo o transferencia el pedido ya está hecho: se celebra al llegar al seguimiento.
       // Con tarjeta se celebra cuando el pago se aprueba (lo ve la pantalla del pedido).
       router.replace({
@@ -357,7 +364,7 @@ export default function CartScreen() {
   const openProduct = (p: PublicProduct) =>
     router.push({ pathname: "/product/[slug]/[productId]", params: { slug: cart.merchantSlug, productId: p.id } });
   const canSubmit =
-    !missing && !recipientInvalid && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending;
+    !missing && !recipientInvalid && !needsPin && !outOfZone && !belowMinimum && timingOk && (!ageRestricted || ageOk) && !cashShort && !submit.isPending && !submit.isSuccess;
   // Por qué no se puede confirmar todavía, en una línea pegada al botón (null mientras carga el perfil).
   const blocker = !branch
     ? null
@@ -898,7 +905,7 @@ export default function CartScreen() {
             accessibilityState={{ disabled: !canSubmit }}
             style={({ pressed }) => [styles.confirm, { backgroundColor: t.primary, opacity: !canSubmit ? 0.4 : pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.confirmText, { color: t.primaryText }]}>{submit.isPending ? "Enviando…" : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido"}</Text>
+            <Text style={[styles.confirmText, { color: t.primaryText }]}>{submit.isPending || submit.isSuccess ? "Enviando…" : paymentMethod === "MERCADO_PAGO" ? "Pagar" : "Confirmar pedido"}</Text>
             <Text style={[styles.confirmText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>
           </Pressable>
         </View>

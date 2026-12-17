@@ -79,6 +79,10 @@ hamburguesa) y **Electrónica**.
 
 ## Sumar ilustraciones
 
+> **Cada build de Android tiene que subir el número de versión** (`autoIncrement` en `eas.json`, también en
+> `preview`). Android guarda cada dibujo con un número interno que se corre al sumar o sacar ilustraciones; si la
+> versión no cambia, quien instala encima ve los dibujos viejos cruzados (pasó el 17/12/2026).
+
 1. **Generarlas o dibujarlas con el mismo estilo.** Lo más fácil es pedirlas en hoja (grilla) sobre fondo
    blanco liso, con esta hoja de referencia adjunta: plano, pastel, sin contornos ni sombras proyectadas,
    sin texto, objetos agrupados en composición compacta, separados entre sí en la grilla.

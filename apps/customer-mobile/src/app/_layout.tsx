@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/react-native";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
-import { Stack, useRouter } from "expo-router";
+import { Stack, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 
 import { BrandSplash } from "@/components/brand-splash";
@@ -20,6 +20,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
 import { DeliveryAddressProvider } from "@/lib/addresses";
 import { CityProvider } from "@/lib/city";
+import { markLaunchReady } from "@/lib/launch";
 import { MyOrdersProvider, useMyOrders } from "@/lib/my-orders";
 import { loadAppearance, useTheme } from "@/lib/theme";
 
@@ -32,7 +33,7 @@ Sentry.init({
   tracesSampleRate: __DEV__ ? 1 : 0.1,
 });
 
-// La pantalla de inicio queda hasta que cargan las tipografías y la preferencia de tema.
+// La pantalla de inicio queda hasta que la entrada de marca (BrandSplash) está lista para reemplazarla.
 void SplashScreen.preventAutoHideAsync();
 
 /**
@@ -119,8 +120,15 @@ function Routes() {
   // abierto debajo del ingreso y se vuelve a él).
   const booting = status === "loading" || (signedIn && !resetting && profile.isPending);
   if (!booting && !booted) setBooted(true);
+  // La entrada de marca espera al inicio, que avisa cuando tiene sus datos. Cualquier otra primera
+  // pantalla (elegir ciudad, un pedido abierto desde un aviso, un error) se muestra enseguida.
+  const pathname = usePathname();
+  const bootFailed = signedIn && !resetting && profile.isError && !profile.data;
+  useEffect(() => {
+    if (!booting && (bootFailed || pathname !== "/")) markLaunchReady();
+  }, [booting, bootFailed, pathname]);
   if (booting && !booted) return <Loading />;
-  if (signedIn && !resetting && profile.isError && !profile.data) {
+  if (bootFailed) {
     const err = profile.error;
     // La API no acepta la sesión (venció o es de otro proyecto): reintentar no sirve, hay que volver a entrar.
     if (err instanceof ApiError && err.status === 401) {
@@ -158,7 +166,11 @@ function Routes() {
           <Stack.Screen name="merchant/[slug]" />
           <Stack.Screen name="product/[slug]/[productId]" options={MODAL} />
           <Stack.Screen name="cart" />
-          <Stack.Screen name="order/[id]" />
+          {/* Recién pedido, la confirmación aparece en su lugar, sin una pantalla que entra deslizándose. */}
+          <Stack.Screen
+            name="order/[id]"
+            options={({ route }) => ({ animation: (route.params as { celebrate?: string } | undefined)?.celebrate === "1" ? "fade" : "default" })}
+          />
           <Stack.Screen name="pay/[orderId]" options={MODAL} />
           <Stack.Screen name="address" options={MODAL} />
           <Stack.Screen name="address-edit" options={MODAL} />
@@ -205,10 +217,6 @@ function RootLayout() {
   // Entrada animada sobre el catálogo (ADR 0074): se monta junto con la app y se va sola.
   const [introDone, setIntroDone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
-
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
 
   // Si una fuente no carga, la app sigue con la del sistema en vez de quedarse trabada.
   if (!ready) return null;

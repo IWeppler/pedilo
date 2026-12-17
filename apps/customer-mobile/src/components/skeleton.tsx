@@ -65,6 +65,24 @@ export function MerchantSkeleton({ coverColor, topInset }: { coverColor: string;
   );
 }
 
+/** Esqueleto de la lista de comercios del inicio. */
+export function MerchantListSkeleton() {
+  return (
+    <View style={{ width: "100%", gap: space.lg }} accessibilityLabel="Cargando comercios" accessible>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={{ flexDirection: "row", gap: space.md, alignItems: "center" }}>
+          <Bone width={72} height={72} style={{ borderRadius: radius.md }} />
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Bone width="60%" height={16} />
+            <Bone width="80%" height={12} />
+            <Bone width="40%" height={12} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   info: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.sm },
   logo: { width: 72, height: 72, borderRadius: radius.md, padding: 3, marginTop: -36 - space.lg, marginBottom: space.xs },
