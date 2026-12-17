@@ -229,6 +229,16 @@ describe("cobro con split", () => {
     expect(status.json().payment).toMatchObject({ status: "APPROVED", orderStatus: "PLACED" });
   });
 
+  it("con la clave de pago de otro pedido no se ve cómo salió ese pago", async () => {
+    fake.state.nextStatus = "approved";
+    const mine = (await cardOrder()).json();
+    const other = (await cardOrder()).json();
+    expect((await pay(mine.order.id, mine.trackingToken, "clave-repetida")).statusCode).toBe(200);
+    const res = await pay(other.order.id, other.trackingToken, "clave-repetida");
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.details.reason).toBe("PAYMENT_MISMATCH");
+  });
+
   it("con tarjeta la comisión no es deuda del comercio", async () => {
     const before = (await req("GET", `/v1/merchants/${merchantId}/billing`, { token: owner })).json().balanceMinor as number;
     const o = await paidOrder();
@@ -349,6 +359,27 @@ describe("reembolsos", () => {
     expect(refund).toMatchObject({ status: "FAILED" });
     const [row] = await ctx.db.select().from(orders).where(eq(orders.id, c.orderId));
     expect(row!.paymentStatus).toBe("REFUND_BLOCKED");
+  });
+
+  it("dos devoluciones del mismo pago a la vez se suman, y una ya cerrada no se vuelve a contar", async () => {
+    const o = await paidOrder();
+    const ask = (amountMinor: number) => ctx.db.transaction((tx) => requestRefund(tx, { orderId: o.orderId, amountMinor, reason: "Faltó algo" }));
+    await ask(100_000);
+    await ask(50_000);
+    const original = fake.gateway.refund;
+    let nested = false;
+    // Mientras una máquina espera a Mercado Pago, otra procesa las dos (a la primera se le venció el turno).
+    fake.gateway.refund = async (...args) => {
+      const res = await original(...args);
+      if (!nested) {
+        nested = true;
+        await processRefunds(ctx.db, paymentsCtx, new Date(Date.now() + 10 * 60_000));
+      }
+      return res;
+    };
+    await processRefunds(ctx.db, paymentsCtx, new Date(), 1).finally(() => (fake.gateway.refund = original));
+    const [row] = await ctx.db.select().from(payments).where(eq(payments.orderId, o.orderId));
+    expect(row).toMatchObject({ refundedMinor: 150_000, status: "PARTIALLY_REFUNDED" });
   });
 
   it("error transitorio: se reintenta más tarde", async () => {
@@ -696,6 +727,19 @@ describe("token del comercio", () => {
     expect(fake.calls.create.at(-1)!.token).toBe("seller-token-renewed");
     const [row] = await ctx.db.select().from(merchantMpAccounts).where(eq(merchantMpAccounts.merchantId, merchantId));
     expect(box.open(row!.refreshTokenEnc)).toBe("refresh-renewed");
+  });
+
+  it("si otra máquina renueva el permiso a la vez, el rechazo de la segunda no desconecta al comercio", async () => {
+    await expiresIn(86_400_000);
+    const renewed = { refreshTokenEnc: box.seal("refresh-otra"), accessTokenEnc: box.seal("seller-token-otra"), expiresAt: new Date(Date.now() + 180 * 86_400_000) };
+    const original = fake.gateway.refresh;
+    fake.gateway.refresh = async () => {
+      setTimeout(() => void ctx.db.update(merchantMpAccounts).set(renewed).where(eq(merchantMpAccounts.merchantId, merchantId)).execute(), 300);
+      throw new GatewayError("invalid_grant", 400, true);
+    };
+    await paidOrder().finally(() => (fake.gateway.refresh = original));
+    expect((await account()).status).toBe("CONNECTED");
+    expect(fake.calls.create.at(-1)!.token).toBe("seller-token-otra");
   });
 
   it("si el comercio quitó el permiso, tiene que volver a conectarse", async () => {

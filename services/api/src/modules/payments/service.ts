@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { OrderStatus, PaymentMethod, PaymentStatus } from "@pedilo/domain";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, max, ne, notExists, or, sql } from "drizzle-orm";
@@ -60,6 +61,7 @@ export interface PaymentsContext {
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 /** Se renueva el token del comercio si vence en menos de esto. */
 const REFRESH_MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
+const RENEWED_ELSEWHERE_MS = 2_000;
 
 /** Estado del proveedor → estado de pago de Voyya. */
 export function mapProviderStatus(status: string): PaymentStatus {
@@ -235,7 +237,15 @@ async function sellerToken(db: Db, ctx: PaymentsContext, merchantId: string, now
       if (account.expiresAt.getTime() > now.getTime()) return { token: ctx.box.open(account.accessTokenEnc), account };
       throw conflict("Mercado Pago no responde. Probá de nuevo en unos minutos.", { reason: "MP_UNAVAILABLE" });
     }
-    await db.update(merchantMpAccounts).set({ status: "NEEDS_REAUTH", lastError }).where(eq(merchantMpAccounts.id, account.id));
+    // El permiso se renueva una sola vez: si dos lo piden juntos, Mercado Pago rechaza al segundo aunque
+    // el comercio siga conectado. Se espera a que el primero lo guarde y solo se desconecta si nadie lo renovó.
+    await sleep(RENEWED_ELSEWHERE_MS);
+    const [revoked] = await db
+      .update(merchantMpAccounts)
+      .set({ status: "NEEDS_REAUTH", lastError })
+      .where(and(eq(merchantMpAccounts.id, account.id), eq(merchantMpAccounts.refreshTokenEnc, account.refreshTokenEnc)))
+      .returning({ id: merchantMpAccounts.id });
+    if (!revoked) return sellerToken(db, ctx, merchantId, now);
     await setAcceptsMercadoPago(db, merchantId, false);
     throw conflict("La conexión del comercio con Mercado Pago venció: tiene que volver a conectarla", { reason: "MP_NEEDS_REAUTH" });
   }
@@ -273,6 +283,11 @@ export interface CardPaymentInput {
 }
 
 /** Crea una preferencia segura de Wallet para habilitar pagos con saldo de Mercado Pago. */
+/** La clave del intento la elige el cliente: con la de otro pedido no puede ver cómo salió ese pago. */
+function assertAttemptOfOrder(row: PaymentRow, orderId: string) {
+  if (row.orderId !== orderId) throw conflict("Esa clave ya se usó en otro pago", { reason: "PAYMENT_MISMATCH" });
+}
+
 export async function createWalletPreference(
   db: Db,
   ctx: PaymentsContext,
@@ -288,6 +303,7 @@ export async function createWalletPreference(
   const paymentKey = `wallet:${idempotencyKey}`;
   const [sameAttempt] = await db.select().from(payments).where(eq(payments.idempotencyKey, paymentKey));
   if (sameAttempt) {
+    assertAttemptOfOrder(sameAttempt, orderId);
     if (sameAttempt.providerPreferenceId && sameAttempt.status === PaymentStatus.PENDING) return { preferenceId: sameAttempt.providerPreferenceId };
     throw conflict("Este intento de pago ya terminó. Volvé a iniciar el pago.", { reason: "PAYMENT_FAILED" });
   }
@@ -373,7 +389,10 @@ export async function payOrder(
 ): Promise<PaymentResultDto> {
   const order = await getOrderClaimSummaryForCustomer(db, orderId, trackingToken, secret);
   const [existing] = await db.select().from(payments).where(eq(payments.idempotencyKey, idempotencyKey));
-  if (existing) return resultOf(db, existing);
+  if (existing) {
+    assertAttemptOfOrder(existing, orderId);
+    return resultOf(db, existing);
+  }
 
   if (order.paymentMethod !== PaymentMethod.MERCADO_PAGO) throw conflict("Este pedido no se paga con tarjeta", { reason: "NOT_CARD_ORDER" });
   if (order.status !== OrderStatus.PENDING_PAYMENT) {
@@ -393,7 +412,10 @@ export async function payOrder(
   const opened = await db.transaction(async (tx) => {
     await lockOrder(tx, orderId);
     const [replayed] = await tx.select().from(payments).where(eq(payments.idempotencyKey, idempotencyKey));
-    if (replayed) return { row: replayed, replayed: true };
+    if (replayed) {
+      assertAttemptOfOrder(replayed, orderId);
+      return { row: replayed, replayed: true };
+    }
     await assertAwaitingPayment(tx, orderId);
     const [inFlight] = await inFlightPayments(tx, orderId);
     if (inFlight?.providerPreferenceId && !inFlight.providerPaymentId && inFlight.status === PaymentStatus.PENDING) {
@@ -865,19 +887,23 @@ export async function processRefunds(db: Db, ctx: PaymentsContext, now = new Dat
 
     await db.transaction(async (tx) => {
       await lockOrder(tx, r.orderId);
-      const amount = r.amountMinor ?? payment!.amountMinor - payment!.refundedMinor;
-      await tx
+      const [settled] = await tx
         .update(refunds)
         .set({ status: ok ? "APPROVED" : "FAILED", providerRefundId, lastError: ok ? null : error?.slice(0, 300) })
-        .where(eq(refunds.id, r.id));
+        .where(and(eq(refunds.id, r.id), eq(refunds.status, "PENDING")))
+        .returning({ id: refunds.id });
+      if (!settled) return; // lo cerró otra máquina
+      // Se vuelve a leer con el pedido bloqueado: otra devolución del mismo pago pudo terminar mientras tanto.
+      const [current] = await tx.select().from(payments).where(eq(payments.id, r.paymentId));
+      const amount = r.amountMinor ?? current!.amountMinor - current!.refundedMinor;
       let orderPaymentStatus: PaymentStatus = PaymentStatus.REFUND_BLOCKED;
       if (ok) {
-        const refunded = payment!.refundedMinor + amount;
-        const full = refunded >= payment!.amountMinor;
+        const refunded = current!.refundedMinor + amount;
+        const full = refunded >= current!.amountMinor;
         await tx
           .update(payments)
           .set({ refundedMinor: refunded, status: full ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED })
-          .where(eq(payments.id, payment!.id));
+          .where(eq(payments.id, current!.id));
         orderPaymentStatus = full ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
       }
       // Devolver un duplicado no cambia el pago con el que se pagó el pedido.

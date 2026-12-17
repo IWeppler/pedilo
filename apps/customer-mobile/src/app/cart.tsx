@@ -398,6 +398,7 @@ export default function CartScreen() {
           <View style={styles.merchant}>
             <View style={[styles.merchantIcon, { backgroundColor: t.surface }]}>
               <Photo
+                small
                 url={menu.data?.merchant.logoUrl}
                 style={StyleSheet.absoluteFill}
                 fallback={<Icon name={icon} size={22} color={t.text} />}
@@ -968,7 +969,7 @@ function LineRow({
   return (
     <View style={[styles.line, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.border }]}>
       <View style={[styles.thumb, { backgroundColor: t.background }]}>
-        <Photo url={l.imageUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={24} color={t.muted} />} />
+        <Photo small url={l.imageUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={24} color={t.muted} />} />
       </View>
       <View style={styles.lineBody}>
         <Text style={[styles.lineName, { color: t.text }]}>

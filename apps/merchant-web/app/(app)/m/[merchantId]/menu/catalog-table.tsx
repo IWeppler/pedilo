@@ -1,7 +1,7 @@
 "use client";
 
 import type { Category, MenuProduct, MenuSection } from "@pedilo/api-client";
-import { formatARS } from "@pedilo/domain";
+import { formatARS, thumbnailUrl } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
 import { Copy, ImageOff, Pencil, Search, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
@@ -380,7 +380,7 @@ function ProductRow({
         <Link href={editHref} tabIndex={-1} aria-hidden>
           {p.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- ya viene optimizada (WebP) desde la API
-            <img src={p.imageUrl} alt="" className="size-10 rounded-md object-cover" />
+            <img src={thumbnailUrl(p.imageUrl)} alt="" loading="lazy" className="size-10 rounded-md object-cover" />
           ) : (
             <div className="grid size-10 place-items-center rounded-md bg-muted text-muted-foreground">
               <ImageOff className="size-4" />

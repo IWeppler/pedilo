@@ -9,7 +9,7 @@ import { Text } from "@/components/text";
 import { ContactVoyya } from "@/components/contact-voyya";
 import { Icon } from "@/components/icon";
 import { ErrorState, Loading } from "@/components/ui";
-import { type Courier, currentToken, useCities, useMe, useMyDeliveries } from "@/lib/api";
+import { type Courier, currentToken, setLiveConnected, useCities, useMe, useMyDeliveries } from "@/lib/api";
 import { API_URL } from "@/lib/config";
 import { useLiveChannel } from "@/lib/live";
 import { useAuth } from "@/lib/auth";
@@ -23,7 +23,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
  */
 function LiveUpdates() {
   const queryClient = useQueryClient();
-  useLiveChannel(
+  const connected = useLiveChannel(
     `${API_URL}/v1/courier/live`,
     async (): Promise<Record<string, string>> => {
       const token = await currentToken();
@@ -36,6 +36,12 @@ function LiveUpdates() {
       if (name === "chat" && deliveryId) void queryClient.invalidateQueries({ queryKey: ["courier", "chat", deliveryId] });
     },
   );
+  // Al conectarse o cortarse se pide todo de nuevo: cubre lo que pasó en el medio y ajusta cada cuánto se consulta.
+  useEffect(() => {
+    setLiveConnected(connected);
+    void queryClient.invalidateQueries({ queryKey: ["courier", "offers"] });
+    void queryClient.invalidateQueries({ queryKey: ["courier", "deliveries"] });
+  }, [connected, queryClient]);
   // Al volver de Google Maps o de una llamada, los datos se piden ya, sin esperar la próxima consulta.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {

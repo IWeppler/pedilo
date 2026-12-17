@@ -90,6 +90,8 @@ export const paymentRoutes: FastifyPluginAsyncZod<PaymentRoutesOptions> = async 
   app.get(
     "/payments/wallet-return/:attemptId/:paymentId",
     {
+      // Cada llamada le pregunta a Mercado Pago.
+      config: { rateLimit: { max: 60, timeWindow: "10 minutes" } },
       schema: {
         tags: ["payments"],
         summary: "Confirmar el resultado del pago con Wallet",

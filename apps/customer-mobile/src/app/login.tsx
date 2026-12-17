@@ -392,7 +392,7 @@ export default function LoginScreen() {
     <AuthScreen>
       {closeButton}
       {/* El ícono de la app (ADR 0074) en lugar del nombre escrito. */}
-      <Image source={require("../../assets/images/icon.png")} style={styles.brandIcon} accessibilityLabel="Voyya" />
+      <Image source={require("../../assets/images/icon-small.webp")} style={styles.brandIcon} accessibilityLabel="Voyya" />
       <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
         {copy.title}
       </Text>

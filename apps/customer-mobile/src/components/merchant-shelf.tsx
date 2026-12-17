@@ -52,10 +52,10 @@ export function MerchantShelf({
               style={({ pressed }) => [styles.card, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
             >
               <View style={[styles.cover, { backgroundColor: t.surface }]}>
-                <Photo url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
+                <Photo small url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
                 {m.coverUrl && m.logoUrl && (
                   <View style={[styles.logo, { backgroundColor: t.surface, borderColor: t.background }]}>
-                    <Photo url={m.logoUrl} style={StyleSheet.absoluteFill} />
+                    <Photo small url={m.logoUrl} style={StyleSheet.absoluteFill} />
                   </View>
                 )}
               </View>
