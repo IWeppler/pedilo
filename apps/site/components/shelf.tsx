@@ -4,11 +4,11 @@ import grocery from "@/images/almacen.webp";
 import drinks from "@/images/bebidas-vaso.webp";
 import coffee from "@/images/cafeteria.webp";
 import burger from "@/images/comida-hamburguesa.webp";
-import pharmacy from "@/images/farmacia.webp";
 import iceCream from "@/images/heladeria.webp";
+import bakery from "@/images/panaderia.webp";
 import cake from "@/images/pasteleria.webp";
 
-const PRODUCTS = [burger, iceCream, grocery, coffee, drinks, cake, pharmacy];
+const PRODUCTS = [burger, iceCream, grocery, coffee, drinks, cake, bakery];
 
 /** Productos sobre el mostrador. Es decoración: el texto ya dice qué se vende. */
 export function Shelf() {

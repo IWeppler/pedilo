@@ -12,7 +12,7 @@
 - **Ofertas repetidas.** Las tarjetas decían «10% off» dos veces y no decían en qué productos.
 
 ## Decisión
-- **7 tipos de local en el inicio,** cada uno con su ilustración: Comida, Heladerías, Panadería y pastelería, Kiosco, Bebidas, Súper y almacén, y Farmacias.
+- **7 tipos de local en el inicio,** cada uno con su ilustración: Comida, Heladerías, Panadería y pastelería, Kiosco, Bebidas, Súper y almacén, y Farmacias. *(Desde el 17/12/2026 son 6: Farmacias se sacó porque el SPEC deja los medicamentos afuera del lanzamiento.)*
   - Las categorías de producto quedan para filtrar dentro de cada local.
   - Se suman Viandas, Pan, Alfajores y budines, Box dulces e Hielo.
   - Se desactivan los emprendimientos que no son comida: ropa, artesanías, regalos y cosmética. No tenían productos.

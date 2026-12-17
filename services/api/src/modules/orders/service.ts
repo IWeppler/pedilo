@@ -8,6 +8,8 @@ import {
   isEtaLate,
   FulfillmentType,
   isOrderFinal,
+  type OrderOutcome,
+  orderOutcome,
   ACTIVE_COURIER_STATUSES,
   DeliveryStatus,
   distanceMeters,
@@ -1061,6 +1063,11 @@ export interface CustomerOrderSummary {
   /** «2× Muzzarella, Coca 1,5 L»: lo que se pidió, para reconocerlo. */
   itemsSummary: string;
   status: OrderStatus;
+  /** Cómo terminó si no llegó a destino: quién lo canceló, si no respondieron, etc. */
+  outcome: OrderOutcome | null;
+  /** Lo que escribió el comercio al rechazarlo o cancelarlo. */
+  outcomeReason: string | null;
+  fulfillmentType: FulfillmentType;
   totalMinor: number;
   createdAt: string;
   /** Para abrir el seguimiento desde cualquier celular con la misma cuenta. */
@@ -1076,6 +1083,8 @@ export async function listCustomerOrders(db: Db, userId: string, secret: string,
       merchantName: orders.merchantName,
       merchantSlug: orders.merchantSlug,
       status: orders.status,
+      statusReason: orders.statusReason,
+      fulfillmentType: orders.fulfillmentType,
       totalMinor: orders.totalMinor,
       createdAt: orders.createdAt,
     })
@@ -1083,24 +1092,39 @@ export async function listCustomerOrders(db: Db, userId: string, secret: string,
     .where(eq(orders.customerUserId, userId))
     .orderBy(desc(orders.createdAt))
     .limit(limit);
-  const items = rows.length
-    ? await db
-        .select({ orderId: orderItems.orderId, productName: orderItems.productName, quantity: orderItems.quantity })
-        .from(orderItems)
-        .where(inArray(orderItems.orderId, rows.map((r) => r.id)))
-        .orderBy(asc(orderItems.sortOrder))
-    : [];
+  const failed = rows.filter((r) => orderOutcome(r.status, undefined) !== null);
+  const [items, closings] = await Promise.all([
+    rows.length
+      ? db
+          .select({ orderId: orderItems.orderId, productName: orderItems.productName, quantity: orderItems.quantity })
+          .from(orderItems)
+          .where(inArray(orderItems.orderId, rows.map((r) => r.id)))
+          .orderBy(asc(orderItems.sortOrder))
+      : [],
+    failed.length
+      ? db
+          .select({ orderId: orderEvents.orderId, toStatus: orderEvents.toStatus, fromStatus: orderEvents.fromStatus, actorType: orderEvents.actorType })
+          .from(orderEvents)
+          .where(inArray(orderEvents.orderId, failed.map((r) => r.id)))
+      : [],
+  ]);
   const summary = (orderId: string) =>
     items
       .filter((i) => i.orderId === orderId)
       .map((i) => (i.quantity > 1 ? `${i.quantity}× ${i.productName}` : i.productName))
       .join(", ");
-  return rows.map((r) => ({
-    ...r,
-    itemsSummary: summary(r.id),
-    createdAt: r.createdAt.toISOString(),
-    trackingToken: trackingToken(secret, r.id),
-  }));
+  return rows.map(({ statusReason, ...r }) => {
+    const closing = closings.find((e) => e.orderId === r.id && e.toStatus === r.status);
+    const outcome = orderOutcome(r.status, closing);
+    return {
+      ...r,
+      outcome,
+      outcomeReason: outcome && closing?.actorType === "MERCHANT" ? statusReason : null,
+      itemsSummary: summary(r.id),
+      createdAt: r.createdAt.toISOString(),
+      trackingToken: trackingToken(secret, r.id),
+    };
+  });
 }
 
 export async function getOrderForCustomer(db: Db, orderId: string, token: string | undefined, secret: string) {
@@ -1157,7 +1181,7 @@ export async function cancelOrderByCustomer(
   token: string | undefined,
   secret: string,
   reason: string | null,
-): Promise<OrderDto> {
+): Promise<void> {
   assertTrackingToken(secret, orderId, token);
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
@@ -1170,7 +1194,6 @@ export async function cancelOrderByCustomer(
     }
     await applyTransition(tx, row, OrderStatus.CANCELLED, { actorType: "CUSTOMER", actorUserId: null, reason: reason ?? "Cancelado por el cliente" });
   });
-  return loadOrder(db, orderId);
 }
 
 /**

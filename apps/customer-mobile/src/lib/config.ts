@@ -33,3 +33,7 @@ export const phoneSignInEnabled = process.env.EXPO_PUBLIC_PHONE_SIGN_IN === "tru
  * y necesita aparte un Services ID y una clave que vence cada 6 meses: queda para más adelante.
  */
 export const appleSignInEnabled = Platform.OS === "ios";
+
+/** Carta pública de un comercio (ADR 0024): lo que se comparte, porque abre en cualquier teléfono, con o sin la app. */
+const STORE_URL = (process.env.EXPO_PUBLIC_STORE_URL || "https://pedilo-merchant.vercel.app").replace(/\/+$/, "");
+export const storeUrl = (slug: string) => `${STORE_URL}/comercio/${encodeURIComponent(slug)}`;

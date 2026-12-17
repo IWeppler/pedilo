@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import { Icon } from "@/components/icon";
@@ -47,29 +49,39 @@ const BADGE_PATH = (() => {
  * Pantalla de «¡Pedido confirmado!» al terminar la compra: sello que aparece con un rebote corto,
  * confeti que sale del centro, dos notas y vibración (si los sonidos están prendidos). Dura un
  * par de segundos; un toque la cierra antes. Con «reducir movimiento» solo aparece y se va.
+ * `instant`: el fondo está entero desde el primer cuadro (recién pedido: no hay nada que mostrar
+ * debajo). No se cierra hasta que `ready`, así nunca deja ver el seguimiento a medio cargar.
  */
-export function OrderCelebration({ merchantName, onDone }: { merchantName: string; onDone: () => void }) {
-  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
-  const [backdrop] = useState(() => new Animated.Value(0));
+export function OrderCelebration({
+  merchantName,
+  instant,
+  ready,
+  onDone,
+}: {
+  merchantName: string | undefined;
+  instant: boolean;
+  ready: boolean;
+  onDone: () => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const [wantsClose, setWantsClose] = useState(false);
+  const [backdrop] = useState(() => new Animated.Value(instant ? 1 : 0));
   const [badge] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   const [title] = useState(() => new Animated.Value(0));
-  const closing = useRef(false);
+  const close = () => setWantsClose(true);
+
+  const leaving = wantsClose && ready;
+  useEffect(() => {
+    if (!leaving) return;
+    Animated.timing(backdrop, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onDone());
+    // onDone solo apaga la celebración.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, backdrop]);
 
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-  }, []);
-
-  const close = () => {
-    if (closing.current) return;
-    closing.current = true;
-    Animated.timing(backdrop, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onDone());
-  };
-
-  useEffect(() => {
-    if (reduceMotion === null) return;
     playOrderConfirmed();
-    AccessibilityInfo.announceForAccessibility(`Pedido confirmado. ${merchantName} ya lo recibió.`);
+    AccessibilityInfo.announceForAccessibility(`Pedido confirmado. ${merchantName ?? "El comercio"} ya lo recibió.`);
     const ease = Easing.bezier(0.23, 1, 0.32, 1);
     if (reduceMotion) {
       badge.setValue(1);
@@ -80,21 +92,23 @@ export function OrderCelebration({ merchantName, onDone }: { merchantName: strin
       Animated.parallel([
         Animated.timing(backdrop, { toValue: 1, duration: 200, easing: ease, useNativeDriver: true }),
         Animated.sequence([
-          Animated.delay(80),
+          // Recién pedido, se espera a que la pantalla termine de aparecer.
+          Animated.delay(instant ? 260 : 80),
           Animated.spring(badge, { toValue: 1, damping: 11, stiffness: 180, mass: 0.8, useNativeDriver: true }),
         ]),
-        Animated.sequence([Animated.delay(140), Animated.timing(burst, { toValue: 1, duration: 650, easing: ease, useNativeDriver: true })]),
-        Animated.sequence([Animated.delay(220), Animated.timing(title, { toValue: 1, duration: 320, easing: ease, useNativeDriver: true })]),
+        Animated.sequence([Animated.delay(instant ? 320 : 140), Animated.timing(burst, { toValue: 1, duration: 650, easing: ease, useNativeDriver: true })]),
+        Animated.sequence([Animated.delay(instant ? 400 : 220), Animated.timing(title, { toValue: 1, duration: 320, easing: ease, useNativeDriver: true })]),
       ]).start();
     }
-    const timer = setTimeout(close, SHOW_MS);
+    const timer = setTimeout(close, SHOW_MS + (instant ? 300 : 0));
     return () => clearTimeout(timer);
-    // close y los valores animados son estables durante la vida del componente.
+    // Se corre una sola vez, al aparecer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduceMotion]);
+  }, []);
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, styles.root, { opacity: backdrop }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.root, { opacity: backdrop }]} pointerEvents={leaving ? "none" : "auto"}>
+      {!leaving && <StatusBar style="light" />}
       <Pressable
         style={styles.fill}
         onPress={close}
@@ -148,7 +162,7 @@ export function OrderCelebration({ merchantName, onDone }: { merchantName: strin
           ]}
         >
           <Text style={styles.title}>¡Pedido confirmado!</Text>
-          <Text style={styles.subtitle}>{merchantName} ya lo recibió. Te avisamos cada paso.</Text>
+          <Text style={styles.subtitle}>{merchantName ?? "El comercio"} ya lo recibió. Te avisamos cada paso.</Text>
         </Animated.View>
       </Pressable>
     </Animated.View>

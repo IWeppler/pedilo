@@ -1,9 +1,9 @@
-import { type CityMerchant, unwrap } from "@pedilo/api-client";
-import { addressTitle, formatARSWhole, isOrderFinal, normalizeSearch, priceSelection, rankSearchResults } from "@pedilo/domain";
+import { type CityMerchant } from "@pedilo/api-client";
+import { addressTitle, formatARSWhole, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
 import { Redirect, useRouter } from "expo-router";
 import { Image } from "expo-image";
-import { useMemo, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BannerCarousel } from "@/components/banner-carousel";
@@ -15,13 +15,15 @@ import { illustrations } from "@pedilo/illustrations";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { Text, TextInput } from "@/components/text";
-import { Button, ErrorState, Loading } from "@/components/ui";
+import { MerchantListSkeleton } from "@/components/skeleton";
+import { Button, ErrorState } from "@/components/ui";
 import { useAccount, useRequireAccount } from "@/lib/account";
-import { api, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
+import { useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
-import { type CartLine, useCart } from "@/lib/cart";
 import { useCity } from "@/lib/city";
+import { markLaunchReady } from "@/lib/launch";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
+import { useReorder } from "@/lib/reorder";
 import { font, radius, space, type Theme, useColorSchemeName, useTheme } from "@/lib/theme";
 
 // ---------------------------------------------------------------------------
@@ -62,7 +64,6 @@ const HOME_RUBROS: Partial<Record<string, { label: string; illustration?: number
   kioscos: { label: "Kiosco" },
   bebidas: { label: "Bebidas", illustration: illustrations["bebidas-vaso"] },
   supermercados: { label: "Súper", illustration: illustrations.super },
-  farmacias: { label: "Farmacia" },
 };
 
 /**
@@ -74,8 +75,7 @@ export default function HomeScreen() {
   const t = useTheme();
   const router = useRouter();
   const { city, ready } = useCity();
-  const { cart, loaded: cartLoaded, replaceWith } = useCart();
-  const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const { repeatOrder, reorderingId, canReorder } = useReorder();
 
   // Lo elegido en «¿Qué tenés ganas de pedir?»: un tipo de comida (ADR 0027) o un rubro. Uno a la vez.
   const homeCategories = useHomeCategories();
@@ -109,114 +109,6 @@ export default function HomeScreen() {
   const toggleFavorite = useToggleCustomerFavorite();
   const favoriteIds = new Set(customerFavorites.data?.merchantIds ?? []);
   const { selected: address } = useDeliveryAddress();
-
-  const buildCartFromOrder = async (order: NonNullable<typeof accountOrders.data>[number]) => {
-    setReorderingId(order.id);
-    try {
-      const previous = await unwrap(api.GET("/v1/public/orders/{orderId}", {
-        params: { path: { orderId: order.id }, header: { "x-order-token": order.trackingToken } },
-      }));
-      const menu = await unwrap(api.GET("/v1/public/merchants/{slug}", { params: { path: { slug: order.merchantSlug } } }));
-      const branch = menu.merchant.branches.find((candidate) => candidate.id === previous.branch.id) ?? menu.merchant.branches[0];
-      if (!branch) {
-        Alert.alert("No se puede pedir acá", "Este comercio no tiene una sucursal disponible para tomar pedidos.");
-        return;
-      }
-
-      const products = new Map(menu.sections.flatMap((section) => section.products).map((product) => [product.id, product]));
-      const lines: Omit<CartLine, "key">[] = [];
-      let unavailable = 0;
-
-      for (const item of previous.items) {
-        const productMatches = [...products.values()].filter((candidate) => candidate.name === item.productName);
-        const product = (item.productId ? products.get(item.productId) : undefined)
-          ?? (productMatches.length === 1 ? productMatches[0] : undefined);
-        if (!product) {
-          unavailable++;
-          continue;
-        }
-
-        const modifiers: { modifierId: string; quantity: number }[] = [];
-        const savedModifiers: { modifierId: string | null; groupName: string; name: string; quantity: number }[] = item.options;
-        let optionsChanged = false;
-        for (const saved of savedModifiers) {
-          const byId = saved.modifierId
-            ? product.modifierGroups.flatMap((group) => group.modifiers).find((modifier) => modifier.id === saved.modifierId)
-            : undefined;
-          const byName = product.modifierGroups
-            .find((group) => normalizeSearch(group.name) === normalizeSearch(saved.groupName))
-            ?.modifiers.find((modifier) => normalizeSearch(modifier.name) === normalizeSearch(saved.name));
-          const current = byId ?? byName;
-          if (!current) {
-            optionsChanged = true;
-            break;
-          }
-          modifiers.push({ modifierId: current.id, quantity: saved.quantity });
-        }
-
-        const variant = (item.variantId ? product.variants.find((candidate) => candidate.id === item.variantId) : undefined)
-          ?? (item.variantName ? product.variants.find((candidate) => candidate.name === item.variantName) : undefined);
-        const selection = optionsChanged
-          ? { ok: false as const }
-          : priceSelection(product, { variantId: variant?.id ?? null, modifiers });
-        if (!selection.ok) {
-          unavailable++;
-          continue;
-        }
-
-        lines.push({
-          productId: product.id,
-          productName: product.name,
-          imageUrl: product.imageUrl,
-          variantId: selection.variantId,
-          variantName: variant?.name ?? null,
-          modifiers: modifiers.map(({ modifierId, quantity }) => {
-            const current = product.modifierGroups.flatMap((group) => group.modifiers).find((modifier) => modifier.id === modifierId)!;
-            return { modifierId, name: current.name, quantity, priceDeltaMinor: current.priceDeltaMinor };
-          }),
-          quantity: item.quantity,
-          unitPriceMinor: selection.unitPriceMinor,
-          notes: item.notes,
-        });
-      }
-
-      if (lines.length === 0) {
-        Alert.alert("No se pudo armar el carrito", "Los productos del pedido anterior ya no están disponibles con las mismas opciones.");
-        return;
-      }
-
-      replaceWith({ merchantSlug: menu.merchant.slug, merchantName: menu.merchant.displayName, branchId: branch.id }, lines);
-      const branchChanged = branch.id !== previous.branch.id;
-      if (unavailable > 0 || branchChanged) {
-        const details = [
-          `${lines.length} ${lines.length === 1 ? "producto quedó" : "productos quedaron"} en el carrito.`,
-          unavailable > 0 ? `${unavailable} ${unavailable === 1 ? "producto ya no está" : "productos ya no están"} disponibles con las mismas opciones.` : "",
-          branchChanged ? "Usamos la sucursal disponible actualmente." : "",
-          "Revisá el carrito, los precios y la forma de entrega antes de confirmar.",
-        ].filter(Boolean).join(" ");
-        Alert.alert("Revisá el pedido", details, [{ text: "Ir al carrito", onPress: () => router.push("/cart") }]);
-      } else {
-        router.push("/cart");
-      }
-    } catch {
-      Alert.alert("No pudimos repetir el pedido", "Revisá tu conexión e intentá de nuevo.");
-    } finally {
-      setReorderingId(null);
-    }
-  };
-
-  const repeatOrder = (order: NonNullable<typeof accountOrders.data>[number]) => {
-    if (!cartLoaded || reorderingId) return;
-    const proceed = () => void buildCartFromOrder(order);
-    if (cart?.lines.length) {
-      Alert.alert("¿Reemplazar el carrito?", "Pedir de nuevo va a reemplazar los productos que ya tenés cargados.", [
-        { text: "Seguir con mi carrito", style: "cancel" },
-        { text: "Reemplazar", style: "destructive", onPress: proceed },
-      ]);
-    } else {
-      proceed();
-    }
-  };
 
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
   const activeOrders = (accountOrders.data ?? []).filter((o) => !isOrderFinal(o.status)).length;
@@ -255,7 +147,13 @@ export default function HomeScreen() {
     return [...list].sort((a, b) => rank(a) - rank(b));
   }, [merchants.data, query, localType, price, toggles, sort, searching]);
 
-  if (!ready) return <Loading />;
+  // Con comercios y categorías en pantalla (o su error), la entrada de marca ya puede irse.
+  const firstContent = city !== null && !merchants.isPending && !homeCategories.isPending;
+  useEffect(() => {
+    if (firstContent) markLaunchReady();
+  }, [firstContent]);
+
+  if (!ready) return <View style={{ flex: 1, backgroundColor: t.background }} />;
   if (!city) return <Redirect href="/city" />;
 
   const openMerchant = (slug: string) => router.push({ pathname: "/merchant/[slug]", params: { slug } });
@@ -411,7 +309,7 @@ export default function HomeScreen() {
                   merchantName={o.merchantName}
                   items={o.itemsSummary}
                   loading={reorderingId === o.id}
-                  disabled={!cartLoaded || reorderingId !== null}
+                  disabled={!canReorder}
                   onPress={() => repeatOrder(o)}
                 />
               ))}
@@ -508,7 +406,7 @@ export default function HomeScreen() {
 
         {merchants.isPending ? (
           <View style={styles.state}>
-            <Loading />
+            <MerchantListSkeleton />
           </View>
         ) : merchants.isError ? (
           <View style={styles.state}>

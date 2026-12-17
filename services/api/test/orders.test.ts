@@ -282,6 +282,10 @@ describe("seguimiento y cancelación del cliente", () => {
     const cancelled = await req("POST", `/v1/public/orders/${a.order.id}/cancel`, { headers: { "x-order-token": a.trackingToken }, payload: {} });
     expect(cancelled.statusCode).toBe(200);
     expect(cancelled.json()).toMatchObject({ status: "CANCELLED", statusReason: "Cancelado por el cliente" });
+    // Trae lo mismo que el seguimiento: la app reemplaza el pedido en pantalla con esta respuesta.
+    const tracked = await req("GET", `/v1/public/orders/${a.order.id}`, { headers: { "x-order-token": a.trackingToken } });
+    expect(cancelled.json()).toEqual(tracked.json());
+    expect(cancelled.json().chat).toBeDefined();
 
     const b = (await placeOrder(pickupBody())).json();
     await req("POST", `/v1/merchants/${merchantId}/orders/${b.order.id}/transition`, { token: owner, payload: { to: "ACCEPTED" } });

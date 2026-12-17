@@ -52,7 +52,8 @@ const sells = (a: SurveyAnswers) => a.weeklyOrders !== NONE;
 
 const PERSON_NAME: TextQuestion = { type: "text", key: "personName", label: "Tu nombre", max: 80, optional: true };
 /** Farmacias no sumamos por ahora: quien tenga una la escribe en «Otra cosa». */
-const { PHARMACY: _, ...SURVEY_CATEGORIES } = INTEREST_CATEGORY_LABELS;
+const { PHARMACY: _, ...withoutPharmacy } = INTEREST_CATEGORY_LABELS;
+export const SURVEY_CATEGORIES = withoutPharmacy;
 
 // Pocas pantallas, aunque alguna tenga dos preguntas: ver muchos pasos hace abandonar.
 export const SURVEYS: Record<SurveyAudience, SurveyScreen[]> = {

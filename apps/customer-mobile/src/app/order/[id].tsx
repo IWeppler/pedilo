@@ -11,7 +11,7 @@ import {
 } from "@pedilo/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -38,6 +38,7 @@ import { Badge, Button, ErrorState, Loading } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { api, useAccountOrders, useOrder } from "@/lib/api";
 import { API_URL } from "@/lib/config";
+import { useReorder } from "@/lib/reorder";
 import { googleMapsUrl, locationAgeLabel } from "@/lib/courier-location";
 import { useLiveChannel } from "@/lib/live";
 import { openCardPayment } from "@/lib/card-payment";
@@ -79,11 +80,50 @@ const PROGRESS_STEP: Partial<Record<Status, number>> = {
 const FAILED: Status[] = ["REJECTED", "CANCELLED", "EXPIRED", "DELIVERY_FAILED"];
 const COMPLETED: Status[] = ["PICKED_UP", "DELIVERED"];
 
-/** Seguimiento de un pedido hecho desde este teléfono (se actualiza solo cada 10 s). */
+/** Lo que tarda en abrirse la celebración: recién después se arma el seguimiento (el mapa pesa) debajo. */
+const CELEBRATION_OPENING_MS = 1_100;
+
+/**
+ * Pedido recién hecho: la celebración es lo primero que se ve y tapa la carga del seguimiento, que
+ * se arma debajo. Con tarjeta, la celebración aparece cuando el pago se aprueba.
+ */
 export default function OrderScreen() {
   const t = useTheme();
+  const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
+  const merchantName = useMyOrders().orders.find((o) => o.id === id)?.merchantName;
+  const [justPlaced] = useState(() => celebrate === "1" && !celebrated.has(id));
+  const [celebrating, setCelebrating] = useState(justPlaced);
+  const [showOrder, setShowOrder] = useState(!justPlaced);
+  const [loaded, setLoaded] = useState(false);
+  const onLoaded = useCallback(() => setLoaded(true), []);
+  const onPaid = useCallback(() => {
+    if (celebrated.has(id)) return;
+    celebrated.add(id);
+    setCelebrating(true);
+  }, [id]);
+
+  useEffect(() => {
+    if (!justPlaced) return;
+    celebrated.add(id);
+    const timer = setTimeout(() => setShowOrder(true), CELEBRATION_OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [justPlaced, id]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.background }}>
+      {showOrder && <OrderTracking onLoaded={onLoaded} onPaid={onPaid} />}
+      {celebrating && (
+        <OrderCelebration merchantName={merchantName} instant={justPlaced} ready={loaded} onDone={() => setCelebrating(false)} />
+      )}
+    </View>
+  );
+}
+
+/** Seguimiento de un pedido hecho desde este teléfono (se actualiza solo cada 10 s). */
+function OrderTracking({ onLoaded, onPaid }: { onLoaded: () => void; onPaid: () => void }) {
+  const t = useTheme();
   const router = useRouter();
-  const { id, rate, celebrate } = useLocalSearchParams<{ id: string; rate?: string; celebrate?: string }>();
+  const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
   const { tokenFor } = useMyOrders();
   // Calificación (ADR 0031): si ya calificó o hasta cuándo puede, sale de «Mis pedidos».
   const { registered } = useAccount();
@@ -104,7 +144,12 @@ export default function OrderScreen() {
   useEffect(() => {
     if (token) void registerOrderForPush(id, token);
   }, [id, token]);
-  const celebration = useCelebration(id, celebrate === "1", order.data?.status);
+  usePaidNow(order.data?.status, onPaid);
+  const settled = !token || !order.isPending;
+  useEffect(() => {
+    if (settled) onLoaded();
+  }, [settled, onLoaded]);
+  const { repeatOrder, reorderingId, canReorder } = useReorder();
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Cancelar pide un segundo toque para confirmar (no se usan diálogos del sistema).
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -121,7 +166,10 @@ export default function OrderScreen() {
       ),
     onSuccess: (updated) => {
       setConfirmingCancel(false);
-      queryClient.setQueryData(["order", id], updated);
+      // Sobre lo que ya se ve: si a la respuesta le faltara algo, la pantalla sigue en pie.
+      queryClient.setQueryData<Order>(["order", id], (current) => (current ? { ...current, ...updated } : undefined));
+      void queryClient.invalidateQueries({ queryKey: ["order", id] });
+      void queryClient.invalidateQueries({ queryKey: ["customer", "orders"] });
     },
     onError: (err) => setCancelError(err instanceof ApiError ? err.message : "No pudimos cancelar. Probá de nuevo."),
   });
@@ -454,7 +502,14 @@ export default function OrderScreen() {
         />
       )}
       <ClaimSection orderId={o.id} token={token} orderStatus={o.status} />
-      {final && <Button label="Hacer otro pedido" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />}
+      {final && (
+        <Button
+          label={reorderingId ? "Armando tu carrito…" : "Volver a pedir lo mismo"}
+          onPress={() => repeatOrder({ id: o.id, merchantSlug: o.merchant.slug, trackingToken: token })}
+          disabled={!canReorder}
+          style={{ marginTop: space.sm }}
+        />
+      )}
     </>
   );
 
@@ -509,7 +564,6 @@ export default function OrderScreen() {
           </ScrollView>
         </>
       )}
-      {celebration.show && <OrderCelebration merchantName={o.merchant.name} onDone={celebration.done} />}
     </KeyboardAvoidingView>
   );
 }
@@ -517,24 +571,14 @@ export default function OrderScreen() {
 /** Pedidos ya celebrados en esta sesión: volver a la pantalla no repite la celebración. */
 const celebrated = new Set<string>();
 
-/**
- * Cuándo mostrar «¡Pedido confirmado!»: recién hecho con efectivo o transferencia (`celebrate`),
- * o con tarjeta cuando el pago se aprueba y el pedido deja de esperar el pago.
- */
-function useCelebration(orderId: string, justPlaced: boolean, status: Status | undefined) {
-  const [show, setShow] = useState(false);
+/** Avisa cuando el pago con tarjeta se aprueba mientras se mira el pedido. */
+function usePaidNow(status: Status | undefined, onPaid: () => void) {
   const previous = useRef<Status | undefined>(undefined);
   useEffect(() => {
     const was = previous.current;
     previous.current = status;
-    if (!status || celebrated.has(orderId)) return;
-    const paidNow = was === "PENDING_PAYMENT" && status !== "PENDING_PAYMENT" && !FAILED.includes(status);
-    if ((justPlaced && !FAILED.includes(status)) || paidNow) {
-      celebrated.add(orderId);
-      setShow(true);
-    }
-  }, [orderId, justPlaced, status]);
-  return { show, done: () => setShow(false) };
+    if (status && was === "PENDING_PAYMENT" && status !== "PENDING_PAYMENT" && !FAILED.includes(status)) onPaid();
+  }, [status, onPaid]);
 }
 
 function TransferRow({ t, label, value }: { t: Theme; label: string; value: string }) {

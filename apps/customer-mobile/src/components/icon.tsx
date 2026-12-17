@@ -51,6 +51,7 @@ const ICONS = {
   contrast: { ios: "circle.lefthalf.filled", android: "contrast" },
   person: { ios: "person.crop.circle", android: "account_circle" },
   star: { ios: "star.fill", android: "star" },
+  share: { ios: "square.and.arrow.up", android: "share" },
   heart: { ios: "heart", android: "favorite_border" },
   heartFilled: { ios: "heart.fill", android: "favorite" },
   logout: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
@@ -112,7 +113,6 @@ const RUBRO_EMOJI: Record<string, string> = {
   emprendedores: "🎁",
   heladerias: "🍦",
   bebidas: "🥤",
-  farmacias: "💊",
 };
 
 /**
@@ -127,7 +127,6 @@ const RUBRO_ILLUSTRATION: Record<string, IllustrationName> = {
   emprendedores: "emprendedores",
   heladerias: "heladeria",
   bebidas: "bebidas",
-  farmacias: "farmacia",
 };
 
 /** Ilustración de cada tipo de comida del inicio; los que no tienen la suya siguen con el emoji. */
