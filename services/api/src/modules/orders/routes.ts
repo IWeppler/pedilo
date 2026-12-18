@@ -298,10 +298,10 @@ const createOrderBody = z.object({
     .optional()
     .describe("Programar: inicio de una franja de GET .../slots. Sin esto, lo antes posible"),
   source: z
-    .object({ kind: z.enum(["BANNER", "OFFER"]), id: z.uuid() })
+    .object({ kind: z.enum(["BANNER", "OFFER", "CAMPAIGN"]), id: z.uuid() })
     .optional()
     .describe(
-      "De dónde vino el pedido: el banner o la oferta de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido",
+      "De dónde vino el pedido: el banner, la oferta o la campaña (ADR 0104) de la home que el cliente tocó antes de pedir en este comercio (ADR 0050). Si no es de este comercio se ignora; nunca hace fallar el pedido",
     ),
   items: z
     .array(

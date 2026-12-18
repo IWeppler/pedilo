@@ -1,4 +1,8 @@
 import type { DiscountType, PlatformBenefit, PlatformPromotionKind, PromotionKind } from "@pedilo/domain";
+
+/** Revisión de la imagen propia de una promo (ADR 0103). */
+export const PromotionImageStatus = { IN_REVIEW: "IN_REVIEW", APPROVED: "APPROVED", REJECTED: "REJECTED" } as const;
+export type PromotionImageStatus = (typeof PromotionImageStatus)[keyof typeof PromotionImageStatus];
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
@@ -43,10 +47,22 @@ export const promotions = pgTable(
     /** Usos vigentes (sin contar los de pedidos cancelados). Sube y baja en la misma transacción. */
     redemptionsCount: integer("redemptions_count").notNull().default(0),
     active: boolean("active").notNull().default(true),
+    /**
+     * Imagen propia para la tarjeta del inicio (ADR 0103): 2:1, la diseña el comercio. Voyya la
+     * revisa antes de mostrarla; el descuento lo sigue poniendo la app encima, en la franja de abajo.
+     */
+    imagePath: text("image_path"),
+    imageStatus: text("image_status").$type<PromotionImageStatus>(),
+    /** Motivo concreto del último rechazo de la imagen. */
+    imageRejectionReason: text("image_rejection_reason"),
+    imageSubmittedAt: timestamp("image_submitted_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     index("promotions_merchant_idx").on(t.merchantId, t.active),
+    index("promotions_image_review_idx").on(t.imageStatus, t.imageSubmittedAt).where(sql`${t.imageStatus} IS NOT NULL`),
+    check("promotions_image_status_check", sql`(${t.imagePath} IS NULL) = (${t.imageStatus} IS NULL) AND (${t.imageStatus} IS NULL OR ${t.imageStatus} IN ('IN_REVIEW', 'APPROVED', 'REJECTED'))`),
+    check("promotions_image_rejected_check", sql`${t.imageStatus} IS DISTINCT FROM 'REJECTED' OR ${t.imageRejectionReason} IS NOT NULL`),
     uniqueIndex("promotions_code_unique").on(t.merchantId, t.code).where(sql`${t.code} IS NOT NULL`),
     check("promotions_kind_check", sql`${t.kind} IN ('OFFER', 'COUPON')`),
     check("promotions_code_check", sql`(${t.kind} = 'COUPON') = (${t.code} IS NOT NULL)`),

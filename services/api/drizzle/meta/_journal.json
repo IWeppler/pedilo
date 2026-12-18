@@ -554,6 +554,20 @@
       "when": 1797604739557,
       "tag": "0078_quien_reparte",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797625419211,
+      "tag": "0079_imagen_de_promo",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797629395292,
+      "tag": "0080_campanas",
+      "breakpoints": true
     }
   ]
 }

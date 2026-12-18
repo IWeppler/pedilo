@@ -93,6 +93,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0100](0100-deuda-minima-para-la-mora.md) | La mora empieza con $10.000 pendientes | Aceptada |
 | [0101](0101-poner-el-comercio-en-marcha.md) | Poner el comercio en marcha y elegir quién reparte | Aceptada |
 | [0102](0102-buscar-pedidos-desde-el-panel.md) | Buscar pedidos (y todo lo demás) desde el panel de admin | Aceptada |
+| [0103](0103-imagen-propia-en-las-ofertas.md) | Imagen propia en las ofertas del inicio | Aceptada |
+| [0104](0104-campanas-y-momentos-del-inicio.md) | Campañas y momentos del día en el inicio | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 

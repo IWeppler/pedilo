@@ -4,7 +4,9 @@ import { z } from "zod";
 
 import type { Db } from "../../db/client";
 import { errorResponses } from "../../lib/errors";
+import { readUpload } from "../../lib/uploads";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
+import { approvePromotionImage, listPromotionImages, rejectPromotionImage, removePromotionImage, setPromotionImage } from "./image";
 import { createPlatformPromotion, listPlatformPromotions, updatePlatformPromotion } from "./platform";
 import { createPromotion, listMerchantPromotions, trackOffer, updatePromotion } from "./service";
 
@@ -14,6 +16,7 @@ const discountTypeSchema = z
   .enum([DiscountType.PERCENT, DiscountType.FIXED, DiscountType.NXM, DiscountType.FREE_DELIVERY])
   .describe("NXM: lleva N, paga M (2x1, 3x2). FREE_DELIVERY: el comercio regala el envío (value 0, todo el menú)");
 const money = z.number().int().min(0).max(100_000_000);
+const imageStatusSchema = z.enum(["IN_REVIEW", "APPROVED", "REJECTED"]);
 
 export const promotionSchema = z.object({
   id: z.uuid(),
@@ -35,6 +38,14 @@ export const promotionSchema = z.object({
   active: z.boolean(),
   live: z.boolean().describe("Vigente ahora: activa, dentro de fechas y con cupo"),
   state: z.enum(["LIVE", "SCHEDULED", "PAUSED", "EXHAUSTED", "ENDED"]).describe("En qué está ahora"),
+  image: z
+    .object({
+      url: z.string(),
+      status: imageStatusSchema,
+      rejectionReason: z.string().nullable().describe("Motivo concreto si Voyya la rechazó"),
+    })
+    .nullable()
+    .describe("Imagen propia para la tarjeta del inicio (ADR 0103); null si no subió"),
   createdAt: z.string(),
 });
 
@@ -50,6 +61,7 @@ export const publicOfferSchema = z.object({
   minSubtotalMinor: z.number().int(),
   maxDiscountMinor: z.number().int().nullable(),
   endsAt: z.string().nullable(),
+  imageUrl: z.string().nullable().describe("Imagen propia del comercio, 2:1, aprobada por Voyya (ADR 0103). El descuento va encima, abajo"),
 });
 
 const promotionBody = z.object({
@@ -121,6 +133,116 @@ export const promotionRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       },
     },
     (request) => updatePromotion(db, request.params.merchantId, request.params.promotionId, request.body, actorOf(request)),
+  );
+
+  const imageParams = merchantParams.extend({ promotionId: z.uuid() });
+
+  app.put(
+    "/merchants/:merchantId/promotions/:promotionId/image",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["promotions"],
+        summary: "Subir la imagen propia de una oferta (tarjeta del inicio)",
+        description:
+          "Solo el dueño y solo ofertas (no cupones). multipart/form-data con la imagen en `file`: JPG, PNG o WebP, hasta 2 MB. " +
+          "Se recorta a 2:1 alrededor de focusX/focusY y tiene que medir al menos 720 × 360. Queda en revisión hasta que Voyya " +
+          "la apruebe (ADR 0103). El tercio de abajo lo tapa el descuento que pone la app.",
+        consumes: ["multipart/form-data"],
+        security,
+        params: imageParams,
+        querystring: z.object({ focusX: z.coerce.number().min(0).max(100).default(50), focusY: z.coerce.number().min(0).max(100).default(50) }),
+        response: { 200: promotionSchema, ...errorResponses },
+      },
+    },
+    async (request) =>
+      setPromotionImage(
+        db,
+        request.params.merchantId,
+        request.params.promotionId,
+        await readUpload(request),
+        { x: request.query.focusX, y: request.query.focusY },
+        actorOf(request),
+      ),
+  );
+
+  app.delete(
+    "/merchants/:merchantId/promotions/:promotionId/image",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["promotions"],
+        summary: "Quitar la imagen propia de una oferta",
+        description: "Solo el dueño. La tarjeta vuelve a verse con la foto del comercio.",
+        security,
+        params: imageParams,
+        response: { 200: promotionSchema, ...errorResponses },
+      },
+    },
+    (request) => removePromotionImage(db, request.params.merchantId, request.params.promotionId, actorOf(request)),
+  );
+
+  app.get(
+    "/admin/promotion-images",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["promotions"],
+        summary: "Imágenes de ofertas para revisar (ADR 0103)",
+        description: "Por estado; sin estado, todas (las más nuevas primero). En revisión, las más viejas primero.",
+        security,
+        querystring: z.object({ status: imageStatusSchema.optional() }),
+        response: {
+          200: z.array(
+            z.object({
+              promotionId: z.uuid(),
+              title: z.string(),
+              merchant: z.object({ id: z.uuid(), name: z.string() }),
+              imageUrl: z.string(),
+              status: imageStatusSchema,
+              rejectionReason: z.string().nullable(),
+              submittedAt: z.string(),
+              label: z.string().describe("El descuento que la app pone encima"),
+            }),
+          ),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => listPromotionImages(db, request.query.status),
+  );
+
+  app.post(
+    "/admin/promotion-images/:promotionId/approve",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["promotions"],
+        summary: "Aprobar la imagen de una oferta",
+        description: "409 NOT_IN_REVIEW si no está en revisión.",
+        security,
+        params: z.object({ promotionId: z.uuid() }),
+        response: { 200: promotionSchema, ...errorResponses },
+      },
+    },
+    (request) => approvePromotionImage(db, request.params.promotionId, actorOf(request)),
+  );
+
+  app.post(
+    "/admin/promotion-images/:promotionId/reject",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["promotions"],
+        summary: "Rechazar la imagen de una oferta con un motivo",
+        description: "El comercio ve el motivo y sube otra. 409 NOT_IN_REVIEW si no está en revisión.",
+        security,
+        params: z.object({ promotionId: z.uuid() }),
+        body: z.object({ reason: z.string().trim().min(5).max(300).describe("Lo ve el comercio") }),
+        response: { 200: promotionSchema, ...errorResponses },
+      },
+    },
+    (request) => rejectPromotionImage(db, request.params.promotionId, request.body.reason, actorOf(request)),
   );
 
   // ---------------------------------------------------------------------------

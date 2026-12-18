@@ -202,3 +202,13 @@ export function platformDiscountLabel(rule: Pick<PlatformPromotionRule, "benefit
   if (rule.benefit === PlatformBenefit.FREE_DELIVERY) return "Envío gratis";
   return rule.benefit === PlatformBenefit.PERCENT ? `${rule.value}% off` : `${formatARSWhole(rule.value)} off`;
 }
+
+/**
+ * Imagen propia de una oferta en el inicio de la app (ADR 0103): 2:1. La franja de abajo
+ * (`textZone`, fracción del alto) la tapa la app con el descuento y el nombre del comercio; el
+ * resto es del comercio. La usan la app y la vista previa del panel, para que coincidan.
+ */
+export const PROMO_IMAGE = { aspect: 2, textZone: 0.4, minWidth: 720, minHeight: 360, recommendedWidth: 1080, recommendedHeight: 540, maxBytes: 2 * 1024 * 1024 } as const;
+
+/** Lo que dice la revisión de la imagen, para el comercio y el admin. */
+export const PROMO_IMAGE_STATUS_LABELS = { IN_REVIEW: "En revisión", APPROVED: "Aprobada", REJECTED: "Rechazada" } as const;

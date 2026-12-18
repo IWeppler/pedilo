@@ -607,7 +607,7 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                 .describe("Cerrado ahora: cuándo vuelve a abrir (próximos 7 días); null si está abierto o no abre"),
               schedulingEnabled: z.boolean().describe("Acepta pedidos programados"),
               scheduledOnly: z.boolean().describe("Todas las sucursales activas de esta ciudad requieren pedidos programados"),
-              isNew: z.boolean().describe("Aprobado en los últimos 30 días: «Nuevo en Voyya»"),
+              isNew: z.boolean().describe("Aprobado en los últimos 5 días: «Nuevo en Voyya»"),
               food: z.boolean().describe("Rubro de comida: entra en «Platos para probar» (ADR 0073)"),
               homemade: z.boolean().describe("«Hecho en casa» (ADR 0073)"),
               freeDelivery: z.boolean().describe("Tiene envío gratis vigente (sección del inicio, ADR 0073)"),

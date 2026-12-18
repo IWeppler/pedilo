@@ -1372,7 +1372,8 @@ export interface CityMerchantDto {
 }
 
 /** Cuántos días se muestra «Nuevo en Voyya» desde que se aprueba el comercio. */
-export const NEW_MERCHANT_DAYS = 30;
+/** «Nuevo en Voyya» dura unos días: pasado eso ya no es noticia y deja lugar a los que llegan. */
+export const NEW_MERCHANT_DAYS = 5;
 
 /** Branches belonging to a city, for aggregating its historical orders without mixing cities. */
 export async function listBranchIdsInCity(db: DbOrTx, citySlug: string, merchantIds: string[]): Promise<string[]> {

@@ -13,11 +13,12 @@ import { and, type AnyColumn, asc, count, desc, eq, gt, inArray, isNull, lte, or
 
 import type { Db, DbOrTx, Tx } from "../../db/client";
 import { badRequest, conflict, notFound } from "../../lib/errors";
+import { mediaUrl } from "../../lib/media";
 import { type Actor, recordAudit } from "../audit/service";
 import { products } from "../menu/schema";
 import { productIdsOfMerchant } from "../menu/service";
 import { getMerchantAccess } from "../merchants/service";
-import { type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
+import { type PromotionImageStatus, type PromotionRow, promotionOfferStats, promotionProducts, promotionRedemptions, promotions } from "./schema";
 
 /**
  * Promociones del comercio (SPEC §12.4, ADR 0030).
@@ -56,6 +57,8 @@ export interface PromotionDto {
   live: boolean;
   /** En qué está ahora, para el panel. */
   state: "LIVE" | "SCHEDULED" | "PAUSED" | "EXHAUSTED" | "ENDED";
+  /** Imagen propia para el inicio (ADR 0103) y en qué está su revisión; null si no subió. */
+  image: { url: string; status: PromotionImageStatus; rejectionReason: string | null } | null;
   createdAt: string;
 }
 
@@ -73,6 +76,8 @@ export interface PublicOfferDto {
   minSubtotalMinor: number;
   maxDiscountMinor: number | null;
   endsAt: string | null;
+  /** Imagen propia del comercio, solo si Voyya la aprobó (ADR 0103). */
+  imageUrl: string | null;
 }
 
 const isLive = (p: PromotionRow, now: Date) =>
@@ -95,7 +100,7 @@ const toRule = (p: PromotionRow, productIds: string[] | null): PromotionRule => 
   maxDiscountMinor: p.maxDiscountMinor,
 });
 
-async function productsOf(db: DbOrTx, ids: string[]): Promise<Map<string, string[]>> {
+export async function productsOf(db: DbOrTx, ids: string[]): Promise<Map<string, string[]>> {
   if (ids.length === 0) return new Map();
   const rows = await db.select().from(promotionProducts).where(inArray(promotionProducts.promotionId, ids));
   const map = new Map<string, string[]>();
@@ -103,7 +108,7 @@ async function productsOf(db: DbOrTx, ids: string[]): Promise<Map<string, string
   return map;
 }
 
-function toDto(p: PromotionRow, productIds: string[] | null, now: Date): PromotionDto {
+export function toDto(p: PromotionRow, productIds: string[] | null, now: Date): PromotionDto {
   return {
     id: p.id,
     kind: p.kind,
@@ -124,6 +129,7 @@ function toDto(p: PromotionRow, productIds: string[] | null, now: Date): Promoti
     active: p.active,
     live: isLive(p, now),
     state: stateOf(p, now),
+    image: p.imagePath && p.imageStatus ? { url: mediaUrl(p.imagePath)!, status: p.imageStatus, rejectionReason: p.imageRejectionReason } : null,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -313,6 +319,7 @@ const toPublic = (o: LiveOffer): PublicOfferDto => ({
   minSubtotalMinor: o.row.minSubtotalMinor,
   maxDiscountMinor: o.row.maxDiscountMinor,
   endsAt: o.row.endsAt?.toISOString() ?? null,
+  imageUrl: o.row.imageStatus === "APPROVED" ? mediaUrl(o.row.imagePath) : null,
 });
 
 /** Ofertas vigentes de un comercio (menú público). */

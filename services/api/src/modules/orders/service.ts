@@ -44,6 +44,7 @@ import { trackOrderStatus } from "./analytics";
 import { enqueueOrderEmail, type OrderEmailKind } from "../notifications/email";
 import { enqueueNotification, enqueueOrderPlaced, saveCustomerPushToken, skipPendingNotifications } from "../notifications/service";
 import { isMerchantBanner } from "../ads/service";
+import { isCampaign } from "../campaigns/service";
 import { type Actor, recordAudit } from "../audit/service";
 import { auditLogs } from "../audit/schema";
 import { accrueOrderCommission, accrueServiceFee, creditPlatformPromotion, currentServiceFee } from "../billing/service";
@@ -2360,6 +2361,11 @@ export async function cancelOrderByAdmin(
  */
 async function resolveSource(db: DbOrTx, source: CreateOrderInput["source"], merchantId: string): Promise<CreateOrderInput["source"]> {
   if (!source) return undefined;
-  const ok = source.kind === OrderSourceKind.BANNER ? await isMerchantBanner(db, source.id, merchantId) : await isMerchantOffer(db, source.id, merchantId);
+  const ok =
+    source.kind === OrderSourceKind.BANNER
+      ? await isMerchantBanner(db, source.id, merchantId)
+      : source.kind === OrderSourceKind.CAMPAIGN
+        ? await isCampaign(db, source.id)
+        : await isMerchantOffer(db, source.id, merchantId);
   return ok ? source : undefined;
 }

@@ -15,6 +15,7 @@ export * from "./settlements";
 export * from "./addresses";
 export * from "./geo";
 export * from "./promotions";
+export * from "./campaigns";
 export * from "./ratings";
 export * from "./eta";
 export * from "./chat";

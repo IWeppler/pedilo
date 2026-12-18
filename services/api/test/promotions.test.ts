@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bearer, createTestContext, type TestContext } from "./helpers";
@@ -393,5 +394,64 @@ describe("envío gratis del comercio", () => {
     expect(coupon.statusCode, coupon.body).toBe(201);
     const pickupCoupon = (await req("POST", "/v1/public/orders/quote", { token: customer, payload: body("PICKUP", "HELADOGRATIS") })).json();
     expect(pickupCoupon.couponError).toMatchObject({ reason: "COUPON_NOT_APPLICABLE", message: "Este cupón es de envío gratis: elegí envío" });
+  });
+});
+
+describe("imagen propia de la oferta (ADR 0103)", () => {
+  const upload = (url: string, bytes: Buffer, token = owner) => {
+    const boundary = `----pedilo${Date.now()}`;
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="promo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
+      bytes,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    return ctx.app.inject({ method: "PUT", url, headers: { ...bearer(token), "content-type": `multipart/form-data; boundary=${boundary}` }, payload: body });
+  };
+  const image = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: { r: 30, g: 120, b: 200 } } })
+      .jpeg()
+      .toBuffer();
+  const homeOffer = async (id: string) =>
+    ((await req("GET", "/v1/public/cities/tostado/offers")).json() as Array<{ offer: { id: string; imageUrl: string | null } }>).find((o) => o.offer.id === id)?.offer;
+
+  it("se sube, queda en revisión y recién se muestra cuando Voyya la aprueba", async () => {
+    const offer = (await promo({ kind: "OFFER", title: "Ofertón de la casa", discountType: "PERCENT", value: 60 })).json();
+    const url = `/v1/merchants/${merchantId}/promotions/${offer.id}/image`;
+
+    const res = await upload(url, await image(1600, 900));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().image).toMatchObject({ status: "IN_REVIEW", rejectionReason: null });
+    // En revisión, el inicio no la usa.
+    expect((await homeOffer(offer.id))?.imageUrl).toBeNull();
+
+    const queue = (await req("GET", "/v1/admin/promotion-images?status=IN_REVIEW", { token: admin })).json();
+    expect(queue.map((q: { promotionId: string }) => q.promotionId)).toContain(offer.id);
+    expect(queue.find((q: { promotionId: string }) => q.promotionId === offer.id)).toMatchObject({ label: "60% off", merchant: { name: "Pizzería Promo" } });
+
+    const approved = await req("POST", `/v1/admin/promotion-images/${offer.id}/approve`, { token: admin });
+    expect(approved.json().image.status).toBe("APPROVED");
+    expect((await homeOffer(offer.id))?.imageUrl).toBe(approved.json().image.url);
+    expect((await req("POST", `/v1/admin/promotion-images/${offer.id}/approve`, { token: admin })).statusCode).toBe(409);
+
+    // Una imagen nueva vuelve a revisión y deja de mostrarse hasta aprobarla.
+    const again = await upload(url, await image(1440, 720));
+    expect(again.json().image.status).toBe("IN_REVIEW");
+    expect((await homeOffer(offer.id))?.imageUrl).toBeNull();
+
+    const rejected = await req("POST", `/v1/admin/promotion-images/${offer.id}/reject`, { token: admin, payload: { reason: "El texto queda tapado por el descuento" } });
+    expect(rejected.json().image).toMatchObject({ status: "REJECTED", rejectionReason: "El texto queda tapado por el descuento" });
+
+    const removed = await ctx.app.inject({ method: "DELETE", url, headers: bearer(owner) });
+    expect(removed.json().image).toBeNull();
+  });
+
+  it("solo el dueño, solo ofertas, y con resolución suficiente", async () => {
+    const offer = (await promo({ kind: "OFFER", title: "Otra oferta", discountType: "FIXED", value: 100000 })).json();
+    const coupon = (await promo({ kind: "COUPON", code: "IMAGEN1", title: "Cupón", discountType: "PERCENT", value: 10 })).json();
+    const stranger = (await ctx.tokenFor()).token;
+    expect((await upload(`/v1/merchants/${merchantId}/promotions/${offer.id}/image`, await image(1600, 800), stranger)).statusCode).toBe(404);
+    expect((await upload(`/v1/merchants/${merchantId}/promotions/${coupon.id}/image`, await image(1600, 800))).statusCode).toBe(400);
+    expect((await upload(`/v1/merchants/${merchantId}/promotions/${offer.id}/image`, await image(600, 300))).json()).toMatchObject({ error: { code: expect.any(String) } });
+    expect((await req("GET", "/v1/admin/promotion-images", { token: owner })).statusCode).toBe(403);
   });
 });
