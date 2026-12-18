@@ -9,6 +9,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 
 import { CatalogPicker, type KnownProduct, type SearchFn } from "@/components/catalog-picker";
 import { NativeSelect } from "@/components/native-select";
+import { ProductTypeCombobox, type TypeOption } from "@/components/product-type-combobox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -321,7 +322,8 @@ export function ProductEditor({
         else if (catalogPhoto && useCatalogPhoto) data.set("catalogBarcode", catalogPhoto.barcode);
         startTransition(() => formAction(data));
       }}
-      className="grid gap-6"
+      // El panel es ancho para las tablas; un formulario tan ancho se lee mal.
+      className="grid max-w-5xl gap-6"
     >
       {message && (
         <Alert variant="destructive">
@@ -418,25 +420,13 @@ export function ProductEditor({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="categoryId">Tipo de producto</Label>
-            <NativeSelect id="categoryId" value={draft.categoryId} onChange={(e) => set({ categoryId: e.target.value })} aria-describedby="categoryId-hint">
-              <option value="">Sin elegir</option>
-              {groupTypes(productTypes).map((g) =>
-                g.children.length === 0 ? (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ) : (
-                  <optgroup key={g.id} label={g.name}>
-                    <option value={g.id}>{g.name} (en general)</option>
-                    {g.children.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ),
-              )}
-            </NativeSelect>
+            <ProductTypeCombobox
+              id="categoryId"
+              options={typeOptions(productTypes)}
+              value={draft.categoryId}
+              onChange={(categoryId) => set({ categoryId })}
+              describedBy="categoryId-hint"
+            />
             <p id="categoryId-hint" className="text-sm text-muted-foreground">
               Con esto tu comercio aparece cuando alguien busca «Hamburguesas», «Pizzas» o «Bebidas» en la app.
             </p>
@@ -633,7 +623,16 @@ export function ProductEditor({
   );
 }
 
-/** Grupos de primer nivel con sus categorías, para el select (dos niveles alcanzan para elegir). */
+/** Los tipos para el buscador: cada grupo primero «en general» y después lo de adentro. */
+function typeOptions(types: ProductType[]): TypeOption[] {
+  return groupTypes(types).flatMap((g): TypeOption[] =>
+    g.children.length === 0
+      ? [{ id: g.id, name: g.name, group: null }]
+      : [{ id: g.id, name: `${g.name} (en general)`, group: g.name }, ...g.children.map((c) => ({ id: c.id, name: c.name, group: g.name }))],
+  );
+}
+
+/** Grupos de primer nivel con sus categorías (dos niveles alcanzan para elegir). */
 function groupTypes(types: ProductType[]): Array<ProductType & { children: ProductType[] }> {
   const roots = types.filter((t) => !t.parentId || !types.some((p) => p.id === t.parentId));
   const rootIds = new Set(roots.map((r) => r.id));

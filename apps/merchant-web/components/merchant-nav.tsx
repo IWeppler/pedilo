@@ -1,12 +1,12 @@
 "use client";
 
-import { Bike, BookOpen, ChartColumn, ClipboardList, type LucideIcon, MapPin, Megaphone, MessageSquareWarning, Star, Store, TicketPercent } from "lucide-react";
+import { Bike, BookOpen, ChartColumn, ClipboardList, type LucideIcon, Megaphone, MessageSquareWarning, Star, Store, TicketPercent } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-export type NavKey = "orders" | "menu" | "promotions" | "banners" | "local" | "couriers" | "reports" | "ratings" | "claims" | "store";
+export type NavKey = "orders" | "menu" | "promotions" | "banners" | "couriers" | "reports" | "ratings" | "claims" | "store";
 
 type Group = "operations" | "business" | "performance" | "settings";
 
@@ -24,7 +24,6 @@ const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group
   { key: "menu", label: "Catálogo", icon: BookOpen, path: "/menu", group: "business" },
   { key: "promotions", label: "Promociones", icon: TicketPercent, path: "/promotions", group: "business" },
   { key: "banners", label: "Publicidad", icon: Megaphone, path: "/banners", group: "business" },
-  { key: "local", label: "Local y entregas", icon: MapPin, path: "/local", group: "business" },
   { key: "reports", label: "Estadísticas", icon: ChartColumn, path: "/reports", group: "performance" },
   { key: "ratings", label: "Calificaciones", icon: Star, path: "/ratings", group: "performance" },
   { key: "claims", label: "Reclamos", icon: MessageSquareWarning, path: "/claims", group: "performance" },
@@ -33,7 +32,7 @@ const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group
 
 /**
  * Navegación del panel de un comercio. `enabled` dice qué secciones tiene según su estado
- * (por ejemplo, sin aprobar no hay pedidos ni repartidores). «Mi comercio» agrupa datos,
+ * (por ejemplo, sin aprobar no hay pedidos ni repartidores). «Mi comercio» agrupa datos, local y entregas,
  * perfil, avisos y plan y comisiones, así que queda activo en todas las rutas que no
  * son de otra sección. Con el sidebar colapsado se ven solo los íconos (el nombre queda para
  * lectores de pantalla y como tooltip).
@@ -48,9 +47,8 @@ export function MerchantNav({
   const pathname = usePathname();
   const base = `/m/${merchantId}`;
   const items = ITEMS.filter((i) => enabled.includes(i.key));
-  // Las zonas de envío siguen en /branches/... (la API las cuelga de la sucursal): son del local.
-  const current = pathname.startsWith(`${base}/branches/`) ? `${base}/local` : pathname;
-  const sectionActive = items.find((i) => i.path && (current === base + i.path || current.startsWith(`${base}${i.path}/`)));
+  // «Local y entregas» (/local, y las zonas en /branches/...) es parte de «Mi comercio»: no tiene sección propia.
+  const sectionActive = items.find((i) => i.path && (pathname === base + i.path || pathname.startsWith(`${base}${i.path}/`)));
 
   const link = (item: (typeof items)[number]) => {
     const active = item.key === "store" ? !sectionActive : sectionActive?.key === item.key;

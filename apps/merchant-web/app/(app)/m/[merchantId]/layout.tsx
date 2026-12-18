@@ -44,7 +44,7 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               </Suspense>
               <NotificationBell />
             </header>
-            <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
+            <main data-panel="true" className="group/panel mx-auto grid w-full max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
               <ConnectionNotice />
               <AlertBanner />
               <Suspense fallback={null}>
@@ -89,7 +89,6 @@ async function Sidebar({ params }: { params: Params }) {
     "menu",
     "promotions",
     ...(approved ? (["banners"] as const) : []),
-    "local",
     ...(approved ? (["couriers", "reports", "ratings"] as const) : []),
     ...(merchant.status !== "DRAFT" ? (["claims"] as const) : []),
     "store",
