@@ -19,6 +19,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Text, TextInput } from "@/components/text";
 import { CartBar } from "@/components/cart-bar";
+import { Coupon } from "@/components/coupon";
 import { RubroArt } from "@/components/rubro-art";
 import { Photo } from "@/components/photo";
 import { MerchantSkeleton } from "@/components/skeleton";
@@ -330,12 +331,9 @@ export default function MerchantScreen() {
             {offers.length > 0 && (
               <View style={styles.offers}>
                 {offers.map((o) => (
-                  // El descuento una sola vez, a qué aplica con nombres y las condiciones (ADR 0073).
-                  <View key={o.id} style={[styles.offerBox, { backgroundColor: t.accentSoft }]}>
-                    <Text style={[styles.offerBoxLabel, { color: t.accent }]} numberOfLines={2}>
-                      {o.label}
-                    </Text>
-                    <View style={styles.offerBoxCopy}>
+                  // Cupón (ADR 0073): el descuento en el talón; a qué aplica y las condiciones del otro lado.
+                  <View key={o.id} accessible>
+                    <Coupon label={o.label}>
                       {offerTitleAddsInfo(o.title, o.label) && <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>{o.title}</Text>}
                       <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }}>{offerScope(o.productNames)}</Text>
                       {(o.minSubtotalMinor > 0 || o.maxDiscountMinor) && (
@@ -348,7 +346,7 @@ export default function MerchantScreen() {
                             .join(", ")}
                         </Text>
                       )}
-                    </View>
+                    </Coupon>
                   </View>
                 ))}
               </View>
@@ -580,10 +578,12 @@ function ProductCard({
   // Alcanzado por una oferta con condiciones: solo la etiqueta.
   const conditional = offerPrice === null ? offers.find((o) => !o.productIds || o.productIds.includes(p.id)) : undefined;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${p.name}, ${price}${p.available ? "" : ", sin stock"}`}
+    // El «+» va encima de la fila y no adentro: un botón dentro de otro no es válido.
+    <View>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${p.name}, ${price}${p.available ? "" : ", sin stock"}`}
       style={({ pressed }) => [
         styles.product,
         { borderBottomColor: t.border, opacity: pressed ? 0.6 : p.available ? 1 : 0.55 },
@@ -624,21 +624,27 @@ function ProductCard({
           style={[StyleSheet.absoluteFill, { borderRadius: radius.md, opacity: p.available ? 1 : 0.5 }]}
           fallback={<Icon name={icon} size={34} color={t.muted} />}
         />
-        {p.available && (
-          <Pressable
-            onPress={() => {
-              if (onAdd()) setAdded(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={added ? `${p.name} agregado` : `Agregar ${p.name}`}
-            hitSlop={8}
-            style={[styles.addButton, { backgroundColor: added ? t.success : t.primary, borderColor: t.card }]}
-          >
-            <Icon name={added ? "check" : "add"} size={18} color={t.primaryText} />
-          </Pressable>
-        )}
       </View>
-    </Pressable>
+      </Pressable>
+      {p.available && (
+        // Misma geometría que la fila: la foto a la derecha, y el «+» en su esquina.
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.productOverlay]}>
+          <View pointerEvents="box-none" style={styles.thumbFrame}>
+            <Pressable
+              onPress={() => {
+                if (onAdd()) setAdded(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={added ? `${p.name} agregado` : `Agregar ${p.name}`}
+              hitSlop={8}
+              style={[styles.addButton, { backgroundColor: added ? t.success : t.primary, borderColor: t.card }]}
+            >
+              <Icon name={added ? "check" : "add"} size={18} color={t.primaryText} />
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -666,10 +672,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", alignItems: "center", gap: space.sm },
   address: { flexDirection: "row", gap: 6, alignItems: "flex-start" },
   meta: { fontSize: 13 },
-  offers: { gap: space.sm, marginTop: space.md },
-  offerBox: { flexDirection: "row", alignItems: "center", gap: space.lg, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.lg },
-  offerBoxLabel: { fontFamily: font.display, fontSize: 22, lineHeight: 24, fontWeight: "800", letterSpacing: -0.4, maxWidth: 96 },
-  offerBoxCopy: { flex: 1, gap: 2 },
+  offers: { gap: space.sm, marginTop: space.lg, marginHorizontal: space.lg },
   // Todos en una fila, en columnas iguales: ícono, valor y nombre centrados.
   facts: { flexDirection: "row", gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md, marginTop: space.xs },
   fact: { flex: 1, alignItems: "center", gap: 4 },
@@ -700,6 +703,8 @@ const styles = StyleSheet.create({
   productFooter: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, marginTop: "auto", paddingTop: space.xs },
   price: { fontFamily: font.display, fontSize: 16, fontWeight: "700" },
   thumb: { width: 104, height: 104, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  productOverlay: { marginHorizontal: space.lg, paddingVertical: space.lg, alignItems: "flex-end" },
+  thumbFrame: { width: 104, height: 104 },
   addButton: {
     position: "absolute",
     right: -6,
