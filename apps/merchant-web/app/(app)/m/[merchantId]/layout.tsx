@@ -11,9 +11,11 @@ import { StrikesNotice } from "@/components/strikes-notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserMenu } from "@/components/user-menu";
 import { getCurrentUser, getMyMerchant } from "@/lib/api";
+import { getLaunchSteps, serverPending } from "@/lib/launch";
 
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
+import { LaunchNavCount } from "./launch";
 import { AlertBanner, AlertsToggle, ConnectionNotice, NotificationBell, OrderAlertsProvider } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
@@ -85,6 +87,8 @@ async function Sidebar({ params }: { params: Params }) {
   const { merchantId } = await params;
   const [merchant, me] = await Promise.all([getMyMerchant(merchantId), getCurrentUser()]);
   const approved = merchant.status === "APPROVED";
+  // Pasos que faltan para ponerse en marcha (ADR 0101). Si algo falla, el menú sale igual, sin contador.
+  const launch = approved ? await getLaunchSteps(merchant).catch(() => null) : null;
   const enabled: NavKey[] = [
     ...(approved ? (["orders"] as const) : []),
     "menu",
@@ -120,7 +124,11 @@ async function Sidebar({ params }: { params: Params }) {
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-3 md:group-data-[collapsed=true]/sidebar:px-2">
-        <MerchantNav merchantId={merchant.id} enabled={enabled} />
+        <MerchantNav
+          merchantId={merchant.id}
+          enabled={enabled}
+          badges={launch ? { store: <LaunchNavCount serverPending={serverPending(launch)} /> } : undefined}
+        />
       </div>
       <div className="border-t p-2">
         <UserMenu userId={me.id} email={me.email} phone={me.phone} logout={logout} />

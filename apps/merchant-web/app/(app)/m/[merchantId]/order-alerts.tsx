@@ -106,6 +106,12 @@ function useAlerts(): AlertsState {
   return ctx;
 }
 
+/** Avisos de este dispositivo, para la guía «Poné tu comercio en marcha» (ADR 0101). */
+export function useDeviceAlerts() {
+  const { alertsOn, audioBlocked, push, enableAlerts } = useAlerts();
+  return { alertsOn, audioBlocked, pushState: push.state, enableAlerts };
+}
+
 /**
  * Lee el comercio de la URL. Va en su propio Suspense: `useParams` fuera de uno bloquea el
  * prerender del layout entero (cacheComponents).

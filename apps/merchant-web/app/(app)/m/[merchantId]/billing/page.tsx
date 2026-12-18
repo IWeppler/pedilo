@@ -41,7 +41,7 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
     <>
       <PageHeader
         title="Suscripción y liquidaciones"
-        description="Consultá tu suscripción y los cargos cobrados por cuenta de VoyYa."
+        description="Lo pendiente de pago, las liquidaciones semanales y los movimientos de tu cuenta."
         actions={
           <Link href={`/m/${merchantId}`} className={buttonVariants({ variant: "outline" })}>
             Volver a Mi comercio
@@ -67,14 +67,17 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
       <Card>
         <CardHeader>
           <CardTitle>Pendiente de pago</CardTitle>
-          <CardDescription>La cuota del mes y las liquidaciones, en un solo pago. Se salda primero lo más viejo.</CardDescription>
+          <CardDescription>
+            La cuota del mes y las liquidaciones, en un solo pago. Se salda primero lo más viejo.
+            {subscription.amountMinor !== null && ` Tu suscripción es de ${formatARS(subscription.amountMinor)} por mes.`}
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {debt.totalMinor === 0 ? (
             <p className="text-sm text-muted-foreground">Estás al día.</p>
           ) : (
             <>
-              <p className="text-3xl font-semibold tabular-nums">{formatARS(debt.totalMinor)}</p>
+              <p className="text-3xl font-semibold text-destructive tabular-nums">{formatARS(debt.totalMinor)}</p>
               <ul className="grid gap-1 text-sm">
                 {debt.items.map((item) => (
                   <li key={item.month ?? item.settlementId} className="flex justify-between gap-3">
@@ -102,38 +105,6 @@ async function Billing({ params, searchParams }: { params: Props["params"]; sear
           )}
         </CardContent>
       </Card>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Suscripción VoyYa</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {subscription.amountMinor === null ? (
-              <p className="text-sm text-muted-foreground">Tu suscripción todavía no está activa.</p>
-            ) : (
-              <>
-                <p className="text-3xl font-semibold tabular-nums">{formatARS(subscription.amountMinor)}</p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {subscription.outstandingMinor === 0 ? "Mes al día" : `Pendiente este mes: ${formatARS(subscription.outstandingMinor)}`}
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Saldo a rendir</CardTitle>
-            <CardDescription>Movimientos de tu cuenta menos las transferencias registradas.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-semibold tabular-nums">{formatARS(b.balanceMinor)}</p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {formatARS(b.unsettledMinor)} pendientes de liquidar. Los cargos de servicio se incluyen en el corte semanal al acumular $10.000.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
 
       <Card>
         <CardHeader>

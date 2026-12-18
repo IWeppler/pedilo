@@ -3,6 +3,7 @@
 import { Bike, BookOpen, ChartColumn, ClipboardList, type LucideIcon, Megaphone, MessageSquareWarning, Star, Store, TicketPercent } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -40,9 +41,12 @@ const ITEMS: { key: NavKey; label: string; icon: LucideIcon; path: string; group
 export function MerchantNav({
   merchantId,
   enabled,
+  badges,
 }: {
   merchantId: string;
   enabled: NavKey[];
+  /** Algo al lado del nombre, p. ej. los pasos que faltan en «Mi comercio» (ADR 0101). */
+  badges?: Partial<Record<NavKey, ReactNode>>;
 }) {
   const pathname = usePathname();
   const base = `/m/${merchantId}`;
@@ -60,7 +64,7 @@ export function MerchantNav({
         aria-current={active ? "page" : undefined}
         title={item.label}
         className={cn(
-          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors pointer-coarse:py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
+          "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors pointer-coarse:py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:group-data-[collapsed=true]/sidebar:justify-center md:group-data-[collapsed=true]/sidebar:px-0",
           active
             ? "bg-foreground font-medium text-background"
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -68,6 +72,7 @@ export function MerchantNav({
       >
         <Icon className="size-4 shrink-0" aria-hidden />
         <span className="md:group-data-[collapsed=true]/sidebar:sr-only">{item.label}</span>
+        {badges?.[item.key]}
       </Link>
     );
   };
