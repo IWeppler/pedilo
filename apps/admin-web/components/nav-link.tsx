@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, MessageSquare, MessageSquareWarning, Settings, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -19,6 +19,7 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
     label: "Operación",
     items: [
       { href: "/live", label: "En vivo", icon: Activity },
+      { href: "/orders", label: "Pedidos", icon: Receipt },
       { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
       { href: "/cancellations", label: "Cancelaciones", icon: Ban },
       { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
@@ -38,6 +39,12 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
     // Abre la primera sección; queda marcado en todas.
     items: [{ href: SETTINGS_SECTIONS[0].href, label: "Configuración", icon: Settings, sections: SETTINGS_SECTIONS.map((s) => s.href) }],
   },
+];
+
+/** Todas las secciones, para «Ir a» en la búsqueda (Ctrl+K). */
+export const PANEL_SECTIONS: { href: string; label: string; group: string }[] = [
+  ...NAV_GROUPS.flatMap((g) => g.items.filter((i) => !i.sections).map((i) => ({ href: i.href, label: i.label, group: g.label ?? "" }))),
+  ...SETTINGS_SECTIONS.map((s) => ({ href: s.href, label: s.label, group: "Configuración" })),
 ];
 
 const linkClass =
