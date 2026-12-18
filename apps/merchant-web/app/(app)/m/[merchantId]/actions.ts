@@ -413,6 +413,25 @@ export async function disconnectMercadoPago(merchantId: string): Promise<void> {
   revalidatePath(`${home(merchantId)}/profile`);
 }
 
+// --- Quién reparte (ADR 0101) ---
+
+export async function setDeliveryCouriers(merchantId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const couriers = text(formData, "couriers");
+  if (couriers !== "OWN" && couriers !== "VOYYA" && couriers !== "BOTH") {
+    return { fieldErrors: { couriers: "Elegí quién reparte tus pedidos" } };
+  }
+  try {
+    await merchantCall((api) =>
+      api.PUT("/v1/merchants/{merchantId}/delivery-couriers", { params: { path: { merchantId } }, body: { couriers } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, formValues(formData));
+  }
+  revalidatePath(home(merchantId));
+  revalidatePath(`${home(merchantId)}/couriers`);
+  return { saved: true, message: "Guardado" };
+}
+
 // --- Pago de la cuota y los cargos (ADR 0068) ---
 
 /** Pide el link de Mercado Pago por todo lo pendiente y manda al comercio a pagar. */

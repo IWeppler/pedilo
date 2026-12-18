@@ -8,5 +8,5 @@ export async function bannerEditorData(merchantId: string) {
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/banners/specs", { params: { path: { merchantId } } })),
   ]);
   const mine = new Set(merchant.branches.map((b) => b.cityId));
-  return { cities: cities.filter((c) => mine.has(c.id)).map((c) => ({ id: c.id, name: c.name })), specs };
+  return { cities: cities.filter((c) => mine.has(c.id)).map((c) => ({ id: c.id, name: c.name })), specs, merchantName: merchant.displayName };
 }

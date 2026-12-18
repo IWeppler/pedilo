@@ -25,7 +25,7 @@ export default function EditBannerPage({ params }: Props) {
 
 async function Editor({ params }: Pick<Props, "params">) {
   const { merchantId, bannerId } = await params;
-  const [banners, { cities, specs }] = await Promise.all([
+  const [banners, { cities, specs, merchantName }] = await Promise.all([
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/banners", { params: { path: { merchantId } } }), { notFoundOn404: true }),
     bannerEditorData(merchantId),
   ]);
@@ -37,6 +37,7 @@ async function Editor({ params }: Pick<Props, "params">) {
       banner={banner}
       cities={cities}
       specs={specs}
+      merchantName={merchantName}
       cancelHref={`/m/${merchantId}/banners`}
     />
   );

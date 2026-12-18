@@ -1079,3 +1079,70 @@ describe("pedir para otra persona", () => {
     expect(active.json()).toEqual([expect.objectContaining({ recipient })]);
   });
 });
+
+describe("quién reparte (ADR 0101)", () => {
+  const setCouriers = (couriers: string, token = owner) =>
+    req("PUT", `/v1/merchants/${merchantId}/delivery-couriers`, { token, payload: { couriers } });
+
+  it("lo elige solo el dueño y vuelve en el comercio", async () => {
+    // Alguien de afuera no sabe ni que el comercio existe.
+    expect((await setCouriers("VOYYA", c1)).statusCode).toBe(404);
+    expect((await setCouriers("NADIE")).statusCode).toBe(400);
+    const res = await setCouriers("VOYYA");
+    expect(res.statusCode).toBe(200);
+    expect(res.json().deliveryCouriers).toBe("VOYYA");
+  });
+
+  it("con los de Voyya, marcar listo un envío pide repartidor solo; sin duplicar el que ya hay", async () => {
+    await setCouriers("VOYYA");
+    const order = await placeOrder();
+    await transition(order.id, "ACCEPTED");
+    expect((await transition(order.id, "READY")).statusCode).toBe(200);
+    expect((await orderStatus(order.id)).dispatch).toMatchObject({ status: "OFFERED" });
+
+    const asked = await offeredOrder();
+    expect((await transition(asked.orderId, "READY")).statusCode).toBe(200);
+
+    const pickup = await placeOrder("PICKUP");
+    await transition(pickup.id, "ACCEPTED");
+    expect((await transition(pickup.id, "READY")).statusCode).toBe(200);
+    expect((await orderStatus(pickup.id)).dispatch).toBeNull();
+  });
+
+  it("solo los míos, sin ninguno en la app: no pide nada (los manda por su cuenta)", async () => {
+    await setCouriers("OWN");
+    const order = await placeOrder();
+    await transition(order.id, "ACCEPTED");
+    expect((await transition(order.id, "READY")).statusCode).toBe(200);
+    expect((await orderStatus(order.id)).dispatch).toBeNull();
+  });
+
+  it("solo los míos: la oferta es del equipo toda la oferta; volver a ofertar la abre", async () => {
+    await setCouriers("OWN");
+    await req("POST", `/v1/merchants/${merchantId}/couriers`, { token: owner, payload: { phone: "3491 400-111" } });
+    const c2Id = (await req("GET", "/v1/courier/me", { token: c2 })).json().id as string;
+    const order = await placeOrder();
+    await transition(order.id, "ACCEPTED");
+    await transition(order.id, "READY");
+    const [delivery] = await ctx.db.select().from(deliveries).where(eq(deliveries.orderId, order.id));
+    expect(delivery).toMatchObject({ status: "OFFERED", teamOnly: true });
+    expect(delivery!.priorityUntil?.getTime()).toBe(delivery!.offerExpiresAt?.getTime());
+
+    const seen = async (token: string) => ((await offers(token)).json() as Array<{ id: string }>).some((o) => o.id === delivery!.id);
+    expect(await seen(c1)).toBe(true);
+    expect(await seen(c2)).toBe(false);
+    expect((await accept(c2, delivery!.id)).json().error.details.reason).toBe("OFFER_RESERVED");
+    // Aunque el equipo la rechace, no se abre a los demás ni les llega aviso.
+    expect((await req("POST", `/v1/courier/offers/${delivery!.id}/decline`, { token: c1 })).statusCode).toBe(204);
+    expect(await seen(c2)).toBe(false);
+    const toC2 = (await ctx.db.select().from(notificationOutbox)).filter((n) => n.courierId === c2Id && n.orderId === order.id);
+    expect(toC2).toEqual([]);
+
+    // El comercio la vuelve a ofertar: vuelve la regla de siempre (90 s para el equipo y después todos).
+    const re = await req("POST", `/v1/merchants/${merchantId}/deliveries/${delivery!.id}/reoffer`, { token: owner, payload: { feeMinor: 160000 } });
+    expect(re.statusCode).toBe(200);
+    const [after] = await ctx.db.select().from(deliveries).where(eq(deliveries.id, delivery!.id));
+    expect(after!.teamOnly).toBe(false);
+    expect(after!.priorityUntil!.getTime() - Date.now()).toBeLessThanOrEqual(90_000);
+  });
+});

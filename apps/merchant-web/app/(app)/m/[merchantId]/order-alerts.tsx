@@ -1,9 +1,10 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { MERCHANT_ALERT_TOPICS } from "@pedilo/domain";
 import { createRefreshGate, type FormState, initialFormState, withConnection } from "@pedilo/web-utils";
-import { Bell, BellRing, CloudOff, Volume2 } from "lucide-react";
+import { Bell, BellRing, CloudOff, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -33,15 +34,15 @@ import { MUTED_KEY, usePushDevice } from "./orders/push-setup";
  * Avisos de pedidos nuevos (SPEC §10), en todas las páginas del comercio:
  * - Pulso cada 5 s (también al volver a la pestaña). Si cambió algún pedido, recarga los datos.
  * - Mientras haya pedidos sin ver: banner, campana con contador en el navbar, título que
- *   parpadea, sonido repetido (si el comercio lo activó) y una notificación del sistema por
- *   pedido (si dio permiso).
+ *   parpadea y, con los avisos prendidos, sonido repetido y una notificación del sistema por pedido.
  * - «Visto» (o aceptar/rechazar) apaga la alarma para esos pedidos.
  * - Si se corta internet o vence la sesión, lo dice: un panel que no recibe pedidos no puede
  *   verse igual que uno que sí (ADR 0079).
  *
- * El estado vive en `OrderAlertsProvider` (en el layout del comercio) y lo muestran tres piezas:
- * `AlertBanner` arriba del contenido, `NotificationBell` en el navbar y `AlertPreferences`
- * (sonido sí o no y qué notificaciones recibir), dentro de la campana y en «Mi comercio».
+ * Los avisos se prenden y se apagan con un solo botón (ADR 0099): la alarma y las notificaciones
+ * de este dispositivo van juntas. El estado vive en `OrderAlertsProvider` (en el layout del
+ * comercio) y lo muestran: `AlertsToggle` y `NotificationBell` en el navbar, `AlertBanner` arriba
+ * del contenido, `AlertsIntro` (la primera vez, en Pedidos) y `AlertPreferences` en «Mi comercio».
  *
  * Límite conocido: con la pestaña en segundo plano el navegador puede espaciar el pulso hasta
  * 1 por minuto. El push con la pestaña cerrada llega después (ADR 0008).
@@ -65,16 +66,18 @@ interface AlertsState {
   merchantId: string;
   unseen: Waiting[];
   activeCount: number;
-  soundOn: boolean;
+  /** Alarma y notificaciones de este dispositivo: van juntas. */
+  alertsOn: boolean;
   audioBlocked: boolean;
-  notifications: NotificationPermission | "unsupported";
   acking: boolean;
   connection: Connection;
-  soundChosen: boolean;
+  /** Ya eligió si los quiere: si no, la primera vez se le pregunta. */
+  alertsChosen: boolean;
+  push: ReturnType<typeof usePushDevice>;
   runAction: RunAction;
   acknowledge: () => void;
-  enableSound: () => void;
-  disableSound: () => void;
+  enableAlerts: () => void;
+  disableAlerts: () => void;
 }
 
 /** Cómo está el pulso: anda, no llega al servidor, o la sesión venció. */
@@ -103,6 +106,12 @@ function useAlerts(): AlertsState {
   return ctx;
 }
 
+/** Avisos de este dispositivo, para la guía «Poné tu comercio en marcha» (ADR 0101). */
+export function useDeviceAlerts() {
+  const { alertsOn, audioBlocked, push, enableAlerts } = useAlerts();
+  return { alertsOn, audioBlocked, pushState: push.state, enableAlerts };
+}
+
 /**
  * Lee el comercio de la URL. Va en su propio Suspense: `useParams` fuera de uno bloquea el
  * prerender del layout entero (cacheComponents).
@@ -117,11 +126,12 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const [merchantId, setMerchantId] = useState("");
   const router = useRouter();
   const [pulse, setPulse] = useState<Pulse | null>(null);
-  const soundOn = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) === "on", () => false);
-  const soundChosen = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) !== null, () => true);
+  const alertsOn = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) === "on", () => false);
+  const alertsChosen = useSyncExternalStore(subscribePrefs, () => localStorage.getItem(SOUND_KEY) !== null, () => true);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [connection, setConnection] = useState<Connection>("ok");
   const notifications = useSyncExternalStore(subscribePrefs, notificationPermission, () => "unsupported" as const);
+  const push = usePushDevice(merchantId);
   const [acking, startAck] = useTransition();
   const gate = useRef(createRefreshGate());
   const live = useRef(false);
@@ -269,7 +279,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!soundOn) return;
+    if (!alertsOn) return;
     const unlock = () => ensureAudio();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
@@ -283,7 +293,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
-  }, [soundOn, ensureAudio]);
+  }, [alertsOn, ensureAudio]);
 
   // Alarma mientras haya pedidos sin ver.
   useEffect(() => {
@@ -303,7 +313,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     }, 1_000);
 
     let beepTimer: number | undefined;
-    if (soundOn) {
+    if (alertsOn) {
       const ring = () => {
         const ctx = audio.current;
         if (ctx?.state === "running") beep(ctx);
@@ -317,11 +327,11 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       window.clearInterval(beepTimer);
       document.title = BASE_TITLE;
     };
-  }, [unseenKey, soundOn, pulse, connection]);
+  }, [unseenKey, alertsOn, pulse, connection]);
 
-  // Una notificación del sistema por pedido nuevo.
+  // Una notificación del sistema por pedido nuevo, con los avisos prendidos.
   useEffect(() => {
-    if (notifications !== "granted") return;
+    if (!alertsOn || notifications !== "granted") return;
     // Si este dispositivo apagó «Pedidos nuevos» (ADR 0070), tampoco aparece con la pestaña abierta.
     if (localStorage.getItem(MUTED_KEY)?.includes("ORDERS")) return;
     for (const w of unseen) {
@@ -339,14 +349,23 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
       };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se dispara por la lista de ids, no por cada pulso
-  }, [unseenKey, notifications]);
+  }, [unseenKey, notifications, alertsOn]);
 
-  const enableSound = () => {
+  /**
+   * Un toque prende todo: la alarma (el toque es el que el navegador pide para sonar) y las
+   * notificaciones, que piden permiso en ese mismo toque.
+   */
+  const enableAlerts = () => {
     setPref(SOUND_KEY, "on");
     ensureAudio();
     if (audio.current) beep(audio.current); // prueba: que el comercio escuche cómo suena
+    if (push.state === "off") push.enable();
+    else if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
   };
-  const disableSound = () => setPref(SOUND_KEY, "off");
+  const disableAlerts = () => {
+    setPref(SOUND_KEY, "off");
+    if (push.state === "on") push.disable();
+  };
   const acknowledge = () => {
     const ids = unseen.map((w) => w.id);
     startAck(async () => {
@@ -363,16 +382,16 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
         merchantId,
         unseen,
         activeCount: pulse?.activeCount ?? 0,
-        soundOn,
+        alertsOn,
         audioBlocked,
-        notifications,
         acking,
         connection,
-        soundChosen,
+        alertsChosen,
+        push,
         runAction,
         acknowledge,
-        enableSound,
-        disableSound,
+        enableAlerts,
+        disableAlerts,
       }}
     >
       <Suspense fallback={null}>
@@ -421,34 +440,78 @@ export function ConnectionNotice() {
   );
 }
 
-/** En Pedidos, hasta que el comercio elija: la alarma viene apagada y tiene que saberlo. */
-export function SoundPrompt() {
-  const { soundChosen, soundOn, audioBlocked, unseen, enableSound, disableSound } = useAlerts();
-  // Con pedidos sin ver, esto mismo lo dice `AlertBanner`.
-  if (soundOn && audioBlocked && unseen.length === 0) {
-    return (
-      <p role="status" className="text-sm font-medium text-destructive">
-        Tocá cualquier parte de la página para que pueda sonar la alarma.
-      </p>
-    );
-  }
-  if (soundChosen) return null;
+/**
+ * En Pedidos, una sola vez por dispositivo: los avisos vienen apagados y el comercio tiene que
+ * elegir. Cerrarlo cuenta como «Ahora no»; después se cambia con el parlante del navbar.
+ */
+export function AlertsIntro() {
+  const { alertsChosen, push, enableAlerts, disableAlerts } = useAlerts();
+  // Ya tenía las notificaciones de antes del botón único: se toma como que los quiere.
+  useEffect(() => {
+    if (!alertsChosen && push.state === "on") setPref(SOUND_KEY, "on");
+  }, [alertsChosen, push.state]);
+  const open = !alertsChosen && push.state !== "loading" && push.state !== "on";
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
-      <Volume2 className="size-5 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1 basis-56">
-        <p className="font-semibold">La alarma está apagada en este dispositivo</p>
-        <p className="text-sm text-muted-foreground">Activala para que suene cada vez que entra un pedido.</p>
-      </div>
-      <div className="flex gap-2">
-        <Button type="button" onClick={enableSound}>
-          Activar alarma
-        </Button>
-        <Button type="button" variant="ghost" onClick={disableSound}>
-          Dejar apagada
-        </Button>
-      </div>
-    </div>
+    <Dialog.Root open={open} onOpenChange={(next) => !next && disableAlerts()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:opacity-0" />
+        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-sm -translate-1/2 gap-5 rounded-2xl bg-background p-6 text-center shadow-xl ring-1 ring-foreground/10 outline-none transition-[scale,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
+          <span aria-hidden className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <BellRing className="size-6" />
+          </span>
+          <div className="grid gap-1.5">
+            <Dialog.Title className="text-lg font-semibold tracking-tight text-balance">¿Te avisamos cuando entra un pedido?</Dialog.Title>
+            <Dialog.Description className="text-sm text-pretty text-muted-foreground">
+              Suena una alarma y te llega una notificación a este dispositivo, aunque estés en otra pestaña.
+            </Dialog.Description>
+          </div>
+          <div className="grid gap-2">
+            <Button type="button" size="lg" className="pointer-coarse:h-11" onClick={enableAlerts}>
+              Activar avisos
+            </Button>
+            <Dialog.Close render={<Button type="button" variant="ghost" size="lg" className="pointer-coarse:h-11" />}>Ahora no</Dialog.Close>
+          </div>
+          <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            Lo cambiás cuando quieras con <Volume2 className="size-3.5" aria-label="el parlante" /> de arriba.
+          </p>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/**
+ * En el navbar, como en el admin: un toque prende la alarma y las notificaciones, otro las apaga.
+ * Si el navegador todavía no deja sonar, un punto ámbar lo marca hasta que se toque la página.
+ */
+export function AlertsToggle() {
+  const { alertsOn, audioBlocked, push, enableAlerts, disableAlerts } = useAlerts();
+  const blocked = alertsOn && (audioBlocked || push.state === "denied");
+  const label = !alertsOn
+    ? "Avisos apagados: tocá para que suene y te lleguen notificaciones"
+    : audioBlocked
+      ? "Avisos prendidos. Tocá cualquier parte de la página para que pueda sonar la alarma"
+      : push.state === "denied"
+        ? "Suena la alarma, pero el navegador bloquea las notificaciones: permitilas desde el candado de la barra de direcciones"
+        : "Avisos prendidos: tocá para apagarlos";
+  return (
+    <button
+      type="button"
+      aria-pressed={alertsOn}
+      aria-label={label}
+      title={label}
+      onClick={alertsOn ? disableAlerts : enableAlerts}
+      disabled={push.pending}
+      className={cn(
+        "relative inline-flex size-9 items-center justify-center rounded-lg pointer-coarse:size-11",
+        "transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100",
+        "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
+        alertsOn ? "text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {alertsOn ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5" aria-hidden />}
+      {blocked && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500 ring-2 ring-background" aria-hidden />}
+    </button>
   );
 }
 
@@ -463,7 +526,7 @@ const CODES_SHOWN = 3;
 
 /** Una sola línea de alto: en el celular, «Aceptar» tiene que quedar a la vista. */
 function NewOrdersBanner() {
-  const { merchantId, unseen, soundOn, audioBlocked, acking, acknowledge } = useAlerts();
+  const { merchantId, unseen, alertsOn, audioBlocked, acking, acknowledge } = useAlerts();
   const orders = `/m/${merchantId}/orders`;
   const pathname = usePathname();
   const scope = useSearchParams().get("scope");
@@ -501,40 +564,35 @@ function NewOrdersBanner() {
           Visto
         </Button>
       </div>
-      {soundOn && audioBlocked && (
+      {alertsOn && audioBlocked && (
         <p className="text-sm font-medium text-destructive">Tocá cualquier parte de la página para que suene la alarma.</p>
       )}
     </div>
   );
 }
 
-/** Campana del navbar: contador de pedidos sin ver y, al abrirla, la lista con «Visto». */
+/** Campana del navbar: solo los avisos. Contador de pedidos sin ver y, al abrirla, la lista con «Visto». */
 export function NotificationBell() {
-  const { merchantId, unseen, activeCount, soundOn, acking, acknowledge } = useAlerts();
+  const { merchantId, unseen, activeCount, acking, acknowledge } = useAlerts();
   const count = unseen.length;
-  // Punto ámbar en la campana: con el sonido apagado, un pedido nuevo puede pasar desapercibido.
-  const needsSetup = !soundOn;
   const label = count === 0 ? "Avisos" : count === 1 ? "Avisos: 1 pedido nuevo" : `Avisos: ${count} pedidos nuevos`;
 
   return (
     <Popover.Root>
       <Popover.Trigger
         aria-label={label}
-        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
+        className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground pointer-coarse:size-11 transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[popup-open]:bg-muted"
       >
         {count > 0 ? <BellRing className="size-5 text-foreground" aria-hidden /> : <Bell className="size-5" aria-hidden />}
         {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-4.5 font-semibold text-white">
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-4.5 font-semibold text-white tabular-nums ring-2 ring-background">
             {count}
           </span>
-        )}
-        {count === 0 && needsSetup && (
-          <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" aria-hidden />
         )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
-          <Popover.Popup className="max-h-[min(36rem,var(--available-height))] w-80 overflow-y-auto rounded-xl border bg-background p-1 text-sm outline-none">
+          <Popover.Popup className="max-h-[min(36rem,var(--available-height))] w-80 origin-(--transform-origin) overflow-y-auto rounded-xl border bg-background p-1 text-sm shadow-lg outline-none transition-[scale,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:data-ending-style:scale-100 motion-reduce:data-starting-style:scale-100">
             <Popover.Title className="px-3 pt-2 pb-1 font-semibold">Avisos</Popover.Title>
             {count === 0 ? (
               <p className="px-3 pb-3 text-muted-foreground">
@@ -571,9 +629,6 @@ export function NotificationBell() {
                 </div>
               </>
             )}
-            <div className="border-t px-3 pt-3 pb-2">
-              <AlertPreferences merchantId={merchantId} />
-            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -582,41 +637,38 @@ export function NotificationBell() {
 }
 
 /**
- * Cómo se entera el comercio (ADR 0070), en la campana y en «Mi comercio»:
- * - Sonido: la alarma de esta pestaña, sí o no.
- * - Notificaciones: llegan a este dispositivo aunque el panel esté cerrado; se activan acá y se
- *   elige qué temas recibir.
- * Todo vale para este navegador: cada dispositivo se configura aparte.
+ * En «Mi comercio» (ADR 0070 y 0099): el mismo interruptor del navbar y, con las notificaciones
+ * activas, qué temas recibir. Vale para este navegador: cada dispositivo se configura aparte.
  */
-export function AlertPreferences({ merchantId }: { merchantId: string }) {
-  const { soundOn, audioBlocked, enableSound, disableSound } = useAlerts();
-  const push = usePushDevice(merchantId);
+export function AlertPreferences() {
+  const { alertsOn, audioBlocked, push, enableAlerts, disableAlerts } = useAlerts();
   return (
     <div className="grid gap-4 text-sm">
       <PreferenceRow
-        title="Sonido"
+        title="Avisos en este dispositivo"
         hint={
-          soundOn && audioBlocked
+          alertsOn && audioBlocked
             ? "Tocá cualquier parte de la página para que el navegador deje sonar la alarma."
-            : "Suena una alarma en esta pestaña mientras haya pedidos nuevos sin ver."
+            : "Suena una alarma mientras haya pedidos nuevos sin ver y te llegan notificaciones, aunque el panel esté cerrado."
         }
-        checked={soundOn}
-        onChange={(on) => (on ? enableSound() : disableSound())}
+        checked={alertsOn}
+        onChange={(on) => (on ? enableAlerts() : disableAlerts())}
       />
 
-      {push.state !== "unconfigured" && push.state !== "loading" && (
+      {alertsOn && push.state !== "unconfigured" && push.state !== "loading" && (
         <section className="grid gap-2" aria-label="Notificaciones">
-          <div className="grid gap-0.5">
-            <h3 className="font-medium">Notificaciones</h3>
-            <p className="text-muted-foreground">Te llegan a este dispositivo aunque el panel esté cerrado.</p>
-          </div>
+          {/* Prendió los avisos pero la suscripción no se hizo (falló, o los prendió antes de que hubiera notificaciones). */}
           {push.state === "off" && (
-            <Button type="button" size="sm" className="justify-self-start" onClick={push.enable} disabled={push.pending}>
-              {push.pending ? "Activando…" : "Activar notificaciones"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="flex-1 basis-48 text-muted-foreground">Suena la alarma, pero las notificaciones no se activaron en este dispositivo.</p>
+              <Button type="button" size="sm" variant="outline" onClick={push.enable} disabled={push.pending}>
+                {push.pending ? "Activando…" : "Probar de nuevo"}
+              </Button>
+            </div>
           )}
           {push.state === "on" && (
             <>
+              <h3 className="font-medium">Qué notificaciones recibir</h3>
               <ul className="grid gap-2.5 py-1">
                 {MERCHANT_ALERT_TOPICS.map((t) => (
                   <li key={t.topic}>
@@ -630,24 +682,21 @@ export function AlertPreferences({ merchantId }: { merchantId: string }) {
                   </li>
                 ))}
               </ul>
-              <div className="flex gap-3 text-muted-foreground">
-                <button type="button" className="hover:text-foreground disabled:opacity-50" onClick={push.test} disabled={push.pending}>
-                  Mandar una de prueba
-                </button>
-                <button type="button" className="hover:text-foreground disabled:opacity-50" onClick={push.disable} disabled={push.pending}>
-                  Apagar en este dispositivo
-                </button>
-              </div>
+              <Button type="button" size="sm" variant="outline" className="justify-self-start" onClick={push.test} disabled={push.pending}>
+                Mandar una de prueba
+              </Button>
             </>
           )}
           {push.state === "denied" && (
             <p className="text-muted-foreground">
-              El navegador las tiene bloqueadas para el panel. Permitilas desde el candado de la barra de direcciones y recargá la página.
+              Suena la alarma, pero el navegador bloquea las notificaciones para el panel. Permitilas desde el candado de la barra de
+              direcciones y recargá la página.
             </p>
           )}
           {push.state === "unsupported" && (
             <p className="text-muted-foreground">
-              Este navegador no las recibe. En iPhone, agregá el panel a la pantalla de inicio y abrilo desde ahí.
+              Suena la alarma, pero este navegador no recibe notificaciones con el panel cerrado. En iPhone, agregá el panel a la
+              pantalla de inicio y abrilo desde ahí.
             </p>
           )}
           {push.message && <p className="text-muted-foreground" role="status">{push.message}</p>}

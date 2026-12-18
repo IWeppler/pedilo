@@ -13,7 +13,7 @@ type Props = PageProps<"/m/[merchantId]/banners/new">;
 export default function NewBannerPage({ params }: Props) {
   return (
     <>
-      <PageHeader title="Nuevo banner" description="Se guarda como borrador. Cuando esté listo, envialo a revisión desde la lista." />
+      <PageHeader title="Nuevo banner" description="Se guarda como borrador. Cuando esté listo, lo enviás a revisión desde la lista." />
       <Suspense fallback={<TableSkeleton rows={4} />}>
         <Editor params={params} />
       </Suspense>
@@ -23,6 +23,14 @@ export default function NewBannerPage({ params }: Props) {
 
 async function Editor({ params }: Pick<Props, "params">) {
   const { merchantId } = await params;
-  const { cities, specs } = await bannerEditorData(merchantId);
-  return <BannerEditor action={saveBanner.bind(null, merchantId, null)} cities={cities} specs={specs} cancelHref={`/m/${merchantId}/banners`} />;
+  const { cities, specs, merchantName } = await bannerEditorData(merchantId);
+  return (
+    <BannerEditor
+      action={saveBanner.bind(null, merchantId, null)}
+      cities={cities}
+      specs={specs}
+      merchantName={merchantName}
+      cancelHref={`/m/${merchantId}/banners`}
+    />
+  );
 }

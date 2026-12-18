@@ -5,11 +5,10 @@ import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getMenuPhotoStatus, getMyMerchant, getProductTypes, merchantCall } from "@/lib/api";
 
 import { CatalogTable } from "./catalog-table";
-import { NewSectionForm } from "./new-section-form";
+import { SectionsPanel } from "./sections-panel";
 
 type Props = PageProps<"/m/[merchantId]/menu">;
 
@@ -87,40 +86,16 @@ async function Menu({ params }: { params: Props["params"] }) {
         products={menu.products}
         productTypes={productTypes}
         editable={!suspended}
+        sectionsButton={
+          !suspended && (
+            <SectionsPanel
+              merchantId={merchantId}
+              sections={menu.sections}
+              counts={Object.fromEntries(countBySection)}
+            />
+          )
+        }
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Secciones</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3">
-          {menu.sections.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Las secciones ordenan tu menú (Pizzas, Empanadas, Bebidas…).
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {menu.sections.map((s) => (
-                <Link
-                  key={s.id}
-                  href={suspended ? "#" : `${base}/sections/${s.id}`}
-                  className="rounded-full border px-3 py-1 text-sm hover:bg-muted"
-                  title="Renombrar, reordenar u ocultar"
-                >
-                  {s.name}{" "}
-                  <span className="tabular-nums text-muted-foreground">
-                    {countBySection.get(s.id) ?? 0}
-                  </span>
-                  {!s.active && (
-                    <span className="text-muted-foreground"> · oculta</span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          )}
-          {!suspended && <NewSectionForm merchantId={merchantId} />}
-        </CardContent>
-      </Card>
     </>
   );
 }

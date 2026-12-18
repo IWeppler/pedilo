@@ -3,10 +3,13 @@ import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DeliveryCouriersForm } from "@/components/delivery-couriers-form";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { merchantCall } from "@/lib/api";
+import { getMyMerchant, merchantCall } from "@/lib/api";
+
+import { setDeliveryCouriers } from "../actions";
 
 import { PaymentForm } from "./payment-form";
 import { Team } from "./team";
@@ -27,7 +30,8 @@ export default function CouriersPage({ params, searchParams }: Props) {
  */
 async function Couriers({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [{ merchantId }, query] = await Promise.all([params, searchParams]);
-  const [balances, team] = await Promise.all([
+  const [merchant, balances, team] = await Promise.all([
+    getMyMerchant(merchantId),
     merchantCall((api) => api.GET("/v1/merchants/{merchantId}/courier-balances", { params: { path: { merchantId } } }), {
       notFoundOn404: true,
     }),
@@ -48,6 +52,21 @@ async function Couriers({ params, searchParams }: Pick<Props, "params" | "search
       />
 
       <Card className="mb-4">
+        <CardHeader>
+          <CardTitle>Quién reparte</CardTitle>
+          <CardDescription>Para los pedidos con envío: al marcar listo un pedido, se lo ofrecemos a quienes elijas.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DeliveryCouriersForm
+            action={setDeliveryCouriers.bind(null, merchantId)}
+            value={merchant.deliveryCouriers}
+            team={team.length}
+            couriersHref="#equipo"
+          />
+        </CardContent>
+      </Card>
+
+      <Card id="equipo" className="mb-4 scroll-mt-20">
         <CardHeader>
           <CardTitle>Tus repartidores</CardTitle>
           <CardDescription>

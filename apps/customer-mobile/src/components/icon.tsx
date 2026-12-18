@@ -1,7 +1,8 @@
 import { type IllustrationName, illustrations } from "@pedilo/illustrations";
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps } from "react";
-import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+import { type ColorValue, Platform, type StyleProp, View, type ViewStyle } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 /**
  * Íconos de la app: SF Symbols en iOS y Material Symbols en Android/web (vía `expo-symbols`).
@@ -47,6 +48,7 @@ const ICONS = {
   info: { ios: "info.circle", android: "info" },
   ticket: { ios: "ticket", android: "confirmation_number" },
   bell: { ios: "bell", android: "notifications" },
+  offline: { ios: "wifi.slash", android: "wifi_off" },
   sound: { ios: "speaker.wave.2.fill", android: "volume_up" },
   contrast: { ios: "circle.lefthalf.filled", android: "contrast" },
   person: { ios: "person.crop.circle", android: "account_circle" },
@@ -73,6 +75,20 @@ export function Icon({
   style?: StyleProp<ViewStyle>;
 }) {
   const symbol = ICONS[name];
+  // En Android y web los símbolos salen de la fuente Material Symbols, que dibuja «favorite» solo
+  // con el borde (el relleno es otra variante de la fuente): el corazón lleno va dibujado acá.
+  if (name === "heartFilled" && Platform.OS !== "ios") {
+    return (
+      <View style={[{ width: size, height: size }, style]}>
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            fill={color}
+            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+          />
+        </Svg>
+      </View>
+    );
+  }
   return (
     <SymbolView
       name={{ ios: symbol.ios, android: symbol.android, web: symbol.android }}

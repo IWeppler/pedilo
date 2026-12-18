@@ -1,4 +1,4 @@
-import { isValidCuit, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
+import { DELIVERY_COURIERS, isValidCuit, MerchantStatus, OnboardingIssue } from "@pedilo/domain";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -41,6 +41,7 @@ import {
   setMerchantAvailability,
   updateMerchantProfile,
   setMerchantImage,
+  updateDeliveryCouriers,
   updatePaymentSettings,
   updateZone,
 } from "./service";
@@ -81,6 +82,7 @@ const merchantSchema = z.object({
   logoUrl: z.string().nullable().describe("Relativa a la API (`/media/...`) en modo local"),
   coverUrl: z.string().nullable(),
   prepMinutes: z.number().int().nullable().describe("Minutos que tarda en preparar un pedido típico (ADR 0029)"),
+  deliveryCouriers: z.enum(DELIVERY_COURIERS).nullable().describe("Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió"),
   payment: z.object({
     acceptsCash: z.boolean(),
     acceptsTransfer: z.boolean(),
@@ -351,6 +353,24 @@ export const merchantRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     (request) => updatePaymentSettings(db, request.params.merchantId, request.body, actorOf(request)),
+  );
+
+  app.put(
+    "/merchants/:merchantId/delivery-couriers",
+    {
+      onRequest: requireAuth,
+      schema: {
+        tags: ["merchants"],
+        summary: "Quién reparte los pedidos con envío (ADR 0101)",
+        description:
+          "Solo el dueño. OWN: los manda el comercio. VOYYA o BOTH: al marcar listo un pedido con envío se pide repartidor solo, primero a los del comercio (ADR 0052).",
+        security,
+        params: merchantParams,
+        body: z.object({ couriers: z.enum(DELIVERY_COURIERS) }),
+        response: { 200: merchantDetailSchema, ...errorResponses },
+      },
+    },
+    (request) => updateDeliveryCouriers(db, request.params.merchantId, request.body.couriers, actorOf(request)),
   );
 
   app.put(

@@ -22,7 +22,8 @@ type Props = PageProps<"/m/[merchantId]/local">;
 
 /**
  * Local y entregas: dirección, formas de entrega, horario, cierres, pedidos programados y zonas.
- * Por detrás es la única sucursal del comercio; el panel no habla de sucursales.
+ * Por detrás es la única sucursal del comercio; el panel no habla de sucursales. Se entra desde
+ * «Mi comercio», que es su lugar en el menú.
  */
 export default function LocalPage({ params, searchParams }: Props) {
   return (
@@ -43,7 +44,15 @@ async function Local({ params, searchParams }: Pick<Props, "params" | "searchPar
 
   return (
     <>
-      <PageHeader title="Local y entregas" description="Dónde estás, cómo entregás y cuándo recibís pedidos." />
+      <PageHeader
+        title="Local y entregas"
+        description="Dónde estás, cómo entregás y cuándo recibís pedidos."
+        actions={
+          <Link href={`/m/${merchant.id}`} className={buttonVariants({ variant: "outline" })}>
+            Volver a Mi comercio
+          </Link>
+        }
+      />
 
       {locked && (
         <Alert>

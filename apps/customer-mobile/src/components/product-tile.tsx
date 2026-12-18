@@ -24,7 +24,8 @@ export function productPrices(p: PublicProduct, offers: Offer[]) {
 /**
  * Producto en tarjeta con foto grande, para filas horizontales (sugerencias del carrito, descuentos
  * del menú). Tocar la tarjeta abre la ficha; el «+» llama a `onAdd`, que devuelve si lo agregó
- * directo: en ese caso el botón muestra un tilde un momento.
+ * directo: en ese caso el botón muestra un tilde un momento. El «+» va encima de la tarjeta y no
+ * adentro: un botón dentro de otro no es válido (en la web, un <button> dentro de otro).
  */
 export function ProductTile({
   product: p,
@@ -52,7 +53,8 @@ export function ProductTile({
   const { base, offer, prefix } = productPrices(p, offers);
   const price = `${prefix}${formatARSWhole(offer ?? base)}`;
   return (
-    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${p.name}, ${price}`} style={[styles.tile, { width: size }]}>
+    <View style={{ width: size }}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${p.name}, ${price}`} style={styles.tile}>
       <View style={[styles.photo, { width: size, height: size, backgroundColor: t.surface }]}>
         <Photo small url={p.imageUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
         {offer !== null && (
@@ -61,6 +63,15 @@ export function ProductTile({
           </Text>
         )}
       </View>
+      <Text numberOfLines={2} style={[styles.name, { color: t.text }]}>
+        {p.name}
+      </Text>
+      <View style={styles.prices}>
+        <Text style={[styles.price, { color: offer !== null ? t.accent : t.text }]}>{price}</Text>
+        {offer !== null && <Text style={[styles.was, { color: t.muted }]}>{formatARSWhole(base)}</Text>}
+        {p.ageRestricted && <Text style={[styles.was, { color: t.muted, textDecorationLine: "none" }]}>+18</Text>}
+      </View>
+      </Pressable>
       <Pressable
         onPress={() => {
           if (onAdd()) setAdded(true);
@@ -72,15 +83,7 @@ export function ProductTile({
       >
         <Icon name={added ? "check" : "add"} size={18} color={t.primaryText} />
       </Pressable>
-      <Text numberOfLines={2} style={[styles.name, { color: t.text }]}>
-        {p.name}
-      </Text>
-      <View style={styles.prices}>
-        <Text style={[styles.price, { color: offer !== null ? t.accent : t.text }]}>{price}</Text>
-        {offer !== null && <Text style={[styles.was, { color: t.muted }]}>{formatARSWhole(base)}</Text>}
-        {p.ageRestricted && <Text style={[styles.was, { color: t.muted, textDecorationLine: "none" }]}>+18</Text>}
-      </View>
-    </Pressable>
+    </View>
   );
 }
 

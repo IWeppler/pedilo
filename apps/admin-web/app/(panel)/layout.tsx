@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { LiveAlerts } from "@/components/live-alerts";
 import { MainNav, MainNavFallback } from "@/components/nav-link";
+import { OrderSearch } from "@/components/order-search";
 import { NAVBAR_TITLE_ID } from "@/components/page-header";
 import { SidebarFrame, SidebarProvider, SidebarToggle } from "@/components/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +53,7 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-4">
             <SidebarToggle />
             <div id={NAVBAR_TITLE_ID} className="min-w-0 flex-1" />
+            <OrderSearch />
             <LiveAlerts />
           </header>
           <main data-panel="true" className="group/panel mx-auto grid w-full max-w-5xl has-data-wide:max-w-[100rem] content-start gap-6 px-4 py-6 md:px-8">

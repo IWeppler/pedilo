@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { BannerCarousel } from "@/components/banner-carousel";
 import { BottomSheet } from "@/components/bottom-sheet";
@@ -199,8 +200,10 @@ export default function HomeScreen() {
   const listTitle = searching ? "Resultados" : (foodTypeName ?? rubroName ?? "Comercios");
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.background }]}>
+    // La franja de la barra de estado lleva el aqua de arriba del velo: quieta, el velo se une sin corte.
+    <SafeAreaView edges={["top"]} style={[styles.screen, { backgroundColor: t.brandSoft }]}>
       <ScrollView
+        style={{ backgroundColor: t.background }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -211,6 +214,20 @@ export default function HomeScreen() {
           />
         }
       >
+        {/* Velo de la marca detrás de la dirección, los avisos y el buscador: aqua arriba que se funde con el fondo. */}
+        <View pointerEvents="none" style={styles.wash}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="home-wash" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={t.brandSoft} stopOpacity={1} />
+                <Stop offset="0.55" stopColor={t.brandSoft} stopOpacity={0.55} />
+                <Stop offset="1" stopColor={t.brandSoft} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#home-wash)" />
+          </Svg>
+        </View>
+
         {/* Encabezado: dónde entregamos + avisos */}
         <View style={styles.header}>
           <Pressable
@@ -230,7 +247,7 @@ export default function HomeScreen() {
             accessibilityLabel={activeOrders > 0 ? `Avisos: ${activeOrders} pedido${activeOrders === 1 ? "" : "s"} en curso` : "Avisos"}
             onPress={() => router.push("/notifications")}
             hitSlop={8}
-            style={({ pressed }) => [styles.bell, { backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.bell, { backgroundColor: t.background, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}
           >
             <Icon name="bell" size={22} color={t.text} />
             {activeOrders > 0 && <View style={[styles.bellDot, { backgroundColor: t.accent, borderColor: t.background }]} />}
@@ -238,7 +255,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Búsqueda */}
-        <View style={[styles.search, { backgroundColor: t.surface }]}>
+        <View style={[styles.search, { backgroundColor: t.background, borderColor: t.border }]}>
           <Icon name="search" size={20} color={t.muted} />
           <TextInput
             value={query}
@@ -335,7 +352,7 @@ export default function HomeScreen() {
               {popularProducts.data!.map((product) => (
                 <DishCard key={product.productId} name={product.name} imageUrl={product.imageUrl}
                   priceMinor={product.fromPriceMinor} merchantName={product.merchant.name} open={product.merchant.openNow}
-                  onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: product.merchant.slug, productId: product.productId } })} />
+                  onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: product.merchant.slug, productId: product.productId, then: "merchant" } })} />
               ))}
             </ScrollView>
           </>
@@ -365,7 +382,7 @@ export default function HomeScreen() {
                   priceMinor={d.fromPriceMinor}
                   merchantName={d.merchant.name}
                   open={d.merchant.openNow}
-                  onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: d.merchant.slug, productId: d.productId } })}
+                  onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: d.merchant.slug, productId: d.productId, then: "merchant" } })}
                 />
               ))}
             </ScrollView>
@@ -841,10 +858,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: space.xl * 2 },
 
+  wash: { position: "absolute", top: 0, left: 0, right: 0, height: 220 },
   header: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   where: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   whereText: { fontSize: 16, fontWeight: "700", flexShrink: 1 },
-  bell: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  bell: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
   bellDot: { position: "absolute", top: 9, right: 10, width: 10, height: 10, borderRadius: radius.pill, borderWidth: 2 },
 
   search: {
@@ -855,6 +873,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     height: 50,
     marginHorizontal: space.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   searchInput: { flex: 1, fontSize: 16, height: "100%" },
 

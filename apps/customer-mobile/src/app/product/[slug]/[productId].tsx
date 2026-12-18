@@ -21,7 +21,9 @@ export default function ProductScreen() {
   const t = useTheme();
   const router = useRouter();
   // `lineKey`: se abrió desde «Editar» en el carrito; la ficha viene con lo ya elegido.
-  const { slug, productId, lineKey } = useLocalSearchParams<{ slug: string; productId: string; lineKey?: string }>();
+  // `then=merchant`: se abrió desde fuera del comercio (el inicio). Al agregar, sigue en el comercio:
+  // el carrito es de un solo local, así que lo lógico es seguir pidiendo ahí y no volver al inicio.
+  const { slug, productId, lineKey, then } = useLocalSearchParams<{ slug: string; productId: string; lineKey?: string; then?: string }>();
   const { cart } = useCart();
   const editing = lineKey ? cart?.lines.find((l) => l.key === lineKey) : undefined;
   const menu = useMerchantMenu(slug);
@@ -50,6 +52,14 @@ export default function ProductScreen() {
       editing={editing}
       icon={categoryIcon(categorySlug)}
       onClose={() => router.back()}
+      onAdded={
+        then === "merchant"
+          ? () => {
+              router.back();
+              router.push({ pathname: "/merchant/[slug]", params: { slug: merchant.slug } });
+            }
+          : undefined
+      }
     />
   );
 }
@@ -61,6 +71,7 @@ function ProductDetail({
   editing,
   icon,
   onClose,
+  onAdded,
 }: {
   product: PublicProduct;
   merchant: { merchantSlug: string; merchantName: string; branchId: string };
@@ -68,6 +79,8 @@ function ProductDetail({
   editing?: CartLine;
   icon: IconName;
   onClose: () => void;
+  /** Qué hacer después de agregar; por defecto, cerrar la ficha. */
+  onAdded?: () => void;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -135,9 +148,13 @@ function ProductDetail({
       unitPriceMinor: result.unitPriceMinor,
       notes: notes.trim() || null,
     };
-    if (editing) replace(editing.key, line);
-    else add(merchant, line);
-    onClose();
+    if (editing) {
+      replace(editing.key, line);
+      onClose();
+    } else {
+      add(merchant, line);
+      (onAdded ?? onClose)();
+    }
   };
 
   // En iOS la pantalla es una hoja (sheet) y no necesita margen superior; en Android ocupa todo.
@@ -262,9 +279,16 @@ function ProductDetail({
           {hint && <Text style={[styles.footerNote, { color: t.muted }]}>{hint}</Text>}
           {!hint && !branchOpen && !editing && <Text style={[styles.footerNote, { color: t.muted }]}>El comercio está cerrado ahora.</Text>}
           {otherMerchant && canAdd && (
-            <Text style={[styles.footerNote, { color: t.muted }]}>
-              Tenés un pedido en curso de {otherMerchant}. Si agregás esto, se reemplaza.
-            </Text>
+            // El carrito es de un solo local: se avisa antes, con el nombre, y el botón dice qué pasa.
+            <View style={[styles.swap, { backgroundColor: t.surface }]}>
+              <Icon name="cart" size={18} color={t.text} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.swapTitle, { color: t.text }]} numberOfLines={1}>
+                  Tu carrito es de {otherMerchant}
+                </Text>
+                <Text style={[styles.swapBody, { color: t.muted }]}>Se pide a un local por vez. Si agregás esto, se vacía y empezás uno nuevo acá.</Text>
+              </View>
+            </View>
           )}
           <View style={styles.footerRow}>
             <View style={[styles.quantityPill, { backgroundColor: t.surface }]}>
@@ -280,10 +304,10 @@ function ProductDetail({
                 { backgroundColor: t.primary, opacity: !canAdd ? 0.4 : pressed ? 0.85 : 1 },
               ]}
             >
-              <Text style={[styles.addText, { color: t.primaryText }]} numberOfLines={1}>
-                {editing ? "Guardar cambios" : otherMerchant ? "Vaciar y agregar" : "Agregar"}
+              <Text style={[styles.addText, styles.addLabel, { color: t.primaryText }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {editing ? "Guardar cambios" : otherMerchant ? "Empezar carrito nuevo" : "Agregar"}
               </Text>
-              {total !== null && <Text style={[styles.addText, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>}
+              {total !== null && <Text style={[styles.addText, styles.addPrice, { color: t.primaryText }]}>{formatARSWhole(total)}</Text>}
             </Pressable>
           </View>
         </View>
@@ -543,4 +567,10 @@ const styles = StyleSheet.create({
     height: 52,
   },
   addText: { fontFamily: font.display, fontSize: 16, fontWeight: "700" },
+  // El texto se achica antes que el precio: el precio nunca se corta.
+  addLabel: { flexShrink: 1 },
+  addPrice: { flexShrink: 0, fontVariant: ["tabular-nums"] },
+  swap: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm + 2 },
+  swapTitle: { fontSize: 14, fontWeight: "700" },
+  swapBody: { fontSize: 13, lineHeight: 18 },
 });

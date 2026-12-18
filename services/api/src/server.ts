@@ -46,6 +46,7 @@ const paymentsCtx: PaymentsContext | null = mp
       panelUrl: mp.panelUrl,
     }
   : null;
+const masterCatalog = config.masterCatalog ? createSupabaseMasterCatalog(config.masterCatalog) : null;
 const app = await buildApp({
   config,
   db,
@@ -80,7 +81,11 @@ if (!pushSender) app.log.warn("Web Push sin configurar (VAPID_PUBLIC_KEY/VAPID_P
 const expoPushSender = config.expoPush.enabled ? createExpoPushSender({ accessToken: config.expoPush.accessToken }) : null;
 const emailSender = config.email.resend ? createResendSender(config.email.resend) : null;
 if (!emailSender) app.log.warn("Email sin configurar (RESEND_API_KEY/EMAIL_FROM): los emails al cliente se omiten.");
-const workers = [
+// WORKERS=off: una API local contra la base real no corre los workers (los corre la de producción:
+// mandar avisos, pausar por mora o devolver pagos dos veces sería un problema).
+const workersOff = process.env.WORKERS === "off";
+if (workersOff) app.log.warn("WORKERS=off: sin workers en este proceso.");
+const workers = workersOff ? [] : [
   startIntervalWorker({ name: "order-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOverdueOrders(db) }),
   startIntervalWorker({
     name: "push-outbox",
@@ -122,6 +127,21 @@ const workers = [
     run: () => closeSettlementWeek(db, { config: config.settlement }),
   }),
   // Mora de los comercios (ADR 0068): pausa el día 10 y reactiva al pagar.
+  // El catálogo maestro vive en un proyecto gratis de Supabase, que se pausa tras 7 días sin uso:
+  // una búsqueda cada 30 horas lo mantiene prendido aunque ningún comercio cargue productos.
+  ...(masterCatalog
+    ? [
+        startIntervalWorker({
+          name: "master-catalog-keepalive",
+          intervalMs: 30 * 60 * 60 * 1000,
+          log: app.log,
+          run: async () => {
+            await masterCatalog.search("arroz", 1);
+            return 0;
+          },
+        }),
+      ]
+    : []),
   startIntervalWorker({ name: "billing-pauses", intervalMs: 15 * 60 * 1000, log: app.log, run: () => enforceBillingPauses(db) }),
 ];
 

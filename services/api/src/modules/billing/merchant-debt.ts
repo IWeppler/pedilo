@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { billingLateness, BillingStage, formatARS } from "@pedilo/domain";
+import { billingDebtStart, billingLateness, BillingStage, formatARS } from "@pedilo/domain";
 import { and, asc, desc, eq, gt, inArray, isNotNull, or, sum } from "drizzle-orm";
 
 import type { Db, DbOrTx } from "../../db/client";
@@ -99,7 +99,8 @@ export async function merchantDebts(db: Db, merchantIds: string[], now = new Dat
   return new Map([...items].map(([id, own]) => [id, { totalMinor: totalOf(own), ...latenessOf(own, now) }]));
 }
 
-const latenessOf = (items: DebtItem[], now: Date) => billingLateness(items[0]?.startsAt ?? null, now);
+/** Con menos de $10.000 pendientes no hay mora (ADR 0100). `items` va de lo más viejo a lo más nuevo. */
+const latenessOf = (items: DebtItem[], now: Date) => billingLateness(billingDebtStart(items), now);
 
 export interface MerchantDebtDto {
   totalMinor: number;

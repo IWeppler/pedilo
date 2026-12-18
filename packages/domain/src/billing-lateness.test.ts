@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { billingLateness } from "./billing-lateness";
+import { BILLING_MIN_DEBT_MINOR, billingDebtStart, billingLateness } from "./billing-lateness";
 
 const start = new Date("2027-01-01T03:00:00Z");
 const at = (days: number, hours = 0) => new Date(start.getTime() + days * 86_400_000 + hours * 3_600_000);
@@ -21,5 +21,21 @@ describe("billingLateness", () => {
 
   it("la pausa es al empezar el día 10", () => {
     expect(billingLateness(start, at(2)).pauseAt).toEqual(at(9));
+  });
+});
+
+describe("billingDebtStart", () => {
+  const debt = (day: number, pesos: number) => ({ startsAt: at(day), outstandingMinor: pesos * 100 });
+
+  it("por debajo de $10.000 no hay mora", () => {
+    expect(BILLING_MIN_DEBT_MINOR).toBe(1_000_000);
+    expect(billingDebtStart([])).toBeNull();
+    expect(billingDebtStart([debt(0, 921), debt(3, 9_000)])).toBeNull();
+  });
+
+  it("cuenta desde que lo pendiente llegó a $10.000, no desde lo más viejo", () => {
+    // $921 de hace días y después una liquidación que pasa el mínimo: la mora empieza con esa.
+    expect(billingDebtStart([debt(0, 921), debt(12, 9_079), debt(15, 500)])).toEqual(at(12));
+    expect(billingDebtStart([debt(2, 25_000)])).toEqual(at(2));
   });
 });
