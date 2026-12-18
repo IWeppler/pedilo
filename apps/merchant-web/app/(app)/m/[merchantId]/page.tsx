@@ -83,7 +83,7 @@ async function MerchantHome({ params }: { params: Params }) {
             <CardDescription>Cómo te enterás de los pedidos y las novedades. Vale para este navegador: cada dispositivo se configura aparte.</CardDescription>
           </CardHeader>
           <CardContent>
-            <AlertPreferences merchantId={merchant.id} />
+            <AlertPreferences />
           </CardContent>
         </Card>
       )}

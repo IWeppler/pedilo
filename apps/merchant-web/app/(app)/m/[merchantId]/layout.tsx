@@ -14,7 +14,7 @@ import { getCurrentUser, getMyMerchant } from "@/lib/api";
 
 import { logout } from "../../../login/actions";
 import { AvailabilityControl } from "./availability";
-import { AlertBanner, ConnectionNotice, NotificationBell, OrderAlertsProvider } from "./order-alerts";
+import { AlertBanner, AlertsToggle, ConnectionNotice, NotificationBell, OrderAlertsProvider } from "./order-alerts";
 
 type Params = LayoutProps<"/m/[merchantId]">["params"];
 
@@ -42,6 +42,7 @@ export default function MerchantLayout({ children, params }: LayoutProps<"/m/[me
               <Suspense fallback={null}>
                 <Availability params={params} />
               </Suspense>
+              <AlertsToggle />
               <NotificationBell />
             </header>
             <main data-panel="true" className="group/panel mx-auto grid w-full max-w-[90rem] content-start gap-6 px-4 py-6 has-[[data-wide]]:max-w-[120rem] md:px-8 has-[[data-wide]]:md:px-5">
