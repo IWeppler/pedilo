@@ -5,7 +5,7 @@ import { formatARS, thumbnailUrl } from "@pedilo/domain";
 import { minorToPesosInput, parsePesosToMinor, withConnection } from "@pedilo/web-utils";
 import { Copy, ImageOff, Pencil, Search, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { NativeSelect } from "@/components/native-select";
 import { Badge } from "@/components/ui/badge";
@@ -53,11 +53,14 @@ export function CatalogTable({
   products: savedProducts,
   productTypes,
   editable,
+  sectionsButton,
 }: {
   merchantId: string;
   sections: MenuSection[];
   products: MenuProduct[];
   productTypes: Category[];
+  /** Al lado del filtro de secciones: abre el panel para armarlas. */
+  sectionsButton?: ReactNode;
   editable: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -171,6 +174,7 @@ export function CatalogTable({
           ))}
           <option value={NO_SECTION}>Sin sección</option>
         </NativeSelect>
+        {sectionsButton}
       </div>
 
       <div role="tablist" aria-label="Estado" className="flex flex-wrap gap-1">
