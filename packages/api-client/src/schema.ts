@@ -3533,6 +3533,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -3777,6 +3779,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -3884,6 +3888,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -4145,6 +4151,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -4559,6 +4567,268 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
+                            payment: {
+                                acceptsCash: boolean;
+                                acceptsTransfer: boolean;
+                                /** @description Tiene Mercado Pago conectado (ADR 0021) */
+                                acceptsCard: boolean;
+                                /** @description Puede aparecer en la app sin Mercado Pago (ADR 0071) */
+                                cardExempt: boolean;
+                                transfer: {
+                                    alias: string | null;
+                                    cbu: string | null;
+                                    holder: string | null;
+                                } | null;
+                            };
+                            /** @enum {string} */
+                            status: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
+                            rejectionReason: string | null;
+                            submittedAt: string | null;
+                            reviewedAt: string | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            /** @description Pausa y demora por mucho trabajo (ADR 0056) */
+                            availability: {
+                                /** @description Pausado desde (manual); null = toma pedidos */
+                                pausedAt: string | null;
+                                /** @description Demora vigente; null = sin demora */
+                                delay: {
+                                    minutes: number;
+                                    /** @description Termina sola a esta hora */
+                                    until: string;
+                                } | null;
+                            };
+                            branches: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                /** Format: uuid */
+                                cityId: string;
+                                addressLine: string;
+                                addressNotes: string | null;
+                                lat: number | null;
+                                lng: number | null;
+                                phone: string | null;
+                                timezone: string;
+                                acceptsPickup: boolean;
+                                acceptsDelivery: boolean;
+                                active: boolean;
+                                scheduling: {
+                                    /** @description Acepta pedidos programados */
+                                    enabled: boolean;
+                                    /** @description No acepta pedidos inmediatos; el cliente debe elegir una franja */
+                                    scheduledOnly: boolean;
+                                    /** @description Anticipación mínima en minutos */
+                                    leadMinutes: number;
+                                    /** @description Hasta cuántos días adelante */
+                                    maxDays: number;
+                                    /** @description Pedidos por franja de 30 min; null = sin límite */
+                                    slotCapacity: number | null;
+                                };
+                                hours: {
+                                    /** @description 0 = domingo … 6 = sábado */
+                                    weekday: number;
+                                    opensAt: string;
+                                    /** @description Si es menor o igual que opensAt, el rango cruza la medianoche */
+                                    closesAt: string;
+                                }[];
+                                zones: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    description: string | null;
+                                    /** @description Tarifa de envío en centavos */
+                                    feeMinor: number;
+                                    /** @description Pedido mínimo en centavos */
+                                    minOrderMinor: number;
+                                    /** @description Hasta qué distancia en metros desde la sucursal llega; null = sin radio (ADR 0037) */
+                                    maxDistanceM: number | null;
+                                    active: boolean;
+                                }[];
+                                /** @description Cierres excepcionales vigentes o futuros (fecha local de la sucursal) */
+                                closures: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    startsOn: string;
+                                    endsOn: string;
+                                    reason: string;
+                                }[];
+                            }[];
+                            onboarding: {
+                                ready: boolean;
+                                problems: {
+                                    /** @enum {string} */
+                                    issue: "NO_ACTIVE_BRANCH" | "BRANCH_WITHOUT_HOURS" | "BRANCH_WITHOUT_FULFILLMENT";
+                                    /** Format: uuid */
+                                    branchId?: string;
+                                }[];
+                            };
+                            /** @description Advertencias por cancelaciones vigentes (90 días, ADR 0038): 1 aviso, 2 baja en la lista, 3 local pausado */
+                            strikes: {
+                                level: number;
+                                reason: string;
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/merchants/{merchantId}/delivery-couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Quién reparte los pedidos con envío (ADR 0101)
+         * @description Solo el dueño. OWN: los manda el comercio. VOYYA o BOTH: al marcar listo un pedido con envío se pide repartidor solo, primero a los del comercio (ADR 0052).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    merchantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        couriers: "OWN" | "BOTH" | "VOYYA";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            displayName: string;
+                            legalName: string;
+                            taxId: string;
+                            slug: string;
+                            /** Format: uuid */
+                            categoryId: string;
+                            /** @description «Hecho en casa» (ADR 0073) */
+                            homemade: boolean;
+                            contactPhone: string;
+                            contactEmail: string | null;
+                            /** @description Relativa a la API (`/media/...`) en modo local */
+                            logoUrl: string | null;
+                            coverUrl: string | null;
+                            /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
+                            prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -4811,6 +5081,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -5046,6 +5318,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -5296,6 +5570,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -7216,6 +7492,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -7340,6 +7618,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -7867,6 +8147,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -8127,6 +8409,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -8382,6 +8666,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -8785,6 +9071,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -9039,6 +9327,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -9299,6 +9589,8 @@ export interface paths {
                             coverUrl: string | null;
                             /** @description Minutos que tarda en preparar un pedido típico (ADR 0029) */
                             prepMinutes: number | null;
+                            /** @description Quién reparte (ADR 0101): con VOYYA o BOTH se pide repartidor solo al marcar listo; null = no eligió */
+                            deliveryCouriers: ("OWN" | "BOTH" | "VOYYA") | null;
                             payment: {
                                 acceptsCash: boolean;
                                 acceptsTransfer: boolean;
@@ -22812,6 +23104,699 @@ export interface paths {
                                     name: string;
                                 };
                                 cancelledAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar pedidos (soporte, ADR 0102)
+         * @description q busca por código (prefijo, con o sin #), teléfono del cliente (por dígitos, desde 6) o nombre del cliente o del comercio. Más nuevos primero, de a 50; para seguir, pasá nextBefore como before.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    /** @description active: en curso; done: terminados. Por defecto, todos */
+                    scope?: "active" | "done" | "all";
+                    merchantId?: string;
+                    before?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            orders: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                /** @enum {string} */
+                                status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                customer: {
+                                    name: string;
+                                    phone: string;
+                                };
+                                /** @enum {string} */
+                                fulfillmentType: "PICKUP" | "DELIVERY";
+                                /** @enum {string} */
+                                paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER";
+                                paymentStatus: string;
+                                totalMinor: number;
+                                scheduledFor: string | null;
+                                createdAt: string;
+                            }[];
+                            nextBefore: string | null;
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar en todo el panel (Ctrl+K, ADR 0102)
+         * @description Con un solo texto: pedidos (código, teléfono, nombres), comercios (nombre, razón social, teléfono), repartidores (nombre, teléfono) y clientes (nombre, teléfono, email). Hasta 5 de cada uno. Sin importar mayúsculas ni tildes.
+         */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            orders: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                /** @enum {string} */
+                                status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                                merchant: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                };
+                                customer: {
+                                    name: string;
+                                    phone: string;
+                                };
+                                /** @enum {string} */
+                                fulfillmentType: "PICKUP" | "DELIVERY";
+                                /** @enum {string} */
+                                paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER";
+                                paymentStatus: string;
+                                totalMinor: number;
+                                scheduledFor: string | null;
+                                createdAt: string;
+                            }[];
+                            merchants: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                /** @enum {string} */
+                                status: "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "SUSPENDED";
+                                phone: string | null;
+                            }[];
+                            couriers: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                phone: string;
+                                status: string;
+                            }[];
+                            customers: {
+                                /** Format: uuid */
+                                userId: string;
+                                name: string;
+                                phone: string;
+                                email: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error con forma estable (ADR 0005) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Un pedido entero, para soporte (ADR 0102)
+         * @description Con el teléfono del cliente, la comisión, el reparto (sin el PIN) y los reclamos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            merchant: {
+                                /** Format: uuid */
+                                id: string;
+                                slug: string;
+                                name: string;
+                            };
+                            branch: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                address: string;
+                            };
+                            /** @enum {string} */
+                            status: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                            statusReason: string | null;
+                            /** @enum {string} */
+                            fulfillmentType: "PICKUP" | "DELIVERY";
+                            /** @enum {string} */
+                            paymentMethod: "MERCADO_PAGO" | "CASH" | "TRANSFER";
+                            paymentStatus: string;
+                            customer: {
+                                name: string;
+                                phone: string;
+                            };
+                            recipient: {
+                                name: string;
+                                phone: string;
+                            } | null;
+                            delivery: {
+                                zoneName: string;
+                                addressLine: string;
+                                addressNotes: string | null;
+                                /** @description Punto que marcó el cliente en el mapa (ADR 0023) */
+                                location: {
+                                    lat: number;
+                                    lng: number;
+                                } | null;
+                            } | null;
+                            notes: string | null;
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @description Identificador actual del producto, si sigue existiendo */
+                                productId: string | null;
+                                productName: string;
+                                /** @description Variante elegida, si se puede volver a identificar */
+                                variantId: string | null;
+                                variantName: string | null;
+                                unitPriceMinor: number;
+                                quantity: number;
+                                totalMinor: number;
+                                notes: string | null;
+                                /** @description Combo (ADR 0046): lo que trae; vacío si no es combo */
+                                comboItems: {
+                                    name: string;
+                                    quantity: number;
+                                }[];
+                                options: {
+                                    modifierId: string | null;
+                                    groupName: string;
+                                    name: string;
+                                    quantity: number;
+                                    priceDeltaMinor: number;
+                                }[];
+                            }[];
+                            subtotalMinor: number;
+                            /** @description Descuento de una promo del comercio (ADR 0030) */
+                            discountMinor: number;
+                            /** @description Descuento de una promo de Voyya (ADR 0047): se suma al del comercio */
+                            platformDiscountMinor: number;
+                            /** @description Promo de Voyya aplicada: bienvenida, envío gratis, cupón de campaña o descuento por ciudad */
+                            platformPromotion: {
+                                title: string;
+                                label: string;
+                                code: string | null;
+                            } | null;
+                            promotion: {
+                                title: string;
+                                /** @description «20% off», «Envío gratis» */
+                                label: string;
+                                /** @description Código del cupón, si fue uno */
+                                code: string | null;
+                                /** @description El descuento del comercio es el envío: se muestra el envío tachado */
+                                freeDelivery: boolean;
+                            } | null;
+                            deliveryFeeMinor: number;
+                            /** @description Tarifa de servicio de Voyya (ADR 0049); 0 si no se cobra */
+                            serviceFeeMinor: number;
+                            /** @description subtotal − descuentos + envío + tarifa de servicio */
+                            totalMinor: number;
+                            events: {
+                                fromStatus: ("DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED") | null;
+                                /** @enum {string} */
+                                toStatus: "DRAFT" | "QUOTED" | "PENDING_PAYMENT" | "PLACED" | "ACCEPTED" | "PREPARING" | "READY" | "READY_FOR_PICKUP" | "PICKED_UP" | "PICKED_UP_BY_COURIER" | "DELIVERED" | "DELIVERY_FAILED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+                                /** @enum {string} */
+                                actorType: "CUSTOMER" | "MERCHANT" | "SYSTEM";
+                                reason: string | null;
+                                createdAt: string;
+                            }[];
+                            /** @description Hasta cuándo el comercio puede aceptarlo; después vence solo */
+                            acceptDeadlineAt: string | null;
+                            /** @description Hora estimada de llegada o de retiro (ADR 0057); null si ya terminó o espera el pago */
+                            eta: {
+                                from: string;
+                                to: string;
+                                /** @description La franja se corrió más de 5 min de la prometida, o ya pasó */
+                                late: boolean;
+                            } | null;
+                            /** @description Cuándo el comercio lo vio por primera vez */
+                            acknowledgedAt: string | null;
+                            /** @description Pedido programado: inicio de la franja de 30 min. null = lo antes posible */
+                            scheduledFor: string | null;
+                            /** @description Datos para transferir (solo con pago por transferencia) */
+                            transfer: {
+                                alias: string | null;
+                                cbu: string | null;
+                                holder: string;
+                            } | null;
+                            /** @description Cuándo el comercio confirmó el cobro o la transferencia */
+                            paymentConfirmedAt: string | null;
+                            /** @description Comprobante que subió el cliente (opcional, ADR 0043). No prueba el pago: el comercio confirma igual */
+                            transferReceipt: {
+                                url: string;
+                                uploadedAt: string;
+                            } | null;
+                            /** @description Efectivo: con cuánto paga el cliente, para el vuelto; null = no lo dijo (ADR 0037) */
+                            cashPaysWithMinor: number | null;
+                            /** @description El cliente confirmó ser mayor de 18 (pedido con productos +18) */
+                            ageConfirmed: boolean;
+                            createdAt: string;
+                            updatedAt: string;
+                            /** @description Comisión Voyya congelada al crear el pedido (ADR 0012) */
+                            commission: {
+                                amountMinor: number;
+                                basisMinor: number;
+                                plan: string;
+                                pricingVersionId: string;
+                                /** @description null = sin tope */
+                                capMinor: number | null;
+                                capApplied: boolean;
+                            } | null;
+                            city: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            dispatch: {
+                                /** Format: uuid */
+                                id: string;
+                                orderId: string | null;
+                                reference: string;
+                                /** @description DeliveryStatus (@pedilo/domain) */
+                                status: string;
+                                version: number;
+                                pickup: {
+                                    name: string;
+                                    address: string;
+                                    phone: string | null;
+                                };
+                                dropoff: {
+                                    area: string;
+                                    address: string | null;
+                                    notes: string | null;
+                                    /** @description Punto exacto que marcó el cliente (ADR 0023); solo con el reparto asignado */
+                                    location: {
+                                        lat: number;
+                                        lng: number;
+                                    } | null;
+                                };
+                                recipient: {
+                                    name: string;
+                                    phone: string | null;
+                                } | null;
+                                packageDescription: string;
+                                courierFeeMinor: number;
+                                tipMinor: number;
+                                cashToCollectMinor: number;
+                                /** @description El comercio ya marcó la comida como lista */
+                                pickupReady: boolean;
+                                courier: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    phone: string;
+                                    vehicle: string;
+                                } | null;
+                                /** @description Para marcar entregado hay que ingresar el PIN del cliente */
+                                pinRequired: boolean;
+                                /** @description Solo para el comercio; el repartidor nunca lo recibe */
+                                pin: string | null;
+                                /** @description Demasiados intentos: el comercio tiene que desbloquearlo */
+                                pinLocked: boolean;
+                                /** @description Última ubicación del repartidor con el reparto en curso (ADR 0022) */
+                                courierLocation: {
+                                    lat: number;
+                                    lng: number;
+                                    /** @description Precisión del GPS en metros */
+                                    accuracyM: number | null;
+                                    /** @description Cuándo se tomó el punto (hora del servidor) */
+                                    recordedAt: string;
+                                } | null;
+                                offerExpiresAt: string | null;
+                                /** @description Con la oferta publicada: hasta cuándo es solo para los repartidores del comercio (ADR 0052) */
+                                priorityUntil: string | null;
+                                statusReason: string | null;
+                                assignedAt: string | null;
+                                pickedUpAt: string | null;
+                                deliveredAt: string | null;
+                                createdAt: string;
+                                updatedAt: string;
+                            } | null;
+                            claims: {
+                                /** Format: uuid */
+                                id: string;
+                                reason: string;
+                                status: string;
+                                createdAt: string;
                             }[];
                         };
                     };

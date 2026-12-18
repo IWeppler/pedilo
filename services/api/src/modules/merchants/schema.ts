@@ -1,4 +1,4 @@
-import type { MerchantRole, MerchantStatus } from "@pedilo/domain";
+import type { DeliveryCouriers, MerchantRole, MerchantStatus } from "@pedilo/domain";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -61,6 +61,8 @@ export const merchants = pgTable(
      * el tiempo estimado con esto (ADR 0029). Más adelante se puede calcular con el historial.
      */
     prepMinutes: integer("prep_minutes"),
+    /** Quién reparte (ADR 0101): con Voyya, al marcar listo se pide repartidor solo. Null = no eligió. */
+    deliveryCouriers: text("delivery_couriers").$type<DeliveryCouriers>(),
     /**
      * Pausa manual del comercio cuando hay mucho trabajo (ADR 0056): no toma pedidos para ya y en
      * la app aparece con los cerrados. Dura hasta que el comercio la saca.

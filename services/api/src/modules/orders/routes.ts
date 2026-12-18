@@ -11,6 +11,8 @@ import { readUpload, uploadDescription } from "../../lib/uploads";
 import { deliveryRatingStates, ratingsForOrders } from "../ratings/service";
 import { authOf, requireAdmin, requireAuth } from "../identity/auth-plugin";
 import { getCustomerProfile } from "../identity/service";
+import { getAdminOrder, searchAdminOrders } from "./admin-orders";
+import { adminSearch } from "./admin-search";
 import {
   acknowledgeMerchantOrders,
   answerLeakCheck,
@@ -622,6 +624,116 @@ export const orderRoutes: FastifyPluginAsyncZod<{
       },
     },
     (request) => cancellationReport(db, request.query.days),
+  );
+
+  app.get(
+    "/admin/orders",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["orders"],
+        summary: "Buscar pedidos (soporte, ADR 0102)",
+        description:
+          "q busca por código (prefijo, con o sin #), teléfono del cliente (por dígitos, desde 6) o nombre del cliente o del comercio. " +
+          "Más nuevos primero, de a 50; para seguir, pasá nextBefore como before.",
+        security,
+        querystring: z.object({
+          q: z.string().trim().max(80).optional(),
+          scope: z.enum(["active", "done", "all"]).optional().describe("active: en curso; done: terminados. Por defecto, todos"),
+          merchantId: z.uuid().optional(),
+          before: z.iso.datetime().optional(),
+          limit: z.coerce.number().int().min(1).max(50).optional(),
+        }),
+        response: {
+          200: z.object({
+            orders: z.array(
+              z.object({
+                id: z.uuid(),
+                code: z.string(),
+                status: statusSchema,
+                merchant: z.object({ id: z.uuid(), name: z.string() }),
+                customer: z.object({ name: z.string(), phone: z.string() }),
+                fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
+                paymentMethod: z.enum(["MERCADO_PAGO", "CASH", "TRANSFER"]),
+                paymentStatus: z.string(),
+                totalMinor: z.number().int(),
+                scheduledFor: z.string().nullable(),
+                createdAt: z.string(),
+              }),
+            ),
+            nextBefore: z.string().nullable(),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => searchAdminOrders(db, request.query),
+  );
+
+  app.get(
+    "/admin/search",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["orders"],
+        summary: "Buscar en todo el panel (Ctrl+K, ADR 0102)",
+        description:
+          "Con un solo texto: pedidos (código, teléfono, nombres), comercios (nombre, razón social, teléfono), repartidores (nombre, teléfono) " +
+          "y clientes (nombre, teléfono, email). Hasta 5 de cada uno. Sin importar mayúsculas ni tildes.",
+        security,
+        querystring: z.object({ q: z.string().trim().max(80) }),
+        response: {
+          200: z.object({
+            orders: z.array(
+              z.object({
+                id: z.uuid(),
+                code: z.string(),
+                status: statusSchema,
+                merchant: z.object({ id: z.uuid(), name: z.string() }),
+                customer: z.object({ name: z.string(), phone: z.string() }),
+                fulfillmentType: z.enum(["PICKUP", "DELIVERY"]),
+                paymentMethod: z.enum(["MERCADO_PAGO", "CASH", "TRANSFER"]),
+                paymentStatus: z.string(),
+                totalMinor: z.number().int(),
+                scheduledFor: z.string().nullable(),
+                createdAt: z.string(),
+              }),
+            ),
+            merchants: z.array(
+              z.object({ id: z.uuid(), name: z.string(), status: z.enum(["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "SUSPENDED"]), phone: z.string().nullable() }),
+            ),
+            couriers: z.array(z.object({ id: z.uuid(), name: z.string(), phone: z.string(), status: z.string() })),
+            customers: z.array(z.object({ userId: z.uuid(), name: z.string(), phone: z.string(), email: z.string().nullable() })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => adminSearch(db, request.query.q),
+  );
+
+  app.get(
+    "/admin/orders/:orderId",
+    {
+      onRequest: requireAdmin,
+      schema: {
+        tags: ["orders"],
+        summary: "Un pedido entero, para soporte (ADR 0102)",
+        description: "Con el teléfono del cliente, la comisión, el reparto (sin el PIN) y los reclamos.",
+        security,
+        params: z.object({ orderId: z.uuid() }),
+        response: {
+          200: orderSchema.extend({
+            commission: merchantOrderSchema.shape.commission,
+            city: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+            dispatch: deliverySchema.nullable(),
+            claims: z.array(z.object({ id: z.uuid(), reason: z.string(), status: z.string(), createdAt: z.string() })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    (request) => getAdminOrder(db, request.params.orderId),
   );
 
   app.post(

@@ -239,8 +239,12 @@ async function notifyOffer(tx: Tx, d: DeliveryRow, now = new Date()): Promise<De
               .where(and(eq(merchantCouriers.merchantId, d.merchantId), inArray(merchantCouriers.courierId, eligible)))
           ).map((r) => r.id),
         );
-  const priorityUntil =
-    team.size === 0 ? null : new Date(Math.min(now.getTime() + PRIORITY_WINDOW_MS, d.offerExpiresAt?.getTime() ?? Number.POSITIVE_INFINITY));
+  // «Solo los míos» (ADR 0101): la prioridad dura toda la oferta y al resto no le llega.
+  const priorityUntil = d.teamOnly
+    ? d.offerExpiresAt
+    : team.size === 0
+      ? null
+      : new Date(Math.min(now.getTime() + PRIORITY_WINDOW_MS, d.offerExpiresAt?.getTime() ?? Number.POSITIVE_INFINITY));
   // Sin equipo y sin prioridad anterior (lo más común) no hay nada que guardar.
   const row =
     priorityUntil === null && d.priorityUntil === null
@@ -258,6 +262,7 @@ async function notifyOffer(tx: Tx, d: DeliveryRow, now = new Date()): Promise<De
   };
   const base = { kind: NotificationKind.DELIVERY_OFFERED, merchantId: d.merchantId, orderId: d.orderId };
   await enqueueCourierNotifications(tx, { ...base, courierIds: [...team], payload: { ...payload, title: `Para vos primero: envío por ${fee}` } });
+  if (d.teamOnly) return row;
   await enqueueCourierNotifications(tx, {
     ...base,
     courierIds: eligible.filter((id) => !team.has(id)),
@@ -501,7 +506,7 @@ export const MAX_PIN_ATTEMPTS = 5;
 export async function requestDelivery(
   tx: Tx,
   req: DeliveryRequest,
-  offer: { feeMinor: number; offerMinutes: number; actorUserId: string; requirePin?: boolean },
+  offer: { feeMinor: number; offerMinutes: number; actorUserId: string; requirePin?: boolean; teamOnly?: boolean },
   now = new Date(),
 ): Promise<string> {
   let row: DeliveryRow;
@@ -532,6 +537,7 @@ export async function requestDelivery(
         pickupReadyAt: req.pickupReady ? now : null,
         pinRequired: offer.requirePin ?? true,
         dropoffPin: (offer.requirePin ?? true) ? String(randomInt(0, 10_000)).padStart(4, "0") : null,
+        teamOnly: offer.teamOnly ?? false,
       })
       .returning()) as [DeliveryRow];
   } catch (err) {
@@ -644,7 +650,13 @@ export async function reofferDelivery(
   await getMerchantAccess(db, merchantId, userId);
   await db.transaction(async (tx) => {
     const row = await loadMerchantDelivery(tx, merchantId, deliveryId);
-    const set = { courierFeeMinor: offer.feeMinor, offerExpiresAt: new Date(now.getTime() + offer.offerMinutes * 60_000), courierId: null };
+    // Volver a ofertar la abre a todos, aunque fuera «Solo los míos»: es la salida si nadie del equipo la toma.
+    const set = {
+      courierFeeMinor: offer.feeMinor,
+      offerExpiresAt: new Date(now.getTime() + offer.offerMinutes * 60_000),
+      courierId: null,
+      teamOnly: false,
+    };
     // Ya publicada: solo se actualiza la tarifa y el plazo.
     let offered: DeliveryRow;
     if (row.status === DeliveryStatus.OFFERED) {
@@ -884,6 +896,8 @@ export async function declineOffer(db: Db, userId: string, deliveryId: string, n
     await tx.insert(deliveryDeclines).values({ deliveryId, courierId: courier.id }).onConflictDoNothing();
     // Si ya no queda nadie del equipo del comercio que pueda tomarla, se abre a todos sin esperar.
     if (row.status !== DeliveryStatus.OFFERED || !row.priorityUntil || row.priorityUntil <= now) return;
+    // «Solo los míos»: no se abre a todos; el comercio la vuelve a ofertar si quiere.
+    if (row.teamOnly) return;
     const eligible = await eligibleCourierIds(tx, row);
     const [teamLeft] =
       eligible.length === 0

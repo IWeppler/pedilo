@@ -1,6 +1,7 @@
 import {
   canEditFullProfile,
   closureOn,
+  type DeliveryCouriers,
   isOpenAtInstant,
   localDateKey,
   type NextOpening,
@@ -55,6 +56,8 @@ export interface MerchantDto {
   displayName: string;
   /** Minutos que tarda en preparar un pedido típico (ADR 0029); null = sin cargar. */
   prepMinutes: number | null;
+  /** Quién reparte (ADR 0101); null = no eligió. */
+  deliveryCouriers: DeliveryCouriers | null;
   legalName: string;
   taxId: string;
   slug: string;
@@ -182,6 +185,7 @@ export function toMerchantDto(row: MerchantRow): MerchantDto {
     id: row.id,
     displayName: row.displayName,
     prepMinutes: row.prepMinutes,
+    deliveryCouriers: row.deliveryCouriers ?? null,
     legalName: row.legalName,
     taxId: row.taxId,
     slug: row.slug,
@@ -645,6 +649,27 @@ export async function updatePaymentSettings(
       entityId: merchantId,
       before: toMerchantDto(merchant).payment,
       after: toMerchantDto(row).payment,
+    });
+    return loadDetail(tx, row);
+  });
+}
+
+/**
+ * Quién reparte los pedidos con envío (ADR 0101). Solo el dueño; se puede cambiar con el comercio
+ * aprobado: es configuración operativa, como los medios de pago.
+ */
+export async function updateDeliveryCouriers(db: Db, merchantId: string, couriers: DeliveryCouriers, actor: Actor): Promise<MerchantDetailDto> {
+  return db.transaction(async (tx) => {
+    const { merchant } = await loadOwnership(tx, merchantId, actor.userId);
+    assertOperationsEditable(merchant.status);
+    const [row] = await tx.update(merchants).set({ deliveryCouriers: couriers }).where(eq(merchants.id, merchantId)).returning();
+    if (!row) throw notFound("Comercio");
+    await recordAudit(tx, actor, {
+      action: "merchant.delivery_couriers",
+      entityType: "merchant",
+      entityId: merchantId,
+      before: { deliveryCouriers: merchant.deliveryCouriers ?? null },
+      after: { deliveryCouriers: couriers },
     });
     return loadDetail(tx, row);
   });

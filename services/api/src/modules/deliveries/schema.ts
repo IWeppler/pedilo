@@ -103,6 +103,8 @@ export const deliveries = pgTable(
      * todos los de la ciudad.
      */
     priorityUntil: timestamp("priority_until", { withTimezone: true }),
+    /** Solo para los repartidores del comercio, toda la oferta (ADR 0101, «Solo los míos»). Volver a ofertar la abre a todos. */
+    teamOnly: boolean("team_only").notNull().default(false),
     assignedAt: timestamp("assigned_at", { withTimezone: true }),
     pickedUpAt: timestamp("picked_up_at", { withTimezone: true }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),

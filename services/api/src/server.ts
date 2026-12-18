@@ -81,7 +81,11 @@ if (!pushSender) app.log.warn("Web Push sin configurar (VAPID_PUBLIC_KEY/VAPID_P
 const expoPushSender = config.expoPush.enabled ? createExpoPushSender({ accessToken: config.expoPush.accessToken }) : null;
 const emailSender = config.email.resend ? createResendSender(config.email.resend) : null;
 if (!emailSender) app.log.warn("Email sin configurar (RESEND_API_KEY/EMAIL_FROM): los emails al cliente se omiten.");
-const workers = [
+// WORKERS=off: una API local contra la base real no corre los workers (los corre la de producción:
+// mandar avisos, pausar por mora o devolver pagos dos veces sería un problema).
+const workersOff = process.env.WORKERS === "off";
+if (workersOff) app.log.warn("WORKERS=off: sin workers en este proceso.");
+const workers = workersOff ? [] : [
   startIntervalWorker({ name: "order-expiry", intervalMs: config.orders.expirySweepMs, log: app.log, run: () => expireOverdueOrders(db) }),
   startIntervalWorker({
     name: "push-outbox",

@@ -30,6 +30,7 @@ import {
   priceSelection,
   splitMerchantDiscount,
   FREE_DELIVERY_LABEL,
+  autoCourierOffer,
 } from "@pedilo/domain";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
 
@@ -59,6 +60,7 @@ import {
   orderIdsPickedUpByCourier,
   requestDelivery,
 } from "../deliveries/service";
+import { merchantCouriers } from "../deliveries/schema";
 import { customerProfiles } from "../identity/schema";
 import { branches, merchants } from "../merchants/schema";
 import {
@@ -353,7 +355,7 @@ async function loadOrders(db: DbOrTx, rows: OrderRow[]): Promise<OrderDto[]> {
   return rows.map((r) => toOrderDto(r, items, options, events));
 }
 
-async function loadOrder(db: DbOrTx, id: string): Promise<OrderDto> {
+export async function loadOrder(db: DbOrTx, id: string): Promise<OrderDto> {
   const [row] = await db.select().from(orders).where(eq(orders.id, id));
   if (!row) throw notFound("Pedido");
   const [dto] = await loadOrders(db, [row]);
@@ -1336,6 +1338,18 @@ export async function transitionMerchantOrder(
     if (to === OrderStatus.READY && row.fulfillmentType === FulfillmentType.PICKUP) {
       await applyTransition(tx, updated, OrderStatus.READY_FOR_PICKUP, { actorType: "SYSTEM", actorUserId: null, reason: null }, 1);
     }
+    // Quién reparte (ADR 0101): marcar listo un envío pide repartidor solo, si no hay uno ya.
+    if (to === OrderStatus.READY && row.fulfillmentType === FulfillmentType.DELIVERY && row.deliveryAddressLine) {
+      const [merchant] = await tx.select({ couriers: merchants.deliveryCouriers }).from(merchants).where(eq(merchants.id, merchantId));
+      const [teammate] = await tx
+        .select({ id: merchantCouriers.courierId })
+        .from(merchantCouriers)
+        .where(eq(merchantCouriers.merchantId, merchantId))
+        .limit(1);
+      const offer = autoCourierOffer(merchant?.couriers ?? null, teammate !== undefined);
+      const existing = (await getDeliveriesForOrders(tx, [row.id])).get(row.id);
+      if (offer && !existing) await offerToCouriers(tx, updated, offer, actorUserId);
+    }
   });
   return merchantOrder(db, await loadOrder(db, orderId));
 }
@@ -1575,43 +1589,60 @@ export async function requestOrderDelivery(
     if (!REQUESTABLE.includes(row.status)) {
       throw conflict("Pedí el repartidor después de aceptar el pedido y antes de que salga", { reason: "INVALID_STATUS", status: row.status });
     }
-    const branch = await getBranchSummary(tx, row.branchId);
-    const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, row.id)).orderBy(asc(orderItems.sortOrder));
-    const description = items.map((i) => `${i.quantity} × ${i.productName}`).join(", ");
-    await requestDelivery(
-      tx,
-      {
-        orderId: row.id,
-        reference: row.code,
-        merchantId,
-        branchId: row.branchId,
-        cityId: branch.cityId,
-        pickup: { name: row.merchantName, address: row.branchAddress, phone: branch.phone },
-        dropoff: {
-          area: row.deliveryZoneName ?? "—",
-          address: row.deliveryAddressLine,
-          // El repartidor ve en las indicaciones el vuelto que tiene que llevar y si debe pedir DNI (ADR 0037).
-          notes: deliveryNotesFor(row),
-          location: row.deliveryLat !== null && row.deliveryLng !== null ? { lat: row.deliveryLat, lng: row.deliveryLng } : null,
-        },
-        recipient: row.recipient ?? { name: row.customerName, phone: row.customerPhone },
-        packageDescription: description.length > 300 ? `${description.slice(0, 297)}…` : description,
-        // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
-        cashToCollectMinor:
-          row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING ? row.totalMinor : 0,
-        pickupReady: row.status === OrderStatus.READY,
-      },
-      {
-        feeMinor: input.feeMinor ?? row.deliveryFeeMinor,
-        offerMinutes: input.offerMinutes ?? DEFAULT_OFFER_MINUTES,
-        actorUserId: userId,
-        requirePin: input.requirePin ?? true,
-      },
-    );
+    await offerToCouriers(tx, row, input, userId);
   });
   const [dto] = await loadOrders(db, await db.select().from(orders).where(eq(orders.id, orderId)));
   const dispatch = (await getDeliveriesForOrders(db, [orderId])).get(orderId) ?? null;
   return withMerchantDispatch(dto!, dispatch);
+}
+
+/**
+ * Publica la oferta del pedido a los repartidores (ADR 0014): la usan «Pedir repartidor» y el
+ * pedido automático al marcar listo (ADR 0101). El pedido tiene que ser con envío y con dirección.
+ */
+async function offerToCouriers(
+  tx: Tx,
+  row: OrderRow,
+  input: { feeMinor?: number | undefined; offerMinutes?: number | undefined; requirePin?: boolean | undefined; teamOnly?: boolean },
+  userId: string,
+): Promise<void> {
+  if (row.fulfillmentType !== FulfillmentType.DELIVERY || !row.deliveryAddressLine) {
+    throw conflict("Solo los pedidos con envío necesitan repartidor", { reason: "NOT_DELIVERY" });
+  }
+  const branch = await getBranchSummary(tx, row.branchId);
+  const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, row.id)).orderBy(asc(orderItems.sortOrder));
+  const description = items.map((i) => `${i.quantity} × ${i.productName}`).join(", ");
+  await requestDelivery(
+    tx,
+    {
+      orderId: row.id,
+      reference: row.code,
+      merchantId: row.merchantId,
+      branchId: row.branchId,
+      cityId: branch.cityId,
+      pickup: { name: row.merchantName, address: row.branchAddress, phone: branch.phone },
+      dropoff: {
+        area: row.deliveryZoneName ?? "—",
+        address: row.deliveryAddressLine,
+        // El repartidor ve en las indicaciones el vuelto que tiene que llevar y si debe pedir DNI (ADR 0037).
+        notes: deliveryNotesFor(row),
+        location: row.deliveryLat !== null && row.deliveryLng !== null ? { lat: row.deliveryLat, lng: row.deliveryLng } : null,
+      },
+      recipient: row.recipient ?? { name: row.customerName, phone: row.customerPhone },
+      packageDescription: description.length > 300 ? `${description.slice(0, 297)}…` : description,
+      // Efectivo sin cobrar: lo cobra el repartidor al entregar y se lo debe al comercio (SPEC §8.3).
+      cashToCollectMinor:
+        row.paymentMethod === PaymentMethod.CASH && row.paymentStatus === PaymentStatus.PENDING ? row.totalMinor : 0,
+      pickupReady: row.status === OrderStatus.READY,
+    },
+    {
+      feeMinor: input.feeMinor ?? row.deliveryFeeMinor,
+      offerMinutes: input.offerMinutes ?? DEFAULT_OFFER_MINUTES,
+      actorUserId: userId,
+      requirePin: input.requirePin ?? true,
+      teamOnly: input.teamOnly ?? false,
+    },
+  );
 }
 
 const REQUESTABLE: OrderStatus[] = [OrderStatus.ACCEPTED, OrderStatus.PREPARING, OrderStatus.READY];

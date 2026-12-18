@@ -91,6 +91,8 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0097](0097-antes-de-sumar-maquinas.md) | Qué revisar antes de sumar máquinas | Aceptada |
 | [0099](0099-un-solo-boton-de-avisos.md) | Un solo botón de avisos en el panel del comercio | Aceptada |
 | [0100](0100-deuda-minima-para-la-mora.md) | La mora empieza con $10.000 pendientes | Aceptada |
+| [0101](0101-poner-el-comercio-en-marcha.md) | Poner el comercio en marcha y elegir quién reparte | Aceptada |
+| [0102](0102-buscar-pedidos-desde-el-panel.md) | Buscar pedidos (y todo lo demás) desde el panel de admin | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 
