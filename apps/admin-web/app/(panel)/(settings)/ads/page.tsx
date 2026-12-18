@@ -1,4 +1,4 @@
-import { formatARS } from "@pedilo/domain";
+import { formatARS, PROMO_IMAGE } from "@pedilo/domain";
 import { formatDateTime } from "@pedilo/web-utils";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -71,6 +71,16 @@ export default function AdsPage({ searchParams }: PageProps<"/ads">) {
           </Suspense>
         </CardContent>
       </Card>
+      <div>
+        <h2 className="font-medium">Imágenes de ofertas</h2>
+        <p className="text-sm text-muted-foreground">
+          La tarjeta de la oferta en el inicio de la app, con la imagen que diseñó el comercio. La franja de abajo la tapa Voyya con el descuento: si hay algo
+          importante ahí, rechazala. No se cobra.
+        </p>
+      </div>
+      <Suspense fallback={<TableSkeleton rows={2} />}>
+        <PromoImagesSection searchParams={searchParams} />
+      </Suspense>
       <h2 className="font-medium">Banners</h2>
       <Suspense fallback={<TableSkeleton rows={3} />}>
         <AdsSection searchParams={searchParams} />
@@ -120,6 +130,68 @@ async function FeaturedSection() {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+async function PromoImagesSection({ searchParams }: { searchParams: PageProps<"/ads">["searchParams"] }) {
+  const raw = (await searchParams).images;
+  const status: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : "IN_REVIEW";
+  const images = await adminCall((api) => api.GET("/v1/admin/promotion-images", { params: { query: { status } } }));
+  const zone = `${PROMO_IMAGE.textZone * 100}%`;
+
+  return (
+    <div className="grid gap-4">
+      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 sm:w-fit" aria-label="Estado de las imágenes">
+        {TABS.map((tab) => (
+          <Link
+            key={tab}
+            href={`/ads?images=${tab}`}
+            scroll={false}
+            aria-current={tab === status ? "page" : undefined}
+            className={cn(
+              "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+              tab === status ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {TAB_LABEL[tab].replace(/os$/, "as")}
+          </Link>
+        ))}
+      </nav>
+
+      {images.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No hay imágenes acá.</p>}
+
+      {images.map((p) => (
+        <Card key={p.promotionId}>
+          <CardContent className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+            {/* Como en la app: la imagen 2:1 y el descuento en la franja de abajo, marcada. */}
+            <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl border bg-muted">
+              {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
+              <img src={p.imageUrl} alt={`Imagen de la oferta «${p.title}»`} className="size-full object-cover" />
+              <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-b from-black/0 via-black/55 to-black/80 px-4 pb-3" style={{ height: `calc(${zone} + 1.5rem)` }}>
+                <p className="truncate text-2xl leading-tight font-extrabold tracking-tight text-white">{p.label}</p>
+                <p className="truncate text-[13px] font-semibold text-white/90">{p.merchant.name}</p>
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t-2 border-dashed border-white/80" style={{ height: zone }} />
+            </div>
+            <div className="grid content-start gap-1.5 text-sm">
+              <Link href={`/merchants/${p.merchant.id}`} className="font-medium underline-offset-2 hover:underline">
+                {p.merchant.name}
+              </Link>
+              <p>
+                «{p.title}» · {p.label}
+              </p>
+              <p className="text-muted-foreground">Enviada el {formatDateTime(p.submittedAt)}</p>
+              {p.rejectionReason && <p className="text-destructive">Motivo: {p.rejectionReason}</p>}
+              {p.status === "IN_REVIEW" && (
+                <div className="mt-2">
+                  <ReviewButtons bannerId={p.promotionId} kind="promo" />
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }

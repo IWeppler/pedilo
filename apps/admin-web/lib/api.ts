@@ -47,3 +47,18 @@ export async function getCurrentAdmin(): Promise<Me> {
   if (me.platformRole !== "ADMIN") redirect("/login?reason=forbidden");
   return me;
 }
+
+/** Sube una imagen (multipart) a la API, como `adminCall` pero con `FormData`. */
+export async function adminUpload<T>(path: string, file: File, method: "PUT" | "POST" = "PUT"): Promise<T> {
+  await connection();
+  const token = await getToken();
+  if (!token) redirect("/login");
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_URL}${path}`, { method, headers: { Authorization: `Bearer ${token}` }, body });
+  if (res.status === 401) redirect("/login?reason=expired");
+  if (res.status === 403) redirect("/login?reason=forbidden");
+  const json = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: unknown } } | null;
+  if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? "HTTP_ERROR", json?.error?.message ?? `HTTP ${res.status}`, json?.error?.details);
+  return json as T;
+}

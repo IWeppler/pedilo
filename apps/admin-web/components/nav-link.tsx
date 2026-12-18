@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgePercent, Ban, Bike, ChartColumn, Flag, Megaphone, MessageSquare, MessageSquareWarning, Receipt, Settings, Store, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -23,6 +23,12 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
       { href: "/claims", label: "Reclamos", icon: MessageSquareWarning },
       { href: "/cancellations", label: "Cancelaciones", icon: Ban },
       { href: "/rating-comments", label: "Comentarios", icon: MessageSquare },
+    ],
+  },
+  {
+    label: "Marketing",
+    items: [
+      { href: "/campaigns", label: "Campañas", icon: Megaphone },
       { href: "/promotions", label: "Promos de Voyya", icon: BadgePercent },
     ],
   },

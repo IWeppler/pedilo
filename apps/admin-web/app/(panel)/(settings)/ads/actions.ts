@@ -26,6 +26,27 @@ export async function rejectBanner(bannerId: string, reason: string): Promise<Fo
   return { saved: true };
 }
 
+/** Moderación de la imagen propia de una oferta (ADR 0103). No se cobra: solo se aprueba o se rechaza. */
+export async function approvePromoImage(promotionId: string): Promise<FormState> {
+  try {
+    await adminCall((api) => api.POST("/v1/admin/promotion-images/{promotionId}/approve", { params: { path: { promotionId } } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath("/ads");
+  return { saved: true };
+}
+
+export async function rejectPromoImage(promotionId: string, reason: string): Promise<FormState> {
+  try {
+    await adminCall((api) => api.POST("/v1/admin/promotion-images/{promotionId}/reject", { params: { path: { promotionId } }, body: { reason } }));
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath("/ads");
+  return { saved: true };
+}
+
 /** Tarifa por día y cupo por ciudad de banners (ADR 0048) y destacados (ADR 0073). */
 export async function saveAdSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
