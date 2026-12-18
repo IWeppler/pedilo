@@ -1,10 +1,11 @@
 "use server";
 
+import type { Promotion } from "@pedilo/api-client";
 import { checkbox, errorToFormState, type FormState, formValues, optionalInt, optionalMoney, optionalText, text } from "@pedilo/web-utils";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { merchantCall } from "@/lib/api";
+import { merchantCall, merchantUpload } from "@/lib/api";
 import { localInputToIso } from "@/lib/datetime";
 
 const list = (merchantId: string) => `/m/${merchantId}/promotions`;
@@ -71,4 +72,36 @@ export async function savePromotion(merchantId: string, promotionId: string | nu
   }
   revalidatePath(list(merchantId));
   redirect(list(merchantId));
+}
+
+/**
+ * Sube la imagen propia de una oferta con el encuadre elegido (ADR 0103). Queda en revisión: Voyya
+ * la aprueba o la rechaza con un motivo, y recién aprobada se ve en el inicio de la app.
+ */
+export async function savePromotionImage(merchantId: string, promotionId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { message: "Elegí una imagen.", fieldErrors: { file: "Elegí una imagen." } };
+  const focusX = Number(text(formData, "focusX")) || 50;
+  const focusY = Number(text(formData, "focusY")) || 50;
+  try {
+    await merchantUpload<Promotion>(`/v1/merchants/${merchantId}/promotions/${promotionId}/image?focusX=${focusX}&focusY=${focusY}`, file);
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(`${list(merchantId)}/${promotionId}`);
+  revalidatePath(list(merchantId));
+  return { saved: true };
+}
+
+export async function removePromotionImage(merchantId: string, promotionId: string): Promise<FormState> {
+  try {
+    await merchantCall((api) =>
+      api.DELETE("/v1/merchants/{merchantId}/promotions/{promotionId}/image", { params: { path: { merchantId, promotionId } } }),
+    );
+  } catch (err) {
+    return errorToFormState(err, {});
+  }
+  revalidatePath(`${list(merchantId)}/${promotionId}`);
+  revalidatePath(list(merchantId));
+  return { saved: true };
 }
