@@ -1,5 +1,6 @@
-import { formatARSWhole } from "@pedilo/domain";
+import { formatARSWhole, PROMO_IMAGE } from "@pedilo/domain";
 import { useRef } from "react";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Photo } from "@/components/photo";
@@ -11,7 +12,7 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 
 export interface RowOffer {
   merchant: { slug: string; name: string; logoUrl: string | null };
-  offer: { id: string; title: string; label: string; minSubtotalMinor: number; productNames: string[] | null };
+  offer: { id: string; title: string; label: string; minSubtotalMinor: number; productNames: string[] | null; imageUrl?: string | null };
 }
 
 /** Impresiones ya contadas en esta sesión de la app: una por oferta. */
@@ -62,6 +63,7 @@ export function OfferRow({ offers, onOpen }: { offers: RowOffer[]; onOpen: (slug
             minSubtotalMinor={o.offer.minSubtotalMinor}
             productNames={o.offer.productNames}
             logoUrl={o.merchant.logoUrl}
+            imageUrl={o.offer.imageUrl ?? null}
             onPress={() => {
               trackOffer(o.offer.id, "click");
               rememberSource("OFFER", o.offer.id, o.merchant.slug);
@@ -88,6 +90,7 @@ function OfferCard({
   minSubtotalMinor,
   productNames,
   logoUrl,
+  imageUrl,
   onPress,
 }: {
   width: number;
@@ -97,9 +100,12 @@ function OfferCard({
   minSubtotalMinor: number;
   productNames: string[] | null;
   logoUrl: string | null;
+  /** Imagen propia aprobada (ADR 0103): se ve entera y el descuento va solo en la franja de abajo. */
+  imageUrl: string | null;
   onPress: () => void;
 }) {
   const t = useTheme();
+  if (imageUrl) return <OwnImageCard width={width} imageUrl={imageUrl} title={title} label={label} merchantName={merchantName} minSubtotalMinor={minSubtotalMinor} productNames={productNames} onPress={onPress} />;
   const textColor = logoUrl ? "#fff" : t.accentText;
   const showTitle = offerTitleAddsInfo(title, label);
   const scope = [offerScope(productNames), minSubtotalMinor > 0 ? `desde ${formatARSWhole(minSubtotalMinor)}` : null].filter(Boolean).join(", ");
@@ -136,7 +142,73 @@ function OfferCard({
   );
 }
 
+/**
+ * La oferta con la imagen que diseñó el comercio. La imagen es suya entera salvo la franja de abajo
+ * (`PROMO_IMAGE.textZone`), donde la app pone el descuento real y el nombre del comercio sobre un
+ * degradé: el dato que tiene que ser verdad lo escribe Voyya, nunca la imagen.
+ */
+function OwnImageCard({
+  width,
+  imageUrl,
+  title,
+  label,
+  merchantName,
+  minSubtotalMinor,
+  productNames,
+  onPress,
+}: {
+  width: number;
+  imageUrl: string;
+  title: string;
+  label: string;
+  merchantName: string;
+  minSubtotalMinor: number;
+  productNames: string[] | null;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const showTitle = offerTitleAddsInfo(title, label);
+  const scope = [offerScope(productNames), minSubtotalMinor > 0 ? `desde ${formatARSWhole(minSubtotalMinor)}` : null].filter(Boolean).join(", ");
+  const height = width / PROMO_IMAGE.aspect;
+  const zone = height * PROMO_IMAGE.textZone;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} en ${merchantName}. ${showTitle ? `${title}. ` : ""}${scope}`}
+      style={({ pressed }) => [styles.offer, styles.ownImage, { width, height, backgroundColor: t.surface, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <Photo url={imageUrl} style={StyleSheet.absoluteFill} />
+      <View pointerEvents="none" style={[styles.zone, { height: zone + 24 }]}>
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="offerZone" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#000" stopOpacity="0" />
+              <Stop offset="0.45" stopColor="#000" stopOpacity="0.55" />
+              <Stop offset="1" stopColor="#000" stopOpacity="0.78" />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#offerZone)" />
+        </Svg>
+        <View style={styles.zoneCopy}>
+          <Text style={[styles.zoneLabel]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {label}
+          </Text>
+          <Text style={styles.zoneMeta} numberOfLines={1}>
+            {merchantName}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  ownImage: { minHeight: 0, justifyContent: "flex-end" },
+  zone: { position: "absolute", left: 0, right: 0, bottom: 0, justifyContent: "flex-end" },
+  zoneCopy: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: 1 },
+  zoneLabel: { fontFamily: font.display, fontSize: 24, lineHeight: 27, fontWeight: "800", letterSpacing: -0.5, color: "#fff" },
+  zoneMeta: { fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
   row: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: 4, marginTop: space.lg },
   offer: { minHeight: 160, borderRadius: radius.lg, overflow: "hidden", justifyContent: "center" },
   offerCopy: { paddingHorizontal: space.xl, paddingVertical: space.lg, gap: 4 },

@@ -1,9 +1,9 @@
-import { type CityMerchant } from "@pedilo/api-client";
+import { type CityMerchant, type HomeMoment } from "@pedilo/api-client";
 import { addressTitle, formatARSWhole, isOrderFinal, normalizeSearch, rankSearchResults } from "@pedilo/domain";
 import { Redirect, useRouter } from "expo-router";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
@@ -19,8 +19,9 @@ import { Text, TextInput } from "@/components/text";
 import { MerchantListSkeleton } from "@/components/skeleton";
 import { Button, ErrorState } from "@/components/ui";
 import { useAccount, useRequireAccount } from "@/lib/account";
-import { useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
+import { trackCampaign, useAccountOrders, useCityBanners, useCityDishes, useCityMerchants, useCityMoment, useCityOffers, useCityPopularProducts, useCustomerFavorites, useHomeCategories, useMerchantCategories, useToggleCustomerFavorite } from "@/lib/api";
 import { useDeliveryAddress } from "@/lib/addresses";
+import { rememberSource } from "@/lib/attribution";
 import { useCity } from "@/lib/city";
 import { markLaunchReady } from "@/lib/launch";
 import { closedLabel, etaLabel, etaSortKey } from "@/lib/merchant-labels";
@@ -77,6 +78,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { city, ready } = useCity();
   const { repeatOrder, reorderingId, canReorder } = useReorder();
+  const { width: windowWidth } = useWindowDimensions();
 
   // Lo elegido en «¿Qué tenés ganas de pedir?»: un tipo de comida (ADR 0027) o un rubro. Uno a la vez.
   const homeCategories = useHomeCategories();
@@ -103,6 +105,7 @@ export default function HomeScreen() {
   }, [dishes.data, popularProducts.data]);
   const offers = useCityOffers(city?.slug ?? null);
   const banners = useCityBanners(city?.slug ?? null);
+  const moment = useCityMoment(city?.slug ?? null);
   const { registered } = useAccount();
   const requireAccount = useRequireAccount();
   const accountOrders = useAccountOrders(registered);
@@ -163,6 +166,9 @@ export default function HomeScreen() {
   const freeDelivery = openMerchants.filter((m) => m.acceptsDelivery && (m.freeDelivery || m.minDeliveryFeeMinor === 0));
   const homemade = openMerchants.filter((m) => m.homemade);
   const newcomers = openMerchants.filter((m) => m.isNew);
+  // Destacados pagos (ADR 0073), en su orden: ya van arriba en la lista, y ahora también en el inicio.
+  const featured = openMerchants.filter((m) => m.featuredRank != null).sort((a, b) => a.featuredRank! - b.featuredRank!);
+  const dishWidth = Math.min(Math.floor((windowWidth - space.lg * 2 - space.md) / 2), 220);
   const foodTypeName = postres ? "Postres" : foodTypeId ? homeCategories.data?.find((c) => c.id === foodTypeId)?.name : undefined;
   const rubroName = selectedRubro ? HOME_RUBROS[selectedRubro.slug]?.label ?? selectedRubro.name : undefined;
   const choices = (homeCategories.data ?? []).map((c) => c.kind === "PRODUCT"
@@ -271,8 +277,8 @@ export default function HomeScreen() {
 
         {/* Tipos de comida y rubros, en una sola fila */}
           <>
-            <SectionHeader title="¿Qué tenés ganas de pedir?" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            {/* Sin título: es una fila permanente y la ilustración ya dice qué es (menos alto, más inicio a la vista). */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, styles.categories]} accessibilityLabel="Categorías">
               <FoodTypePill label="Todo" emoji="🍽️" illustration={illustrations.todo} selected={pick === null} onPress={() => setPick(null)} />
               {choices.map((c) => (
                 <FoodTypePill
@@ -287,11 +293,30 @@ export default function HomeScreen() {
             </ScrollView>
           </>
 
+        {/* La campaña del momento (ADR 0104): lo que pasa en el pueblo, arriba de todo. */}
+        {browsing && moment.data?.kind === "CAMPAIGN" && <MomentSection moment={moment.data} dishWidth={dishWidth} />}
+
         {/* Banners de los comercios (ADR 0048), con la etiqueta «Publicidad» */}
         {browsing && (banners.data?.length ?? 0) > 0 && <BannerCarousel banners={banners.data!} onOpen={openMerchant} />}
 
         {/* Ofertas de los comercios (ADR 0030): arriba, para que se vean */}
         {browsing && (offers.data?.length ?? 0) > 0 && <OfferRow offers={offers.data!} onOpen={openMerchant} />}
+
+        {/* Sin campaña: la colección de la hora («¿Qué almorzamos hoy?»). */}
+        {browsing && moment.data?.kind === "DAYPART" && <MomentSection moment={moment.data} dishWidth={dishWidth} />}
+
+        {browsing && (
+          <MerchantShelf
+            title="Comercios destacados"
+            lede="Los que eligieron aparecer primero."
+            merchants={featured}
+            icon="store"
+            min={1}
+            sponsored
+            note={(m) => categoryById.get(m.categoryId)?.name ?? null}
+            onOpen={openMerchant}
+          />
+        )}
 
         {/* ¿Cómo estuvo? Un pedido terminado sin calificar (ADR 0031) */}
         {browsing && toRate && (
@@ -350,7 +375,7 @@ export default function HomeScreen() {
             <SectionHeader title="Lo más pedido" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} decelerationRate="fast">
               {popularProducts.data!.map((product) => (
-                <DishCard key={product.productId} name={product.name} imageUrl={product.imageUrl}
+                <DishCard key={product.productId} width={dishWidth} name={product.name} imageUrl={product.imageUrl}
                   priceMinor={product.fromPriceMinor} merchantName={product.merchant.name} open={product.merchant.openNow}
                   onPress={() => router.push({ pathname: "/product/[slug]/[productId]", params: { slug: product.merchant.slug, productId: product.productId, then: "merchant" } })} />
               ))}
@@ -377,6 +402,7 @@ export default function HomeScreen() {
               {exploreDishes.map((d) => (
                 <DishCard
                   key={d.productId}
+                  width={dishWidth}
                   name={d.name}
                   imageUrl={d.imageUrl}
                   priceMinor={d.fromPriceMinor}
@@ -392,7 +418,7 @@ export default function HomeScreen() {
         {browsing && (
           <MerchantShelf
             title="Nuevos en Voyya"
-            lede="Se sumaron este mes."
+            lede="Llegaron estos días."
             merchants={newcomers}
             icon="store"
             note={(m) => categoryById.get(m.categoryId)?.name ?? null}
@@ -510,6 +536,87 @@ export default function HomeScreen() {
 // Piezas de la pantalla
 // ---------------------------------------------------------------------------
 
+/**
+ * Campaña o colección de la hora (ADR 0104): imagen opcional 2:1, título, bajada y dos platos
+ * enteros por fila. En una campaña, cada toque queda como origen del pedido y cuenta en sus números.
+ */
+function MomentSection({ moment, dishWidth }: { moment: HomeMoment; dishWidth: number }) {
+  const t = useTheme();
+  const router = useRouter();
+  const campaignId = moment.campaignId;
+  useEffect(() => {
+    if (campaignId) trackCampaign(campaignId, "impression");
+  }, [campaignId]);
+  const touch = (merchantSlug: string) => {
+    if (!campaignId) return;
+    trackCampaign(campaignId, "click");
+    rememberSource("CAMPAIGN", campaignId, merchantSlug);
+  };
+  const lede = [moment.subtitle, moment.sponsorName && `Con ${moment.sponsorName}`].filter(Boolean).join(" · ");
+  if (moment.products.length === 0 && moment.merchants.length === 0 && !moment.imageUrl) return null;
+
+  return (
+    <View style={styles.moment}>
+      {moment.imageUrl && (
+        <View style={[styles.momentImage, { backgroundColor: t.surface }]}>
+          <Photo url={moment.imageUrl} style={StyleSheet.absoluteFill} />
+        </View>
+      )}
+      <View style={styles.momentHeader}>
+        <Text style={[styles.momentTitle, { color: t.text }]} accessibilityRole="header">
+          {moment.title}
+        </Text>
+        {lede ? <Text style={[styles.meta, { color: t.muted }]}>{lede}</Text> : null}
+      </View>
+      {moment.products.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} decelerationRate="fast">
+          {moment.products.map((p) => (
+            <DishCard
+              key={p.productId}
+              width={dishWidth}
+              name={p.name}
+              imageUrl={p.imageUrl}
+              priceMinor={p.fromPriceMinor}
+              merchantName={p.merchant.name}
+              open={p.merchant.openNow}
+              onPress={() => {
+                touch(p.merchant.slug);
+                router.push({
+                  pathname: "/product/[slug]/[productId]",
+                  params: { slug: p.merchant.slug, productId: p.productId, then: "merchant", ...(campaignId && { campaign: campaignId }) },
+                });
+              }}
+            />
+          ))}
+        </ScrollView>
+      )}
+      {moment.merchants.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, styles.momentMerchants]}>
+          {moment.merchants.map((m) => (
+            <Pressable
+              key={m.slug}
+              onPress={() => {
+                touch(m.slug);
+                router.push({ pathname: "/merchant/[slug]", params: { slug: m.slug } });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${m.name}, participa de ${moment.title}`}
+              style={({ pressed }) => [styles.momentMerchant, { backgroundColor: t.surface, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+            >
+              <View style={[styles.momentLogo, { backgroundColor: t.background }]}>
+                <Photo small url={m.logoUrl ?? m.coverUrl} style={StyleSheet.absoluteFill} />
+              </View>
+              <Text style={[styles.momentMerchantName, { color: t.text }]} numberOfLines={1}>
+                {m.name}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
 function SectionHeader({ title }: { title: string }) {
   const t = useTheme();
   return (
@@ -593,6 +700,7 @@ function ReorderCard({ merchantName, items, loading, disabled, onPress }: { merc
  * programar), con la marca «Cerrado» sobre la foto.
  */
 function DishCard({
+  width,
   name,
   imageUrl,
   priceMinor,
@@ -600,6 +708,8 @@ function DishCard({
   open,
   onPress,
 }: {
+  /** Dos tarjetas enteras por pantalla (`dishWidth`): se ve que la fila sigue y se pueden comparar. */
+  width: number;
   name: string;
   imageUrl: string | null;
   priceMinor: number;
@@ -613,9 +723,9 @@ function DishCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${formatARSWhole(priceMinor)}, en ${merchantName}${open ? "" : ", cerrado ahora"}`}
-      style={({ pressed }) => [styles.dish, { opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.dish, { width, opacity: pressed ? 0.85 : 1 }]}
     >
-      <View style={[styles.dishPhoto, { backgroundColor: t.surface }]}>
+      <View style={[styles.dishPhoto, { height: Math.round(width * 0.8), backgroundColor: t.surface }]}>
         <Photo small url={imageUrl} style={StyleSheet.absoluteFill} />
         {!open && (
           <View style={[styles.dishTag, { backgroundColor: t.background }]}>
@@ -624,12 +734,11 @@ function DishCard({
         )}
       </View>
       <View style={styles.dishBody}>
-        <View style={styles.dishTop}>
-          <Text style={[styles.dishName, { color: t.text }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={[styles.dishPrice, { color: t.text }]}>{formatARSWhole(priceMinor)}</Text>
-        </View>
+        {/* Nombre y precio uno abajo del otro: en media pantalla no entran en una línea. */}
+        <Text style={[styles.dishName, { color: t.text }]} numberOfLines={2}>
+          {name}
+        </Text>
+        <Text style={[styles.dishPrice, { color: t.text }]}>{formatARSWhole(priceMinor)}</Text>
         <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
           {merchantName}
         </Text>
@@ -877,6 +986,15 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 16, height: "100%" },
 
+  moment: { marginTop: space.xl, gap: space.md },
+  momentImage: { marginHorizontal: space.lg, aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden" },
+  momentHeader: { paddingHorizontal: space.lg, gap: 2 },
+  momentTitle: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },
+  momentMerchants: { gap: space.sm },
+  momentMerchant: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: space.md, maxWidth: 220 },
+  momentLogo: { width: 28, height: 28, borderRadius: radius.pill, overflow: "hidden" },
+  momentMerchantName: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
+
   sectionTitle: {
     fontFamily: font.display,
     fontSize: 21,
@@ -888,11 +1006,12 @@ const styles = StyleSheet.create({
   },
   row: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: 4 },
 
-  pill: { alignItems: "center", gap: 6, width: 68 },
-  pillIcon: { width: 60, height: 60, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  pillEmoji: { fontSize: 28, lineHeight: 34 },
-  pillIllustration: { width: 48, height: 48 },
-  pillText: { alignSelf: "stretch", fontSize: 13, lineHeight: 16, textAlign: "center" },
+  categories: { gap: space.sm, marginTop: space.md },
+  pill: { alignItems: "center", gap: 4, width: 64 },
+  pillIcon: { width: 54, height: 54, borderRadius: radius.pill, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  pillEmoji: { fontSize: 25, lineHeight: 30 },
+  pillIllustration: { width: 44, height: 44 },
+  pillText: { alignSelf: "stretch", fontSize: 12, lineHeight: 15, textAlign: "center" },
 
   rateNudge: { marginHorizontal: space.lg, marginTop: space.lg, borderRadius: radius.md, padding: space.md, gap: 4 },
   rateNudgeTitle: { fontSize: 15, fontWeight: "700" },
@@ -903,14 +1022,13 @@ const styles = StyleSheet.create({
   reorderItems: { fontSize: 14, lineHeight: 19, minHeight: 38 },
   reorderCta: { fontSize: 14, fontWeight: "700", textDecorationLine: "underline", marginTop: 2 },
 
-  dish: { width: 260, gap: space.sm },
-  dishPhoto: { height: 172, borderRadius: radius.lg, overflow: "hidden" },
+  dish: { gap: space.sm },
+  dishPhoto: { borderRadius: radius.lg, overflow: "hidden" },
   dishTag: { position: "absolute", top: space.sm, left: space.sm, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 3 },
   dishTagText: { fontSize: 12, fontWeight: "700" },
   dishBody: { gap: 2, paddingHorizontal: 2 },
-  dishTop: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
-  dishName: { flex: 1, fontSize: 16, fontWeight: "700" },
-  dishPrice: { fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  dishName: { fontSize: 15, lineHeight: 19, fontWeight: "700" },
+  dishPrice: { fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
 
   chips: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, height: 38 },

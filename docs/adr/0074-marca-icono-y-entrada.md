@@ -40,3 +40,17 @@ La entrada duraba 0,75 s fijos y corría mientras la app cargaba: se trababa y d
 
 - **Arranque.** La marca queda quieta hasta que el inicio tiene comercios y categorías (`lib/launch.ts`), con un máximo de 6 s; recién ahí sale la flecha. Lo que todavía falte se ve como esqueleto, no como spinner.
 - **Pedido confirmado.** Con efectivo o transferencia, la celebración es lo primero que aparece y no se cierra hasta que el seguimiento cargó debajo. Con tarjeta sigue apareciendo cuando el pago se aprueba.
+
+## Actualización 2026-12-18: «On my way»
+
+La entrada ya no es la flecha quieta sobre petróleo liso:
+
+- 0–200 ms: aparecen las calles del fondo del ícono, en un segundo tono del petróleo;
+- 200–450 ms: la flecha se acomoda con un leve cambio de escala;
+- mientras carga la primera pantalla, el mapa avanza despacio;
+- con contenido, la flecha arranca hacia donde apunta (350 ms) y acelera hasta salir (300 ms);
+- el mapa se corre en sentido contrario, menos que la flecha, como un fondo lejano;
+- fundido de 200 ms hacia el inicio.
+
+Sin textos, partículas ni destellos. Con «reducir movimiento», solo el fundido. El splash nativo no
+cambia: el paso al animado sigue siendo invisible y las calles aparecen recién después.

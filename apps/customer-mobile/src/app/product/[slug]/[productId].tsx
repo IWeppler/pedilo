@@ -9,7 +9,7 @@ import { Text, TextInput } from "@/components/text";
 import { Photo } from "@/components/photo";
 import { categoryIcon, Icon, type IconName } from "@/components/icon";
 import { Badge, ErrorState, Loading } from "@/components/ui";
-import { useMerchantCategories, useMerchantMenu } from "@/lib/api";
+import { trackCampaign, useMerchantCategories, useMerchantMenu } from "@/lib/api";
 import { type CartLine, useCart } from "@/lib/cart";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
@@ -23,7 +23,8 @@ export default function ProductScreen() {
   // `lineKey`: se abrió desde «Editar» en el carrito; la ficha viene con lo ya elegido.
   // `then=merchant`: se abrió desde fuera del comercio (el inicio). Al agregar, sigue en el comercio:
   // el carrito es de un solo local, así que lo lógico es seguir pidiendo ahí y no volver al inicio.
-  const { slug, productId, lineKey, then } = useLocalSearchParams<{ slug: string; productId: string; lineKey?: string; then?: string }>();
+  // `campaign`: se abrió desde una campaña del inicio (ADR 0104); agregarlo cuenta para sus números.
+  const { slug, productId, lineKey, then, campaign } = useLocalSearchParams<{ slug: string; productId: string; lineKey?: string; then?: string; campaign?: string }>();
   const { cart } = useCart();
   const editing = lineKey ? cart?.lines.find((l) => l.key === lineKey) : undefined;
   const menu = useMerchantMenu(slug);
@@ -55,6 +56,7 @@ export default function ProductScreen() {
       onAdded={
         then === "merchant"
           ? () => {
+              if (campaign) trackCampaign(campaign, "add");
               router.back();
               router.push({ pathname: "/merchant/[slug]", params: { slug: merchant.slug } });
             }

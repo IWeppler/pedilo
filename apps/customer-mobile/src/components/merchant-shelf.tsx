@@ -11,7 +11,8 @@ import { font, radius, space, useTheme } from "@/lib/theme";
 export const SHELF_MIN = 3;
 
 /**
- * Fila de comercios del inicio (ADR 0073): «Envío gratis», «Hecho en casa», «Nuevos en Voyya».
+ * Fila de comercios del inicio (ADR 0073): «Comercios destacados», «Envío gratis», «Hecho en casa»,
+ * «Nuevos en Voyya».
  * La portada manda; abajo el nombre y una sola línea con lo que hace distinta a la sección.
  */
 export function MerchantShelf({
@@ -21,6 +22,8 @@ export function MerchantShelf({
   icon,
   note,
   onOpen,
+  min = SHELF_MIN,
+  sponsored = false,
 }: {
   title: string;
   lede: string;
@@ -29,9 +32,13 @@ export function MerchantShelf({
   /** Lo que dice la sección de cada comercio, debajo del nombre. */
   note: (m: CityMerchant) => string | null;
   onOpen: (slug: string) => void;
+  /** Cuántos tiene que haber para mostrarla. Los destacados se muestran aunque sea uno. */
+  min?: number;
+  /** Lugar pago: cada tarjeta lleva «Publicidad», como los banners (ADR 0073). */
+  sponsored?: boolean;
 }) {
   const t = useTheme();
-  if (merchants.length < SHELF_MIN) return null;
+  if (merchants.length < min) return null;
   return (
     <View style={styles.section}>
       <View style={styles.header}>
@@ -48,11 +55,16 @@ export function MerchantShelf({
               key={m.id}
               onPress={() => onOpen(m.slug)}
               accessibilityRole="button"
-              accessibilityLabel={`${m.displayName}${line ? `. ${line}` : ""}`}
+              accessibilityLabel={`${sponsored ? "Publicidad: " : ""}${m.displayName}${line ? `. ${line}` : ""}`}
               style={({ pressed }) => [styles.card, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
             >
               <View style={[styles.cover, { backgroundColor: t.surface }]}>
                 <Photo small url={m.coverUrl ?? m.logoUrl} style={StyleSheet.absoluteFill} fallback={<Icon name={icon} size={30} color={t.muted} />} />
+                {sponsored && (
+                  <View style={styles.sponsored}>
+                    <Text style={styles.sponsoredText}>Publicidad</Text>
+                  </View>
+                )}
                 {m.coverUrl && m.logoUrl && (
                   <View style={[styles.logo, { backgroundColor: t.surface, borderColor: t.background }]}>
                     <Photo small url={m.logoUrl} style={StyleSheet.absoluteFill} />
@@ -78,6 +90,8 @@ export function MerchantShelf({
 const CARD = 196;
 
 const styles = StyleSheet.create({
+  sponsored: { position: "absolute", top: space.sm, left: space.sm, backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  sponsoredText: { color: "#fff", fontSize: 11, fontWeight: "600" },
   section: { marginTop: space.xl, gap: space.md },
   header: { paddingHorizontal: space.lg, gap: 2 },
   title: { fontFamily: font.display, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 },

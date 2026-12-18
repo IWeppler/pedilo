@@ -1,13 +1,13 @@
 import { kv } from "./storage";
 
 /**
- * Origen del pedido (ADR 0050): el último banner u oferta de la home que tocó el cliente. Si pide
+ * Origen del pedido (ADR 0050): el último banner, oferta o campaña (ADR 0104) de la home que tocó el cliente. Si pide
  * en ese mismo comercio dentro de las 24 h, el pedido lo lleva; así se sabe cuántos pedidos trae
  * cada uno. Se guarda en el teléfono para que sobreviva si la app se cierra. Todo es best effort:
  * si falla, el pedido sale sin origen.
  */
 
-export type SourceKind = "BANNER" | "OFFER";
+export type SourceKind = "BANNER" | "OFFER" | "CAMPAIGN";
 
 interface Touch {
   kind: SourceKind;

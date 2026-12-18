@@ -183,6 +183,24 @@ export function trackOffer(promotionId: string, kind: "impression" | "click") {
   void api.POST("/v1/public/offers/{promotionId}/events", { params: { path: { promotionId } }, body: { kind } }).catch(() => undefined);
 }
 
+/**
+ * Lo de arriba del inicio (ADR 0104): la campaña activa o la colección de la hora. Cambia con la
+ * hora del día, así que se vuelve a pedir seguido.
+ */
+export function useCityMoment(citySlug: string | null) {
+  return useQuery({
+    queryKey: ["city-moment", citySlug],
+    queryFn: async () => (await unwrap(api.GET("/v1/public/cities/{citySlug}/moment", { params: { path: { citySlug: citySlug! } } }))).moment,
+    enabled: citySlug !== null,
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+/** Vista, toque o producto agregado de una campaña. Si falla no pasa nada: es una métrica. */
+export function trackCampaign(campaignId: string, kind: "impression" | "click" | "add") {
+  void api.POST("/v1/public/campaigns/{campaignId}/events", { params: { path: { campaignId } }, body: { kind } }).catch(() => undefined);
+}
+
 /** «Platos para probar»: productos con foto de los comercios de la ciudad (ADR 0028). */
 export function useCityDishes(citySlug: string | null) {
   return useQuery({
