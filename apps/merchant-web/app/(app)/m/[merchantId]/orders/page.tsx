@@ -16,7 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getMyMerchant, merchantCall } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-import { SoundPrompt } from "../order-alerts";
+import { AlertsIntro } from "../order-alerts";
 import { OrderBoard, OrderMovesProvider } from "./board";
 import { TONE, toneOf } from "./columns";
 import { CourierRating } from "./courier-rating";
@@ -84,7 +84,7 @@ async function Orders({
   return (
     <OrderMovesProvider>
       <PageHeader title="Pedidos" />
-      {scope === "active" && <SoundPrompt />}
+      {scope === "active" && <AlertsIntro />}
       <div data-wide className="flex flex-wrap items-center gap-2">
         <nav
           className="inline-flex w-fit rounded-lg bg-muted p-1"

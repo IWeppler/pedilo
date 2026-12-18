@@ -89,6 +89,7 @@ Cada decisión técnica relevante queda registrada acá: qué se decidió, por q
 | [0095](0095-muchos-usuarios-a-la-vez.md) | Muchos usuarios a la vez y fotos livianas | Aceptada |
 | [0096](0096-permisos-probados-ruta-por-ruta.md) | Permisos probados ruta por ruta | Aceptada |
 | [0097](0097-antes-de-sumar-maquinas.md) | Qué revisar antes de sumar máquinas | Aceptada |
+| [0099](0099-un-solo-boton-de-avisos.md) | Un solo botón de avisos en el panel del comercio | Aceptada |
 
 Pendientes (SPEC §17): realtime (SSE).
 
